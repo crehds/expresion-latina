@@ -29,6 +29,10 @@ const AdminFrame = lazy(() => import('./pages/Admin/AdminFrame'));
 const AdminMembers = lazy(() => import('./pages/Admin/AdminMembers'));
 const AdminMemberDetail = lazy(() => import('./pages/Admin/AdminMemberDetail'));
 const AdminAttendance = lazy(() => import('./pages/Admin/AdminAttendance'));
+const AdminCourses = lazy(() => import('./pages/Admin/AdminCourses'));
+const AdminTeachers = lazy(() => import('./pages/Admin/AdminTeachers'));
+const AdminGenres = lazy(() => import('./pages/Admin/AdminGenres'));
+const AdminHolidays = lazy(() => import('./pages/Admin/AdminHolidays'));
 const NotFound = lazy(() => import('./pages/NotFound/NotFound'));
 
 export default function App() {
@@ -82,6 +86,10 @@ export default function App() {
                 path="/admin/attendance"
                 element={<ContentGate><AdminAttendance /></ContentGate>}
               />
+              <Route path="/admin/courses" element={<AdminCourses />} />
+              <Route path="/admin/teachers" element={<AdminTeachers />} />
+              <Route path="/admin/genres" element={<AdminGenres />} />
+              <Route path="/admin/holidays" element={<AdminHolidays />} />
             </Route>
             {/*
               * Last, and matching whatever the ones above did not. Without it an

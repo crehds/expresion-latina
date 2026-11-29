@@ -13,7 +13,20 @@ describe('createServices', () => {
 
     const services = createServices(getClient);
 
-    expect(Object.keys(services)).toEqual(['auth', 'membership', 'attendance', 'catalog']);
+    expect(Object.keys(services)).toEqual([
+      'auth',
+      'membership',
+      'attendance',
+      'catalog',
+      'genresAdmin',
+      'holidaysAdmin',
+      'teachersAdmin',
+      'coursesAdmin',
+    ]);
+    expect(typeof services.genresAdmin.create).toBe('function');
+    expect(typeof services.holidaysAdmin.add).toBe('function');
+    expect(typeof services.teachersAdmin.replaceGenres).toBe('function');
+    expect(typeof services.coursesAdmin.saveSlots).toBe('function');
     expect(typeof services.auth.getSession).toBe('function');
     expect(typeof services.auth.signOut).toBe('function');
     expect(typeof services.membership.searchMembers).toBe('function');

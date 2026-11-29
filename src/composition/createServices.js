@@ -11,6 +11,10 @@
 import { createAuthAdapter } from '../features/accounts/adapters/authAdapter';
 import { createAttendanceAdapter } from '../features/attendance/adapters/attendanceAdapter';
 import { createCatalogAdapter } from '../features/catalog/adapters/catalogAdapter';
+import { createCoursesAdminAdapter } from '../features/catalog/adapters/coursesAdminAdapter';
+import { createGenresAdminAdapter } from '../features/catalog/adapters/genresAdminAdapter';
+import { createHolidaysAdminAdapter } from '../features/catalog/adapters/holidaysAdminAdapter';
+import { createTeachersAdminAdapter } from '../features/catalog/adapters/teachersAdminAdapter';
 import { createMembershipAdapter } from '../features/membership/adapters/membershipAdapter';
 import { fetchAuthSettings } from '../shared/backend/client';
 
@@ -20,5 +24,9 @@ export default function createServices(getClient) {
     membership: createMembershipAdapter(getClient),
     attendance: createAttendanceAdapter(getClient),
     catalog: createCatalogAdapter(getClient),
+    genresAdmin: createGenresAdminAdapter(getClient),
+    holidaysAdmin: createHolidaysAdminAdapter(getClient),
+    teachersAdmin: createTeachersAdminAdapter(getClient),
+    coursesAdmin: createCoursesAdminAdapter(getClient),
   };
 }
