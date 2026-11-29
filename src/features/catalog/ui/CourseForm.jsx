@@ -6,9 +6,10 @@
  * message of its code and the values stay as typed.
  */
 import PropTypes from 'prop-types';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import { days } from '../../../data';
+import { Button, Field } from '../../../components';
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { isIsoDate } from '../../../shared/limaCalendar';
 import { slotClashes } from '../domain/slotClashes';
@@ -25,7 +26,7 @@ const weekdays = [...days].sort((a, b) => weekOrder(a.weekday) - weekOrder(b.wee
 const cut = (time) => time.slice(0, 5);
 const text = (value) => (value === null || value === undefined ? '' : String(value));
 
-function initialValues(course, rooms) {
+function initialValues(course, rooms, startsOn) {
   return {
     genreId: course?.genreId ?? '',
     teacherId: course?.teacherId ?? '',
@@ -33,7 +34,7 @@ function initialValues(course, rooms) {
     level: text(course?.level),
     note: text(course?.note),
     monthlyPrice: text(course?.monthlyPrice),
-    startsOn: text(course?.startsOn),
+    startsOn: text(course?.startsOn ?? startsOn),
     endsOn: text(course?.endsOn),
   };
 }
@@ -60,27 +61,10 @@ export function validateCourse(values, slots) {
   return errors;
 }
 
-function Field({ label, error = undefined, children }) {
-  const id = useId();
-  return (
-    <div className="courses-admin__field">
-      <label className="courses-admin__label" htmlFor={id}>{label}</label>
-      {children(id, error ? `${id}-error` : undefined)}
-      {error && <p id={`${id}-error`} className="courses-admin__error">{error}</p>}
-    </div>
-  );
-}
-
-Field.propTypes = {
-  label: PropTypes.string.isRequired,
-  error: PropTypes.string,
-  children: PropTypes.func.isRequired,
-};
-
 export default function CourseForm({
-  course = undefined, slots: storedSlots = [], genres, teachers, rooms, courses, onSubmit, onCancel,
+  course = undefined, slots: storedSlots = [], startsOn = '', genres, teachers, rooms, courses, onSubmit, onCancel,
 }) {
-  const [values, setValues] = useState(() => initialValues(course, rooms));
+  const [values, setValues] = useState(() => initialValues(course, rooms, startsOn));
   const [slots, setSlots] = useState(() => storedSlots.map((s) => ({
     id: s.id, weekday: String(s.weekday), startsAt: cut(s.startsAt), endsAt: cut(s.endsAt),
   })));
@@ -147,90 +131,103 @@ export default function CourseForm({
   };
   const dayName = (weekday) => days.find((d) => d.weekday === weekday)?.name ?? '';
 
+  const control = (id, describedBy, invalid) => ({
+    id, className: 'field__control', 'aria-describedby': describedBy, 'aria-invalid': invalid || undefined,
+  });
+
   return (
-    <form className="courses-admin__form" noValidate aria-label={course ? 'Editar curso' : 'Nuevo curso'} onSubmit={handleSubmit}>
-      {failureCode && <p className="courses-admin__alert" role="alert">{errorMessage(failureCode)}</p>}
+    <form className="course-form" noValidate aria-label={course ? 'Editar curso' : 'Nuevo curso'} onSubmit={handleSubmit}>
+      {failureCode && <p className="course-form__alert" role="alert">{errorMessage(failureCode)}</p>}
       <Field label={FIELD_GENRE} error={errors.genre && ERRORS.genre}>
-        {(id, describedBy) => (
-          <select id={id} className="courses-admin__input" value={values.genreId} onChange={set('genreId')} aria-describedby={describedBy}>
+        {({ id, describedBy, invalid }) => (
+          // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+          <select {...control(id, describedBy, invalid)} value={values.genreId} onChange={set('genreId')}>
             <option value="">{CHOOSE}</option>
             {genres.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         )}
       </Field>
       <Field label={FIELD_TEACHER}>
-        {(id) => (
-          <select id={id} className="courses-admin__input" value={values.teacherId} onChange={set('teacherId')}>
+        {({ id }) => (
+          <select id={id} className="field__control" value={values.teacherId} onChange={set('teacherId')}>
             <option value="">{NO_TEACHER}</option>
             {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         )}
       </Field>
       <Field label={FIELD_ROOM} error={errors.room && ERRORS.room}>
-        {(id, describedBy) => (
-          <select id={id} className="courses-admin__input" value={values.roomId} onChange={set('roomId')} aria-describedby={describedBy}>
+        {({ id, describedBy, invalid }) => (
+          // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+          <select {...control(id, describedBy, invalid)} value={values.roomId} onChange={set('roomId')}>
             <option value="">{CHOOSE}</option>
             {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         )}
       </Field>
       <Field label={FIELD_LEVEL} error={errors.level && ERRORS.level}>
-        {(id, describedBy) => (
-          <input id={id} className="courses-admin__input" type="text" value={values.level} onChange={set('level')} aria-describedby={describedBy} />
+        {({ id, describedBy, invalid }) => (
+          // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+          <input {...control(id, describedBy, invalid)} type="text" value={values.level} onChange={set('level')} />
         )}
       </Field>
       <Field label={FIELD_NOTE} error={errors.note && ERRORS.note}>
-        {(id, describedBy) => (
-          <input id={id} className="courses-admin__input" type="text" value={values.note} onChange={set('note')} aria-describedby={describedBy} />
+        {({ id, describedBy, invalid }) => (
+          // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+          <input {...control(id, describedBy, invalid)} type="text" value={values.note} onChange={set('note')} />
         )}
       </Field>
       <Field label={FIELD_PRICE} error={errors.price && ERRORS.price}>
-        {(id, describedBy) => (
-          <input id={id} className="courses-admin__input" type="number" step="0.01" value={values.monthlyPrice} onChange={set('monthlyPrice')} aria-describedby={describedBy} />
+        {({ id, describedBy, invalid }) => (
+          // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+          <input {...control(id, describedBy, invalid)} type="number" step="0.01" value={values.monthlyPrice} onChange={set('monthlyPrice')} />
         )}
       </Field>
-      <Field label={FIELD_STARTS_ON} error={errors.startsOn && ERRORS.startsOn}>
-        {(id, describedBy) => (
-          <input id={id} className="courses-admin__input" type="date" value={values.startsOn} onChange={set('startsOn')} aria-describedby={describedBy} />
-        )}
-      </Field>
-      <Field label={FIELD_ENDS_ON} error={errors.endsOn && ERRORS.endsOn}>
-        {(id, describedBy) => (
-          <input id={id} className="courses-admin__input" type="date" value={values.endsOn} onChange={set('endsOn')} aria-describedby={describedBy} />
-        )}
-      </Field>
-      <fieldset className="courses-admin__slots">
-        <legend className="courses-admin__legend">{SLOTS_TITLE}</legend>
+      <div className="course-form__dates">
+        <Field label={FIELD_STARTS_ON} error={errors.startsOn && ERRORS.startsOn}>
+          {({ id, describedBy, invalid }) => (
+            // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+            <input {...control(id, describedBy, invalid)} type="date" value={values.startsOn} onChange={set('startsOn')} />
+          )}
+        </Field>
+        <Field label={FIELD_ENDS_ON} error={errors.endsOn && ERRORS.endsOn}>
+          {({ id, describedBy, invalid }) => (
+            // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+            <input {...control(id, describedBy, invalid)} type="date" value={values.endsOn} onChange={set('endsOn')} />
+          )}
+        </Field>
+      </div>
+      <fieldset className="course-form__slots">
+        <legend className="course-form__legend">{SLOTS_TITLE}</legend>
         {slots.map((slot, index) => (
           // eslint-disable-next-line react/no-array-index-key -- unsaved rows have no identity
-          <div className="courses-admin__slot" key={index} role="group" aria-label={`Horario ${index + 1}`}>
+          <div className="course-form__slot" key={index} role="group" aria-label={`Horario ${index + 1}`}>
             <Field label={SLOT_WEEKDAY}>
-              {(id) => (
-                <select id={id} className="courses-admin__input" value={slot.weekday} onChange={setSlot(index, 'weekday')}>
+              {({ id }) => (
+                <select id={id} className="field__control" value={slot.weekday} onChange={setSlot(index, 'weekday')}>
                   {weekdays.map((d) => <option key={d.id} value={d.weekday}>{d.name}</option>)}
                 </select>
               )}
             </Field>
             <Field label={SLOT_STARTS}>
-              {(id) => <input id={id} className="courses-admin__input" type="time" value={slot.startsAt} onChange={setSlot(index, 'startsAt')} />}
+              {({ id }) => <input id={id} className="field__control" type="time" value={slot.startsAt} onChange={setSlot(index, 'startsAt')} />}
             </Field>
             <Field label={SLOT_ENDS}>
-              {(id) => <input id={id} className="courses-admin__input" type="time" value={slot.endsAt} onChange={setSlot(index, 'endsAt')} />}
+              {({ id }) => <input id={id} className="field__control" type="time" value={slot.endsAt} onChange={setSlot(index, 'endsAt')} />}
             </Field>
-            <button type="button" className="courses-admin__button" onClick={() => setSlots((previous) => previous.filter((_, i) => i !== index))}>
+            <Button variant="ghost" size="sm" onClick={() => setSlots((previous) => previous.filter((_, i) => i !== index))}>
               {REMOVE_SLOT}
-            </button>
+            </Button>
           </div>
         ))}
         {['slots', 'slotTimes', 'slotRepeated'].filter((key) => errors[key]).map((key) => (
-          <p key={key} className="courses-admin__error">{ERRORS[key]}</p>
+          <p key={key} className="course-form__error" role="alert">{ERRORS[key]}</p>
         ))}
-        <button type="button" className="courses-admin__button" onClick={() => setSlots((previous) => [...previous, blankSlot()])}>
+        <Button size="sm" onClick={() => setSlots((previous) => [...previous, blankSlot()])}>
           {ADD_SLOT}
-        </button>
+        </Button>
       </fieldset>
       {clashes.length > 0 && (
-        <div className="courses-admin__warning" role="status">
+        <div className="course-form__warning" role="status">
           <p>{CLASH_WARNING}</p>
           <ul>
             {clashes.map((c) => (
@@ -241,11 +238,9 @@ export default function CourseForm({
           </ul>
         </div>
       )}
-      <div className="courses-admin__actions">
-        <button type="submit" className="courses-admin__button courses-admin__button--primary" disabled={saving}>
-          {saving ? SAVING : SAVE}
-        </button>
-        <button type="button" className="courses-admin__button" disabled={saving} onClick={onCancel}>{CANCEL}</button>
+      <div className="course-form__actions">
+        <Button type="submit" variant="primary" disabled={saving}>{saving ? SAVING : SAVE}</Button>
+        <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
       </div>
     </form>
   );
@@ -265,6 +260,8 @@ const slotShape = PropTypes.shape({
 CourseForm.propTypes = {
   course: PropTypes.shape({ id: PropTypes.string }),
   slots: PropTypes.arrayOf(slotShape),
+  /** ISO date that prefills the start of a new course. */
+  startsOn: PropTypes.string,
   genres: namedList.isRequired,
   teachers: namedList.isRequired,
   rooms: namedList.isRequired,

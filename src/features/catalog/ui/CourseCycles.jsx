@@ -6,10 +6,9 @@
  * rules in domain/cycles.js, never stored or recomputed here.
  */
 import PropTypes from 'prop-types';
-import {
-  useCallback, useEffect, useId, useState,
-} from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
+import { Button, Field } from '../../../components';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
 import { isIsoDate } from '../../../shared/limaCalendar';
 import {
@@ -56,8 +55,6 @@ Summary.propTypes = {
 function CycleForm({
   initial, course, slots, holidays, onSubmit, onCancel,
 }) {
-  const startId = useId();
-  const endId = useId();
   const [values, setValues] = useState(initial);
   const [code, setCode] = useState(null);
   const [invalid, setInvalid] = useState(false);
@@ -81,25 +78,22 @@ function CycleForm({
   };
 
   return (
-    <form className="courses-admin__form" noValidate aria-label="Ciclo" onSubmit={submit}>
-      {code && <p className="courses-admin__alert" role="alert">{errorMessage(code)}</p>}
-      <div className="courses-admin__field">
-        <label className="courses-admin__label" htmlFor={startId}>{CYCLE_STARTS}</label>
-        <input id={startId} className="courses-admin__input" type="date" value={values.startsOn} onChange={set('startsOn')} />
-      </div>
-      <div className="courses-admin__field">
-        <label className="courses-admin__label" htmlFor={endId}>{CYCLE_ENDS}</label>
-        <input id={endId} className="courses-admin__input" type="date" value={values.endsOn} onChange={set('endsOn')} />
-      </div>
-      {invalid && <p className="courses-admin__error">{CYCLE_DATES_ERROR}</p>}
+    <form className="course-cycles__form" noValidate aria-label="Ciclo" onSubmit={submit}>
+      {code && <p className="course-cycles__alert" role="alert">{errorMessage(code)}</p>}
+      <Field label={CYCLE_STARTS}>
+        {({ id }) => <input id={id} className="field__control" type="date" value={values.startsOn} onChange={set('startsOn')} />}
+      </Field>
+      <Field label={CYCLE_ENDS} error={invalid ? CYCLE_DATES_ERROR : undefined}>
+        {({ id, describedBy }) => <input id={id} className="field__control" type="date" value={values.endsOn} aria-describedby={describedBy} onChange={set('endsOn')} />}
+      </Field>
       {valid && (
-        <p className="courses-admin__preview" role="status">
+        <p className="course-cycles__preview" role="status">
           <Summary cycle={values} course={course} slots={slots} holidays={holidays} />
         </p>
       )}
-      <div className="courses-admin__actions">
-        <button type="submit" className="courses-admin__button courses-admin__button--primary" disabled={saving}>{SAVE}</button>
-        <button type="button" className="courses-admin__button" disabled={saving} onClick={onCancel}>{CANCEL}</button>
+      <div className="course-cycles__actions">
+        <Button type="submit" variant="primary" disabled={saving}>{SAVE}</Button>
+        <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
       </div>
     </form>
   );
@@ -153,19 +147,21 @@ export default function CourseCycles({
   };
 
   return (
-    <section className="courses-admin__cycles" aria-label={`${CYCLES_TITLE}: ${course.name}`}>
-      <h3 className="heading-xs courses-admin__subtitle">{CYCLES_TITLE}</h3>
-      {failed && <p className="courses-admin__alert" role="alert">{LOAD_ERROR}</p>}
-      {deleteCode && <p className="courses-admin__alert" role="alert">{errorMessage(deleteCode)}</p>}
+    <section className="course-cycles" aria-label={`${CYCLES_TITLE}: ${course.name}`}>
+      <h3 className="heading-xs course-cycles__title">{CYCLES_TITLE}</h3>
+      {failed && <p className="course-cycles__alert" role="alert">{LOAD_ERROR}</p>}
+      {deleteCode && <p className="course-cycles__alert" role="alert">{errorMessage(deleteCode)}</p>}
       {cycles && cycles.length === 0 && <p>{NO_CYCLES}</p>}
-      <ul className="courses-admin__list">
+      <ul className="course-cycles__list">
         {(cycles ?? []).map((cycle) => (
-          <li key={cycle.id} className="courses-admin__item">
-            <span>{`Del ${formatDateOnlyOrNull(cycle.startsOn)} al ${formatDateOnlyOrNull(cycle.endsOn)} · `}</span>
-            <Summary cycle={cycle} course={course} slots={slots} holidays={holidays} />
-            <div className="courses-admin__actions">
-              <button type="button" className="courses-admin__button" onClick={() => setOpen({ kind: 'edit', cycle })}>{EDIT_COURSE}</button>
-              <button type="button" className="courses-admin__button" onClick={() => remove(cycle)}>{DELETE_COURSE}</button>
+          <li key={cycle.id} className="course-cycles__item">
+            <p>
+              <span>{`Del ${formatDateOnlyOrNull(cycle.startsOn)} al ${formatDateOnlyOrNull(cycle.endsOn)} · `}</span>
+              <Summary cycle={cycle} course={course} slots={slots} holidays={holidays} />
+            </p>
+            <div className="course-cycles__actions">
+              <Button size="sm" onClick={() => setOpen({ kind: 'edit', cycle })}>{EDIT_COURSE}</Button>
+              <Button size="sm" variant="ghost" onClick={() => remove(cycle)}>{DELETE_COURSE}</Button>
             </div>
           </li>
         ))}
@@ -181,11 +177,7 @@ export default function CourseCycles({
           onCancel={() => setOpen(null)}
         />
       ) : (
-        cycles && (
-          <button type="button" className="courses-admin__button courses-admin__button--primary" onClick={() => setOpen({ kind: 'new' })}>
-            {ADD_CYCLE}
-          </button>
-        )
+        cycles && <Button variant="primary" onClick={() => setOpen({ kind: 'new' })}>{ADD_CYCLE}</Button>
       )}
     </section>
   );

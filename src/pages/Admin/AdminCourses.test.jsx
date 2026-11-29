@@ -1,10 +1,29 @@
 import {
-  fireEvent, render, screen, waitFor, within,
+  act, fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminCourses from './AdminCourses';
+
+// The grid cannot be laid out in jsdom: the calendar is replaced by a stub that
+// reports the week of 2026-11-02 and exposes its props, so a test can click on it.
+const calendar = vi.hoisted(() => ({ props: null }));
+vi.mock('../../components/WeekCalendar/WeekCalendar', async () => {
+  const { useEffect } = await import('react');
+  return {
+    default: (props) => {
+      calendar.props = props;
+      const { onRangeChange } = props;
+      // Once, like the library's datesSet on first render: the screen passes a new
+      // callback on every render, and re-reporting the range would race the assertions.
+      useEffect(() => {
+        onRangeChange({ start: new Date(2026, 10, 2), end: new Date(2026, 10, 9) });
+      }, []);
+      return <div data-testid="week-calendar" />;
+    },
+  };
+});
 
 const ok = (data = null) => ({ ok: true, data });
 const fail = (code) => ({ ok: false, code });
@@ -71,18 +90,64 @@ const type = (label, value) => fireEvent.change(
 );
 
 describe('AdminCourses list', () => {
-  it('shows genre, teacher, slots, dates and price of each course', async () => {
+  it('shows genre, teacher, slots, dates and price of each course in the table', async () => {
     setup();
-    const item = (await screen.findByRole('heading', { name: 'Salsa · Básico' })).closest('li');
-    expect(within(item).getByText('Ana Pérez')).toBeInTheDocument();
-    expect(within(item).getByText('Lun y Mié 19:00-20:30')).toBeInTheDocument();
-    expect(within(item).getByText(/Del 2 de noviembre de 2026/)).toBeInTheDocument();
-    expect(within(item).getByText('S/ 120.00')).toBeInTheDocument();
+    const row = (await screen.findByRole('row', { name: /Salsa · Básico/ }));
+    expect(within(row).getByText('Ana Pérez')).toBeInTheDocument();
+    expect(within(row).getByText('Lun y Mié 19:00-20:30')).toBeInTheDocument();
+    expect(within(row).getByText(/Del 2 de noviembre de 2026/)).toBeInTheDocument();
+    expect(within(row).getByText('S/ 120.00')).toBeInTheDocument();
   });
 
   it('says "Sin profesor" when the course has none', async () => {
     setup({ courses: [{ ...COURSE, teacherId: null }] });
     expect(await screen.findByText('Sin profesor')).toBeInTheDocument();
+  });
+});
+
+describe('AdminCourses calendar', () => {
+  const at = (day, hour, minute = 0) => new Date(2026, 10, day, hour, minute);
+
+  it('shows the occurrences of the visible week and the holidays as background', async () => {
+    setup({ catalog: { ...CATALOG, holidays: [{ day: '2026-11-04', name: 'Feriado' }] } });
+    // Mon 2 and Wed 4 are the course's days; Wed 4 is a holiday.
+    await waitFor(() => expect(calendar.props.events.map((e) => e.start.getDate())).toEqual([2]));
+    expect(calendar.props.events[0]).toMatchObject({ title: 'Salsa · Básico' });
+    expect(calendar.props.backgroundEvents).toEqual([expect.objectContaining({ title: 'Feriado' })]);
+  });
+
+  it('opens a new course prefilled with the date, weekday and times of a slot', async () => {
+    const { user, coursesAdmin } = setup({ courses: [] });
+    await screen.findByTestId('week-calendar');
+    act(() => calendar.props.onSelectSlot({ start: at(4, 19), end: at(4, 20, 30) }));
+    expect(await screen.findByRole('heading', { name: 'Nuevo curso' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Inicio')).toHaveValue('2026-11-04');
+    expect(screen.getByLabelText('Día')).toHaveValue('3');
+    expect(screen.getByLabelText('Desde')).toHaveValue('19:00');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('20:30');
+    await user.selectOptions(screen.getByLabelText('Género'), 'salsa');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(coursesAdmin.createCourse).toHaveBeenCalledWith(
+      expect.objectContaining({ genreId: 'salsa', startsOn: '2026-11-04' }),
+      [{ weekday: 3, startsAt: '19:00', endsAt: '20:30' }],
+    ));
+  });
+
+  it('opens the edit panel of a clicked course block, with its cycles and delete', async () => {
+    setup();
+    await waitFor(() => expect(calendar.props.events.length).toBeGreaterThan(0));
+    act(() => calendar.props.onSelectEvent(calendar.props.events[0].id));
+    expect(await screen.findByRole('heading', { name: 'Salsa · Básico' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nivel (opcional)')).toHaveValue('Básico');
+    expect(await screen.findByRole('button', { name: 'Agregar ciclo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eliminar curso' })).toBeInTheDocument();
+  });
+
+  it('still opens an empty manual form from "Nuevo curso"', async () => {
+    const { user } = setup({ courses: [] });
+    await user.click(await screen.findByRole('button', { name: 'Nuevo curso' }));
+    expect(screen.getByLabelText('Inicio')).toHaveValue('');
+    expect(screen.queryByLabelText('Desde')).not.toBeInTheDocument();
   });
 });
 
@@ -205,7 +270,7 @@ describe('AdminCourses level', () => {
 
   it('refuses a level longer than 60 characters, and names a course without level by its genre', async () => {
     const { user } = setup({ courses: [{ ...COURSE, level: null }] });
-    expect(await screen.findByRole('heading', { name: 'Salsa' })).toBeInTheDocument();
+    expect(await screen.findByRole('row', { name: /Salsa/ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Editar Salsa' }));
     type('Nivel (opcional)', 'x'.repeat(61));
     await user.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -216,7 +281,8 @@ describe('AdminCourses level', () => {
 describe('AdminCourses delete', () => {
   it('asks first, saying slots and cycles go too, and then deletes', async () => {
     const { user, coursesAdmin } = setup();
-    await user.click(await screen.findByRole('button', { name: 'Eliminar Salsa · Básico' }));
+    await user.click(await screen.findByRole('button', { name: 'Editar Salsa · Básico' }));
+    await user.click(screen.getByRole('button', { name: 'Eliminar curso' }));
     expect(screen.getByText('Se eliminarán también sus horarios y sus ciclos. ¿Eliminar este curso?')).toBeInTheDocument();
     expect(coursesAdmin.removeCourse).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Sí, eliminar' }));
@@ -230,7 +296,7 @@ describe('AdminCourses cycles', () => {
 
   async function openCycles(options) {
     const context = setup({ ...withDays, ...options });
-    await context.user.click(await screen.findByRole('button', { name: 'Ciclos Salsa · Básico' }));
+    await context.user.click(await screen.findByRole('button', { name: 'Editar Salsa · Básico' }));
     return context;
   }
 
@@ -254,7 +320,7 @@ describe('AdminCourses cycles', () => {
     // Moving the start earlier is allowed and adds the Monday 2026-11-30.
     type('Inicio del ciclo', '2026-11-30');
     expect(screen.getByRole('status')).toHaveTextContent('14 clases');
-    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await user.click(within(screen.getByRole('form', { name: 'Ciclo' })).getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(coursesAdmin.createCycle).toHaveBeenCalledWith('c-1', {
       startsOn: '2026-11-30', endsOn: '2026-12-31',
     }));
@@ -280,7 +346,7 @@ describe('AdminCourses cycles', () => {
   it('says a cycle crosses another one of the course', async () => {
     const { user } = await openCycles({ admin: { createCycle: vi.fn(async () => fail('OVERLAP')) } });
     await user.click(await screen.findByRole('button', { name: 'Agregar ciclo' }));
-    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await user.click(within(screen.getByRole('form', { name: 'Ciclo' })).getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Se cruza con otro ciclo de este curso');
   });
 
