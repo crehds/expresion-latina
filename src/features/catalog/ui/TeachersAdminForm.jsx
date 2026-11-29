@@ -9,6 +9,7 @@
 import PropTypes from 'prop-types';
 import { useId, useState } from 'react';
 
+import { Button, Field } from '../../../components';
 import TeacherAccountLink from './TeacherAccountLink';
 import { toTeacherInput, validateTeacher } from './TeachersAdminRules';
 import {
@@ -33,25 +34,6 @@ const initialValues = (teacher) => ({
     title: row.title, year: row.year === null || row.year === undefined ? '' : String(row.year),
   })),
 });
-
-function Field({
-  label, error = undefined, children,
-}) {
-  const id = useId();
-  return (
-    <div className="teachers-admin-form__field">
-      <label className="teachers-admin-form__label" htmlFor={id}>{label}</label>
-      {children(id, error ? `${id}-error` : undefined)}
-      {error && <p className="teachers-admin-form__error" id={`${id}-error`}>{error}</p>}
-    </div>
-  );
-}
-
-Field.propTypes = {
-  label: PropTypes.string.isRequired,
-  error: PropTypes.string,
-  children: PropTypes.func.isRequired,
-};
 
 export default function TeachersAdminForm({
   teacher = undefined, teachers, genres, genreIds: initialGenreIds, links, onLinksChanged,
@@ -95,15 +77,15 @@ export default function TeachersAdminForm({
 
   const input = (field, label, type = 'text') => (
     <Field label={label} error={errors[field]}>
-      {(id, errorId) => (
+      {({ id, describedBy, invalid }) => (
         <input
           id={id}
-          className="teachers-admin-form__input"
+          className="field__control"
           type={type}
           value={values[field]}
           onChange={set(field)}
-          aria-invalid={errors[field] ? 'true' : undefined}
-          aria-describedby={errorId}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
         />
       )}
     </Field>
@@ -111,19 +93,19 @@ export default function TeachersAdminForm({
 
   return (
     <div className="teachers-admin-form">
-      <form onSubmit={handleSubmit} noValidate>
+      <form className="teachers-admin-form__form" onSubmit={handleSubmit} noValidate>
         {input('name', NAME_LABEL)}
         {input('shortName', SHORT_NAME_LABEL)}
         <Field label={BIO_LABEL} error={errors.bio}>
-          {(id, errorId) => (
+          {({ id, describedBy, invalid }) => (
             <textarea
               id={id}
-              className="teachers-admin-form__input"
+              className="field__control"
               rows={5}
               value={values.bio}
               onChange={set('bio')}
-              aria-invalid={errors.bio ? 'true' : undefined}
-              aria-describedby={errorId}
+              aria-invalid={invalid || undefined}
+              aria-describedby={describedBy}
             />
           )}
         </Field>
@@ -137,42 +119,48 @@ export default function TeachersAdminForm({
             // Rows have no id; they only move by index, so the index is their identity.
             // eslint-disable-next-line react/no-array-index-key
             <div className="teachers-admin-form__row" key={index}>
-              <label htmlFor={`${formId}-title-${index}`}>{ACHIEVEMENT_TITLE_LABEL}</label>
-              <input
-                id={`${formId}-title-${index}`}
-                className="teachers-admin-form__input"
-                value={row.title}
-                onChange={(event) => setRow(index, 'title', event.target.value)}
-              />
-              <label htmlFor={`${formId}-year-${index}`}>{ACHIEVEMENT_YEAR_LABEL}</label>
-              <input
-                id={`${formId}-year-${index}`}
-                className="teachers-admin-form__input"
-                inputMode="numeric"
-                value={row.year}
-                onChange={(event) => setRow(index, 'year', event.target.value)}
-              />
-              <button
-                type="button"
-                className="teachers-admin-form__button"
+              <Field label={ACHIEVEMENT_TITLE_LABEL}>
+                {({ id, describedBy }) => (
+                  <input
+                    id={id}
+                    className="field__control"
+                    aria-describedby={describedBy}
+                    value={row.title}
+                    onChange={(event) => setRow(index, 'title', event.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label={ACHIEVEMENT_YEAR_LABEL}>
+                {({ id, describedBy }) => (
+                  <input
+                    id={id}
+                    className="field__control"
+                    aria-describedby={describedBy}
+                    inputMode="numeric"
+                    value={row.year}
+                    onChange={(event) => setRow(index, 'year', event.target.value)}
+                  />
+                )}
+              </Field>
+              <Button
+                size="sm"
                 onClick={() => setValues((previous) => ({
                   ...previous, achievements: previous.achievements.filter((_, i) => i !== index),
                 }))}
               >
                 {REMOVE_ROW}
-              </button>
+              </Button>
             </div>
           ))}
           {errors.achievements && <p className="teachers-admin-form__error">{errors.achievements}</p>}
-          <button
-            type="button"
-            className="teachers-admin-form__button"
+          <Button
+            size="sm"
             onClick={() => setValues((previous) => ({
               ...previous, achievements: [...previous.achievements, { title: '', year: '' }],
             }))}
           >
             {ADD_ACHIEVEMENT}
-          </button>
+          </Button>
         </fieldset>
         <fieldset className="teachers-admin-form__group">
           <legend>{GENRES_LABEL}</legend>
@@ -190,10 +178,10 @@ export default function TeachersAdminForm({
         </fieldset>
         {failure && <p className="teachers-admin-form__error" role="alert">{failure}</p>}
         <div className="teachers-admin-form__actions">
-          <button type="submit" className="teachers-admin-form__button teachers-admin-form__button--primary" disabled={saving}>
+          <Button type="submit" variant="primary" disabled={saving}>
             {saving ? SAVING : SAVE}
-          </button>
-          <button type="button" className="teachers-admin-form__button" onClick={onCancel}>{CANCEL}</button>
+          </Button>
+          <Button onClick={onCancel}>{CANCEL}</Button>
         </div>
       </form>
       {teacher && (

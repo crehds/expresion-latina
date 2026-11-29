@@ -32,3 +32,10 @@ export const DESCRIPTION_TOO_LONG = 'La descripción admite hasta 2000 caractere
 export const COLOR_TOO_LONG = 'El color admite hasta 32 caracteres.';
 export const POSITION_INVALID = 'La posición debe ser un número entero de 0 en adelante.';
 export const IN_USE = 'No se puede eliminar: hay cursos que usan este género.';
+
+export const CAPTION = 'Lista de géneros';
+export const ACTIONS_HEADER = 'Acciones';
+export const POSITION_HEADER = 'Posición';
+export const COURSES_HEADER = 'Cursos';
+export const KIND_HEADER = 'Tipo';
+export const NAME_HEADER = 'Nombre';

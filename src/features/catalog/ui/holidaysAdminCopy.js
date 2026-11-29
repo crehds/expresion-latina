@@ -23,3 +23,8 @@ export const DAY_INVALID = 'Elige una fecha válida.';
 export const DAY_TAKEN = 'Ese día ya está en la lista.';
 export const NAME_REQUIRED = 'Escribe el nombre del feriado.';
 export const NAME_TOO_LONG = 'El nombre admite hasta 120 caracteres.';
+
+export const CAPTION = 'Lista de feriados';
+export const ACTIONS_HEADER = 'Acciones';
+export const DAY_HEADER = 'Fecha';
+export const NAME_HEADER = 'Nombre';

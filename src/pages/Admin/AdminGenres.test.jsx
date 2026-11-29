@@ -1,4 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import {
+  render, screen, waitFor, within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import BackendContext from '../../shared/backend/BackendContext';
@@ -57,16 +59,17 @@ describe('AdminGenres', () => {
 
     const section = await screen.findByRole('region', { name: 'Géneros' });
     expect(within(section).getByRole('heading', { level: 2, name: 'Géneros' })).toBeInTheDocument();
-    const items = within(section).getAllByRole('listitem').map((item) => item.textContent);
-    expect(items[0]).toMatch(/^SalsaClase/);
-    expect(items[1]).toMatch(/^BachataEnsayo/);
+    const rows = within(section).getAllByRole('row').slice(1).map((row) => row.textContent);
+    expect(rows[0]).toMatch(/^SalsaClase10/);
+    expect(rows[1]).toMatch(/^BachataEnsayo20/);
   });
 
   it('creates a genre whose id comes from its name', async () => {
     const user = userEvent.setup();
-    const services = renderPage({ genres: GENRES });
+    const services = renderPage({ genres: GENRES, courses: [{ id: 'c1', genre_id: 'salsa' }] });
     await screen.findByText('Salsa');
 
+    await user.click(screen.getByRole('button', { name: 'Nuevo género' }));
     await user.type(screen.getByLabelText('Nombre'), 'Cumbia Ñ');
     await user.selectOptions(screen.getByLabelText('Tipo'), 'rehearsal');
     await user.click(screen.getByRole('button', { name: 'Crear género' }));
@@ -82,6 +85,7 @@ describe('AdminGenres', () => {
     const services = renderPage({ genres: GENRES });
     await screen.findByText('Salsa');
 
+    await user.click(screen.getByRole('button', { name: 'Nuevo género' }));
     await user.type(screen.getByLabelText('Nombre'), 'SALSA');
     await user.click(screen.getByRole('button', { name: 'Crear género' }));
 
@@ -94,6 +98,7 @@ describe('AdminGenres', () => {
     const services = renderPage({ genres: GENRES });
     await screen.findByText('Salsa');
 
+    await user.click(screen.getByRole('button', { name: 'Nuevo género' }));
     await user.click(screen.getByRole('button', { name: 'Crear género' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Escribe el nombre del género.');
     await user.type(screen.getByLabelText('Nombre'), '!!!');
@@ -115,6 +120,20 @@ describe('AdminGenres', () => {
     expect(services.genresAdmin.update).toHaveBeenCalledWith({
       id: 'salsa', name: 'Salsa casino', kind: 'class', description: '', accentColor: null, position: 1,
     });
+  });
+
+  it('opens the edit panel with the row values and closes it on Cerrar', async () => {
+    const user = userEvent.setup();
+    renderPage({ genres: GENRES });
+    await screen.findByText('Salsa');
+
+    await user.click(screen.getByRole('button', { name: 'Editar Salsa' }));
+    const dialog = screen.getByRole('dialog', { name: 'Editar Salsa' });
+    expect(within(dialog).getByLabelText('Nombre')).toHaveValue('Salsa');
+    expect(within(dialog).getByLabelText('Posición')).toHaveValue('1');
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('deletes a genre no course uses', async () => {
@@ -146,6 +165,7 @@ describe('AdminGenres', () => {
     });
     await screen.findByText('Salsa');
 
+    await user.click(screen.getByRole('button', { name: 'Nuevo género' }));
     await user.type(screen.getByLabelText('Nombre'), 'Cumbia');
     await user.click(screen.getByRole('button', { name: 'Crear género' }));
 
@@ -161,6 +181,7 @@ describe('AdminGenres', () => {
     });
     await screen.findByText('Salsa');
 
+    await user.click(screen.getByRole('button', { name: 'Nuevo género' }));
     await user.type(screen.getByLabelText('Nombre'), 'Cumbia');
     await user.click(screen.getByRole('button', { name: 'Crear género' }));
 

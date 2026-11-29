@@ -62,3 +62,9 @@ const SAVE_ERRORS = new Map([
 ]);
 
 export const saveErrorMessage = (code) => SAVE_ERRORS.get(code) ?? FALLBACK;
+
+export const CAPTION = 'Lista de profesores';
+export const ACTIONS_HEADER = 'Acciones';
+export const ACCOUNT_HEADER = 'Cuenta vinculada';
+export const YES = 'Sí';
+export const NO = 'No';

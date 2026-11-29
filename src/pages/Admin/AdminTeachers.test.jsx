@@ -1,4 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import {
+  render, screen, waitFor, within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -87,9 +89,23 @@ describe('AdminTeachers', () => {
     const section = screen.getByRole('region', { name: 'Profesores' });
     expect(within(section).getByRole('heading', { level: 2, name: 'Profesores' })).toBeInTheDocument();
     await screen.findByText('Ana Pérez');
-    const names = screen.getAllByRole('listitem').map((item) => item.textContent);
-    expect(names[0]).toMatch(/Ana Pérez/);
-    expect(names[1]).toMatch(/Bea Díaz/);
+    const rows = screen.getAllByRole('row').slice(1).map((row) => row.textContent);
+    expect(rows[0]).toMatch(/^Ana PérezAnaBachataNo/);
+    expect(rows[1]).toMatch(/^Bea DíazBeaNo/);
+  });
+
+  it('opens the edit panel with the row values and closes it on Cerrar', async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText('Ana Pérez');
+
+    await user.click(screen.getByRole('button', { name: 'Editar Ana Pérez' }));
+    const dialog = screen.getByRole('dialog', { name: 'Editar Ana Pérez' });
+    expect(within(dialog).getByLabelText('Nombre')).toHaveValue('Ana Pérez');
+    expect(within(dialog).getByRole('checkbox', { name: 'Bachata' })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('says so, with a retry, when the catalog cannot load', async () => {
@@ -149,7 +165,7 @@ describe('AdminTeachers', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Salsa' }));
     await user.click(screen.getByRole('button', { name: 'Guardar' }));
 
-    await screen.findByRole('button', { name: 'Nuevo profesor' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(teachersAdmin.create).toHaveBeenCalledWith(expect.objectContaining({
       id: 'carla-soto',
       name: 'Carla Soto',
@@ -171,7 +187,7 @@ describe('AdminTeachers', () => {
     await fill(user, 'Nombre corto', 'Anita');
     await user.click(screen.getByRole('button', { name: 'Guardar' }));
 
-    await screen.findByRole('button', { name: 'Nuevo profesor' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(teachersAdmin.updateProfile).toHaveBeenCalledWith(expect.objectContaining({
       id: 'ana-perez', shortName: 'Anita',
     }));

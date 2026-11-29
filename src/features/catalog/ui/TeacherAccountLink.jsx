@@ -9,6 +9,7 @@
 import PropTypes from 'prop-types';
 import { useEffect, useId, useState } from 'react';
 
+import { Button } from '../../../components';
 import useMembership from '../../membership/composition/useMembership';
 import useTeachersAdmin from '../composition/useTeachersAdmin';
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
@@ -84,19 +85,19 @@ export default function TeacherAccountLink({ teacherId, links, onChanged }) {
     <div className="teachers-admin-form__link">
       <p className="text-md">{current}</p>
       {profileId && (
-        <button type="button" className="teachers-admin-form__button" onClick={unlink}>{UNLINK}</button>
+        <Button size="sm" onClick={unlink}>{UNLINK}</Button>
       )}
       <form role="search" onSubmit={search}>
         <label htmlFor={inputId}>{LINK_SEARCH_LABEL}</label>
         <input
           id={inputId}
-          className="teachers-admin-form__input"
+          className="field__control"
           type="search"
           autoComplete="off"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <button type="submit" className="teachers-admin-form__button">{LINK_SEARCH_BUTTON}</button>
+        <Button type="submit" size="sm">{LINK_SEARCH_BUTTON}</Button>
       </form>
       {message && <p className="teachers-admin-form__error" role="alert">{message}</p>}
       {found && found.length === 0 && <p className="text-md">{NO_MATCHES}</p>}
@@ -105,14 +106,13 @@ export default function TeacherAccountLink({ teacherId, links, onChanged }) {
           {found.map((candidate) => (
             <li key={candidate.id}>
               {`${candidate.fullName} (${candidate.email})`}
-              <button
-                type="button"
-                className="teachers-admin-form__button"
+              <Button
+                size="sm"
                 aria-label={`${LINK_BUTTON} ${candidate.fullName}`}
                 onClick={() => link(candidate)}
               >
                 {LINK_BUTTON}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

@@ -8,11 +8,16 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 
+import {
+  AdminPage, Button, DataTable, SlideOver,
+} from '../../../components';
 import { toSlug } from '../domain/slug';
 import useTeachersAdmin, { useCatalogReader } from '../composition/useTeachersAdmin';
 import TeachersAdminForm from './TeachersAdminForm';
 import {
-  DELETE, EDIT, IN_USE, LOADING, LOAD_ERROR, NEW_TEACHER, NO_TEACHERS, RETRY, saveErrorMessage,
+  ACCOUNT_HEADER, ACTIONS_HEADER, CAPTION, DELETE, EDIT, GENRES_LABEL, IN_USE, LOADING,
+  LOAD_ERROR, NAME_LABEL, NEW_TEACHER, NO, NO_TEACHERS, RETRY, SHORT_NAME_LABEL, TITLE, YES,
+  saveErrorMessage,
 } from './teachersAdminCopy';
 
 import './css/teachers-admin.css';
@@ -23,8 +28,8 @@ export default function TeachersAdmin() {
   const admin = useTeachersAdmin();
   const catalogReader = useCatalogReader();
   const [state, setState] = useState({ phase: 'loading' });
-  // null: no form; 'new'; or the id of the teacher being edited.
-  const [editing, setEditing] = useState(null);
+  // The panel keeps its target while it slides out: 'new' or the id of the teacher edited.
+  const [panel, setPanel] = useState({ open: false, target: 'new' });
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
@@ -45,29 +50,29 @@ export default function TeachersAdmin() {
   if (!admin || !catalogReader) {
     return null;
   }
-  if (state.phase === 'loading') {
-    return <p className="text-md" role="status">{LOADING}</p>;
-  }
-  if (state.phase === 'failed') {
+  if (state.phase !== 'ready') {
     return (
-      <div className="teachers-admin">
-        <p className="text-md teachers-admin__alert" role="alert">{LOAD_ERROR}</p>
-        <button type="button" className="teachers-admin__button" onClick={() => { setState({ phase: 'loading' }); load(); }}>
-          {RETRY}
-        </button>
-      </div>
+      <AdminPage title={TITLE}>
+        {state.phase === 'loading' ? <p className="text-md" role="status">{LOADING}</p> : (
+          <div>
+            <p className="text-md teachers-admin__alert" role="alert">{LOAD_ERROR}</p>
+            <Button onClick={() => { setState({ phase: 'loading' }); load(); }}>{RETRY}</Button>
+          </div>
+        )}
+      </AdminPage>
     );
   }
 
   const { catalog, links } = state;
   const teachers = [...catalog.teachers].sort(byPosition);
-
-  const saved = async () => { await load(); };
+  const teacher = teachers.find((row) => row.id === panel.target);
+  const open = (target) => { setNotice(''); setPanel({ open: true, target }); };
+  const close = () => setPanel((previous) => ({ ...previous, open: false }));
 
   const handleSave = async (input, genreIds) => {
-    const isNew = editing === 'new';
-    const id = isNew ? toSlug(input.name) : editing;
-    const position = Math.max(0, ...teachers.map((teacher) => teacher.position)) + 1;
+    const isNew = panel.target === 'new';
+    const id = isNew ? toSlug(input.name) : panel.target;
+    const position = Math.max(0, ...teachers.map((row) => row.position)) + 1;
     const written = isNew
       ? await admin.create({ ...input, id, position })
       : await admin.updateProfile({ ...input, id });
@@ -75,85 +80,98 @@ export default function TeachersAdmin() {
       return written;
     }
     const genres = await admin.replaceGenres(id, genreIds);
-    await saved();
+    await load();
     if (genres.ok) {
-      setEditing(null);
+      close();
     } else {
       // The profile is saved; stay on the teacher so the genres can be saved again.
-      setEditing(id);
+      setPanel({ open: true, target: id });
     }
     return genres;
   };
 
-  const handleDelete = async (teacher) => {
+  const handleDelete = async (row) => {
     setNotice('');
-    if (catalog.courses.some((course) => course.teacher_id === teacher.id)) {
+    if (catalog.courses.some((course) => course.teacher_id === row.id)) {
       setNotice(IN_USE);
       return;
     }
     // eslint-disable-next-line no-alert -- one irreversible delete, one native confirmation
-    if (!window.confirm(`¿Eliminar a ${teacher.name}?`)) {
+    if (!window.confirm(`¿Eliminar a ${row.name}?`)) {
       return;
     }
-    const result = await admin.remove(teacher.id);
+    const result = await admin.remove(row.id);
     if (result.ok) {
-      await saved();
+      await load();
     } else {
       setNotice(saveErrorMessage(result.code));
     }
   };
 
-  const teacher = teachers.find((row) => row.id === editing);
+  const genreNames = (row) => catalog.teacherGenres
+    .filter((link) => link.teacher_id === row.id)
+    .sort(byPosition)
+    .map((link) => catalog.genres.find((genre) => genre.id === link.genre_id)?.name)
+    .filter(Boolean)
+    .join(', ');
+
+  const columns = [
+    { key: 'name', header: NAME_LABEL },
+    { key: 'short_name', header: SHORT_NAME_LABEL },
+    { key: 'genres', header: GENRES_LABEL, render: genreNames },
+    {
+      key: 'account',
+      header: ACCOUNT_HEADER,
+      render: (row) => (links.some((link) => link.teacherId === row.id) ? YES : NO),
+    },
+    {
+      key: 'actions',
+      header: ACTIONS_HEADER,
+      align: 'end',
+      render: (row) => (
+        <>
+          <Button size="sm" onClick={() => open(row.id)} aria-label={`${EDIT} ${row.name}`}>{EDIT}</Button>
+          {' '}
+          <Button size="sm" variant="danger" onClick={() => handleDelete(row)} aria-label={`${DELETE} ${row.name}`}>{DELETE}</Button>
+        </>
+      ),
+    },
+  ];
 
   return (
-    <div className="teachers-admin">
-      {editing === null && (
-        <button type="button" className="teachers-admin__button" onClick={() => { setNotice(''); setEditing('new'); }}>
-          {NEW_TEACHER}
-        </button>
-      )}
+    <AdminPage
+      title={TITLE}
+      actions={<Button variant="primary" onClick={() => open('new')}>{NEW_TEACHER}</Button>}
+    >
       {notice && <p className="text-md teachers-admin__alert" role="alert">{notice}</p>}
-      {editing !== null && (
+      <DataTable
+        caption={CAPTION}
+        columns={columns}
+        rows={teachers}
+        rowKey={(row) => row.id}
+        emptyMessage={NO_TEACHERS}
+      />
+      <SlideOver
+        open={panel.open}
+        title={teacher ? `${EDIT} ${teacher.name}` : NEW_TEACHER}
+        onClose={close}
+      >
         <TeachersAdminForm
           // A new form for each teacher, so no value of the previous one stays.
-          key={editing}
+          key={panel.target}
           teacher={teacher}
           teachers={teachers}
           genres={[...catalog.genres].sort(byPosition)}
           genreIds={catalog.teacherGenres
-            .filter((row) => row.teacher_id === editing)
+            .filter((row) => row.teacher_id === panel.target)
             .sort(byPosition)
             .map((row) => row.genre_id)}
           links={links}
           onLinksChanged={load}
           onSave={handleSave}
-          onCancel={() => setEditing(null)}
+          onCancel={close}
         />
-      )}
-      {teachers.length === 0 && <p className="text-md">{NO_TEACHERS}</p>}
-      <ul className="teachers-admin__list">
-        {teachers.map((row) => (
-          <li className="teachers-admin__item" key={row.id}>
-            <span className="teachers-admin__name">{row.name}</span>
-            <button
-              type="button"
-              className="teachers-admin__button"
-              aria-label={`${EDIT} ${row.name}`}
-              onClick={() => { setNotice(''); setEditing(row.id); }}
-            >
-              {EDIT}
-            </button>
-            <button
-              type="button"
-              className="teachers-admin__button"
-              aria-label={`${DELETE} ${row.name}`}
-              onClick={() => handleDelete(row)}
-            >
-              {DELETE}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+      </SlideOver>
+    </AdminPage>
   );
 }

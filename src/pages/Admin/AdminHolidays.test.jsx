@@ -1,5 +1,5 @@
 import {
-  fireEvent, render, screen, within,
+  fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -58,9 +58,9 @@ describe('AdminHolidays', () => {
 
     const section = await screen.findByRole('region', { name: 'Feriados' });
     expect(within(section).getByRole('heading', { level: 2, name: 'Feriados' })).toBeInTheDocument();
-    const items = within(section).getAllByRole('listitem').map((item) => item.textContent);
-    expect(items[0]).toMatch(/Fiestas Patrias/);
-    expect(items[1]).toMatch(/Navidad/);
+    const rows = within(section).getAllByRole('row').slice(1).map((row) => row.textContent);
+    expect(rows[0]).toMatch(/Fiestas Patrias/);
+    expect(rows[1]).toMatch(/Navidad/);
   });
 
   it('adds a holiday with a date and a name', async () => {
@@ -68,6 +68,7 @@ describe('AdminHolidays', () => {
     const services = renderPage();
     await screen.findByText('Navidad');
 
+    await user.click(screen.getByRole('button', { name: 'Nuevo feriado' }));
     setDay('2026-12-08');
     await user.type(screen.getByLabelText('Nombre'), ' Inmaculada ');
     await user.click(screen.getByRole('button', { name: 'Agregar feriado' }));
@@ -81,6 +82,7 @@ describe('AdminHolidays', () => {
     const services = renderPage();
     await screen.findByText('Navidad');
 
+    await user.click(screen.getByRole('button', { name: 'Nuevo feriado' }));
     await user.click(screen.getByRole('button', { name: 'Agregar feriado' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Elige una fecha válida.');
     setDay('2026-12-08');
@@ -94,6 +96,7 @@ describe('AdminHolidays', () => {
     const services = renderPage();
     await screen.findByText('Navidad');
 
+    await user.click(screen.getByRole('button', { name: 'Nuevo feriado' }));
     setDay('2026-12-25');
     await user.type(screen.getByLabelText('Nombre'), 'Otra');
     await user.click(screen.getByRole('button', { name: 'Agregar feriado' }));
@@ -114,6 +117,20 @@ describe('AdminHolidays', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     expect(services.holidaysAdmin.rename).toHaveBeenCalledWith('2026-12-25', 'Navidad 2026');
+  });
+
+  it('opens the edit panel with the row values and closes it on Cerrar', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Navidad');
+
+    await user.click(screen.getByRole('button', { name: 'Renombrar Navidad' }));
+    const dialog = screen.getByRole('dialog', { name: 'Editar feriado' });
+    expect(within(dialog).getByLabelText('Fecha')).toHaveValue('2026-12-25');
+    expect(within(dialog).getByLabelText('Nombre')).toHaveValue('Navidad');
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('deletes a holiday', async () => {
