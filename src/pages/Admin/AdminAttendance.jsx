@@ -20,7 +20,7 @@ import {
   useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
 } from 'react';
 
-import { getSessionsForWeekday } from '../../data/selectors';
+import { useContent } from '../../features/catalog/composition/ContentProvider';
 import { occurrenceKey } from '../../features/attendance/domain/occurrences';
 import { expectedOccurrenceKeys, flagScheduleMismatch } from '../../features/attendance/domain/scheduleMatch';
 import AttendeeList from '../../features/attendance/ui/AttendeeList';
@@ -57,7 +57,7 @@ function groupByOccurrence(rows) {
 
 // What the page shows for a list it read: the classes with their confirmations and
 // the confirmations that stopped matching, or the best effort when it cannot tell.
-function compareWithSchedule(rows, { fromDate, toDate }) {
+function compareWithSchedule(rows, { fromDate, toDate }, getSessionsForWeekday) {
   try {
     const expected = expectedOccurrenceKeys(getSessionsForWeekday, fromDate, toDate);
     const { byOccurrence, mismatched } = flagScheduleMismatch(rows, expected);
@@ -71,6 +71,7 @@ function compareWithSchedule(rows, { fromDate, toDate }) {
 export default function AdminAttendance() {
   const { services } = useContext(BackendContext);
   const attendance = services?.attendance ?? null;
+  const { getSessionsForWeekday } = useContent();
   const titleId = useId();
   const [state, setState] = useState(LOADING);
   // Counts the reads, so that only the latest one may write its answer, and an
@@ -107,8 +108,8 @@ export default function AdminAttendance() {
   }, [attendance, load]);
 
   const view = useMemo(
-    () => (state.phase === 'done' ? compareWithSchedule(state.rows, state.window) : null),
-    [state],
+    () => (state.phase === 'done' ? compareWithSchedule(state.rows, state.window, getSessionsForWeekday) : null),
+    [state, getSessionsForWeekday],
   );
 
   if (!attendance) {

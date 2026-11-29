@@ -4,11 +4,12 @@ import {
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 
+import { ContentTestProvider, withContent } from '../../features/catalog/composition/contentTestUtils';
 import Schedules from './Schedules';
 
 // Session cards link to a teacher's profile, so the page needs a router even
 // though nothing in these tests navigates.
-const renderSchedules = () => render(<Schedules />, { wrapper: MemoryRouter });
+const renderSchedules = () => render(<Schedules />, { wrapper: withContent(MemoryRouter) });
 
 // jsdom implements no matchMedia at all, so the page would throw on construction.
 // This also lets each test pick the viewport it is about.
@@ -127,8 +128,10 @@ function LocationProbe() {
 
 const renderAt = (...entries) => render(
   <MemoryRouter initialEntries={entries}>
-    <Schedules />
-    <LocationProbe />
+    <ContentTestProvider>
+      <Schedules />
+      <LocationProbe />
+    </ContentTestProvider>
   </MemoryRouter>,
 );
 
@@ -274,9 +277,11 @@ describe('Schedules closing a profile opened from a card', () => {
 
   const renderOpened = (entries) => render(
     <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
-      <Schedules />
-      <LocationProbe />
-      <ForwardButton />
+      <ContentTestProvider>
+        <Schedules />
+        <LocationProbe />
+        <ForwardButton />
+      </ContentTestProvider>
     </MemoryRouter>,
   );
 

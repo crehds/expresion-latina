@@ -3,6 +3,7 @@ import {
 } from '@testing-library/react';
 
 import { getSessionsForWeekday } from '../../data/selectors';
+import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
 import { occurrenceOn } from '../../features/attendance/domain/occurrences';
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminAttendance from './AdminAttendance';
@@ -40,7 +41,9 @@ function renderPage(
 ) {
   return render(
     <BackendContext.Provider value={{ enabled: true, services: { attendance } }}>
-      <AdminAttendance />
+      <ContentTestProvider>
+        <AdminAttendance />
+      </ContentTestProvider>
     </BackendContext.Provider>,
   );
 }

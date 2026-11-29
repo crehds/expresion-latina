@@ -1,4 +1,5 @@
 import * as academy from './index';
+import { addDays } from '../shared/limaCalendar';
 
 /**
  * @typedef {object} EnrichedSession
@@ -19,7 +20,7 @@ import * as academy from './index';
 export function createSelectors(data) {
   const {
     days, timeSlots, sessions, getDayById, getTimeSlotById, getGenreById, getTeacherById,
-    getTeachersByGenreId,
+    getTeachersByGenreId, holidays = [],
   } = data;
 
   const byStart = (a, b) => a.slot.start.localeCompare(b.slot.start);
@@ -85,16 +86,26 @@ export function createSelectors(data) {
    *
    * The landing page answers "what can I dance today?" and must answer it on a
    * Sunday too, so a closed day rolls forward rather than rendering an empty
-   * state. Seven steps cover the whole week; if none of them hold a class the
-   * schedule is unpublished and the caller gets null.
+   * state. Eight steps cover the whole week and the same weekday after it; if
+   * none of them hold a class the schedule is unpublished and the caller gets
+   * null.
+   *
+   * With `fromDate` (the ISO date of `fromWeekday`) the search is about
+   * concrete dates, and a holiday holds no classes. The eighth step is there
+   * for a week whose only open day is a holiday. Without it the call only
+   * knows weekdays and ignores holidays.
    *
    * @param {number} fromWeekday 0 is Sunday, matching Date#getDay()
+   * @param {string} [fromDate] ISO date that falls on `fromWeekday`
    * @returns {{day: object, sessions: EnrichedSession[], isToday: boolean}|null}
    */
-  function getNextOpenDay(fromWeekday) {
-    for (let step = 0; step < 7; step += 1) {
+  function getNextOpenDay(fromWeekday, fromDate = null) {
+    const holidayDates = new Set(holidays.map((holiday) => holiday.day));
+
+    for (let step = 0; step < 8; step += 1) {
       const weekday = (fromWeekday + step) % 7;
-      const daySessions = getSessionsForWeekday(weekday);
+      const closed = fromDate !== null && holidayDates.has(addDays(fromDate, step));
+      const daySessions = closed ? [] : getSessionsForWeekday(weekday);
 
       if (daySessions.length > 0) {
         return { day: daySessions[0].day, sessions: daySessions, isToday: step === 0 };

@@ -4,6 +4,7 @@ import {
 import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 
 import App from './App';
+import { ContentTestProvider } from './features/catalog/composition/contentTestUtils';
 import SessionContext from './features/accounts/composition/SessionProvider';
 import BackendContext, { BackendProvider } from './shared/backend/BackendContext';
 
@@ -13,7 +14,7 @@ import BackendContext, { BackendProvider } from './shared/backend/BackendContext
 async function renderAt(path) {
   const result = render(
     <MemoryRouter initialEntries={[path]}>
-      <App />
+      <ContentTestProvider><App /></ContentTestProvider>
     </MemoryRouter>,
   );
 
@@ -31,7 +32,7 @@ describe('App mounted the way it is deployed', () => {
   it('matches a route at the site root', async () => {
     render(
       <BrowserRouter basename={import.meta.env.BASE_URL}>
-        <App />
+        <ContentTestProvider><App /></ContentTestProvider>
       </BrowserRouter>,
     );
 
@@ -96,7 +97,7 @@ describe('App with the backend disabled', () => {
     render(
       <MemoryRouter initialEntries={['/contact']}>
         <BackendProvider createServices={createServices}>
-          <App />
+          <ContentTestProvider><App /></ContentTestProvider>
         </BackendProvider>
       </MemoryRouter>,
     );
@@ -127,7 +128,7 @@ describe('App with a pending consent', () => {
       <MemoryRouter initialEntries={[path]}>
         <BackendContext.Provider value={{ enabled: true, services: { auth: {} } }}>
           <SessionContext.Provider value={pendingSession}>
-            <App />
+            <ContentTestProvider><App /></ContentTestProvider>
           </SessionContext.Provider>
         </BackendContext.Provider>
       </MemoryRouter>,
@@ -168,7 +169,7 @@ describe('App account routes', () => {
   it.each(ROUTES)('renders the not-found page at %s while the backend is off', async (path) => {
     render(
       <MemoryRouter initialEntries={[path]}>
-        <App />
+        <ContentTestProvider><App /></ContentTestProvider>
       </MemoryRouter>,
     );
 
@@ -194,7 +195,7 @@ describe('App account routes', () => {
         <MemoryRouter initialEntries={[path]}>
           <BackendContext.Provider value={{ enabled: true, services: { auth } }}>
             <SessionContext.Provider value={signedOut}>
-              <App />
+              <ContentTestProvider><App /></ContentTestProvider>
             </SessionContext.Provider>
           </BackendContext.Provider>
         </MemoryRouter>,
@@ -225,7 +226,7 @@ describe('App account routes', () => {
         <MemoryRouter initialEntries={['/auth/confirm?token_hash=hash-1&type=recovery']}>
           <BackendContext.Provider value={{ enabled: true, services }}>
             <SessionContext.Provider value={signedOut}>
-              <App />
+              <ContentTestProvider><App /></ContentTestProvider>
             </SessionContext.Provider>
           </BackendContext.Provider>
         </MemoryRouter>,
@@ -263,7 +264,7 @@ describe('App account routes', () => {
         <MemoryRouter initialEntries={['/account']}>
           <BackendContext.Provider value={{ enabled: true, services: { auth } }}>
             <SessionContext.Provider value={signedIn}>
-              <App />
+              <ContentTestProvider><App /></ContentTestProvider>
             </SessionContext.Provider>
           </BackendContext.Provider>
         </MemoryRouter>,
@@ -295,7 +296,7 @@ describe('App account routes', () => {
         <MemoryRouter initialEntries={['/privacy']}>
           <BackendContext.Provider value={{ enabled: true, services }}>
             <SessionContext.Provider value={session}>
-              <App />
+              <ContentTestProvider><App /></ContentTestProvider>
             </SessionContext.Provider>
           </BackendContext.Provider>
         </MemoryRouter>,
@@ -359,7 +360,7 @@ describe('App admin routes', () => {
       <MemoryRouter initialEntries={[path]}>
         <BackendContext.Provider value={{ enabled: true, services }}>
           <SessionContext.Provider value={session}>
-            <App />
+            <ContentTestProvider><App /></ContentTestProvider>
           </SessionContext.Provider>
         </BackendContext.Provider>
       </MemoryRouter>,
@@ -417,7 +418,7 @@ describe('App admin routes', () => {
     render(
       <MemoryRouter initialEntries={[`/admin/members/${MEMBER_ID}`]}>
         <SessionContext.Provider value={sessionOf()}>
-          <App />
+          <ContentTestProvider><App /></ContentTestProvider>
         </SessionContext.Provider>
       </MemoryRouter>,
     );
@@ -430,7 +431,7 @@ describe('App admin routes', () => {
     render(
       <MemoryRouter initialEntries={['/admin/members']}>
         <SessionContext.Provider value={sessionOf()}>
-          <App />
+          <ContentTestProvider><App /></ContentTestProvider>
         </SessionContext.Provider>
       </MemoryRouter>,
     );
@@ -466,7 +467,7 @@ describe('App admin routes', () => {
     render(
       <MemoryRouter initialEntries={['/admin/attendance']}>
         <SessionContext.Provider value={sessionOf()}>
-          <App />
+          <ContentTestProvider><App /></ContentTestProvider>
         </SessionContext.Provider>
       </MemoryRouter>,
     );

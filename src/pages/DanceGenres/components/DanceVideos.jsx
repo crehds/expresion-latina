@@ -2,8 +2,7 @@ import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 
 import { Page, VideoCard } from '../../../components';
-import { getAcademyVideos, getGenreBySlug, getVideosByGenreId } from '../../../data';
-import { getActiveTeachersByGenreId } from '../../../data/selectors';
+import { useContent } from '../../../features/catalog/composition/ContentProvider';
 import withRouter from '../../../hocs/withRouter';
 
 import '../css/dance-videos.css';
@@ -18,6 +17,9 @@ import '../css/dance-videos.css';
 function DanceVideos(props) {
   const { params, navigate } = props;
   const { genreSlug } = params;
+  const {
+    getAcademyVideos, getActiveTeachersByGenreId, getGenreBySlug, getVideosByGenreId,
+  } = useContent();
 
   const genre = getGenreBySlug(genreSlug);
   const videos = genre ? getVideosByGenreId(genre.id) : [];

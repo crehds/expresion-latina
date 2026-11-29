@@ -2,7 +2,7 @@ import { Component } from 'react';
 import PropTypes from 'prop-types';
 
 import { Modal, VideoPlayer } from '../../../components';
-import { getGenreById, getVideosByTeacherId } from '../../../data';
+import { ContentContext } from '../../../features/catalog/composition/ContentProvider';
 
 import '../css/teacher-panel.css';
 
@@ -50,6 +50,7 @@ class TeacherPanel extends Component {
 
   render() {
     const { onClose, teacher } = this.props;
+    const { getGenreById, getVideosByTeacherId } = this.context;
 
     const genreNames = (teacher.genreIds ?? [])
       .map((id) => getGenreById(id)?.name)
@@ -167,6 +168,8 @@ class TeacherPanel extends Component {
     );
   }
 }
+
+TeacherPanel.contextType = ContentContext;
 
 TeacherPanel.propTypes = {
   onClose: PropTypes.func.isRequired,

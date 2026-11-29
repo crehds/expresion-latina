@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 
-import { getNextOpenDay } from '../../../data/selectors';
+import { useContent } from '../../../features/catalog/composition/ContentProvider';
+import { todayInLima, weekdayOf } from '../../../shared/limaCalendar';
 import SessionCard from '../../Schedules/components/SessionCard';
 import { teacherProfileLink } from '../../Teachers/components/TeacherProfileOverlay';
 
@@ -20,7 +21,10 @@ const teacherLink = teacherProfileLink('/');
  * all is published the section removes itself rather than announcing a gap.
  */
 function TodayStrip() {
-  const open = getNextOpenDay(new Date().getDay());
+  const { getNextOpenDay } = useContent();
+  // Lima's calendar day, not the visitor's: a holiday is a date, and it is Lima's.
+  const today = todayInLima(new Date());
+  const open = getNextOpenDay(weekdayOf(today), today);
 
   if (!open) return null;
 

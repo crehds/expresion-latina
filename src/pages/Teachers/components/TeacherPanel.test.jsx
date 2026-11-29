@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
+import { withContent } from '../../../features/catalog/composition/contentTestUtils';
 import TeacherPanel from './TeacherPanel';
 
 /*
@@ -26,7 +27,7 @@ const TEACHER = {
 
 const renderPanel = (onClose = () => {}) => render(
   <TeacherPanel teacher={TEACHER} onClose={onClose} />,
-  { wrapper: MemoryRouter },
+  { wrapper: withContent(MemoryRouter) },
 );
 
 describe('the teacher panel', () => {

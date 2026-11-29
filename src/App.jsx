@@ -6,6 +6,7 @@ import Loader from './components/Loader/Loader';
 import AdminRoute from './composition/AdminRoute';
 import BackendRoute from './composition/BackendRoute';
 import ConsentGate from './features/accounts/ui/ConsentGate';
+import ContentGate from './features/catalog/ui/ContentGate';
 
 import './styles/reset.css';
 import './styles/brand.css';
@@ -37,11 +38,14 @@ export default function App() {
       <Suspense fallback={<Loader loaderName="grid" />}>
         <ConsentGate>
           <Routes>
-            <Route index element={<Home />} />
-            <Route path="/teachers" element={<Teachers />} />
-            <Route path="/teachers/:teacherId" element={<Teachers />} />
-            <Route path="/dances/*" element={<DanceGenres />} />
-            <Route path="/schedules" element={<Schedules />} />
+            <Route index element={<ContentGate><Home /></ContentGate>} />
+            <Route path="/teachers" element={<ContentGate><Teachers /></ContentGate>} />
+            <Route
+              path="/teachers/:teacherId"
+              element={<ContentGate><Teachers /></ContentGate>}
+            />
+            <Route path="/dances/*" element={<ContentGate><DanceGenres /></ContentGate>} />
+            <Route path="/schedules" element={<ContentGate><Schedules /></ContentGate>} />
             <Route path="/contact" element={<Contact />} />
             {/* The account pages exist only while the backend is on. */}
             <Route path="/login" element={<BackendRoute><Login /></BackendRoute>} />
@@ -74,7 +78,10 @@ export default function App() {
             >
               <Route path="/admin/members" element={<AdminMembers />} />
               <Route path="/admin/members/:memberId" element={<AdminMemberDetail />} />
-              <Route path="/admin/attendance" element={<AdminAttendance />} />
+              <Route
+                path="/admin/attendance"
+                element={<ContentGate><AdminAttendance /></ContentGate>}
+              />
             </Route>
             {/*
               * Last, and matching whatever the ones above did not. Without it an

@@ -1,14 +1,17 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
+import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
 import DanceGenres from './DanceGenres';
 
 function renderAt(path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/dances/*" element={<DanceGenres />} />
-      </Routes>
+      <ContentTestProvider>
+        <Routes>
+          <Route path="/dances/*" element={<DanceGenres />} />
+        </Routes>
+      </ContentTestProvider>
     </MemoryRouter>,
   );
 }

@@ -10,6 +10,7 @@
  */
 import { createAuthAdapter } from '../features/accounts/adapters/authAdapter';
 import { createAttendanceAdapter } from '../features/attendance/adapters/attendanceAdapter';
+import { createCatalogAdapter } from '../features/catalog/adapters/catalogAdapter';
 import { createMembershipAdapter } from '../features/membership/adapters/membershipAdapter';
 import { fetchAuthSettings } from '../shared/backend/client';
 
@@ -18,5 +19,6 @@ export default function createServices(getClient) {
     auth: createAuthAdapter(getClient, { fetchSettings: fetchAuthSettings }),
     membership: createMembershipAdapter(getClient),
     attendance: createAttendanceAdapter(getClient),
+    catalog: createCatalogAdapter(getClient),
   };
 }

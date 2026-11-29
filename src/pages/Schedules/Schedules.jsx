@@ -2,7 +2,7 @@ import { Component } from 'react';
 
 import { Page } from '../../components';
 import { whatsappLink } from '../../data';
-import { getActiveDays, getSessionsForWeekday, hasPublishedSchedule } from '../../data/selectors';
+import { ContentContext } from '../../features/catalog/composition/ContentProvider';
 import AttendanceProvider from '../../features/attendance/composition/AttendanceProvider';
 import AttendanceLegend from '../../features/attendance/ui/AttendanceLegend';
 import AttendanceReadError from '../../features/attendance/ui/AttendanceReadError';
@@ -35,10 +35,10 @@ const renderSessionAction = (session) => (
 const teacherLink = teacherProfileLink('/schedules');
 
 class ScheduleView extends Component {
-  constructor(props) {
-    super(props);
+  constructor(props, context) {
+    super(props, context);
 
-    this.days = getActiveDays();
+    this.days = context.getActiveDays();
     this.mediaQuery = window.matchMedia(WIDE_SCREEN);
 
     this.state = {
@@ -64,6 +64,7 @@ class ScheduleView extends Component {
   render() {
     const { selectedWeekday, isWide } = this.state;
     const currentWeekday = new Date().getDay();
+    const { getSessionsForWeekday, hasPublishedSchedule } = this.context;
 
     if (!hasPublishedSchedule()) {
       return (
@@ -116,6 +117,8 @@ class ScheduleView extends Component {
     );
   }
 }
+
+ScheduleView.contextType = ContentContext;
 
 // The provider sits here, and not in App.jsx, so that it exists only on this page.
 // It is inert for anyone without a signed-in member and never starts the session.
