@@ -72,6 +72,18 @@ are applied to a fresh or reset local database -- `supabase db reset`
 initializes a brand new local Docker volume (the path CI relies on, since
 it never resets).
 
+The catalog is not seed data. `20261128120000_catalog_base.sql` creates the
+catalog tables (rooms, genres, teachers, teacher_genres, teacher_accounts,
+holidays, courses, course_slots, course_cycles) and ships the single room,
+and `20261128130000_catalog_content.sql` loads the genres, teachers and
+schedule that `src/data/academy.json` last published. Those rows are the
+academy's real, already public content (teacher names, bios and birth dates
+included), and they reach production with the migrations, not with
+`seed.sql`. Each loaded course starts on the first day of the month the
+migration runs in, with one cycle for that month. From then on the admin
+panel edits the catalog; the public pages read it with no session (anon),
+so the public site now depends on the project being up.
+
 ## Email sign-up requires a consent version
 
 `private.handle_new_user` (the `auth.users` trigger, see
