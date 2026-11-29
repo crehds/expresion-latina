@@ -1,3 +1,26 @@
 .teachers-admin__alert {
   margin: 0;
+  padding-left: var(--space-xs);
+  border-left: 3px solid var(--accent);
+  color: var(--text-primary);
+}
+
+.teachers-admin__form,
+.teachers-admin__link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+.teachers-admin__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+.teachers-admin__name-link {
+  color: inherit;
 }

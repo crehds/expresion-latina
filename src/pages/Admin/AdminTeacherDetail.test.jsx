@@ -1,0 +1,260 @@
+import {
+  render, screen, waitFor, within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+
+import BackendContext from '../../shared/backend/BackendContext';
+import AdminTeacherDetail from './AdminTeacherDetail';
+
+const ok = (data = null) => ({ ok: true, data });
+const fail = (code) => ({ ok: false, code });
+
+const teacherRow = (id, name, position, overrides = {}) => ({
+  id,
+  name,
+  short_name: name.split(' ')[0],
+  image_key: null,
+  bio: 'Bio de prueba',
+  facebook_url: null,
+  instagram_url: 'https://instagram.com/ana',
+  tiktok_url: null,
+  birth_date: '1990',
+  achievements: [{ title: 'Campeona', year: 2019 }],
+  video_ids: [],
+  position,
+  ...overrides,
+});
+
+const CATALOG = {
+  genres: [
+    { id: 'salsa', name: 'Salsa', position: 0 },
+    { id: 'bachata', name: 'Bachata', position: 1 },
+    { id: 'kizomba', name: 'Kizomba', position: 2 },
+  ],
+  teachers: [teacherRow('bea-diaz', 'Bea Díaz', 2), teacherRow('ana-perez', 'Ana Pérez', 1)],
+  teacherGenres: [
+    { teacher_id: 'ana-perez', genre_id: 'bachata', position: 0 },
+    { teacher_id: 'ana-perez', genre_id: 'salsa', position: 1 },
+  ],
+  courses: [{ id: 'c1', teacher_id: 'ana-perez' }, { id: 'c2', teacher_id: 'ana-perez' }],
+  holidays: [],
+  courseSlots: [],
+  rooms: [],
+};
+
+const MEMBERS = {
+  p1: { id: 'p1', fullName: 'Luis Gómez', email: 'luis@example.test' },
+  p2: { id: 'p2', fullName: 'Mara Ruiz', email: 'mara@example.test' },
+};
+
+function setup({ id = 'ana-perez', links = [], overrides = {} } = {}) {
+  const teachersAdmin = {
+    updateProfile: vi.fn(async () => ok()),
+    replaceGenres: vi.fn(async () => ok()),
+    remove: vi.fn(async () => ok()),
+    listAccountLinks: vi.fn(async () => ok(links)),
+    link: vi.fn(async () => ok()),
+    unlink: vi.fn(async () => ok()),
+    ...overrides,
+  };
+  const services = {
+    teachersAdmin,
+    catalog: { loadCatalog: vi.fn(async () => ok(CATALOG)) },
+    membership: {
+      searchMembers: vi.fn(async () => ok(Object.values(MEMBERS))),
+      getMember: vi.fn(async (pid) => (MEMBERS[pid] ? ok(MEMBERS[pid]) : fail('NOT_FOUND'))),
+    },
+  };
+  render(
+    <MemoryRouter initialEntries={[`/admin/teachers/${id}`]}>
+      <BackendContext.Provider value={{ enabled: true, services }}>
+        <Routes>
+          <Route path="/admin/teachers/:teacherId" element={<AdminTeacherDetail />} />
+          <Route path="/admin/teachers" element={<p>list page</p>} />
+        </Routes>
+      </BackendContext.Provider>
+    </MemoryRouter>,
+  );
+  return { teachersAdmin, services };
+}
+
+const fill = async (user, label, text) => {
+  const field = screen.getByLabelText(label);
+  await user.clear(field);
+  if (text) await user.type(field, text);
+};
+
+const save = (user) => user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+describe('AdminTeacherDetail', () => {
+  it('shows the card and the sections with the teacher values', async () => {
+    setup();
+
+    const card = await screen.findByRole('complementary', { name: 'Ana Pérez' });
+    expect(screen.getByRole('heading', { level: 2, name: 'Ana Pérez' })).toBeInTheDocument();
+    expect(within(card).getByText('AP')).toBeInTheDocument();
+    expect(within(card).getByText(String(new Date().getFullYear() - 1990))).toBeInTheDocument();
+    expect(within(card).getByText('2')).toBeInTheDocument();
+    expect(within(card).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Bachata', 'Salsa']);
+    expect(within(card).getByText('Sin cuenta vinculada')).toBeInTheDocument();
+    ['Datos', 'Logros', 'Redes', 'Cuenta'].forEach((name) => {
+      expect(screen.getByRole('heading', { level: 3, name })).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Ana Pérez');
+    expect(screen.getByLabelText('Biografía')).toHaveValue('Bio de prueba');
+    expect(screen.getByLabelText('Instagram')).toHaveValue('https://instagram.com/ana');
+    expect(screen.getByLabelText('Logro')).toHaveValue('Campeona');
+    expect(screen.getByRole('checkbox', { name: 'Bachata' })).toBeChecked();
+    expect(screen.getByRole('link', { name: 'Volver a profesores' })).toHaveAttribute('href', '/admin/teachers');
+  });
+
+  it('says so, with the way back, for an unknown teacher', async () => {
+    setup({ id: 'nadie' });
+
+    expect(await screen.findByText('No encontramos a este profesor.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver a profesores' })).toBeInTheDocument();
+  });
+
+  it('saves the profile and the genres in the order they were chosen', async () => {
+    const user = userEvent.setup();
+    const { teachersAdmin, services } = setup();
+    await screen.findByLabelText('Nombre');
+
+    await user.click(screen.getByRole('checkbox', { name: 'Bachata' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Kizomba' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Bachata' }));
+    await fill(user, 'Nombre corto', 'Anita');
+    await save(user);
+
+    expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
+    expect(teachersAdmin.updateProfile).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'ana-perez',
+      shortName: 'Anita',
+      achievements: [{ title: 'Campeona', year: 2019 }],
+    }));
+    expect(teachersAdmin.replaceGenres).toHaveBeenCalledWith('ana-perez', ['salsa', 'kizomba', 'bachata']);
+    expect(services.catalog.loadCatalog).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds and removes achievement rows', async () => {
+    const user = userEvent.setup();
+    const { teachersAdmin } = setup();
+    await screen.findByLabelText('Nombre');
+
+    await user.click(screen.getByRole('button', { name: 'Quitar' }));
+    await user.click(screen.getByRole('button', { name: 'Agregar logro' }));
+    await user.type(screen.getByLabelText('Logro'), 'Finalista');
+    await user.click(screen.getByRole('button', { name: 'Agregar logro' }));
+    await user.click(screen.getAllByRole('button', { name: 'Quitar' })[1]);
+    await save(user);
+
+    await screen.findByText('Cambios guardados.');
+    expect(teachersAdmin.updateProfile).toHaveBeenCalledWith(expect.objectContaining({
+      achievements: [{ title: 'Finalista', year: null }],
+    }));
+  });
+
+  it('rejects a social link that is not http or https and a bad birth date', async () => {
+    const user = userEvent.setup();
+    const { teachersAdmin } = setup();
+    await screen.findByLabelText('Nombre');
+
+    await fill(user, 'Instagram', `${'java'}script:alert(1)`);
+    await fill(user, /^Nacimiento/, '1990-02-30');
+    await save(user);
+
+    expect(await screen.findByText(/empiece con http/)).toBeInTheDocument();
+    expect(screen.getByText(/fecha válida/)).toBeInTheDocument();
+    expect(teachersAdmin.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('shows the fixed message when the save fails', async () => {
+    const user = userEvent.setup();
+    setup({ overrides: { updateProfile: vi.fn(async () => fail('NETWORK')) } });
+    await screen.findByLabelText('Nombre');
+
+    await save(user);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No hay conexión');
+  });
+
+  describe('delete', () => {
+    it('is refused, with the reason, when a course uses the teacher', async () => {
+      const user = userEvent.setup();
+      const { teachersAdmin } = setup();
+      await screen.findByLabelText('Nombre');
+
+      await user.click(screen.getByRole('button', { name: 'Eliminar profesor' }));
+
+      expect(await screen.findByText(/hay cursos que usan a este profesor/)).toBeInTheDocument();
+      expect(teachersAdmin.remove).not.toHaveBeenCalled();
+    });
+
+    it('removes a teacher no course uses, once confirmed, and goes back to the list', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const { teachersAdmin } = setup({ id: 'bea-diaz' });
+      await screen.findByLabelText('Nombre');
+
+      await user.click(screen.getByRole('button', { name: 'Eliminar profesor' }));
+
+      expect(teachersAdmin.remove).toHaveBeenCalledWith('bea-diaz');
+      expect(await screen.findByText('list page')).toBeInTheDocument();
+      window.confirm.mockRestore();
+    });
+  });
+
+  describe('the account link', () => {
+    it('shows the linked member, or that there is none', async () => {
+      setup({ links: [{ teacherId: 'ana-perez', profileId: 'p1' }] });
+
+      expect(await screen.findByText(/Cuenta vinculada: Luis Gómez/)).toBeInTheDocument();
+    });
+
+    it('searches members and links the chosen one', async () => {
+      const user = userEvent.setup();
+      const { teachersAdmin, services } = setup({ id: 'bea-diaz' });
+
+      await user.type(await screen.findByLabelText('Buscar cuenta por nombre o correo'), 'mara');
+      await user.click(screen.getByRole('button', { name: 'Buscar' }));
+      await user.click(await screen.findByRole('button', { name: 'Vincular Mara Ruiz' }));
+
+      expect(services.membership.searchMembers).toHaveBeenLastCalledWith('mara');
+      expect(teachersAdmin.link).toHaveBeenCalledWith({ teacherId: 'bea-diaz', profileId: 'p2' });
+    });
+
+    it('refuses an account already linked to another teacher, without asking the backend', async () => {
+      const user = userEvent.setup();
+      const { teachersAdmin } = setup({
+        id: 'bea-diaz', links: [{ teacherId: 'ana-perez', profileId: 'p1' }],
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Buscar' }));
+      await user.click(await screen.findByRole('button', { name: 'Vincular Luis Gómez' }));
+
+      expect(await screen.findByText('Esa cuenta ya está vinculada a otro profesor.')).toBeInTheDocument();
+      expect(teachersAdmin.link).not.toHaveBeenCalled();
+    });
+
+    it('explains a FORBIDDEN link as a missing privacy notice or email confirmation', async () => {
+      const user = userEvent.setup();
+      setup({ id: 'bea-diaz', overrides: { link: vi.fn(async () => fail('FORBIDDEN')) } });
+
+      await user.click(await screen.findByRole('button', { name: 'Buscar' }));
+      await user.click(await screen.findByRole('button', { name: 'Vincular Mara Ruiz' }));
+
+      expect(await screen.findByText(/aceptado el aviso de privacidad y confirmado su correo/)).toBeInTheDocument();
+    });
+
+    it('unlinks the account and reads the links again', async () => {
+      const user = userEvent.setup();
+      const { teachersAdmin } = setup({ links: [{ teacherId: 'ana-perez', profileId: 'p1' }] });
+
+      await user.click(await screen.findByRole('button', { name: 'Desvincular' }));
+
+      expect(teachersAdmin.unlink).toHaveBeenCalledWith('ana-perez');
+      await waitFor(() => expect(teachersAdmin.listAccountLinks).toHaveBeenCalledTimes(2));
+    });
+  });
+});

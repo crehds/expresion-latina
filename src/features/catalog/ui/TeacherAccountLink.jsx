@@ -82,7 +82,7 @@ export default function TeacherAccountLink({ teacherId, links, onChanged }) {
   }
 
   return (
-    <div className="teachers-admin-form__link">
+    <div className="teachers-admin__link">
       <p className="text-md">{current}</p>
       {profileId && (
         <Button size="sm" onClick={unlink}>{UNLINK}</Button>
@@ -99,7 +99,7 @@ export default function TeacherAccountLink({ teacherId, links, onChanged }) {
         />
         <Button type="submit" size="sm">{LINK_SEARCH_BUTTON}</Button>
       </form>
-      {message && <p className="teachers-admin-form__error" role="alert">{message}</p>}
+      {message && <p className="teachers-admin__alert" role="alert">{message}</p>}
       {found && found.length === 0 && <p className="text-md">{NO_MATCHES}</p>}
       {found && found.length > 0 && (
         <ul>
