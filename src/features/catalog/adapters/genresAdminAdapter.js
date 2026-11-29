@@ -8,6 +8,7 @@
  * method resolves to a result and never throws. A genre goes in as camelCase.
  */
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
+import requireRows from './requireRows';
 
 const editable = (genre) => ({
   name: genre.name,
@@ -28,10 +29,15 @@ export function createGenresAdminAdapter(getClient) {
     ),
     // The id is the key and is never changed.
     update: (genre) => run(
-      (client) => client.from('genres').update(editable(genre)).eq('id', genre.id),
+      async (client) => requireRows(
+        await client.from('genres').update(editable(genre)).eq('id', genre.id).select('id'),
+      ),
       done,
     ),
-    remove: (id) => run((client) => client.from('genres').delete().eq('id', id), done),
+    remove: (id) => run(
+      async (client) => requireRows(await client.from('genres').delete().eq('id', id).select('id')),
+      done,
+    ),
   };
 }
 

@@ -10,6 +10,7 @@
  * and the videos are not written here: they stay as the workbook left them.
  */
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
+import requireRows from './requireRows';
 
 const toRow = (teacher) => ({
   name: teacher.name,
@@ -21,15 +22,6 @@ const toRow = (teacher) => ({
   birth_date: teacher.birthDate,
   achievements: teacher.achievements,
 });
-
-// An UPDATE or a DELETE that matches no row is a success with no rows to
-// PostgREST; both ask for the ids they touched and an empty answer is NOT_FOUND.
-const NO_ROW_MATCHED = { code: 'P0002', message: 'no row matched' };
-
-function requireRows(answer) {
-  const matched = Array.isArray(answer.data) && answer.data.length > 0;
-  return answer.error || matched ? answer : { data: null, error: NO_ROW_MATCHED };
-}
 
 export function createTeachersAdminAdapter(getClient) {
   const run = createRequestRunner(getClient);

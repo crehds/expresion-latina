@@ -64,6 +64,7 @@ export const classCount = (count) => (count === 1 ? '1 clase' : `${count} clases
 const CODE_MESSAGES = new Map([
   [RESULT_CODES.NETWORK, 'No hay conexión. Revisa tu internet e inténtalo de nuevo.'],
   [RESULT_CODES.FORBIDDEN, 'No tienes permiso para esta acción o tu sesión venció. Vuelve a ingresar.'],
+  [RESULT_CODES.NOT_FOUND, 'No encontramos ese registro. Puede que otra persona lo haya cambiado o que tu sesión haya vencido. Recarga la página.'],
   [RESULT_CODES.OVERLAP, CYCLE_OVERLAP],
   [RESULT_CODES.INVALID, 'Revisa los datos: alguno no es válido.'],
 ]);

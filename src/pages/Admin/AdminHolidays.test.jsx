@@ -114,4 +114,14 @@ describe('AdminHolidays', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos guardar el cambio.');
   });
+
+  it('says the holiday is gone when the delete matched no row', async () => {
+    const user = userEvent.setup();
+    renderPage({ admin: { remove: vi.fn(async () => ({ ok: false, code: 'NOT_FOUND' })) } });
+    await screen.findByText('Navidad');
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar Navidad' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos ese registro.');
+  });
 });

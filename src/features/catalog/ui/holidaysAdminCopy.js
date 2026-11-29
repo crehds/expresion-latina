@@ -5,6 +5,8 @@ export const LOAD_ERROR = 'No pudimos cargar los feriados. Inténtalo de nuevo.'
 export const RETRY = 'Reintentar';
 export const NO_HOLIDAYS = 'Todavía no hay feriados.';
 export const SAVE_ERROR = 'No pudimos guardar el cambio. Inténtalo de nuevo.';
+export const NOT_FOUND = 'No encontramos ese registro. Puede que otra persona lo haya cambiado o que tu sesión haya vencido. Recarga la página.';
+export const saveErrorMessage = (code) => (code === 'NOT_FOUND' ? NOT_FOUND : SAVE_ERROR);
 
 export const NEW_TITLE = 'Nuevo feriado';
 export const EDIT_TITLE = 'Editar feriado';

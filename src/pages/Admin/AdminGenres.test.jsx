@@ -132,6 +132,20 @@ describe('AdminGenres', () => {
     expect(screen.getByLabelText('Nombre')).toHaveValue('Cumbia');
   });
 
+  it('says the genre is gone when the write matched no row', async () => {
+    const user = userEvent.setup();
+    renderPage({
+      genres: GENRES,
+      admin: { create: vi.fn(async () => ({ ok: false, code: 'NOT_FOUND' })) },
+    });
+    await screen.findByText('Salsa');
+
+    await user.type(screen.getByLabelText('Nombre'), 'Cumbia');
+    await user.click(screen.getByRole('button', { name: 'Crear género' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos ese registro.');
+  });
+
   it('offers a retry when the list cannot load', async () => {
     const user = userEvent.setup();
     const loadCatalog = vi.fn()

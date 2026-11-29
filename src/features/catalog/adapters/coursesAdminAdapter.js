@@ -16,6 +16,7 @@
  */
 import { RESULT_CODES, fail } from '../../../shared/backend/resultCodes';
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
+import requireRows from './requireRows';
 
 const COURSE_COLUMNS = 'id, genre_id, teacher_id, room_id, level, note, monthly_price, starts_on, ends_on';
 const CYCLE_COLUMNS = 'id, course_id, starts_on, ends_on';
@@ -69,6 +70,9 @@ export function createCoursesAdminAdapter(getClient) {
     return { data: null, error: null };
   };
 
+  // An UPDATE or DELETE asks for the ids it touched; none back means NOT_FOUND.
+  const touching = (statement) => async (client) => requireRows(await statement(client).select('id'));
+
   const insertSlots = (courseId, slots) => (client) => client
     .from('course_slots')
     .insert(slots.map((slot) => ({ course_id: courseId, ...toSlotRow(slot) })));
@@ -93,11 +97,11 @@ export function createCoursesAdminAdapter(getClient) {
     },
 
     updateCourse: (id, course) => run(
-      (client) => client.from('courses').update(toCourseRow(course)).eq('id', id),
+      touching((client) => client.from('courses').update(toCourseRow(course)).eq('id', id)),
       done,
     ),
 
-    removeCourse: (id) => run((client) => client.from('courses').delete().eq('id', id), done),
+    removeCourse: (id) => run(touching((client) => client.from('courses').delete().eq('id', id)), done),
 
     saveSlots: async (courseId, slots) => {
       if (hasRepeat(slots)) return fail(RESULT_CODES.INVALID);
@@ -110,8 +114,8 @@ export function createCoursesAdminAdapter(getClient) {
           const changed = slots.filter((s) => s.id);
           const added = slots.filter((s) => !s.id);
           return inOrder([
-            ...(removed.length ? [(c) => c.from('course_slots').delete().in('id', removed)] : []),
-            ...changed.map((s) => (c) => c.from('course_slots').update(toSlotRow(s)).eq('id', s.id)),
+            ...(removed.length ? [touching((c) => c.from('course_slots').delete().in('id', removed))] : []),
+            ...changed.map((s) => touching((c) => c.from('course_slots').update(toSlotRow(s)).eq('id', s.id))),
             ...(added.length ? [insertSlots(courseId, added)] : []),
           ])(client);
         },
@@ -130,11 +134,11 @@ export function createCoursesAdminAdapter(getClient) {
     ),
 
     updateCycle: (id, cycle) => run(
-      (client) => client.from('course_cycles').update(toCycleRow(cycle)).eq('id', id),
+      touching((client) => client.from('course_cycles').update(toCycleRow(cycle)).eq('id', id)),
       done,
     ),
 
-    removeCycle: (id) => run((client) => client.from('course_cycles').delete().eq('id', id), done),
+    removeCycle: (id) => run(touching((client) => client.from('course_cycles').delete().eq('id', id)), done),
   };
 }
 

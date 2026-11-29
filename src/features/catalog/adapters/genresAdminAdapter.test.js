@@ -2,7 +2,7 @@ import { createGenresAdminAdapter } from './genresAdminAdapter';
 
 // A stand-in for the part of supabase-js the adapter uses: it logs the statement
 // and answers with `error` (or success).
-function fakeClient(error = null) {
+function fakeClient(error = null, data = [{ id: 'x' }]) {
   const calls = [];
   const from = (table) => {
     const call = { table, filters: [] };
@@ -12,7 +12,8 @@ function fakeClient(error = null) {
       update: (values) => { call.update = values; return builder; },
       delete: () => { call.delete = true; return builder; },
       eq: (column, value) => { call.filters.push([column, value]); return builder; },
-      then: (resolve) => resolve({ data: null, error }),
+      select: () => builder,
+      then: (resolve) => resolve({ data, error }),
     };
     return builder;
   };
@@ -74,5 +75,19 @@ describe('createGenresAdminAdapter', () => {
     const adapter = createGenresAdminAdapter(async () => { throw new TypeError('x'); });
 
     expect((await adapter.remove('salsa')).ok).toBe(false);
+  });
+
+  it('reports NOT_FOUND when update matches no row', async () => {
+    const { client } = fakeClient(null, []);
+    const adapter = createGenresAdminAdapter(async () => client);
+
+    expect(await adapter.update(GENRE)).toEqual({ ok: false, code: 'NOT_FOUND' });
+  });
+
+  it('reports NOT_FOUND when remove matches no row', async () => {
+    const { client } = fakeClient(null, []);
+    const adapter = createGenresAdminAdapter(async () => client);
+
+    expect(await adapter.remove('salsa')).toEqual({ ok: false, code: 'NOT_FOUND' });
   });
 });

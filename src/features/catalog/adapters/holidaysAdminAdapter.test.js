@@ -1,6 +1,6 @@
 import { createHolidaysAdminAdapter } from './holidaysAdminAdapter';
 
-function fakeClient(error = null) {
+function fakeClient(error = null, data = [{ id: 'x' }]) {
   const calls = [];
   const from = (table) => {
     const call = { table, filters: [] };
@@ -10,7 +10,8 @@ function fakeClient(error = null) {
       update: (values) => { call.update = values; return builder; },
       delete: () => { call.delete = true; return builder; },
       eq: (column, value) => { call.filters.push([column, value]); return builder; },
-      then: (resolve) => resolve({ data: null, error }),
+      select: () => builder,
+      then: (resolve) => resolve({ data, error }),
     };
     return builder;
   };
@@ -54,5 +55,19 @@ describe('createHolidaysAdminAdapter', () => {
 
     expect(result.ok).toBe(false);
     expect(JSON.stringify(result)).not.toMatch(/private/);
+  });
+
+  it('reports NOT_FOUND when rename matches no row', async () => {
+    const { client } = fakeClient(null, []);
+    const adapter = createHolidaysAdminAdapter(async () => client);
+
+    expect(await adapter.rename('2026-12-25', 'X')).toEqual({ ok: false, code: 'NOT_FOUND' });
+  });
+
+  it('reports NOT_FOUND when remove matches no row', async () => {
+    const { client } = fakeClient(null, []);
+    const adapter = createHolidaysAdminAdapter(async () => client);
+
+    expect(await adapter.remove('2026-12-25')).toEqual({ ok: false, code: 'NOT_FOUND' });
   });
 });

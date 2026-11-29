@@ -64,7 +64,7 @@ export default function HolidaysAdmin() {
     const result = await call();
     setSaving(false);
     if (!result.ok) {
-      setMessage(copy.SAVE_ERROR);
+      setMessage(copy.saveErrorMessage(result.code));
       return false;
     }
     await load();
