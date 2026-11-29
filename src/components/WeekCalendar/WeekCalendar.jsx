@@ -34,6 +34,7 @@ export default function WeekCalendar({
   onRangeChange,
   minTime = '08:00',
   maxTime = '22:30',
+  scrollTime = '17:00',
   initialDate = undefined,
 }) {
   const shaded = backgroundEvents.map((event) => ({ ...event, display: 'background', allDay: true }));
@@ -48,6 +49,10 @@ export default function WeekCalendar({
         slotMinTime={minTime}
         slotMaxTime={maxTime}
         slotDuration="00:30"
+        // The grid scrolls inside a fixed height and opens on the evening, where
+        // most classes are, instead of pushing them below the fold.
+        height="min(72dvh, 80rem)"
+        scrollTime={scrollTime}
         allDaySlot={false}
         locale="es"
         buttonText={buttonText}
@@ -75,5 +80,6 @@ WeekCalendar.propTypes = {
   onRangeChange: PropTypes.func.isRequired,
   minTime: PropTypes.string,
   maxTime: PropTypes.string,
+  scrollTime: PropTypes.string,
   initialDate: PropTypes.instanceOf(Date),
 };

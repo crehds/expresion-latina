@@ -44,6 +44,12 @@ describe('WeekCalendar options', () => {
     });
   });
 
+  it('scrolls inside a fixed height and opens on the evening, where most classes are', () => {
+    const options = setup();
+    expect(options).toMatchObject({ scrollTime: '17:00', height: 'min(72dvh, 80rem)' });
+    expect(setup({ scrollTime: '09:00' })).toMatchObject({ scrollTime: '09:00' });
+  });
+
   it('takes the time window and the first date from its props', () => {
     const options = setup({ minTime: '09:00', maxTime: '21:00', initialDate: at(0) });
     expect(options).toMatchObject({ slotMinTime: '09:00', slotMaxTime: '21:00', date: at(0) });

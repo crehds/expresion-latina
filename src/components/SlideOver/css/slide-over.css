@@ -16,7 +16,11 @@
   box-shadow: var(--shadow-overlay);
 }
 
-/* Not [open]-only display: a closed dialog stays display:none by default. */
+/* The display above overrides the browser's own rule that hides a closed dialog. */
+.slide-over:not([open]) {
+  display: none;
+}
+
 .slide-over[open] {
   animation: slide-over-in 0.25s ease-out;
 }

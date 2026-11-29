@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -68,5 +69,16 @@ describe.each([['without native showModal', stripNative], ['with native showModa
     expect(event.defaultPrevented).toBe(true);
     rerender(<SlideOver open={false} title="T" onClose={onClose}>x</SlideOver>);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('SlideOver styles', () => {
+  // jsdom applies no CSS. Giving `.slide-over` a display overrides the browser's
+  // own `dialog:not([open]) { display: none }`, which left the closed panel visible
+  // over the admin screens; this pins the rule that hides it again.
+  it('hides the closed panel', () => {
+    // jsdom's import.meta.url is not a file: URL, so read from the repository root.
+    const css = readFileSync('src/components/SlideOver/css/slide-over.css', 'utf8');
+    expect(css).toMatch(/\.slide-over:not\(\[open\]\)\s*\{\s*display:\s*none;\s*\}/);
   });
 });
