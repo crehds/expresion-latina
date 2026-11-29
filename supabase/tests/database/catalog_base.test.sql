@@ -92,7 +92,7 @@ select lives_ok(
 );
 
 select lives_ok(
-  $$insert into public.holidays (day, name) values ('2026-12-25', 'Navidad')$$,
+  $$insert into public.holidays (day, name) values ('2026-12-24', 'Nochebuena')$$,
   'an admin can add a holiday'
 );
 
@@ -145,19 +145,19 @@ select throws_ok(
 );
 
 select lives_ok(
-  $$insert into public.holidays (day, name) values ('2027-01-01', 'Año Nuevo')$$,
+  $$insert into public.holidays (day, name) values ('2027-01-02', 'Fiesta de prueba')$$,
   'an admin can add a second holiday'
 );
 
 select lives_ok(
-  $$delete from public.holidays where day = '2027-01-01'$$,
+  $$delete from public.holidays where day = '2027-01-02'$$,
   'an admin can delete a holiday'
 );
 
 -- A DELETE that RLS filters out affects no rows and raises nothing, so the
 -- delete above only proves something once the row is read back.
 select is(
-  (select count(*)::int from public.holidays where day = '2027-01-01'),
+  (select count(*)::int from public.holidays where day = '2027-01-02'),
   0,
   'the holiday delete is applied'
 );
@@ -300,8 +300,8 @@ select is(
 );
 
 select is(
-  (select name from public.holidays where day = '2026-12-25'),
-  'Navidad',
+  (select name from public.holidays where day = '2026-12-24'),
+  'Nochebuena',
   'anon can read holidays'
 );
 
@@ -360,7 +360,7 @@ select throws_ok(
 );
 
 update public.genres set name = 'Hijacked' where id = 'test-genre';
-delete from public.holidays where day = '2026-12-25';
+delete from public.holidays where day = '2026-12-24';
 
 select is(
   (select name from public.genres where id = 'test-genre'),
@@ -369,7 +369,7 @@ select is(
 );
 
 select is(
-  (select count(*)::int from public.holidays where day = '2026-12-25'),
+  (select count(*)::int from public.holidays where day = '2026-12-24'),
   1,
   'a member cannot delete a holiday'
 );
@@ -429,7 +429,7 @@ delete from public.teacher_accounts;
 reset role;
 
 select is(
-  (select ends_on from public.course_cycles where starts_on = '2026-11-30'),
+  (select ends_on from public.course_cycles where course_id = 'c1000000-0000-0000-0000-000000000001' and starts_on = '2026-11-30'),
   '2026-12-31'::date,
   'a member cannot move a course cycle'
 );
