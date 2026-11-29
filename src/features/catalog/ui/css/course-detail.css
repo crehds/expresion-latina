@@ -46,6 +46,12 @@
   margin: 0;
 }
 
+/* The root is 62.5%, so text without a size renders at 10px; use the body size. */
+.course-detail__summary p {
+  font-size: 1.6rem;
+  line-height: 1.5;
+}
+
 .course-cycles {
   grid-column: 1 / -1;
   display: flex;
