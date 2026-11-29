@@ -32,6 +32,27 @@ function renderPage({ admin = {} } = {}) {
 const setDay = (value) => fireEvent.change(screen.getByLabelText('Fecha'), { target: { value } });
 
 describe('AdminHolidays', () => {
+  // Deleting asks first; the tests that delete answer yes unless they say otherwise.
+  beforeEach(() => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    window.confirm.mockRestore();
+  });
+
+  it('asks before deleting a holiday and keeps it when the admin says no', async () => {
+    window.confirm.mockReturnValue(false);
+    const user = userEvent.setup();
+    const services = renderPage();
+    await screen.findByText('Navidad');
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar Navidad' }));
+
+    expect(window.confirm).toHaveBeenCalledWith('¿Eliminar el feriado Navidad?');
+    expect(services.holidaysAdmin.remove).not.toHaveBeenCalled();
+  });
+
   it('is a section with a level 2 heading, listing holidays by date', async () => {
     renderPage();
 

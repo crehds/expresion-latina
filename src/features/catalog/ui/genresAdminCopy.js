@@ -20,6 +20,7 @@ export const SAVE = 'Guardar cambios';
 export const CANCEL = 'Cancelar';
 export const EDIT = 'Editar';
 export const DELETE = 'Eliminar';
+export const confirmDelete = (name) => `¿Eliminar el género ${name}?`;
 
 export const KIND_NAMES = { class: 'Clase', rehearsal: 'Ensayo' };
 

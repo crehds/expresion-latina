@@ -31,6 +31,27 @@ function renderPage({ genres, courses = [], admin = {} }) {
 const GENRES = [genre('bachata', 'Bachata', 'rehearsal', 2), genre('salsa', 'Salsa', 'class', 1)];
 
 describe('AdminGenres', () => {
+  // Deleting asks first; the tests that delete answer yes unless they say otherwise.
+  beforeEach(() => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    window.confirm.mockRestore();
+  });
+
+  it('asks before deleting a genre and keeps it when the admin says no', async () => {
+    window.confirm.mockReturnValue(false);
+    const user = userEvent.setup();
+    const services = renderPage({ genres: GENRES });
+    await screen.findByText('Salsa');
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar Bachata' }));
+
+    expect(window.confirm).toHaveBeenCalledWith('¿Eliminar el género Bachata?');
+    expect(services.genresAdmin.remove).not.toHaveBeenCalled();
+  });
+
   it('is a section with a level 2 heading, listing genres by position with their kind', async () => {
     renderPage({ genres: GENRES });
 

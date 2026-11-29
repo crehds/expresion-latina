@@ -17,6 +17,7 @@ export const SAVE = 'Guardar cambios';
 export const CANCEL = 'Cancelar';
 export const EDIT = 'Renombrar';
 export const DELETE = 'Eliminar';
+export const confirmDelete = (name) => `¿Eliminar el feriado ${name}?`;
 
 export const DAY_INVALID = 'Elige una fecha válida.';
 export const DAY_TAKEN = 'Ese día ya está en la lista.';

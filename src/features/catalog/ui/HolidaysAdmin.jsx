@@ -94,6 +94,8 @@ export default function HolidaysAdmin() {
   };
 
   const remove = async (holiday) => {
+    // eslint-disable-next-line no-alert -- one irreversible delete, one native confirmation
+    if (!window.confirm(copy.confirmDelete(holiday.name))) return;
     setMessage(null);
     const removed = await write(() => services.admin.remove(holiday.day));
     if (removed && editingDay === holiday.day) reset();

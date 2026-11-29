@@ -128,6 +128,8 @@ export default function GenresAdmin() {
       setMessage(copy.IN_USE);
       return;
     }
+    // eslint-disable-next-line no-alert -- one irreversible delete, one native confirmation
+    if (!window.confirm(copy.confirmDelete(genre.name))) return;
     setMessage(null);
     if (await write(() => services.admin.remove(genre.id)) && editingId === genre.id) reset();
   };
