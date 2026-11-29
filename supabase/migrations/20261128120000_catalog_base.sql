@@ -12,13 +12,17 @@
 -- Database Security Contract for this file:
 -- - The public site reads the catalog with no session, so rooms, genres,
 --   teachers, teacher_genres, holidays, courses and course_slots get SELECT
---   for anon and authenticated, with a `using (true)` policy. Nothing in
---   them is personal data. A course's monthly price is readable too.
+--   for anon and authenticated, with a `using (true)` policy. The only
+--   personal data is each teacher's public profile (name, bio, birth date,
+--   social links), which the site already publishes today from the
+--   workbook. A course's monthly price is readable too.
 -- - teacher_accounts (which account belongs to a teacher) and course_cycles
 --   are admin-only for now: SELECT for authenticated, filtered by an
 --   is_admin policy, and nothing at all for anon.
 -- - Only an admin writes, through `<table>_admin_insert|update|delete`
---   policies, same shape as paid_periods.
+--   policies built on private.is_admin(), as paid_periods does. Unlike
+--   paid_periods, INSERT and UPDATE are granted on whole tables: no column
+--   here is off limits to the admin (created_at is informational only).
 -- Every table revokes first: Supabase's default privileges grant anon and
 -- authenticated on any new public table (see
 -- 20260924130000_profiles_and_consent.sql).

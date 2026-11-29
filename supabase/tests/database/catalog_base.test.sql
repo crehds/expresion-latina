@@ -5,12 +5,17 @@
 -- session (anon), only an admin writes it, and the two admin-only tables
 -- (teacher_accounts, course_cycles) stay invisible to everyone else.
 --
+-- Every write that RLS could silently filter (an UPDATE or DELETE affects
+-- no rows and raises nothing) is proven by reading the row back, never by
+-- lives_ok alone. A policy weakened to `true`, or an is_admin/consent check
+-- removed, must make at least one assertion here fail.
+--
 -- Same conventions as paid_periods.test.sql: fixtures are inserted into
 -- auth.users as `postgres`, identity is switched with `set local role` plus
 -- `request.jwt.claims`, and the outer `rollback;` undoes everything.
 begin;
 
-select plan(42);
+select plan(56);
 
 -- Admin, a consented and confirmed member (linkable as a teacher), and a
 -- member who never confirmed their email (not linkable).
@@ -41,6 +46,20 @@ insert into auth.users (
   '{"provider":"email","providers":["email"]}',
   '{"full_name":"Unconfirmed Catalog","consent_version":"2026-01-01"}', now(), now()
 );
+
+-- A Google sign-up that has not accepted the privacy notice yet (not linkable).
+insert into auth.users (
+  id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values (
+  'c0000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'cat-pending@example.com', now(),
+  '{"provider":"google","providers":["google"]}',
+  '{"full_name":"Pending Catalog"}', now(), now()
+);
+
+-- A second teacher with no linked account, so each link rejection below
+-- fails for its own reason and not because the teacher is already linked.
+insert into public.teachers (id, name) values ('second-teacher', 'Second Teacher');
 
 -- ============================================================
 -- Group A: the migration ships the one room the academy has (S8)
@@ -112,10 +131,17 @@ select lives_ok(
 );
 
 select throws_ok(
-  $$insert into public.teacher_accounts (teacher_id, profile_id) values ('test-teacher', 'c0000000-0000-0000-0000-000000000003')$$,
+  $$insert into public.teacher_accounts (teacher_id, profile_id) values ('second-teacher', 'c0000000-0000-0000-0000-000000000003')$$,
   '42501',
   null,
   'an admin cannot link a teacher to an account whose email is unconfirmed'
+);
+
+select throws_ok(
+  $$insert into public.teacher_accounts (teacher_id, profile_id) values ('second-teacher', 'c0000000-0000-0000-0000-000000000004')$$,
+  '42501',
+  null,
+  'an admin cannot link a teacher to an account that has not accepted the privacy notice'
 );
 
 select lives_ok(
@@ -126,6 +152,14 @@ select lives_ok(
 select lives_ok(
   $$delete from public.holidays where day = '2027-01-01'$$,
   'an admin can delete a holiday'
+);
+
+-- A DELETE that RLS filters out affects no rows and raises nothing, so the
+-- delete above only proves something once the row is read back.
+select is(
+  (select count(*)::int from public.holidays where day = '2027-01-01'),
+  0,
+  'the holiday delete is applied'
 );
 
 select is(
@@ -226,6 +260,19 @@ select throws_ok(
   '23505',
   null,
   'a teacher has at most one linked account'
+);
+
+select throws_ok(
+  $$insert into public.teacher_accounts (teacher_id, profile_id) values ('second-teacher', 'c0000000-0000-0000-0000-000000000002')$$,
+  '23505',
+  null,
+  'an account is linked to at most one teacher'
+);
+
+select lives_ok(
+  $$insert into public.course_cycles (course_id, starts_on, ends_on)
+    values ('c1000000-0000-0000-0000-000000000001', '2027-01-01', '2027-01-31')$$,
+  'the next calendar-month cycle starts the day after the previous one ends (S4)'
 );
 
 -- ============================================================
@@ -339,7 +386,79 @@ select is(
   'a member, even the linked teacher, sees no teacher account links yet'
 );
 
+select throws_ok(
+  $$insert into public.teacher_accounts (teacher_id, profile_id) values ('second-teacher', 'c0000000-0000-0000-0000-000000000002')$$,
+  '42501',
+  null,
+  'a member cannot link themselves to a teacher'
+);
+
+select throws_ok(
+  $$insert into public.course_cycles (course_id, starts_on, ends_on)
+    values ('c1000000-0000-0000-0000-000000000001', '2027-03-01', '2027-03-31')$$,
+  '42501',
+  null,
+  'a member cannot create a course cycle'
+);
+
+select throws_ok(
+  $$insert into public.teachers (id, name) values ('member-teacher', 'M')$$,
+  '42501',
+  null,
+  'a member cannot create a teacher'
+);
+
+select throws_ok(
+  $$insert into public.courses (genre_id, room_id, starts_on) values ('test-genre', 'sala-1', '2027-01-01')$$,
+  '42501',
+  null,
+  'a member cannot create a course'
+);
+
+update public.courses set monthly_price = 0 where id = 'c1000000-0000-0000-0000-000000000001';
+
+select is(
+  (select monthly_price from public.courses where id = 'c1000000-0000-0000-0000-000000000001'),
+  150.00::numeric,
+  'a member cannot change a course price'
+);
+
+update public.course_cycles set ends_on = '2027-06-30';
+delete from public.teacher_accounts;
+
 reset role;
+
+select is(
+  (select ends_on from public.course_cycles where starts_on = '2026-11-30'),
+  '2026-12-31'::date,
+  'a member cannot move a course cycle'
+);
+
+select is(
+  (select count(*)::int from public.teacher_accounts),
+  1,
+  'a member cannot remove a teacher account link'
+);
+
+-- ============================================================
+-- Group F: deleting a linked account keeps the teacher (account lifecycle)
+-- ============================================================
+select is(
+  private.delete_account('c0000000-0000-0000-0000-000000000002'),
+  1,
+  'the linked member account is deleted'
+);
+
+select ok(
+  exists (select 1 from public.teachers where id = 'test-teacher'),
+  'deleting a linked account keeps the teacher'
+);
+
+select is(
+  (select count(*)::int from public.teacher_accounts where teacher_id = 'test-teacher'),
+  0,
+  'deleting a linked account removes its teacher link'
+);
 
 select * from finish();
 rollback;
