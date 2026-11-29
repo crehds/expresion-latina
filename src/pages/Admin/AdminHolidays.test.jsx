@@ -1,0 +1,117 @@
+import {
+  fireEvent, render, screen, within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import BackendContext from '../../shared/backend/BackendContext';
+import AdminHolidays from './AdminHolidays';
+
+const HOLIDAYS = [
+  { day: '2026-12-25', name: 'Navidad' },
+  { day: '2026-07-28', name: 'Fiestas Patrias' },
+];
+
+function renderPage({ admin = {} } = {}) {
+  const services = {
+    catalog: { loadCatalog: vi.fn(async () => ({ ok: true, data: { holidays: HOLIDAYS } })) },
+    holidaysAdmin: {
+      add: vi.fn(async () => ({ ok: true, data: null })),
+      rename: vi.fn(async () => ({ ok: true, data: null })),
+      remove: vi.fn(async () => ({ ok: true, data: null })),
+      ...admin,
+    },
+  };
+  render(
+    <BackendContext.Provider value={{ enabled: true, services }}>
+      <AdminHolidays />
+    </BackendContext.Provider>,
+  );
+  return services;
+}
+
+const setDay = (value) => fireEvent.change(screen.getByLabelText('Fecha'), { target: { value } });
+
+describe('AdminHolidays', () => {
+  it('is a section with a level 2 heading, listing holidays by date', async () => {
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: 'Feriados' });
+    expect(within(section).getByRole('heading', { level: 2, name: 'Feriados' })).toBeInTheDocument();
+    const items = within(section).getAllByRole('listitem').map((item) => item.textContent);
+    expect(items[0]).toMatch(/Fiestas Patrias/);
+    expect(items[1]).toMatch(/Navidad/);
+  });
+
+  it('adds a holiday with a date and a name', async () => {
+    const user = userEvent.setup();
+    const services = renderPage();
+    await screen.findByText('Navidad');
+
+    setDay('2026-12-08');
+    await user.type(screen.getByLabelText('Nombre'), ' Inmaculada ');
+    await user.click(screen.getByRole('button', { name: 'Agregar feriado' }));
+
+    expect(services.holidaysAdmin.add).toHaveBeenCalledWith({ day: '2026-12-08', name: 'Inmaculada' });
+    expect(services.catalog.loadCatalog).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects an empty date and a name left empty, without writing', async () => {
+    const user = userEvent.setup();
+    const services = renderPage();
+    await screen.findByText('Navidad');
+
+    await user.click(screen.getByRole('button', { name: 'Agregar feriado' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Elige una fecha válida.');
+    setDay('2026-12-08');
+    await user.click(screen.getByRole('button', { name: 'Agregar feriado' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribe el nombre del feriado.');
+    expect(services.holidaysAdmin.add).not.toHaveBeenCalled();
+  });
+
+  it('rejects a day already on the list', async () => {
+    const user = userEvent.setup();
+    const services = renderPage();
+    await screen.findByText('Navidad');
+
+    setDay('2026-12-25');
+    await user.type(screen.getByLabelText('Nombre'), 'Otra');
+    await user.click(screen.getByRole('button', { name: 'Agregar feriado' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Ese día ya está en la lista.');
+    expect(services.holidaysAdmin.add).not.toHaveBeenCalled();
+  });
+
+  it('renames a holiday without touching its day', async () => {
+    const user = userEvent.setup();
+    const services = renderPage();
+    await screen.findByText('Navidad');
+
+    await user.click(screen.getByRole('button', { name: 'Renombrar Navidad' }));
+    expect(screen.getByLabelText('Fecha')).toBeDisabled();
+    await user.clear(screen.getByLabelText('Nombre'));
+    await user.type(screen.getByLabelText('Nombre'), 'Navidad 2026');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(services.holidaysAdmin.rename).toHaveBeenCalledWith('2026-12-25', 'Navidad 2026');
+  });
+
+  it('deletes a holiday', async () => {
+    const user = userEvent.setup();
+    const services = renderPage();
+    await screen.findByText('Navidad');
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar Navidad' }));
+
+    expect(services.holidaysAdmin.remove).toHaveBeenCalledWith('2026-12-25');
+  });
+
+  it('shows the generic message when the database refuses', async () => {
+    const user = userEvent.setup();
+    renderPage({ admin: { remove: vi.fn(async () => ({ ok: false, code: 'UNKNOWN' })) } });
+    await screen.findByText('Navidad');
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar Navidad' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos guardar el cambio.');
+  });
+});
