@@ -163,7 +163,7 @@ select is(
 );
 
 select is(
-  (select count(*)::int from public.course_cycles),
+  (select count(*)::int from public.course_cycles where course_id = 'c1000000-0000-0000-0000-000000000001'),
   1,
   'an admin can read course cycles'
 );
