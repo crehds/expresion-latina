@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import SlideOver from './SlideOver';
@@ -56,6 +56,18 @@ describe.each([['without native showModal', stripNative], ['with native showModa
     render(<Harness onClose={onClose} />);
     await userEvent.click(screen.getByRole('button', { name: 'Abrir' }));
     await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the parent to close on a click outside the panel, not on a click inside', async () => {
+    const onClose = vi.fn();
+    render(<Harness onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir' }));
+    await userEvent.click(screen.getByLabelText('Nombre'));
+    expect(onClose).not.toHaveBeenCalled();
+    // The header, body and footer cover the panel, so a click whose target is the
+    // dialog itself can only land on its backdrop.
+    fireEvent.click(screen.getByRole('dialog'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

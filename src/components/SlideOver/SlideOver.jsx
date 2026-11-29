@@ -78,11 +78,18 @@ export default function SlideOver({
   };
 
   return (
+    // A backdrop click is a pointer shortcut; keyboard users already close with Esc
+    // (the cancel event) and the "Cerrar" button.
+    /* eslint-disable-next-line jsx-a11y/click-events-have-key-events,
+       jsx-a11y/no-noninteractive-element-interactions */
     <dialog
       ref={dialogRef}
       className="slide-over"
       aria-labelledby={titleId}
       onCancel={handleCancel}
+      // The header, body and footer cover the panel, so a click whose target is the
+      // dialog itself landed on the backdrop: a click outside closes like Esc.
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <header className="slide-over__header">
         <h2 className="heading-xs slide-over__title" id={titleId}>{title}</h2>
