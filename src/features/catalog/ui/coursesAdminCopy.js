@@ -11,6 +11,12 @@ export const NEW_COURSE = 'Nuevo curso';
 export const EDIT_COURSE = 'Editar';
 export const DELETE_COURSE = 'Eliminar';
 export const CONFIRM_DELETE = 'Sí, eliminar';
+export const TITLE_DETAIL = 'Curso';
+export const BACK_TO_COURSES = 'Volver a cursos';
+export const NOT_FOUND_COURSE = 'No encontramos este curso.';
+export const DATA_TITLE = 'Datos';
+export const SLOTS_SECTION = 'Horarios';
+export const SUMMARY_TITLE = 'Resumen';
 export const DELETE_THIS_COURSE = 'Eliminar curso';
 export const CALENDAR_LABEL = 'Calendario semanal de cursos';
 export const TABLE_TITLE = 'Todos los cursos';
@@ -20,6 +26,9 @@ export const COLUMN_DATES = 'Fechas';
 export const COLUMN_PRICE = 'Mensualidad';
 export const CANCEL = 'Cancelar';
 export const SAVE = 'Guardar';
+export const SAVE_CHANGES = 'Guardar cambios';
+export const SAVED = 'Cambios guardados.';
+export const CREATE_AND_OPEN = 'Crear y abrir';
 export const SAVING = 'Guardando…';
 export const LOADING = 'Cargando…';
 export const LOAD_ERROR = 'No pudimos cargar los cursos. Inténtalo de nuevo.';
@@ -33,12 +42,11 @@ export const FIELD_NOTE = 'Nota (opcional)';
 export const FIELD_PRICE = 'Mensualidad en soles (opcional)';
 export const FIELD_STARTS_ON = 'Inicio';
 export const FIELD_ENDS_ON = 'Fin (opcional)';
-export const SLOTS_TITLE = 'Horarios semanales';
-export const SLOT_WEEKDAY = 'Día';
+export const SLOT_DAYS = 'Días';
 export const SLOT_STARTS = 'Desde';
 export const SLOT_ENDS = 'Hasta';
-export const ADD_SLOT = 'Agregar horario';
-export const REMOVE_SLOT = 'Quitar horario';
+export const ADD_RANGE = 'Agregar rango';
+export const REMOVE_RANGE = 'Quitar rango';
 export const CHOOSE = 'Elegir…';
 
 export const ERRORS = {
@@ -49,15 +57,30 @@ export const ERRORS = {
   level: 'El nivel admite hasta 60 caracteres.',
   note: 'La nota admite hasta 200 caracteres.',
   price: 'La mensualidad no puede ser negativa.',
-  slots: 'Agrega al menos un horario.',
-  slotTimes: 'En cada horario, la hora de fin va después de la de inicio.',
-  slotRepeated: 'No repitas el mismo día y hora de inicio.',
+  slots: 'Agrega al menos un rango de horario.',
+};
+
+export const SLOT_PROBLEMS = {
+  'no-weekday': 'Elige al menos un día.',
+  'bad-range': 'La hora de fin va después de la de inicio.',
+  duplicate: 'Este día y hora de inicio ya están en otro rango.',
 };
 
 export const CLASH_WARNING = 'Se cruza con otro curso en la misma sala:';
 export const clashText = (name, dayName, startsAt, endsAt) => `${name}, ${dayName} ${startsAt}-${endsAt}`;
 
-export const CYCLES_TITLE = 'Ciclos del curso';
+export const CYCLES_TITLE = 'Ciclos';
+export const CYCLE_COLUMN = 'Ciclo';
+export const CYCLE_CLASSES = 'Clases';
+export const CYCLE_HOLIDAYS = 'Feriados';
+export const NEW_CYCLE = 'Nuevo ciclo';
+export const EDIT_CYCLE = 'Editar ciclo';
+export const CONFIRM_DELETE_CYCLE = '¿Eliminar este ciclo?';
+export const NO_HOLIDAYS = '—';
+export const CURRENT_CYCLE = 'Ciclo vigente';
+export const NO_CURRENT_CYCLE = 'Este curso no tiene un ciclo vigente.';
+export const NEXT_CLASS = 'Próxima clase';
+export const NO_NEXT_CLASS = 'No hay una próxima clase.';
 export const NO_CYCLES = 'Este curso todavía no tiene ciclos.';
 export const ADD_CYCLE = 'Agregar ciclo';
 export const CYCLE_STARTS = 'Inicio del ciclo';
