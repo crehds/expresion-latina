@@ -40,3 +40,8 @@
   background: var(--accent);
   color: var(--text-on-accent);
 }
+
+/* The admin screens are work surfaces: they use the full width on desktop instead of the reading measure of .page. */
+.page.admin-frame {
+  max-width: none;
+}
