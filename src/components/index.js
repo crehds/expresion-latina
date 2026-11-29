@@ -8,5 +8,6 @@ export { default as AdminPage } from './AdminPage/AdminPage';
 export { default as Button } from './Button/Button';
 export { default as DataTable } from './DataTable/DataTable';
 export { default as Field } from './Field/Field';
+export { default as ChipGroup } from './ChipGroup/ChipGroup';
 export { default as SlideOver } from './SlideOver/SlideOver';
 export { default as Toolbar } from './Toolbar/Toolbar';
