@@ -790,10 +790,13 @@ http://localhost:3000/auth/callback
 http://127.0.0.1:3000/auth/callback
 ```
 
-`<develop-origin>` is the stable address Vercel gives the `develop` branch,
-in the form `expresion-latina-git-develop-<team>.vercel.app`; copy it from
-Vercel -> Deployments -> a `develop` deployment -> Domains. Its previews are
-the only ones that receive the Supabase environment variables (see below).
+`<develop-origin>` is the stable address Vercel gives the `develop` branch.
+Copy it from Vercel -> Deployments filtered by the branch `develop`: the line
+"Branch link for develop" above the list. It has no commit hash and does not
+change between pushes. Do not build it by hand: Vercel shortens an address
+longer than 63 characters by putting a short hash in place of the branch name
+(`expresion-latina-git-<hash>-<team>.vercel.app`). Its previews are the only
+ones that receive the Supabase environment variables (see below).
 
 The last two are the local callbacks exactly as `supabase/config.toml` lists
 them (`additional_redirect_urls`; the Vite dev server runs on port 3000, and
