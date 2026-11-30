@@ -16,7 +16,7 @@
 -- `request.jwt.claims`, and the outer `rollback;` undoes everything.
 begin;
 
-select plan(56);
+select plan(59);
 
 -- Admin, a consented and confirmed member (linkable as a teacher), and a
 -- member who never confirmed their email (not linkable).
@@ -423,10 +423,33 @@ select is(
   'a member cannot change a course price'
 );
 
+select throws_ok(
+  $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+    values ('c1100000-0000-0000-0000-000000000001', 5, '10:00', '11:00')$$,
+  '42501',
+  null,
+  'a member cannot add a cycle slot'
+);
+
+update public.cycle_slots set starts_at = '07:00' where cycle_id = 'c1100000-0000-0000-0000-000000000001';
+delete from public.cycle_slots where cycle_id = 'c1100000-0000-0000-0000-000000000001';
+update public.course_cycles set monthly_price = 0 where id = 'c1100000-0000-0000-0000-000000000001';
 update public.course_cycles set ends_on = '2027-06-30';
 delete from public.teacher_accounts;
 
 reset role;
+
+select results_eq(
+  $$select weekday, starts_at from public.cycle_slots where cycle_id = 'c1100000-0000-0000-0000-000000000001'$$,
+  $$values (1::smallint, '19:00'::time)$$,
+  'a member cannot change or remove a cycle slot'
+);
+
+select is(
+  (select monthly_price from public.course_cycles where id = 'c1100000-0000-0000-0000-000000000001'),
+  40.00::numeric,
+  'a member cannot change a cycle price'
+);
 
 select is(
   (select ends_on from public.course_cycles where course_id = 'c1000000-0000-0000-0000-000000000001' and starts_on = '2026-11-30'),

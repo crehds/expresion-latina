@@ -3,7 +3,14 @@
 -- Fixtures are inserted as postgres; roles are switched with `set local role`.
 begin;
 
-select plan(18);
+select plan(19);
+
+-- Without RLS the slot and cycle policies stop applying, and no other test notices.
+select ok(
+  (select relrowsecurity from pg_class where oid = 'public.cycle_slots'::regclass)
+    and (select relrowsecurity from pg_class where oid = 'public.course_cycles'::regclass),
+  'RLS is enabled on cycle_slots and course_cycles'
+);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
