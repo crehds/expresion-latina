@@ -14,13 +14,6 @@
   line-height: 2.4rem;
 }
 
-.teachers-admin__actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
-}
-
 .teachers-admin__name-link {
   color: inherit;
 }

@@ -206,3 +206,18 @@ describe('AdminGenres', () => {
     expect(await screen.findByText('Salsa')).toBeInTheDocument();
   });
 });
+
+describe('AdminGenres layout (odd/tasks/admin-polish S1, S9)', () => {
+  it('groups the row actions and keeps the panel actions in its sticky bar', async () => {
+    const user = userEvent.setup();
+    renderPage({ genres: GENRES });
+    const row = (await screen.findByText('Salsa')).closest('tr');
+    const group = within(row).getByRole('group');
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Editar Salsa', 'Eliminar Salsa']);
+    await user.click(screen.getByRole('button', { name: 'Editar Salsa' }));
+    const bar = within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar cambios' }).parentElement;
+    expect(bar).toHaveClass('slide-over__actions');
+    expect(within(bar).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+});

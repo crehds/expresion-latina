@@ -99,8 +99,12 @@ describe('AdminTeacherDetail', () => {
     expect(within(card).getByText('2')).toBeInTheDocument();
     expect(within(card).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Bachata', 'Salsa']);
     expect(within(card).getByText('Sin cuenta vinculada')).toBeInTheDocument();
-    ['Datos', 'Logros', 'Redes', 'Cuenta'].forEach((name) => {
+    // Two cards (admin-polish S8); the profile's sections sit inside the first.
+    ['Perfil', 'Cuenta'].forEach((name) => {
       expect(screen.getByRole('heading', { level: 3, name })).toBeInTheDocument();
+    });
+    ['Datos', 'Logros', 'Redes'].forEach((name) => {
+      expect(screen.getByRole('heading', { level: 4, name })).toBeInTheDocument();
     });
     expect(screen.getByLabelText('Nombre')).toHaveValue('Ana Pérez');
     expect(screen.getByLabelText('Biografía')).toHaveValue('Bio de prueba');
@@ -257,5 +261,18 @@ describe('AdminTeacherDetail', () => {
       expect(teachersAdmin.unlink).toHaveBeenCalledWith('ana-perez');
       await waitFor(() => expect(teachersAdmin.listAccountLinks).toHaveBeenCalledTimes(2));
     });
+  });
+});
+
+describe('AdminTeacherDetail layout (odd/tasks/admin-polish S8)', () => {
+  it('saves the profile from its own card and links the account from a separate card', async () => {
+    setup();
+    const profile = await screen.findByRole('region', { name: 'Perfil' });
+    const account = screen.getByRole('region', { name: 'Cuenta' });
+    expect(within(profile).getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument();
+    expect(within(profile).getByLabelText('Nombre')).toHaveValue('Ana Pérez');
+    expect(within(account).queryByRole('button', { name: 'Guardar cambios' })).not.toBeInTheDocument();
+    expect(within(account).getByRole('searchbox')).toBeInTheDocument();
+    expect(profile.contains(account) || account.contains(profile)).toBe(false);
   });
 });

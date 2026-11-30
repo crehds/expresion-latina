@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import {
-  AdminPage, Button, DataTable, SlideOver,
+  AdminPage, Button, DataTable, RowActions, SlideOver,
 } from '../../../components';
 import { toSlug } from '../domain/slug';
 import TeacherQuickCreate from './TeacherQuickCreate';
@@ -105,11 +105,10 @@ export default function TeachersAdmin() {
       header: ACTIONS_HEADER,
       align: 'end',
       render: (row) => (
-        <>
+        <RowActions>
           <Button size="sm" onClick={() => navigate(`/admin/teachers/${row.id}`)} aria-label={`${EDIT} ${row.name}`}>{EDIT}</Button>
-          {' '}
           <Button size="sm" variant="danger" onClick={() => handleDelete(row)} aria-label={`${DELETE} ${row.name}`}>{DELETE}</Button>
-        </>
+        </RowActions>
       ),
     },
   ];

@@ -13,7 +13,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 
 import {
-  AdminPage, Button, DataTable, SlideOver,
+  AdminPage, Button, DataTable, RowActions, SlideOver,
 } from '../../../components';
 // Not in the components barrel: public pages import it, and would carry the calendar library.
 import WeekCalendar from '../../../components/WeekCalendar/WeekCalendar';
@@ -140,9 +140,11 @@ export default function CoursesAdmin() {
                 key: 'actions',
                 header: '',
                 render: (course) => (
-                  <Button size="sm" aria-label={`${EDIT_COURSE} ${course.name}`} onClick={() => open(course.id)}>
-                    {EDIT_COURSE}
-                  </Button>
+                  <RowActions>
+                    <Button size="sm" aria-label={`${EDIT_COURSE} ${course.name}`} onClick={() => open(course.id)}>
+                      {EDIT_COURSE}
+                    </Button>
+                  </RowActions>
                 ),
               },
             ]}

@@ -13,7 +13,7 @@ import PropTypes from 'prop-types';
 import { useState } from 'react';
 
 import {
-  Button, DataTable, SlideOver,
+  Button, DataTable, RowActions, SlideOver, SlideOverActions,
 } from '../../../components';
 import { days } from '../../../data';
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
@@ -144,10 +144,10 @@ function CycleForm({
           </ul>
         </div>
       )}
-      <div className="courses-admin__actions">
+      <SlideOverActions>
         <Button type="submit" variant="primary" disabled={saving}>{SAVE}</Button>
         <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
-      </div>
+      </SlideOverActions>
     </form>
   );
 }
@@ -241,14 +241,14 @@ export default function CourseCycles({
         <div key={cycle.id}>
           <div className="course-cycles__header">
             <p className="text-md courses-admin__preview">{cycleDates(cycle)}</p>
-            <div className="courses-admin__actions">
+            <RowActions>
               <Button size="sm" aria-label={`${EDIT_CYCLE} del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => setOpen({ kind: 'edit', cycle })}>
                 {EDIT_COURSE}
               </Button>
-              <Button size="sm" variant="ghost" aria-label={`Eliminar ciclo del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => remove(cycle)}>
+              <Button size="sm" variant="danger" aria-label={`Eliminar ciclo del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => remove(cycle)}>
                 {DELETE_COURSE}
               </Button>
-            </div>
+            </RowActions>
           </div>
           <DataTable
             caption={`${CYCLE_MONTHS}: ${cycleDates(cycle)}`}

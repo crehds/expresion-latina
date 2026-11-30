@@ -3,9 +3,3 @@
   flex-direction: column;
   gap: var(--space-sm);
 }
-
-.genres-admin-form__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
-}

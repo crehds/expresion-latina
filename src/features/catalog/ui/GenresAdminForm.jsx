@@ -6,7 +6,7 @@
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 
-import { Button, Field } from '../../../components';
+import { Button, Field, SlideOverActions } from '../../../components';
 import { toSlug } from '../domain/slug';
 import * as copy from './genresAdminCopy';
 
@@ -95,12 +95,12 @@ export default function GenresAdminForm({
           <input className="field__control" id={id} aria-describedby={describedBy} inputMode="numeric" placeholder={String(nextPosition)} value={values.position} onChange={setField('position')} />
         )}
       </Field>
-      <div className="genres-admin-form__actions">
+      <SlideOverActions>
         <Button type="submit" variant="primary" disabled={saving}>
           {genre ? copy.SAVE : copy.CREATE}
         </Button>
         <Button disabled={saving} onClick={onCancel}>{copy.CANCEL}</Button>
-      </div>
+      </SlideOverActions>
     </form>
   );
 }

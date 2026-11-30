@@ -1,0 +1,30 @@
+.disclosure {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+/* The summary keeps its native marker, so open and closed are not only a color. */
+.disclosure__summary {
+  min-height: 4.4rem;
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--text-primary);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+  cursor: pointer;
+}
+
+.disclosure__summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.disclosure[open] > .disclosure__summary {
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.disclosure__content {
+  padding: var(--space-sm);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}

@@ -391,3 +391,15 @@ describe('AdminCourses without a backend', () => {
     expect(screen.getByRole('heading', { name: 'Cursos' })).toBeInTheDocument();
   });
 });
+
+describe('AdminCourses layout (odd/tasks/admin-polish S1, S9)', () => {
+  it('puts the row action in a group and the quick create actions in the panel sticky bar', async () => {
+    const { user } = setup();
+    const row = await screen.findByRole('row', { name: /Salsa · Básico/ });
+    expect(within(within(row).getByRole('group')).getByRole('button', { name: 'Editar Salsa · Básico' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Nuevo curso' }));
+    const bar = screen.getByRole('button', { name: 'Crear y abrir' }).parentElement;
+    expect(bar).toHaveClass('slide-over__actions');
+    expect(within(bar).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+});

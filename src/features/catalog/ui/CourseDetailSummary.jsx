@@ -5,8 +5,8 @@
  * comes from the stored cycles, never from a form being typed.
  */
 import PropTypes from 'prop-types';
-import { useId } from 'react';
 
+import { Card } from '../../../components';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
 import { addDays, limaInstant, todayInLima } from '../../../shared/limaCalendar';
 import { cycleSessions, holidaysInCycle } from '../domain/cycles';
@@ -33,7 +33,6 @@ function nextClassOf(cycles, holidays, now, today) {
 }
 
 export default function CourseDetailSummary({ cycles, holidays, now }) {
-  const titleId = useId();
   const today = todayInLima(now);
   const current = cycleOn(cycles, today);
   const month = current && rowsOf(current, holidays, today)
@@ -42,8 +41,7 @@ export default function CourseDetailSummary({ cycles, holidays, now }) {
   const next = nextClassOf(cycles, holidays, now, today);
 
   return (
-    <section className="course-detail__summary" aria-labelledby={titleId}>
-      <h3 className="heading-xs" id={titleId}>{SUMMARY_TITLE}</h3>
+    <Card title={SUMMARY_TITLE}>
       {current ? (
         <>
           <p>
@@ -60,7 +58,7 @@ export default function CourseDetailSummary({ cycles, holidays, now }) {
         <br />
         {next ? `${formatDateOnlyOrNull(next.date)}, ${next.startsAt}` : NO_NEXT_CLASS}
       </p>
-    </section>
+    </Card>
   );
 }
 

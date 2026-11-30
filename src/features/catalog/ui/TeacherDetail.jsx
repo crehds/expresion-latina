@@ -1,14 +1,15 @@
 /**
- * One teacher's page (S15, S9): a summary card and, beside it, the sections that edit
- * the teacher (profile and genres saved together) and the account link, which keeps its
- * own actions. Delete follows the list's rule: a teacher a course uses is refused.
- * Every save reads the catalog again, so the card shows what the database holds.
+ * One teacher's page (S15, S9): a summary card and, beside it, two cards apart: the
+ * profile (genres included) saved from its own footer, and the account link with its
+ * own actions (odd/tasks/admin-polish S8). Delete follows the list's rule: a teacher a
+ * course uses is refused. Every save reads the catalog again, so the card shows what
+ * the database holds.
  */
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { AdminPage, Button } from '../../../components';
+import { AdminPage, Button, Card } from '../../../components';
 import TeacherAccountLink from './TeacherAccountLink';
 import TeacherDetailCard from './TeacherDetailCard';
 import TeacherDetailForm from './TeacherDetailForm';
@@ -122,10 +123,9 @@ export default function TeacherDetail({ teacherId }) {
             genreIds={genreIds}
             onSave={handleSave}
           />
-          <section className="teacher-detail__section">
-            <h3 className="teacher-detail__section-title">{ACCOUNT_SECTION}</h3>
+          <Card title={ACCOUNT_SECTION}>
             <TeacherAccountLink teacherId={teacher.id} links={links} onChanged={reload} />
-          </section>
+          </Card>
         </div>
       </div>
     </AdminPage>

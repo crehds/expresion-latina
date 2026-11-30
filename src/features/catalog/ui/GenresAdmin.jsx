@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import {
-  AdminPage, Button, DataTable, SlideOver,
+  AdminPage, Button, DataTable, RowActions, SlideOver,
 } from '../../../components';
 import useGenresAdmin from '../composition/useGenresAdmin';
 import GenresAdminForm from './GenresAdminForm';
@@ -100,11 +100,10 @@ export default function GenresAdmin() {
       header: copy.ACTIONS_HEADER,
       align: 'end',
       render: (genre) => (
-        <>
+        <RowActions>
           <Button size="sm" disabled={saving} onClick={() => open(genre.id)} aria-label={`${copy.EDIT} ${genre.name}`}>{copy.EDIT}</Button>
-          {' '}
           <Button size="sm" variant="danger" disabled={saving} onClick={() => remove(genre)} aria-label={`${copy.DELETE} ${genre.name}`}>{copy.DELETE}</Button>
-        </>
+        </RowActions>
       ),
     },
   ];

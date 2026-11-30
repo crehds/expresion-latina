@@ -14,7 +14,7 @@
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 
-import { Button } from '../../../components';
+import { Button, SlideOverActions } from '../../../components';
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { isIsoDate } from '../../../shared/limaCalendar';
 import { firstCycle } from '../domain/cycles';
@@ -103,12 +103,12 @@ export default function CourseQuickCreate({
       />
       <CycleFields values={cycle} errors={cycleErrors} onChange={changeCycle} />
       <SlotRange group={group} problems={problems[0]} onChange={setGroup} />
-      <div className="courses-admin__actions">
+      <SlideOverActions>
         <Button type="submit" variant="primary" disabled={saving}>
           {saving ? SAVING : CREATE_AND_OPEN}
         </Button>
         <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
-      </div>
+      </SlideOverActions>
     </form>
   );
 }

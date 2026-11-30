@@ -48,10 +48,3 @@
 .courses-admin__alert {
   margin: 0;
 }
-
-.courses-admin__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2xs);
-}
