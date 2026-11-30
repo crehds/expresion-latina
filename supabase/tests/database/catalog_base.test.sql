@@ -1,9 +1,10 @@
 -- Catalog base (business model delivery 1): rooms, genres, teachers,
--- teacher_genres, teacher_accounts, holidays, courses, course_slots and
--- course_cycles. Proves the Database Security Contract of
--- 20261128120000_catalog_base.sql: the public site reads the catalog with no
--- session (anon), only an admin writes it, and the two admin-only tables
--- (teacher_accounts, course_cycles) stay invisible to everyone else.
+-- teacher_genres, teacher_accounts, holidays, courses, course_cycles and
+-- cycle_slots. Proves the Database Security Contract of
+-- 20261128120000_catalog_base.sql as 20261201120000_course_cycles.sql left
+-- it: the public site reads the catalog with no session (anon), only an
+-- admin writes it, and teacher_accounts stays invisible to everyone else.
+-- Cycle prices and the cycle rules are proven in course_cycles.test.sql.
 --
 -- Every write that RLS could silently filter (an UPDATE or DELETE affects
 -- no rows and raises nothing) is proven by reading the row back, never by
@@ -97,21 +98,21 @@ select lives_ok(
 );
 
 select lives_ok(
-  $$insert into public.courses (id, genre_id, teacher_id, room_id, level, starts_on, monthly_price)
+  $$insert into public.courses (id, genre_id, teacher_id, room_id, level, starts_on, course_price)
     values ('c1000000-0000-0000-0000-000000000001', 'test-genre', 'test-teacher', 'sala-1', 'Básico', '2026-11-30', 150)$$,
-  'an admin can create a course with a monthly price'
+  'an admin can create a course with a course price'
 );
 
 select lives_ok(
-  $$insert into public.course_slots (course_id, weekday, starts_at, ends_at)
-    values ('c1000000-0000-0000-0000-000000000001', 1, '19:00', '20:30')$$,
-  'an admin can add a weekly slot to a course'
-);
-
-select lives_ok(
-  $$insert into public.course_cycles (course_id, starts_on, ends_on)
-    values ('c1000000-0000-0000-0000-000000000001', '2026-11-30', '2026-12-31')$$,
+  $$insert into public.course_cycles (id, course_id, starts_on, ends_on, monthly_price)
+    values ('c1100000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000001', '2026-11-30', '2026-12-31', 40)$$,
   'an admin can create a cycle whose start is moved before the month (S4)'
+);
+
+select lives_ok(
+  $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+    values ('c1100000-0000-0000-0000-000000000001', 1, '19:00', '20:30')$$,
+  'an admin can add a weekly slot to a cycle'
 );
 
 select lives_ok(
@@ -195,27 +196,27 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$insert into public.course_slots (course_id, weekday, starts_at, ends_at)
-    values ('c1000000-0000-0000-0000-000000000001', 3, '20:00', '19:00')$$,
+  $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+    values ('c1100000-0000-0000-0000-000000000001', 3, '20:00', '19:00')$$,
   '23514',
   null,
-  'a slot must end after it starts'
+  'a cycle slot must end after it starts'
 );
 
 select throws_ok(
-  $$insert into public.course_slots (course_id, weekday, starts_at, ends_at)
-    values ('c1000000-0000-0000-0000-000000000001', 7, '19:00', '20:00')$$,
+  $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+    values ('c1100000-0000-0000-0000-000000000001', 7, '19:00', '20:00')$$,
   '23514',
   null,
-  'a slot weekday is 0 (Sunday) to 6'
+  'a cycle slot weekday is 0 (Sunday) to 6'
 );
 
 select throws_ok(
-  $$insert into public.course_slots (course_id, weekday, starts_at, ends_at)
-    values ('c1000000-0000-0000-0000-000000000001', 1, '19:00', '20:30')$$,
+  $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+    values ('c1100000-0000-0000-0000-000000000001', 1, '19:00', '20:30')$$,
   '23505',
   null,
-  'a course cannot have the same weekday and start time twice'
+  'a cycle cannot have the same weekday and start time twice'
 );
 
 select throws_ok(
@@ -242,10 +243,10 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$insert into public.courses (genre_id, room_id, starts_on, monthly_price) values ('test-genre', 'sala-1', '2026-12-01', -1)$$,
+  $$insert into public.courses (genre_id, room_id, starts_on, course_price) values ('test-genre', 'sala-1', '2026-12-01', -1)$$,
   '23514',
   null,
-  'a monthly price cannot be negative'
+  'a course price cannot be negative'
 );
 
 select throws_ok(
@@ -306,15 +307,15 @@ select is(
 );
 
 select is(
-  (select monthly_price from public.courses where id = 'c1000000-0000-0000-0000-000000000001'),
-  150.00::numeric,
+  (select level from public.courses where id = 'c1000000-0000-0000-0000-000000000001'),
+  'Básico',
   'anon can read courses'
 );
 
 select is(
-  (select count(*)::int from public.course_slots where course_id = 'c1000000-0000-0000-0000-000000000001'),
+  (select count(*)::int from public.cycle_slots where cycle_id = 'c1100000-0000-0000-0000-000000000001'),
   1,
-  'anon can read course slots'
+  'anon can read cycle slots'
 );
 
 select is(
@@ -323,11 +324,10 @@ select is(
   'anon can read rooms'
 );
 
-select throws_ok(
-  $$select * from public.course_cycles$$,
-  '42501',
-  null,
-  'anon cannot read course cycles'
+select is(
+  (select count(*)::int from public.course_cycles where course_id = 'c1000000-0000-0000-0000-000000000001'),
+  2,
+  'anon can read cycle dates'
 );
 
 select throws_ok(
@@ -375,9 +375,9 @@ select is(
 );
 
 select is(
-  (select count(*)::int from public.course_cycles),
-  0,
-  'a member sees no course cycles'
+  (select count(*)::int from public.course_cycles where course_id = 'c1000000-0000-0000-0000-000000000001'),
+  2,
+  'a member sees the course cycles'
 );
 
 select is(
@@ -415,10 +415,10 @@ select throws_ok(
   'a member cannot create a course'
 );
 
-update public.courses set monthly_price = 0 where id = 'c1000000-0000-0000-0000-000000000001';
+update public.courses set course_price = 0 where id = 'c1000000-0000-0000-0000-000000000001';
 
 select is(
-  (select monthly_price from public.courses where id = 'c1000000-0000-0000-0000-000000000001'),
+  (select course_price from public.courses where id = 'c1000000-0000-0000-0000-000000000001'),
   150.00::numeric,
   'a member cannot change a course price'
 );

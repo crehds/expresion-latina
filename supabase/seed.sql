@@ -236,7 +236,7 @@ on conflict (day) do nothing;
 -- One deliberate room clash (exercises the clash warning): course 12
 -- (mambo, Fri 20:30-22:00) and course 18 (open rehearsal, Fri 21:00-22:30).
 insert into
-  public.courses (id, genre_id, teacher_id, room_id, level, note, monthly_price, starts_on, ends_on)
+  public.courses (id, genre_id, teacher_id, room_id, level, note, starts_on, ends_on)
 select
   ('c2000000-0000-0000-0000-' || lpad(v.n::text, 12, '0'))::uuid,
   v.genre_id,
@@ -244,7 +244,6 @@ select
   'sala-1',
   v.level,
   v.note,
-  v.price,
   case v.start
     when 'm' then t.m
     when 'n' then (t.m + interval '1 month')::date
@@ -256,62 +255,28 @@ from
   (select date_trunc('month', private.lima_today())::date as m) t,
   (
     values
-      (1, 'salsa', 'valeria-montoya', 'Principiantes', null, 160.00, 'm'),
-      (2, 'salsa', 'valeria-montoya', 'Intermedio', null, 170.00, 'm'),
-      (3, 'bachata', 'diego-alarcon', 'Principiantes', null, 150.00, 'm'),
-      (4, 'bachata', 'diego-alarcon', 'Avanzado', null, 190.00, 'm'),
-      (5, 'merengue', 'camila-torres', 'Básico', 'Cupos limitados', 120.00, 'm'),
-      (6, 'cumbia', 'mateo-quispe', 'Todos los niveles', null, 130.00, 'm'),
-      (7, 'kizomba', 'lucia-fernandez', 'Principiantes', null, 140.00, 'm'),
-      (8, 'zouk', 'andres-rojas', 'Intermedio', null, 180.00, 'm'),
-      (9, 'tango', 'sofia-paredes', 'Básico', null, null, 'm'),
-      (10, 'reggaeton', 'javier-cordova', 'Todos los niveles', null, 125.00, 'n'),
-      (11, 'marinera', 'rosa-delgado', 'Principiantes', null, 135.00, 'm'),
-      (12, 'mambo', 'nicolas-vargas', 'Avanzado', null, 210.00, 'm'),
-      (13, 'ritmos-fit', 'paula-guerrero', 'Todos los niveles', null, 140.00, 'm'),
-      (14, 'ritmos-fit', 'paula-guerrero', 'Todos los niveles', null, 145.00, 'm'),
-      (15, 'salsa', 'tomas-bravo', 'Básico', 'Trae zapatillas cómodas', 150.00, 'm'),
-      (16, 'bachata', 'tomas-bravo', 'Todos los niveles', null, 155.00, 'n'),
-      (17, 'ensayo-libre', null, 'Todos los niveles', 'Reserva tu hora en recepción', null, 'm'),
-      (18, 'ensayo-libre', null, 'Todos los niveles', null, null, 'm'),
-      (19, 'kizomba', 'lucia-fernandez', 'Intermedio', null, 220.00, 'ended'),
-      (20, 'tango', 'sofia-paredes', 'Intermedio', null, 200.00, 'mid')
-  ) as v (n, genre_id, teacher_id, level, note, price, start)
+      (1, 'salsa', 'valeria-montoya', 'Principiantes', null, 'm'),
+      (2, 'salsa', 'valeria-montoya', 'Intermedio', null, 'm'),
+      (3, 'bachata', 'diego-alarcon', 'Principiantes', null, 'm'),
+      (4, 'bachata', 'diego-alarcon', 'Avanzado', null, 'm'),
+      (5, 'merengue', 'camila-torres', 'Básico', 'Cupos limitados', 'm'),
+      (6, 'cumbia', 'mateo-quispe', 'Todos los niveles', null, 'm'),
+      (7, 'kizomba', 'lucia-fernandez', 'Principiantes', null, 'm'),
+      (8, 'zouk', 'andres-rojas', 'Intermedio', null, 'm'),
+      (9, 'tango', 'sofia-paredes', 'Básico', null, 'm'),
+      (10, 'reggaeton', 'javier-cordova', 'Todos los niveles', null, 'n'),
+      (11, 'marinera', 'rosa-delgado', 'Principiantes', null, 'm'),
+      (12, 'mambo', 'nicolas-vargas', 'Avanzado', null, 'm'),
+      (13, 'ritmos-fit', 'paula-guerrero', 'Todos los niveles', null, 'm'),
+      (14, 'ritmos-fit', 'paula-guerrero', 'Todos los niveles', null, 'm'),
+      (15, 'salsa', 'tomas-bravo', 'Básico', 'Trae zapatillas cómodas', 'm'),
+      (16, 'bachata', 'tomas-bravo', 'Todos los niveles', null, 'n'),
+      (17, 'ensayo-libre', null, 'Todos los niveles', 'Reserva tu hora en recepción', 'm'),
+      (18, 'ensayo-libre', null, 'Todos los niveles', null, 'm'),
+      (19, 'kizomba', 'lucia-fernandez', 'Intermedio', null, 'ended'),
+      (20, 'tango', 'sofia-paredes', 'Intermedio', null, 'mid')
+  ) as v (n, genre_id, teacher_id, level, note, start)
 on conflict (id) do nothing;
-
--- Weekday: 0 = Sunday ... 6 = Saturday.
-insert into
-  public.course_slots (course_id, weekday, starts_at, ends_at)
-select
-  ('c2000000-0000-0000-0000-' || lpad(v.n::text, 12, '0'))::uuid,
-  v.weekday,
-  v.starts_at::time,
-  v.ends_at::time
-from
-  (
-    values
-      (1, 1, '19:00', '20:30'), (1, 3, '19:00', '20:30'),
-      (2, 1, '20:30', '22:00'), (2, 3, '20:30', '22:00'),
-      (3, 2, '19:00', '20:30'), (3, 4, '19:00', '20:30'),
-      (4, 2, '20:30', '22:00'), (4, 4, '20:30', '22:00'),
-      (5, 6, '10:00', '11:30'),
-      (6, 5, '19:00', '20:30'),
-      (7, 2, '18:00', '19:00'), (7, 4, '18:00', '19:00'),
-      (8, 6, '11:30', '13:00'),
-      (9, 1, '17:30', '19:00'),
-      (10, 2, '17:00', '18:00'), (10, 4, '17:00', '18:00'),
-      (11, 3, '17:00', '18:30'),
-      (12, 5, '20:30', '22:00'),
-      (13, 1, '08:00', '09:00'), (13, 3, '08:00', '09:00'), (13, 5, '08:00', '09:00'),
-      (14, 1, '09:30', '10:30'), (14, 3, '09:30', '10:30'), (14, 5, '10:00', '11:00'),
-      (15, 2, '10:00', '11:30'), (15, 4, '10:00', '11:30'),
-      (16, 6, '15:00', '16:30'),
-      (17, 6, '17:00', '19:00'),
-      (18, 1, '14:00', '16:00'), (18, 3, '14:00', '16:00'), (18, 5, '21:00', '22:30'),
-      (19, 6, '13:30', '15:00'),
-      (20, 5, '17:00', '18:30')
-  ) as v (n, weekday, starts_at, ends_at)
-on conflict do nothing;
 
 -- Cycles: previous, current and next calendar month where the course is
 -- active. Course 1's next cycle starts earlier, on the Monday of the week
@@ -344,4 +309,70 @@ where
   c.id::text like 'c2000000-%'
   and c.starts_on <= k.me
   and coalesce(c.ends_on, k.me) >= k.ms
+on conflict do nothing;
+
+-- The monthly price lives on the cycle; every cycle of a course repeats it.
+update public.course_cycles cc
+set monthly_price = p.price
+from
+  (
+    values
+      (1, 160.00),
+      (2, 170.00),
+      (3, 150.00),
+      (4, 190.00),
+      (5, 120.00),
+      (6, 130.00),
+      (7, 140.00),
+      (8, 180.00),
+      (9, null),
+      (10, 125.00),
+      (11, 135.00),
+      (12, 210.00),
+      (13, 140.00),
+      (14, 145.00),
+      (15, 150.00),
+      (16, 155.00),
+      (17, null),
+      (18, null),
+      (19, 220.00),
+      (20, 200.00)
+  ) as p (n, price)
+where cc.course_id = ('c2000000-0000-0000-0000-' || lpad(p.n::text, 12, '0'))::uuid;
+
+-- Every cycle of a course repeats the course's weekly schedule.
+-- Weekday: 0 = Sunday ... 6 = Saturday.
+insert into
+  public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+select
+  cc.id,
+  v.weekday,
+  v.starts_at::time,
+  v.ends_at::time
+from
+  (
+    values
+      (1, 1, '19:00', '20:30'), (1, 3, '19:00', '20:30'),
+      (2, 1, '20:30', '22:00'), (2, 3, '20:30', '22:00'),
+      (3, 2, '19:00', '20:30'), (3, 4, '19:00', '20:30'),
+      (4, 2, '20:30', '22:00'), (4, 4, '20:30', '22:00'),
+      (5, 6, '10:00', '11:30'),
+      (6, 5, '19:00', '20:30'),
+      (7, 2, '18:00', '19:00'), (7, 4, '18:00', '19:00'),
+      (8, 6, '11:30', '13:00'),
+      (9, 1, '17:30', '19:00'),
+      (10, 2, '17:00', '18:00'), (10, 4, '17:00', '18:00'),
+      (11, 3, '17:00', '18:30'),
+      (12, 5, '20:30', '22:00'),
+      (13, 1, '08:00', '09:00'), (13, 3, '08:00', '09:00'), (13, 5, '08:00', '09:00'),
+      (14, 1, '09:30', '10:30'), (14, 3, '09:30', '10:30'), (14, 5, '10:00', '11:00'),
+      (15, 2, '10:00', '11:30'), (15, 4, '10:00', '11:30'),
+      (16, 6, '15:00', '16:30'),
+      (17, 6, '17:00', '19:00'),
+      (18, 1, '14:00', '16:00'), (18, 3, '14:00', '16:00'), (18, 5, '21:00', '22:30'),
+      (19, 6, '13:30', '15:00'),
+      (20, 5, '17:00', '18:30')
+  ) as v (n, weekday, starts_at, ends_at)
+  join public.course_cycles cc
+    on cc.course_id = ('c2000000-0000-0000-0000-' || lpad(v.n::text, 12, '0'))::uuid
 on conflict do nothing;
