@@ -871,14 +871,17 @@ function classDay() {
   };
 }
 
-// The schedule the page shows (src/data/academy.json): the build of the site reads
-// the same file.
-const SCHEDULE_FILE = resolve(repoRoot, 'src/data/academy.json');
+// The schedule the page shows comes from the database of the local stack (since the
+// catalog moved there), so a class is read there too, from the cycle covering its date:
+// the same rule src/features/catalog/domain/academyRows.js applies.
+const SLOTS_WITH_THEIR_CLASS = 'from public.cycle_slots cs '
+  + 'join public.course_cycles cc on cc.id = cs.cycle_id '
+  + 'join public.courses c on c.id = cc.course_id '
+  + 'join public.genres g on g.id = c.genre_id '
+  + 'join public.rooms r on r.id = c.room_id ';
 
-const readSchedule = () => JSON.parse(readFileSync(SCHEDULE_FILE, 'utf8'));
-
-const startOf = (schedule, session) => schedule.timeSlots
-  .find((slot) => slot.id === session.slotId)?.start;
+const coveringDate = (date) => `cc.starts_on <= '${date}' `
+  + `and (cc.ends_on is null or cc.ends_on >= '${date}')`;
 
 // The room key of a class: the slug of its room, the way slugifyRoom of
 // src/features/attendance/domain/occurrences.js writes it. It is written again
@@ -896,24 +899,25 @@ const roomKeyOf = (room) => room
   .replace(/[^a-z0-9]+/g, '-')
   .replace(/^-+|-+$/g, '');
 
-// The first class of a weekday, as the snapshot that a confirmation of it keeps.
-function firstClassOf(schedule, weekday) {
-  const dayIds = schedule.days.filter((day) => day.weekday === weekday).map((day) => day.id);
-  const [session] = schedule.sessions
-    .filter((candidate) => dayIds.includes(candidate.dayId))
-    .sort((a, b) => startOf(schedule, a).localeCompare(startOf(schedule, b)));
-  assert.ok(session, `el horario no tiene ninguna clase el día ${weekday} de la semana`);
-  const genre = schedule.genres.find((candidate) => candidate.id === session.genreId);
-  const slot = schedule.timeSlots.find((candidate) => candidate.id === session.slotId);
+// The first class of a date, as the snapshot that a confirmation of it keeps.
+function firstClassOn(classDate, weekday) {
+  const row = psql(
+    "select to_char(cs.starts_at, 'HH24:MI'), to_char(cs.ends_at, 'HH24:MI'), g.id, g.name, r.name "
+    + `${SLOTS_WITH_THEIR_CLASS}where cs.weekday = ${weekday} and ${coveringDate(classDate)} `
+    + 'order by cs.starts_at, cs.ends_at limit 1',
+  );
+  assert.ok(row, `el horario no tiene ninguna clase el ${classDate}`);
+  const [startTime, endTime, genreId, genreName, roomLabel] = row.split('|');
   return {
-    startTime: slot.start,
-    endTime: slot.end,
-    genreId: genre.id,
-    genreName: genre.name,
-    roomKey: roomKeyOf(session.room),
-    roomLabel: session.room,
+    startTime, endTime, genreId, genreName, roomKey: roomKeyOf(roomLabel), roomLabel,
   };
 }
+
+// Whether any class of the schedule of the days the pages read starts at `start`.
+const scheduleHasStart = (fromDate, toDate, start) => psql(
+  `select count(*) ${SLOTS_WITH_THEIR_CLASS}where cs.starts_at = '${start}' `
+  + `and cc.starts_on <= '${toDate}' and (cc.ends_on is null or cc.ends_on >= '${fromDate}')`,
+) !== '0';
 
 // The first card of the column of a weekday on the public schedule, and what the
 // attendance control of that card can show: the round toggle (named by the action it
@@ -1059,7 +1063,7 @@ async function memberAttendanceLeg(page) {
   const {
     today, weekday, dayName, classDate,
   } = classDay();
-  const firstClass = firstClassOf(readSchedule(), weekday);
+  const firstClass = firstClassOn(classDate, weekday);
 
   const {
     card, confirmButton, cancelButton, caption,
@@ -1254,7 +1258,7 @@ async function memberAttendanceLeg(page) {
 // confirms the same class with SQL.
 async function adminFreeAccessLeg(page, userId) {
   const { weekday, dayName, classDate } = classDay();
-  const firstClass = firstClassOf(readSchedule(), weekday);
+  const firstClass = firstClassOn(classDate, weekday);
   const {
     card, confirmButton, cancelButton, caption,
   } = firstCardOf(page, dayName);
@@ -1410,10 +1414,9 @@ function watchReads(page, table) {
 // confirmation that matches no class, and where each one shows on the page.
 function attendanceScene(page, userId) {
   const { today, weekday, classDate } = classDay();
-  const schedule = readSchedule();
-  const confirmed = { classDate, ...firstClassOf(schedule, weekday) };
+  const confirmed = { classDate, ...firstClassOn(classDate, weekday) };
   assert.ok(
-    !schedule.sessions.some((session) => startOf(schedule, session) === OFF_SCHEDULE_START),
+    !scheduleHasStart(today, addDays(today, 7), OFF_SCHEDULE_START),
     `el horario ya tiene una clase a las ${OFF_SCHEDULE_START}: hace falta otra hora fuera del horario`,
   );
   const card = classCard(page, confirmed);
