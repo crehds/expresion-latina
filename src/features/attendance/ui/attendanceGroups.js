@@ -3,7 +3,9 @@
  * admin-polish S10, S11). A class is `{ key, info, teacherName, rows }`, as the page
  * builds it, and the classes come in date and start order.
  */
-import { isIsoDate } from '../../../shared/limaCalendar';
+import {
+  addDays, isIsoDate, limaInstant, todayInLima,
+} from '../../../shared/limaCalendar';
 import { DATE_UNAVAILABLE, NO_TEACHER, dayLabel } from './attendanceCopy';
 
 // "maria" finds "María".
@@ -52,6 +54,32 @@ export function searchClasses(classes, query) {
     const shown = item.rows.filter((row) => fold(row.fullName).includes(needle));
     return shown.length > 0 ? [{ ...item, shown }] : [];
   });
+}
+
+// When a class ends; one that ends past midnight ends the next day.
+function endOf({ classDate, startTime, endTime }) {
+  return limaInstant(endTime <= startTime ? addDays(classDate, 1) : classDate, endTime);
+}
+
+const endsAfter = (item, now) => {
+  try {
+    return endOf(item.info) > now;
+  } catch {
+    // A stored time that cannot be read is never the class of the moment.
+    return false;
+  }
+};
+
+/**
+ * The class a focused group opens on (S12), from `classes` in time order: by day,
+ * today's class in progress or the next one today; otherwise, or once today's
+ * classes are over, the first. `now` is a Date.
+ */
+export function openingClass(classes, by, now) {
+  const today = todayInLima(now);
+  const current = by === 'day'
+    && classes.find((item) => item.info.classDate === today && endsAfter(item, now));
+  return current || classes[0];
 }
 
 export const peopleIn = (classes) => classes.reduce((sum, item) => sum + item.rows.length, 0);

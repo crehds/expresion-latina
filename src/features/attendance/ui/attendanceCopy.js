@@ -138,6 +138,8 @@ export const GROUP_NAMES = Object.freeze({ day: 'Días', genre: 'Géneros', teac
 // The link from the focused view back to the overview (owner, S11: "‹ Semana").
 export const BACK_TO_WEEK = 'Semana';
 export const DAY_STEPS = Object.freeze({ previous: 'Día anterior', next: 'Día siguiente' });
+// The list of the classes of a focused day, genre or teacher, each one a choice.
+export const CLASSES_LABEL = 'Clases';
 export const SEARCH_LABEL = 'Buscar miembro o clase';
 export const NO_SEARCH_MATCH = 'Ninguna clase ni miembro coincide con tu búsqueda.';
 // The group of the classes the schedule names no teacher for.
@@ -173,15 +175,16 @@ export const fullestClassLine = ({ genreName, classDate, startTime }, count) => 
   `${genreName} · ${dayLabel(classDate)}, ${startTime} · ${attendeeCount(count)}`
 );
 
+/** When a class starts and ends: "18:00 a 19:00". */
+export const timeRange = ({ startTime, endTime }) => `${startTime} a ${endTime}`;
+
 /**
  * Where and when a stored class was: the date, the times and the room, as they
  * were written when the member confirmed. A date that is no calendar day gets a
  * neutral line instead of taking the list down.
  */
-export const occurrenceLine = ({
-  classDate, startTime, endTime, roomLabel,
-}) => (
-  `${formatDateOnlyOrNull(classDate) ?? DATE_UNAVAILABLE} · ${startTime} a ${endTime} · ${roomLabel}`
+export const occurrenceLine = (info) => (
+  `${formatDateOnlyOrNull(info.classDate) ?? DATE_UNAVAILABLE} · ${timeRange(info)} · ${info.roomLabel}`
 );
 
 // The notice above the schedule when the member's attendance could not be read.

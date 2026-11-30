@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 import AttendeeList from './AttendeeList';
 
@@ -23,20 +25,57 @@ const lesson = (key, rows, { info = rows[0] ?? row(), teacherName = 'Omar López
 
 const LINE = '26 de octubre de 2026 · 19:00 a 20:00 · Sala 1';
 
-function renderList(classes, { most = 3, query = '' } = {}) {
-  return render(<AttendeeList classes={classes} most={most} query={query} />);
+function renderList(classes, {
+  most = 3, query = '', selected = classes[0]?.key ?? null, withDate = false,
+} = {}) {
+  return render(
+    <MemoryRouter>
+      <AttendeeList
+        classes={classes}
+        most={most}
+        query={query}
+        selected={selected}
+        classTo={(key) => `?class=${key}`}
+        withDate={withDate}
+      />
+    </MemoryRouter>,
+  );
 }
 
+const lines = () => within(screen.getByRole('list', { name: 'Clases' })).getAllByRole('link')
+  .map((link) => link.textContent);
 const names = () => within(screen.getByRole('list', { name: 'Salsa' })).getAllByRole('listitem')
   .map((item) => item.textContent);
 
 describe('AttendeeList', () => {
-  it('writes each class from the snapshot stored with the confirmations', () => {
+  it('writes the chosen class from the snapshot stored with the confirmations', () => {
     renderList([lesson('a', [row()])]);
 
-    expect(screen.getByText('Salsa', { selector: '.attendee-list__genre' })).toBeInTheDocument();
-    expect(screen.getByText(LINE)).toBeInTheDocument();
-    expect(screen.getByText('Omar López')).toBeInTheDocument();
+    const chosen = screen.getByRole('region', { name: 'Salsa' });
+    expect(within(chosen).getByText(LINE)).toBeInTheDocument();
+    expect(within(chosen).getByText('Omar López')).toBeInTheDocument();
+  });
+
+  it('writes one line per class, its date only when asked, and links it to its choice', () => {
+    renderList([lesson('a', [row()]), lesson('b', [], { info: row({ startTime: '20:00', endTime: '21:00' }) })]);
+    expect(lines()).toEqual(['19:00 a 20:00 Salsa Omar López 1 persona', '20:00 a 21:00 Salsa Omar López 0 personas']);
+    expect(screen.getByRole('link', { name: /^20:00/ })).toHaveAttribute('href', '/?class=b');
+  });
+
+  it('writes the date on each line when asked', () => {
+    renderList([lesson('a', [row()])], { withDate: true });
+    expect(lines()).toEqual(['lunes, 26 de octubre 19:00 a 20:00 Salsa Omar López 1 persona']);
+  });
+
+  it('marks the chosen class, and shows only its names', () => {
+    renderList([
+      lesson('a', [row({ memberId: 'm-1' })]),
+      lesson('b', [row({ memberId: 'm-2', fullName: 'Beto Ruiz', startTime: '20:00' })]),
+    ], { selected: 'b' });
+
+    expect(screen.getByRole('link', { current: true })).toHaveTextContent(/^20:00/);
+    expect(names()).toEqual(['Beto Ruiz']);
+    expect(screen.queryByText('Ana Perez')).not.toBeInTheDocument();
   });
 
   it('counts the people of each class, in the singular and the plural', () => {
@@ -45,11 +84,11 @@ describe('AttendeeList', () => {
       lesson('b', [row({ memberId: 'm-2', startTime: '20:00' }), row({ memberId: 'm-3', startTime: '20:00' })]),
     ]);
 
+    expect(lines().map((line) => line.split('López ')[1])).toEqual(['1 persona', '2 personas']);
     expect(screen.getByText('1 persona', { selector: '.attendee-list__count' })).toBeInTheDocument();
-    expect(screen.getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
   });
 
-  it('lists the names of each class sorted, with nothing to open, whatever the order they came in', () => {
+  it('lists the names sorted, with nothing to open, whatever the order they came in', () => {
     renderList([lesson('a', [
       row({ memberId: 'm-1', fullName: 'Luis Soto' }),
       row({ memberId: 'm-2', fullName: 'Ana Perez' }),
@@ -58,7 +97,6 @@ describe('AttendeeList', () => {
     ])]);
 
     expect(names()).toEqual(['Álvaro Gil', 'Ana Perez', 'Beto Ruiz', 'Luis Soto']);
-    expect(screen.getByText('Ana Perez')).toBeVisible();
     expect(document.querySelector('details')).toBeNull();
   });
 
@@ -77,14 +115,14 @@ describe('AttendeeList', () => {
       row({ memberId: 'm-2', fullName: 'Ana Perez' }),
     ])]);
 
-    expect(screen.getAllByText('Ana Perez')).toHaveLength(2);
-    expect(screen.getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
+    expect(names()).toEqual(['Ana Perez', 'Ana Perez']);
   });
 
   it('keeps the class when its stored date cannot be written', () => {
-    renderList([lesson('a', [row({ classDate: 'not-a-date' })])]);
+    renderList([lesson('a', [row({ classDate: 'not-a-date' })])], { withDate: true });
 
     expect(screen.getByText('Fecha no disponible · 19:00 a 20:00 · Sala 1')).toBeInTheDocument();
+    expect(lines()).toEqual(['Fecha no disponible 19:00 a 20:00 Salsa Omar López 1 persona']);
     expect(screen.queryByText(/not-a-date/)).not.toBeInTheDocument();
   });
 
@@ -99,18 +137,19 @@ describe('AttendeeList', () => {
     renderList([lesson('a', [row()], { teacherName: null })]);
 
     expect(screen.queryByText('Omar López')).not.toBeInTheDocument();
-    expect(document.querySelector('.attendee-list__teacher')).toBeNull();
+    expect(lines()).toEqual(['19:00 a 20:00 Salsa 1 persona']);
   });
 
-  it('measures every bar against the fullest class of the week it is given, even while searching', () => {
+  it('measures the bar against the fullest class of the week it is given, even while searching', () => {
     renderList([
       lesson('a', [row({ memberId: 'm-1' }), row({ memberId: 'm-2' }), row({ memberId: 'm-3' })]),
       lesson('b', [row({ memberId: 'm-4', fullName: 'Beto Ruiz', startTime: '20:00' })]),
-    ], { query: 'beto', most: 5 });
+    ], { query: 'beto', most: 5, selected: 'b' });
 
     const bar = document.querySelector('meter');
     expect(bar).toHaveAttribute('value', '1');
     expect(bar).toHaveAttribute('max', '5');
+    expect(bar).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('names only the members who match a search, but every member of a class that matches', () => {
@@ -118,12 +157,24 @@ describe('AttendeeList', () => {
       row({ memberId: 'm-1', fullName: 'Luis Soto' }),
       row({ memberId: 'm-2', fullName: 'Ana Perez' }),
     ])];
-    const { rerender } = renderList(classes, { query: 'PÉREZ' });
+    const { unmount } = renderList(classes, { query: 'PÉREZ' });
     expect(names()).toEqual(['Ana Perez']);
     expect(screen.getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
+    unmount();
 
-    rerender(<AttendeeList classes={classes} most={3} query="omar" />);
+    renderList(classes, { query: 'omar' });
     expect(names()).toEqual(['Ana Perez', 'Luis Soto']);
+  });
+
+  it('chooses the first class left when the search leaves out the chosen one', () => {
+    renderList([
+      lesson('a', [row({ memberId: 'm-1' })]),
+      lesson('b', [row({ memberId: 'm-2', fullName: 'Beto Ruiz', startTime: '20:00' })]),
+    ], { query: 'ana', selected: 'b' });
+
+    expect(lines()).toHaveLength(1);
+    expect(screen.getByRole('link', { current: true })).toHaveTextContent(/^19:00/);
+    expect(names()).toEqual(['Ana Perez']);
   });
 
   it('says so when the search leaves no class', () => {
@@ -131,5 +182,27 @@ describe('AttendeeList', () => {
 
     expect(screen.getByText('Ninguna clase ni miembro coincide con tu búsqueda.')).toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  });
+});
+
+describe('AttendeeList styles', () => {
+  // jsdom applies no CSS: the list and the chosen class stack on a narrow screen (the
+  // list first, as in the markup) and sit side by side on a wide one, and the names
+  // flow into as many columns as fit, so a class of 20 stays short (S12).
+  const css = readFileSync('src/features/attendance/ui/css/attendee-list.css', 'utf8');
+
+  it('stacks the list and the chosen class on a narrow screen', () => {
+    expect(css).toMatch(/\.attendee-list\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
+  });
+
+  it('sets them side by side from a wide screen', () => {
+    expect(css).toMatch(
+      /@media \(min-width: \d+px\)\s*\{\s*\.attendee-list\s*\{[^}]*grid-template-columns:\s*minmax\([^)]*\)\s+minmax\([^)]*\);/,
+    );
+  });
+
+  it('flows the names into columns', () => {
+    expect(css).toMatch(/\.attendee-list__names\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,/);
   });
 });

@@ -51,8 +51,8 @@
  * Last of the admin area, the attendee list, while the member is still an
  * administrator: a class of the schedule is confirmed with SQL, and "Asistencia"
  * in the sub-navigation opens on today; the day of that class, picked in the strip
- * of days and searched for the member's name, shows the class with the member listed
- * under it (nothing is folded in the focused day). The request is checked
+ * of days and searched for the member's name, lists the class, and its line chosen
+ * shows it with the member listed under it. The request is checked
  * (the week from today, the name through the profiles embed, no filter on a
  * member, the rows in pages of 500 by id) and so is the row (the database prints
  * its times as HH:MM:SS and the page shows them as HH:MM). Then a confirmation for
@@ -1366,11 +1366,18 @@ const occurrenceLine = ({
   classDate, startTime, endTime, roomLabel,
 }) => `${longDate(classDate)} · ${startTime} a ${endTime} · ${roomLabel}`;
 
-// One class of the focused day, with its names under it: found by its name and its
-// date, times and room as the page writes them.
-const classCard = (page, confirmation) => page
-  .getByRole('listitem')
+// The line of a class in the list of the focused day, which chooses it: found by its
+// name and its times.
+const classLine = (page, confirmation) => page
+  .getByRole('list', { name: 'Clases' })
+  .getByRole('link')
   .filter({ has: page.getByText(confirmation.genreName, { exact: true }) })
+  .filter({ hasText: `${confirmation.startTime} a ${confirmation.endTime}` });
+
+// The chosen class beside the list, with its names: a region named by the class and
+// headed by its date, times and room as the page writes them.
+const classCard = (page, confirmation) => page
+  .getByRole('region', { name: confirmation.genreName, exact: true })
   .filter({ has: page.getByText(occurrenceLine(confirmation), { exact: true }) });
 
 // The day of a class, picked in the strip of days of the focused view (the page
@@ -1423,13 +1430,15 @@ function attendanceScene(page, userId) {
       endTime: OFF_SCHEDULE_END,
     },
     mismatch: page.getByRole('region', { name: 'Ya no coincide con el horario' }),
-    // The day of the class, searched for the member's name, shows the class.
+    // The day of the class, searched for the member's name, then the class chosen by
+    // its line, shows the class with its names.
     showMember: async () => {
       await focusDay(page, confirmed.classDate);
       await searchAttendance(page, NAME);
+      await classLine(page, confirmed).click();
       await card.waitFor();
     },
-    // The names sit under the class line, named by the class.
+    // The names of the chosen class, named by the class.
     namesInCard: () => card
       .getByRole('list', { name: confirmed.genreName, exact: true })
       .getByRole('listitem')

@@ -6,9 +6,9 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 
 import { getSessionsForWeekday } from '../../data/selectors';
 import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
-import { occurrenceOn } from '../../features/attendance/domain/occurrences';
+import { occurrenceKey, occurrenceOn } from '../../features/attendance/domain/occurrences';
 import BackendContext from '../../shared/backend/BackendContext';
-import { addDays, weekdayOf } from '../../shared/limaCalendar';
+import { addDays, limaInstant, weekdayOf } from '../../shared/limaCalendar';
 import AdminAttendance from './AdminAttendance';
 
 // Wednesday 2026-10-21, noon in Lima (UTC-05:00): the window is 21 to 28 October.
@@ -31,9 +31,27 @@ const OTHER = occurrenceOn(OTHER_SESSION, THURSDAY);
 const SCHEDULED = Array.from({ length: 8 }, (_, day) => addDays('2026-10-21', day))
   .flatMap((date) => getSessionsForWeekday(weekdayOf(date)));
 
+// The classes of a day of the schedule, in time order, each with its teacher's name.
+const classesOn = (date) => getSessionsForWeekday(weekdayOf(date))
+  .map((session) => ({
+    ...occurrenceOn(session, date), teacherName: session.teacher?.name ?? null,
+  }))
+  .sort((a, b) => a.startTime.localeCompare(b.startTime));
+const MONDAY_CLASSES = classesOn(MONDAY);
+// The last class of that Monday, which nobody of WEEK confirmed.
+const LATE = MONDAY_CLASSES[2];
+
 const LINE = '26 de octubre de 2026 · 18:00 a 19:00 · Sala 1';
 const PAGE = '/admin/attendance';
 const ON_MONDAY = `${PAGE}?view=focus&by=day&value=${MONDAY}`;
+// The same address, with one class of it chosen.
+const choosing = (url, occurrence) => `${url}&class=${encodeURIComponent(occurrenceKey(occurrence))}`;
+// How the list of the focused view writes a class: its date (by genre or teacher),
+// its time, its genre, its teacher and its count.
+const lineOf = (occurrence, count, date = '') => [
+  date, `${occurrence.startTime} a ${occurrence.endTime}`, occurrence.genreName,
+  occurrence.teacherName, count,
+].filter(Boolean).join(' ');
 
 const row = (fullName, overrides = {}, occurrence = OCCURRENCE) => ({
   memberId: `id-${fullName}`,
@@ -86,7 +104,12 @@ const tiles = (list = 'Días') => within(screen.getByRole('list', { name: list }
 // The focused view: the strip names the focused group as the current page.
 const focused = (bar = 'Días') => within(screen.getByRole('navigation', { name: bar }))
   .getByRole('link', { current: 'page' }).textContent;
-const classLines = () => [...document.querySelectorAll('.attendee-list__when')].map((when) => when.textContent);
+// The focused view: a list of its classes, a link each, and the chosen class beside it.
+const classList = () => screen.getByRole('list', { name: 'Clases' });
+const classLinks = () => within(classList()).getAllByRole('link');
+const classLines = () => classLinks().map((link) => link.textContent);
+const chosenLine = () => within(classList()).getByRole('link', { current: true }).textContent;
+const detail = () => document.querySelector('.attendee-list__detail');
 const namesOf = (genreName) => within(screen.getByRole('list', { name: genreName }))
   .getAllByRole('listitem').map((item) => item.textContent);
 const search = (text) => userEvent.type(screen.getByRole('searchbox', { name: 'Buscar miembro o clase' }), text);
@@ -139,7 +162,7 @@ describe('AdminAttendance', () => {
       expect(screen.getByRole('heading', { level: 3, name: 'miércoles, 21 de octubre' })).toBeInTheDocument();
       const today = getSessionsForWeekday(3);
       expect(classLines()).toHaveLength(today.length);
-      expect(classLines().every((line) => line.startsWith('21 de octubre de 2026'))).toBe(true);
+      expect(within(detail()).getByText(/^21 de octubre de 2026 · /)).toBeInTheDocument();
       expect(screen.queryByRole('group', { name: 'Agrupar por' })).not.toBeInTheDocument();
     });
 
@@ -179,27 +202,29 @@ describe('AdminAttendance', () => {
       renderPage(answer([row('Luis Soto'), row('Ana Perez')]), { url: ON_MONDAY });
       await loaded();
 
-      const item = screen.getByText(LINE).closest('.attendee-list__class');
-      expect(item).toHaveTextContent(OCCURRENCE.genreName);
-      expect(item).toHaveTextContent(SESSION.teacher.name);
-      expect(within(item).getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
+      const chosen = screen.getByRole('region', { name: OCCURRENCE.genreName });
+      expect(chosen).toBe(detail());
+      expect(within(chosen).getByRole('heading', { name: OCCURRENCE.genreName })).toBeInTheDocument();
+      expect(within(chosen).getByText(LINE)).toBeInTheDocument();
+      expect(chosen).toHaveTextContent(SESSION.teacher.name);
+      expect(within(chosen).getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
     });
 
     it('shows a class nobody confirmed with no names under it', async () => {
-      renderPage(answer([row('Ana Perez')]), { url: ON_MONDAY });
+      renderPage(answer([row('Ana Perez')]), { url: choosing(ON_MONDAY, LATE) });
       await loaded();
 
       const empty = screen.getByText('26 de octubre de 2026 · 20:30 a 22:00 · Sala 1')
-        .closest('.attendee-list__class');
+        .closest('.attendee-list__detail');
       expect(empty).toHaveTextContent('0 personas');
       expect(empty.querySelector('ul')).toBeNull();
     });
 
     it('draws the occupancy as a bar against the fullest class of the week, hidden from screen readers', async () => {
-      renderPage(answer(WEEK), { url: `${PAGE}?view=focus&by=day&value=${THURSDAY}` });
+      renderPage(answer(WEEK), { url: choosing(`${PAGE}?view=focus&by=day&value=${THURSDAY}`, OTHER) });
       await loaded();
 
-      const bar = screen.getByText('Carla Díaz').closest('.attendee-list__class').querySelector('meter');
+      const bar = screen.getByText('Carla Díaz').closest('.attendee-list__detail').querySelector('meter');
       expect(bar).toHaveAttribute('value', '1');
       expect(bar).toHaveAttribute('max', '2');
       expect(bar).toHaveAttribute('aria-hidden', 'true');
@@ -207,7 +232,7 @@ describe('AdminAttendance', () => {
 
     it('focuses a genre from the address, with its classes of the whole week', async () => {
       renderPage(answer(WEEK), {
-        url: `${PAGE}?view=focus&by=genre&value=${encodeURIComponent(SESSION.genre.name)}`,
+        url: choosing(`${PAGE}?view=focus&by=genre&value=${encodeURIComponent(SESSION.genre.name)}`, OCCURRENCE),
       });
       await loaded();
 
@@ -223,6 +248,133 @@ describe('AdminAttendance', () => {
       await loaded();
 
       expect(tiles()).toHaveLength(6);
+    });
+  });
+
+  describe('one class at a time in the focused view (S12)', () => {
+    // Two people in the first Monday class and one in the last.
+    const MONDAY_WEEK = [...WEEK, row('Diego Ríos', {}, LATE)];
+
+    it('lists the classes one line each, in time order, and shows only the chosen one beside them', async () => {
+      renderPage(answer(MONDAY_WEEK), { url: ON_MONDAY });
+      await loaded();
+
+      expect(classLines()).toEqual([
+        lineOf(MONDAY_CLASSES[0], '2 personas'),
+        lineOf(MONDAY_CLASSES[1], '0 personas'),
+        lineOf(MONDAY_CLASSES[2], '1 persona'),
+      ]);
+      expect(chosenLine()).toBe(classLines()[0]);
+      expect(document.querySelectorAll('.attendee-list__detail')).toHaveLength(1);
+      expect(namesOf(OCCURRENCE.genreName)).toEqual(['Ana Perez', 'Luis Soto']);
+      expect(screen.queryByText('Diego Ríos')).not.toBeInTheDocument();
+      // The list comes first, so a narrow screen stacks the chosen class under it.
+      const parts = [...document.querySelectorAll('.attendee-list > *')];
+      expect(parts).toEqual([classList(), detail()]);
+    });
+
+    it('chooses a class from its line, into the address, and the back button chooses the one before', async () => {
+      const { router } = renderPage(answer(MONDAY_WEEK), { url: ON_MONDAY });
+      await loaded();
+
+      await userEvent.click(screen.getByRole('link', { name: lineOf(LATE, '1 persona') }));
+
+      expect(chosenLine()).toBe(lineOf(LATE, '1 persona'));
+      expect(namesOf(LATE.genreName)).toEqual(['Diego Ríos']);
+      expect(new URLSearchParams(router.state.location.search).get('class')).toBe(occurrenceKey(LATE));
+      await act(() => router.navigate(-1));
+      expect(chosenLine()).toBe(lineOf(MONDAY_CLASSES[0], '2 personas'));
+    });
+
+    it('restores the chosen class from the address', async () => {
+      renderPage(answer(MONDAY_WEEK), { url: choosing(ON_MONDAY, LATE) });
+      await loaded();
+
+      expect(chosenLine()).toBe(lineOf(LATE, '1 persona'));
+    });
+
+    it('chooses as if none were named for a class the address names that is not in the view', async () => {
+      renderPage(answer(MONDAY_WEEK), { url: `${ON_MONDAY}&class=${encodeURIComponent('2026-10-26|23:59|tango|sala-9')}` });
+      await loaded();
+
+      expect(chosenLine()).toBe(lineOf(MONDAY_CLASSES[0], '2 personas'));
+    });
+
+    describe('the class it opens on', () => {
+      const at = (date, time) => vi.setSystemTime(limaInstant(date, time));
+      const FRIDAY = '2026-10-23';
+
+      it('is the class in progress today', async () => {
+        at('2026-10-21', '19:30');
+        renderPage(answer(WEEK));
+        await loaded();
+
+        expect(chosenLine()).toBe(lineOf(classesOn('2026-10-21')[1], '0 personas'));
+      });
+
+      it('is the next one today, between two classes', async () => {
+        at(FRIDAY, '12:00');
+        renderPage(answer([row('Ana Perez')]));
+        await loaded();
+
+        expect(focused()).toBe('viernes, 23 de octubre');
+        expect(chosenLine()).toBe(lineOf(classesOn(FRIDAY)[1], '0 personas'));
+      });
+
+      it('is the first, once the classes of today are over', async () => {
+        at(FRIDAY, '23:00');
+        renderPage(answer([row('Ana Perez')]));
+        await loaded();
+
+        expect(chosenLine()).toBe(lineOf(classesOn(FRIDAY)[0], '0 personas'));
+      });
+
+      it('is the first in time order by genre, even with a class of it in progress', async () => {
+        at(THURSDAY, '21:30');
+        const [early, late] = classesOn(THURSDAY).filter((item) => item.genreId === 'salsa');
+        const url = `${PAGE}?view=focus&by=genre&value=${encodeURIComponent(early.genreName)}`;
+        const view = renderPage(answer(WEEK), { url });
+        await loaded();
+
+        expect(chosenLine()).toBe(lineOf(early, '0 personas', 'jueves, 22 de octubre'));
+        view.unmount();
+
+        renderPage(answer(WEEK), { url: `${PAGE}?view=focus&by=day&value=${THURSDAY}` });
+        await loaded();
+        expect(chosenLine()).toBe(lineOf(late, '0 personas'));
+      });
+    });
+
+    it('writes the date on each line by teacher', async () => {
+      const url = `${PAGE}?view=focus&by=teacher&value=${encodeURIComponent(SESSION.teacher.name)}`;
+      renderPage(answer(MONDAY_WEEK), { url });
+      await loaded();
+
+      expect(focused('Profesores')).toBe(SESSION.teacher.name);
+      expect(classLines().every((line) => /^\S+, \d+ de octubre \d\d:\d\d a /.test(line))).toBe(true);
+      expect(classLines()).toContain(lineOf(MONDAY_CLASSES[0], '2 personas', 'lunes, 26 de octubre'));
+    });
+
+    it('keeps the list to the classes that match a search, and chooses the first left when the chosen one goes', async () => {
+      renderPage(answer(MONDAY_WEEK), { url: choosing(ON_MONDAY, LATE) });
+      await loaded();
+
+      await search('luis');
+
+      expect(classLines()).toEqual([lineOf(MONDAY_CLASSES[0], '2 personas')]);
+      expect(chosenLine()).toBe(lineOf(MONDAY_CLASSES[0], '2 personas'));
+      expect(namesOf(OCCURRENCE.genreName)).toEqual(['Luis Soto']);
+    });
+
+    it('keeps the chosen class while a search still matches it', async () => {
+      renderPage(answer(MONDAY_WEEK), { url: choosing(ON_MONDAY, LATE) });
+      await loaded();
+
+      // "o" is in Luis Soto, of the first class, and in Diego Ríos, of the chosen one.
+      await search('o');
+
+      expect(classLines()[0]).toBe(lineOf(MONDAY_CLASSES[0], '2 personas'));
+      expect(chosenLine()).toBe(lineOf(LATE, '1 persona'));
     });
   });
 
@@ -349,7 +501,7 @@ describe('AdminAttendance', () => {
 
       await search('luis');
 
-      expect(classLines()).toEqual([LINE]);
+      expect(classLines()).toEqual([lineOf(MONDAY_CLASSES[0], '2 personas')]);
       expect(namesOf(OCCURRENCE.genreName)).toEqual(['Luis Soto']);
     });
 
@@ -373,7 +525,8 @@ describe('AdminAttendance', () => {
 
       expect(screen.getByText('Ninguna clase ni miembro coincide con tu búsqueda.')).toBeInTheDocument();
       expect(screen.queryByRole('list', { name: 'Días' })).not.toBeInTheDocument();
-      expect(document.querySelectorAll('.attendee-list__class')).toHaveLength(0);
+      expect(screen.queryByRole('list', { name: 'Clases' })).not.toBeInTheDocument();
+      expect(detail()).toBeNull();
       expect(counter('Confirmados de la semana')).toHaveTextContent('3');
     });
   });
@@ -515,8 +668,11 @@ describe('AdminAttendance', () => {
 
       expect(await screen.findByRole('alert'))
         .toHaveTextContent('No pudimos comparar las confirmaciones con el horario actual.');
-      expect(screen.getByText('Ana Perez')).toBeInTheDocument();
-      expect(screen.getByText('Beto Ruiz')).toBeInTheDocument();
+      expect(classLines()).toHaveLength(2);
+      await userEvent.click(classLinks()[0]);
+      const first = namesOf(OCCURRENCE.genreName);
+      await userEvent.click(classLinks()[1]);
+      expect([...first, ...namesOf(OCCURRENCE.genreName)].sort()).toEqual(['Ana Perez', 'Beto Ruiz']);
       expect(screen.queryByText('Ya no coincide con el horario')).not.toBeInTheDocument();
       expect(screen.queryByText('Nadie ha confirmado todavía.')).not.toBeInTheDocument();
     });
@@ -530,9 +686,9 @@ describe('AdminAttendance', () => {
 
       await screen.findByRole('alert');
       expect(focused()).toBe('lunes, 26 de octubre');
-      expect(document.querySelectorAll('.attendee-list__class')).toHaveLength(2);
-      expect(screen.getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
-      expect(screen.getByText('1 persona', { selector: '.attendee-list__count' })).toBeInTheDocument();
+      expect(classLines()).toHaveLength(2);
+      expect(classLines()[0]).toMatch(/^18:00 a 19:00 .* 2 personas$/);
+      expect(classLines()[1]).toMatch(/^19:00:30 a 19:00 .* 1 persona$/);
       expect(screen.queryByText('Clases sin nadie')).not.toBeInTheDocument();
     });
 

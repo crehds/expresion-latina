@@ -11,9 +11,11 @@
  * with the confirmations that match it, and those that match none go under their own
  * title. Above the list go three counters of the whole week. The list is either an
  * overview, one tile per day, genre or teacher ("Agrupar por", remembered by the
- * browser when it lets us), or the focused view of one of them with every class and
- * its names (odd/tasks/admin-polish S11); the address holds which, so the back button
- * and a shared link work. It opens on today. A search filters both.
+ * browser when it lets us), or the focused view of one of them: its classes listed
+ * one line each, beside the names of the one chosen (odd/tasks/admin-polish S11, S12).
+ * The address holds the view and the chosen class, so the back button and a shared
+ * link work. It opens on today, on the class in progress or the next one. A search
+ * filters both views.
  *
  * The comparison fails for the whole list on one malformed confirmation, on
  * purpose. Then the page says it could not compare, and still lists who confirmed
@@ -22,6 +24,7 @@
  * an attendance adapter (the backend is off) it renders nothing.
  */
 import PropTypes from 'prop-types';
+import { useSearchParams } from 'react-router-dom';
 import {
   useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
 } from 'react';
@@ -33,7 +36,9 @@ import { useContent } from '../../features/catalog/composition/ContentProvider';
 import { occurrenceKey } from '../../features/attendance/domain/occurrences';
 import { flagScheduleMismatch, scheduledOccurrences } from '../../features/attendance/domain/scheduleMatch';
 import AttendeeList from '../../features/attendance/ui/AttendeeList';
-import { groupClasses, peopleIn, searchClasses } from '../../features/attendance/ui/attendanceGroups';
+import {
+  groupClasses, openingClass, peopleIn, searchClasses,
+} from '../../features/attendance/ui/attendanceGroups';
 import {
   ADMIN_ATTENDANCE_TITLE,
   ADMIN_READ_ERROR,
@@ -58,7 +63,7 @@ import {
 } from '../../features/attendance/ui/attendanceCopy';
 import MismatchList from '../../features/attendance/ui/MismatchList';
 import BackendContext from '../../shared/backend/BackendContext';
-import { addDays, todayInLima } from '../../shared/limaCalendar';
+import { addDays, isIsoDate, todayInLima } from '../../shared/limaCalendar';
 
 import './css/admin-attendance.css';
 
@@ -75,7 +80,8 @@ const byStart = (a, b) => `${a.info.classDate} ${a.info.startTime}`
 
 // The classes that have confirmations, each written from the snapshot of its first
 // one. `occurrenceKey` never validates, so this works for a list the comparison
-// refused; with no schedule to ask, the teacher is unknown.
+// refused; with no schedule to ask, the teacher is unknown. A class is chosen in the
+// address by its key, so one whose stored date is no calendar day gets a neutral key.
 function groupByOccurrence(rows) {
   const groups = new Map();
   rows.forEach((row) => {
@@ -84,8 +90,11 @@ function groupByOccurrence(rows) {
     groups.get(key).push(row);
   });
   return [...groups]
-    .map(([key, groupRows]) => ({
-      key, info: groupRows[0], teacherName: null, rows: groupRows,
+    .map(([key, groupRows], index) => ({
+      key: isIsoDate(groupRows[0].classDate) ? key : `sin-fecha-${index + 1}`,
+      info: groupRows[0],
+      teacherName: null,
+      rows: groupRows,
     }))
     .sort(byStart);
 }
@@ -106,7 +115,7 @@ function compareWithSchedule(rows, { fromDate, toDate }, getSessionsForWeekday) 
         teacherName: occurrence.teacher?.name ?? null,
         rows: confirmed,
       };
-    });
+    }).sort(byStart);
     return { degraded: false, classes, mismatched };
   } catch {
     return { degraded: true, classes: groupByOccurrence(rows), mismatched: [] };
@@ -165,8 +174,15 @@ function ClassesView({ classes, query, onQuery }) {
   } = useGroupedView({
     storageKey: GROUPING_KEY, groupings: GROUPINGS, fallback: 'day', landing: 'day',
   });
+  const [params] = useSearchParams();
   const groups = groupClasses(classes, by);
   const focused = focusedGroup(groups, { view, value });
+  // The class the address names, else the one the focused group opens on (S12).
+  const selected = focused && (
+    focused.classes.find((item) => item.key === params.get('class'))
+    ?? openingClass(focused.classes, by, new Date())
+  );
+  const classTo = (key) => `${focusTo(focused.key)}&${new URLSearchParams({ class: key })}`;
   // Of the whole week, so a bar keeps its length from one view to another.
   const most = Math.max(1, ...classes.map((item) => item.rows.length));
   const matching = searchClasses(classes, query);
@@ -197,7 +213,14 @@ function ClassesView({ classes, query, onQuery }) {
       {focused && (
         <>
           <h3 className="heading-xs admin-attendance__focus-title">{focused.label}</h3>
-          <AttendeeList classes={focused.classes} most={most} query={query} />
+          <AttendeeList
+            classes={focused.classes}
+            most={most}
+            query={query}
+            selected={selected.key}
+            classTo={classTo}
+            withDate={by !== 'day'}
+          />
         </>
       )}
       {!focused && searching && (
