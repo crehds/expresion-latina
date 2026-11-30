@@ -1,4 +1,4 @@
-import { expectedOccurrenceKeys, flagScheduleMismatch } from './scheduleMatch';
+import { expectedOccurrenceKeys, flagScheduleMismatch, scheduledOccurrences } from './scheduleMatch';
 
 function buildSession({
   weekday = 1,
@@ -106,6 +106,29 @@ describe('expectedOccurrenceKeys', () => {
 
   it('throws when the selector is not a function', () => {
     expect(() => expectedOccurrenceKeys(null, '2026-09-28', '2026-09-29')).toThrow();
+  });
+});
+
+describe('scheduledOccurrences', () => {
+  it('gives each class of the range by its key, in date and start order, with its teacher', () => {
+    const classes = scheduledOccurrences(selectorOver(SCHEDULE), '2026-10-02', '2026-10-05');
+
+    expect([...classes.keys()]).toEqual([...expectedOccurrenceKeys(selectorOver(SCHEDULE), '2026-10-02', '2026-10-05')]);
+    expect(classes.get('2026-10-05|20:00|bachata|sala-2')).toMatchObject({
+      classDate: '2026-10-05',
+      startTime: '20:00',
+      endTime: '19:55',
+      genreName: 'Bachata',
+      roomLabel: 'Sala 2',
+      teacher: { id: 'ana' },
+    });
+  });
+
+  it('gives a class without a teacher a null one', () => {
+    const select = selectorOver([{ ...buildSession(), teacher: null }]);
+
+    expect(scheduledOccurrences(select, '2026-09-28', '2026-09-28').get('2026-09-28|19:00|salsa|sala-1').teacher)
+      .toBeNull();
   });
 });
 

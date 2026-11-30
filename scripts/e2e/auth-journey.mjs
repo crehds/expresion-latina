@@ -50,7 +50,8 @@
  * a reload still shows "Cancelar asistencia", and cancelling leaves no row.
  * Last of the admin area, the attendee list, while the member is still an
  * administrator: a class of the schedule is confirmed with SQL, and "Asistencia"
- * in the sub-navigation lists the member by name under it. The request is checked
+ * in the sub-navigation, searched for the member's name, opens that class with the
+ * member listed under it (the groups and classes start closed). The request is checked
  * (the week from today, the name through the profiles embed, no filter on a
  * member, the rows in pages of 500 by id) and so is the row (the database prints
  * its times as HH:MM:SS and the page shows them as HH:MM). Then a confirmation for
@@ -1354,14 +1355,17 @@ const occurrenceLine = ({
   classDate, startTime, endTime, roomLabel,
 }) => `${longDate(classDate)} · ${startTime} a ${endTime} · ${roomLabel}`;
 
-// The block of one class in the list: its name as the heading and its date, times
-// and room as the page writes them.
+// The line of one class in the list, which opens its names: its name and its date,
+// times and room as the page writes them. The groups and the classes start closed.
 const classCard = (page, confirmation) => page
-  .getByRole('listitem')
-  .filter({
-    has: page.getByRole('heading', { level: 3, name: confirmation.genreName, exact: true }),
-  })
+  .locator('summary')
+  .filter({ has: page.getByText(confirmation.genreName, { exact: true }) })
   .filter({ has: page.getByText(occurrenceLine(confirmation), { exact: true }) });
+
+// The search across the groups, which opens the groups and the classes it keeps.
+const searchAttendance = (page, text) => page
+  .getByRole('searchbox', { name: 'Buscar miembro o clase' })
+  .fill(text);
 
 // The answers that the page gets to a GET of a table from now until `stop()`.
 function watchReads(page, table) {
@@ -1400,10 +1404,16 @@ function attendanceScene(page, userId) {
       startTime: OFF_SCHEDULE_START,
       endTime: OFF_SCHEDULE_END,
     },
-    card,
     mismatch: page.getByRole('region', { name: 'Ya no coincide con el horario' }),
+    // Searching the member's name opens the class where they are.
+    showMember: async () => {
+      await searchAttendance(page, NAME);
+      await card.waitFor();
+    },
+    // The names sit beside the class line, in the class it opens.
     namesInCard: () => card
-      .getByRole('list', { name: confirmed.genreName })
+      .locator('..')
+      .getByRole('list', { name: confirmed.genreName, exact: true })
       .getByRole('listitem')
       .allTextContents(),
     // Nothing failed on the page, and nothing of the member but the name is shown.
@@ -1426,7 +1436,7 @@ function attendanceScene(page, userId) {
 // and asks the database for exactly what it needs.
 async function listConfirmedClass(page, scene) {
   const {
-    userId, today, lastDay, confirmed, card, mismatch, namesInCard, expectNoFailure,
+    userId, today, lastDay, confirmed, showMember, mismatch, namesInCard, expectNoFailure,
   } = scene;
 
   console.log('Confirmando una clase del horario con SQL y abriendo "Asistencia"...');
@@ -1449,7 +1459,7 @@ async function listConfirmedClass(page, scene) {
   await page.waitForURL(`${SITE}/admin/attendance`);
   await page.getByRole('heading', { level: 2, name: 'Asistencia' }).waitFor();
   try {
-    await card.waitFor();
+    await showMember();
   } catch {
     throw new Error(
       'la clase confirmada no apareció con su nombre y su fecha en la lista de asistencia '
@@ -1506,7 +1516,7 @@ async function listConfirmedClass(page, scene) {
 // missing, and shows the one that matches no class under its own title.
 async function listInTwoPages(page, scene) {
   const {
-    userId, today, lastDay, offSchedule, mismatch, namesInCard, expectNoFailure,
+    userId, today, lastDay, offSchedule, showMember, mismatch, namesInCard, expectNoFailure,
   } = scene;
 
   console.log(
@@ -1575,6 +1585,7 @@ async function listInTwoPages(page, scene) {
 
   // What the administrator sees now: the class is where it was, and the
   // confirmations that match no class are under their own title.
+  await showMember();
   assert.ok((await namesInCard()).includes(NAME), `la clase dejó de listar a ${NAME}`);
   const offRow = mismatch.getByRole('listitem').filter({ hasText: occurrenceLine(offSchedule) });
   await offRow.waitFor();

@@ -1,39 +1,88 @@
 /*
- * One card per upcoming class: the class name, when and where it is, how many
- * people confirmed and their names. The count is told by its words, never by
- * colour. No inline style, because the CSP has no 'unsafe-inline' for styles.
+ * The week folded into closed groups, one line per class: its name, when and where,
+ * its teacher, an occupancy bar and the count. The count is told by its words, never
+ * only by the bar. No inline style, because the CSP has no 'unsafe-inline' for styles.
  */
-.attendee-list {
+.attendee-list,
+.attendee-list__classes {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: var(--space-2xs);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.attendee-list__occurrence {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3xs);
-  padding: var(--space-sm);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
+.attendee-list__class {
+  border-bottom: 1px solid var(--surface-border);
 }
 
-.attendee-list__title {
-  margin: 0;
+.attendee-list__class:last-child {
+  border-bottom: 0;
+}
+
+/* A class inside its group: no second frame, only its line and its names. */
+.attendee-list__class .disclosure {
+  border: 0;
+  background: none;
+}
+
+.attendee-list__class .disclosure__summary {
+  padding: var(--space-3xs) 0;
+}
+
+.attendee-list__line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3xs) var(--space-xs);
+  min-height: 4.4rem;
   color: var(--text-primary);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+/* A class nobody confirmed has no marker to open; its line lines up with the others. */
+.attendee-list__class > .attendee-list__line {
+  padding: var(--space-3xs) 0 var(--space-3xs) 2.4rem;
+}
+
+.attendee-list__genre {
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.attendee-list__when {
+.attendee-list__when,
+.attendee-list__teacher {
   color: var(--text-secondary);
 }
 
+.attendee-list__bar {
+  appearance: none;
+  width: 8rem;
+  height: 0.8rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-border);
+}
+
+.attendee-list__bar::-webkit-meter-bar {
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-border);
+}
+
+.attendee-list__bar::-webkit-meter-optimum-value {
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.attendee-list__bar::-moz-meter-bar {
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
 .attendee-list__count {
-  color: var(--text-primary);
   font-weight: 700;
 }
 
@@ -49,6 +98,10 @@
 .attendee-list__name {
   color: var(--text-primary);
   overflow-wrap: anywhere;
+}
+
+.attendee-list__empty {
+  color: var(--text-secondary);
 }
 
 @media (min-width: 768px) {

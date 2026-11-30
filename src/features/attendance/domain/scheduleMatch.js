@@ -16,18 +16,19 @@ import { addDays, limaInstant, weekdayOf } from '../../../shared/limaCalendar';
 import { OCCURRENCE_KEY_FIELDS, occurrenceKey, occurrenceOn } from './occurrences';
 
 /**
- * The occurrence keys the current schedule produces for every Lima calendar
- * date in `[fromDate, toDate]` (both inclusive). Built only through
- * `occurrenceOn` / `occurrenceKey`, so it can never disagree with how a
- * confirmation's own key is built.
+ * The classes the current schedule produces for every Lima calendar date in
+ * `[fromDate, toDate]` (both inclusive), by occurrence key, in date and start
+ * order. Built only through `occurrenceOn` / `occurrenceKey`, so a key can never
+ * disagree with how a confirmation's own key is built. Each class carries the
+ * session's teacher (null when it has none), which no confirmation stores.
  *
  * @param {(weekday: number) => object[]} getSessionsForWeekday the
  *   `getSessionsForWeekday` selector of src/data/selectors.js (0 = Sunday)
  * @param {string} fromDate ISO date, the first day
  * @param {string} toDate ISO date, the last day; not before `fromDate`
- * @returns {Set<string>}
+ * @returns {Map<string, ReturnType<occurrenceOn> & {teacher: object|null}>}
  */
-export function expectedOccurrenceKeys(getSessionsForWeekday, fromDate, toDate) {
+export function scheduledOccurrences(getSessionsForWeekday, fromDate, toDate) {
   if (typeof getSessionsForWeekday !== 'function') {
     throw new Error('Expected getSessionsForWeekday to be a function.');
   }
@@ -39,14 +40,24 @@ export function expectedOccurrenceKeys(getSessionsForWeekday, fromDate, toDate) 
     throw new Error(`The range is inverted: ${fromDate} is after ${toDate}.`);
   }
 
-  const keys = new Set();
+  const classes = new Map();
   for (let date = fromDate; date <= toDate; date = addDays(date, 1)) {
     getSessionsForWeekday(weekdayOf(date)).forEach((session) => {
-      keys.add(occurrenceKey(occurrenceOn(session, date)));
+      const occurrence = occurrenceOn(session, date);
+      classes.set(occurrenceKey(occurrence), { ...occurrence, teacher: session.teacher ?? null });
     });
   }
 
-  return keys;
+  return classes;
+}
+
+/**
+ * The occurrence keys of `scheduledOccurrences`, with the same arguments.
+ *
+ * @returns {Set<string>}
+ */
+export function expectedOccurrenceKeys(getSessionsForWeekday, fromDate, toDate) {
+  return new Set(scheduledOccurrences(getSessionsForWeekday, fromDate, toDate).keys());
 }
 
 /**

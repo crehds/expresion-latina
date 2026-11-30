@@ -10,6 +10,7 @@
  */
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
+import { isIsoDate } from '../../../shared/limaCalendar';
 
 // The names of the toggle of a class (its aria-label): the action it performs.
 export const CONFIRM_ATTENDANCE = 'Confirmar asistencia';
@@ -124,6 +125,45 @@ export const DATE_UNAVAILABLE = 'Fecha no disponible';
 
 /** How many people confirmed a class. */
 export const attendeeCount = (count) => (count === 1 ? '1 persona' : `${count} personas`);
+
+// How the administrator folds the week (owner, L6): "Agrupar por: Día · Género · Profesor".
+export const GROUP_BY_LEGEND = 'Agrupar por';
+export const GROUP_BY_OPTIONS = Object.freeze([
+  { value: 'day', label: 'Día' },
+  { value: 'genre', label: 'Género' },
+  { value: 'teacher', label: 'Profesor' },
+]);
+export const SEARCH_LABEL = 'Buscar miembro o clase';
+export const NO_SEARCH_MATCH = 'Ninguna clase ni miembro coincide con tu búsqueda.';
+// The group of the classes the schedule names no teacher for.
+export const NO_TEACHER = 'Sin profesor asignado';
+// The three counters above the list, always of the whole week.
+export const CONFIRMED_THIS_WEEK = 'Confirmados de la semana';
+export const FULLEST_CLASS = 'La clase más llena';
+export const NO_FULLEST_CLASS = 'Ninguna todavía';
+export const EMPTY_CLASSES = 'Clases sin nadie';
+
+const classCount = (count) => (count === 1 ? '1 clase' : `${count} clases`);
+
+// "lunes, 26 de octubre": the year is already in each class line.
+const DAY_FORMAT = new Intl.DateTimeFormat('es-PE', {
+  weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+});
+
+/** The day a stored class falls on, or a neutral line when it is no calendar day. */
+export const dayLabel = (isoDate) => (
+  isIsoDate(isoDate) ? DAY_FORMAT.format(new Date(`${isoDate}T00:00:00Z`)) : DATE_UNAVAILABLE
+);
+
+/** The one line of a closed group: its name, how many classes and how many people. */
+export const groupLine = (label, classes, people) => (
+  `${label} · ${classCount(classes)} · ${attendeeCount(people)}`
+);
+
+/** The fullest class of the week, for its counter. */
+export const fullestClassLine = ({ genreName, classDate, startTime }, count) => (
+  `${genreName} · ${dayLabel(classDate)}, ${startTime} · ${attendeeCount(count)}`
+);
 
 /**
  * Where and when a stored class was: the date, the times and the room, as they

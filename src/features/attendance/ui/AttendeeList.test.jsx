@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import AttendeeList from './AttendeeList';
 
@@ -16,122 +17,109 @@ const row = (overrides = {}) => ({
   ...overrides,
 });
 
-const group = (key, rows) => ({ key, rows });
+// A class as the page hands it over: written from its first confirmation.
+const lesson = (key, rows, { info = rows[0] ?? row(), teacherName = 'Omar López' } = {}) => ({
+  key, info, teacherName, rows,
+});
 
-const items = () => screen.getAllByRole('listitem');
+const LINE = '26 de octubre de 2026 · 19:00 a 20:00 · Sala 1';
+
+function renderList(classes, { groupBy = 'day', query = '' } = {}) {
+  return render(<AttendeeList classes={classes} groupBy={groupBy} query={query} />);
+}
+
+const openClass = async (line = LINE) => {
+  await userEvent.click(screen.getByText(/^lunes, 26 de octubre/));
+  await userEvent.click(screen.getByText(line));
+};
+
+const names = () => within(screen.getByRole('list', { name: 'Salsa' })).getAllByRole('listitem')
+  .map((item) => item.textContent);
 
 describe('AttendeeList', () => {
-  it('titles each class from the snapshot stored with the confirmations', () => {
-    render(<AttendeeList groups={[group('a', [row()])]} />);
+  it('writes each class from the snapshot stored with the confirmations', () => {
+    renderList([lesson('a', [row()])]);
 
-    expect(screen.getByRole('heading', { level: 3, name: 'Salsa' })).toBeInTheDocument();
-    expect(screen.getByText('26 de octubre de 2026 · 19:00 a 20:00 · Sala 1')).toBeInTheDocument();
+    expect(screen.getByText('Salsa', { selector: '.attendee-list__genre' })).toBeInTheDocument();
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+    expect(screen.getByText('Omar López')).toBeInTheDocument();
   });
 
   it('counts the people of each class, in the singular and the plural', () => {
-    render(
-      <AttendeeList
-        groups={[
-          group('a', [row({ memberId: 'm-1' })]),
-          group('b', [row({ memberId: 'm-2' }), row({ memberId: 'm-3', fullName: 'Beto Ruiz' })]),
-        ]}
-      />,
-    );
-
-    expect(screen.getByText('1 persona')).toBeInTheDocument();
-    expect(screen.getByText('2 personas')).toBeInTheDocument();
-  });
-
-  it('lists the names of a class sorted, whatever the order they came in', () => {
-    render(
-      <AttendeeList
-        groups={[group('a', [
-          row({ memberId: 'm-1', fullName: 'Luis Soto' }),
-          row({ memberId: 'm-2', fullName: 'Ana Perez' }),
-          row({ memberId: 'm-3', fullName: 'Álvaro Gil' }),
-          row({ memberId: 'm-4', fullName: 'Beto Ruiz' }),
-        ])]}
-      />,
-    );
-
-    const names = within(screen.getByRole('list', { name: 'Salsa' })).getAllByRole('listitem');
-    expect(names.map((item) => item.textContent)).toEqual([
-      'Álvaro Gil', 'Ana Perez', 'Beto Ruiz', 'Luis Soto',
+    renderList([
+      lesson('a', [row({ memberId: 'm-1' })]),
+      lesson('b', [row({ memberId: 'm-2', startTime: '20:00' }), row({ memberId: 'm-3', startTime: '20:00' })]),
     ]);
+
+    expect(screen.getByText('1 persona', { selector: '.attendee-list__count' })).toBeInTheDocument();
+    expect(screen.getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
+    expect(screen.getByText('lunes, 26 de octubre · 2 clases · 3 personas')).toBeInTheDocument();
   });
 
-  it('keeps the classes in the order given, one block each', () => {
-    render(
-      <AttendeeList
-        groups={[
-          group('a', [row({ genreName: 'Bachata', startTime: '18:00', endTime: '19:00' })]),
-          group('b', [row({ genreName: 'Salsa' })]),
-        ]}
-      />,
-    );
+  it('lists the names of an opened class sorted, whatever the order they came in', async () => {
+    renderList([lesson('a', [
+      row({ memberId: 'm-1', fullName: 'Luis Soto' }),
+      row({ memberId: 'm-2', fullName: 'Ana Perez' }),
+      row({ memberId: 'm-3', fullName: 'Álvaro Gil' }),
+      row({ memberId: 'm-4', fullName: 'Beto Ruiz' }),
+    ])]);
+    expect(screen.getByText('Ana Perez')).not.toBeVisible();
 
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
-      .toEqual(['Bachata', 'Salsa']);
+    await openClass();
+
+    expect(names()).toEqual(['Álvaro Gil', 'Ana Perez', 'Beto Ruiz', 'Luis Soto']);
+    expect(screen.getByText('Ana Perez')).toBeVisible();
   });
 
   it('words a member without a name neutrally and sorts it with the rest', () => {
-    render(
-      <AttendeeList
-        groups={[group('a', [
-          row({ memberId: 'm-1', fullName: null }),
-          row({ memberId: 'm-2', fullName: 'Ana Perez' }),
-        ])]}
-      />,
-    );
+    renderList([lesson('a', [
+      row({ memberId: 'm-1', fullName: null }),
+      row({ memberId: 'm-2', fullName: 'Ana Perez' }),
+    ])]);
 
-    expect(within(screen.getByRole('list', { name: 'Salsa' })).getAllByRole('listitem')
-      .map((item) => item.textContent)).toEqual(['Ana Perez', 'Miembro sin nombre']);
+    expect(names()).toEqual(['Ana Perez', 'Miembro sin nombre']);
   });
 
   it('lists two people with the same name', () => {
-    render(
-      <AttendeeList
-        groups={[group('a', [
-          row({ memberId: 'm-1', fullName: 'Ana Perez' }),
-          row({ memberId: 'm-2', fullName: 'Ana Perez' }),
-        ])]}
-      />,
-    );
+    renderList([lesson('a', [
+      row({ memberId: 'm-1', fullName: 'Ana Perez' }),
+      row({ memberId: 'm-2', fullName: 'Ana Perez' }),
+    ])]);
 
     expect(screen.getAllByText('Ana Perez')).toHaveLength(2);
-    expect(screen.getByText('2 personas')).toBeInTheDocument();
+    expect(screen.getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
   });
 
   it('keeps the class when its stored date cannot be written', () => {
-    render(<AttendeeList groups={[group('a', [row({ classDate: 'not-a-date' })])]} />);
+    renderList([lesson('a', [row({ classDate: 'not-a-date' })])]);
 
     expect(screen.getByText('Fecha no disponible · 19:00 a 20:00 · Sala 1')).toBeInTheDocument();
+    expect(screen.getByText('Fecha no disponible · 1 clase · 1 persona')).toBeInTheDocument();
     expect(screen.queryByText(/not-a-date/)).not.toBeInTheDocument();
   });
 
   it('shows nothing of the member but the name', () => {
-    render(
-      <AttendeeList
-        groups={[group('a', [row({ memberId: 'secret-id', email: 'ana@example.test' })])]}
-      />,
-    );
+    renderList([lesson('a', [row({ memberId: 'secret-id', email: 'ana@example.test' })])]);
 
     expect(screen.queryByText(/secret-id|ana@example\.test/)).not.toBeInTheDocument();
-    expect(items().length).toBeGreaterThan(0);
+    expect(screen.getByText('Ana Perez')).toBeInTheDocument();
   });
 
-  it('renders nothing for a class with no confirmation, and never throws', () => {
-    render(<AttendeeList groups={[group('a', []), group('b', [row({ genreName: 'Bachata' })])]} />);
+  it('leaves out the teacher of a class the schedule names none for', () => {
+    renderList([lesson('a', [row()], { teacherName: null })], { groupBy: 'teacher' });
 
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
-      .toEqual(['Bachata']);
-    expect(screen.getByText('1 persona')).toBeInTheDocument();
+    expect(screen.getByText('Sin profesor asignado · 1 clase · 1 persona')).toBeInTheDocument();
+    expect(screen.queryByText('Omar López')).not.toBeInTheDocument();
   });
 
-  it('renders no list at all for no class', () => {
-    render(<AttendeeList groups={[]} />);
+  it('measures every bar against the fullest class of the week, even while searching', () => {
+    renderList([
+      lesson('a', [row({ memberId: 'm-1' }), row({ memberId: 'm-2' }), row({ memberId: 'm-3' })]),
+      lesson('b', [row({ memberId: 'm-4', fullName: 'Beto Ruiz', startTime: '20:00' })]),
+    ], { query: 'beto' });
 
-    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    const bar = document.querySelector('meter');
+    expect(bar).toHaveAttribute('value', '1');
+    expect(bar).toHaveAttribute('max', '3');
   });
 });
