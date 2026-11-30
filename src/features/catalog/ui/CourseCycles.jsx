@@ -1,111 +1,148 @@
 /**
- * The cycles of one course (S4, S5, S7) as a table, full width on the detail
- * page. "Agregar ciclo" proposes the first cycle of the course, or the calendar
- * month after the latest one, in a small panel where the admin can change both
- * dates (moving the start earlier is allowed). The class count and the holidays
- * inside a cycle are always computed from the rules in domain/cycles.js, never
- * stored or recomputed here. `cycles` come from the page, which reloads them
- * after `onChanged()`.
+ * The cycles of one course (odd/tasks/course-cycles S2, S4, S5, D5, D6), full
+ * width on the detail page. Each cycle shows its month rows (`monthRows`; an
+ * open cycle runs up to the current month): classes, monthly price, days and
+ * times, holidays. A panel adds or edits a cycle with its dates, monthly price
+ * and time ranges. "Agregar ciclo" proposes the next cycle from the last one
+ * (`nextCycleFrom`), or a first one from the course start; an open last cycle
+ * must be closed first. A clash with another course in the same room is a note,
+ * never a block. `course.cycles` come from the page, which reloads them after
+ * `onChanged()`.
  */
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 
 import {
-  Button, DataTable, Field, SlideOver,
+  Button, DataTable, SlideOver,
 } from '../../../components';
+import { days } from '../../../data';
+import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
-import { isIsoDate } from '../../../shared/limaCalendar';
+import { firstCycle, holidaysInCycle } from '../domain/cycles';
+import { monthRows, nextCycleFrom } from '../domain/monthRows';
+import { slotClashes } from '../domain/slotClashes';
+import { groupSlots, ungroupSlots } from '../domain/slotGroups';
 import {
-  cycleSessions, firstCycle, holidaysInCycle, nextCycle,
-} from '../domain/cycles';
+  CycleFields, SlotRange, blankGroup, cycleValues, groupErrors, toCycle, validateCycle,
+} from './CourseForm';
 import {
-  ADD_CYCLE, CANCEL, CONFIRM_DELETE_CYCLE, CYCLE_CLASSES, CYCLE_COLUMN, CYCLE_DATES_ERROR,
-  CYCLE_ENDS, CYCLE_HOLIDAYS, CYCLE_STARTS, CYCLES_TITLE, DELETE_COURSE, EDIT_COURSE, EDIT_CYCLE,
-  HOLIDAYS_IN_CYCLE, NEW_CYCLE, NO_CYCLES, NO_HOLIDAYS, SAVE, classCount, errorMessage,
+  ADD_CYCLE, ADD_RANGE, CANCEL, CLASH_WARNING, COLUMN_PRICE, COLUMN_SLOTS, CONFIRM_DELETE_CYCLE,
+  CYCLE_CLASSES, CYCLE_HOLIDAYS, CYCLE_MONTH, CYCLE_MONTHS, CYCLES_TITLE, DELETE_COURSE,
+  EDIT_COURSE, EDIT_CYCLE, ERRORS, HOLIDAYS_IN_CYCLE, MUST_CLOSE_CYCLE, NEW_CYCLE, NO_CYCLES,
+  NO_HOLIDAYS, SAVE, classCount, clashText, cycleDates, errorMessage, formatPrice, holidaysText,
+  monthLabel, summarizeSlots,
 } from './coursesAdminCopy';
 
 import './css/courses-admin.css';
 
-const cut = (slot) => ({
-  weekday: slot.weekday, startsAt: slot.startsAt.slice(0, 5), endsAt: slot.endsAt.slice(0, 5),
+/** The month rows of a cycle; an open one runs to today's month, or to its first. */
+export const rowsOf = (cycle, holidays, today) => monthRows(cycle, holidays, {
+  until: cycle.startsOn > today ? cycle.startsOn : today,
 });
 
-const holidayText = (h) => `${formatDateOnlyOrNull(h.day)} (${h.name})`;
-const datesOf = (cycle) => `Del ${formatDateOnlyOrNull(cycle.startsOn)} al ${formatDateOnlyOrNull(cycle.endsOn)}`;
+const dayName = (weekday) => days.find((d) => d.weekday === weekday)?.name ?? '';
 
-/** The class count and the holidays inside a cycle of a course. */
-export function cycleFacts({
-  cycle, course, slots, holidays,
-}) {
-  return {
-    sessions: cycleSessions({
-      cycle, slots: slots.map(cut), holidays, courseEndsOn: course.endsOn,
-    }),
-    inside: holidaysInCycle(cycle, holidays),
-  };
-}
+// The typed slots keep the id of the stored slot with the same weekday and start.
+const withIds = (slots, stored) => slots.map((slot) => {
+  const existing = stored.find((s) => s.weekday === slot.weekday && s.startsAt === slot.startsAt);
+  return existing ? { id: existing.id, ...slot } : slot;
+});
 
-const shape = { course: PropTypes.shape({ endsOn: PropTypes.string }).isRequired };
-
-function Facts({
-  cycle, course, slots, holidays,
-}) {
-  const { sessions, inside } = cycleFacts({
-    cycle, course, slots, holidays,
-  });
-  return (
-    <>
-      <span>{classCount(sessions.length)}</span>
-      {inside.length > 0 && <span>{` · ${HOLIDAYS_IN_CYCLE} ${inside.map(holidayText).join(', ')}`}</span>}
-    </>
-  );
-}
-
-Facts.propTypes = {
-  cycle: PropTypes.shape({ startsOn: PropTypes.string, endsOn: PropTypes.string }).isRequired,
-  slots: PropTypes.arrayOf(PropTypes.shape({ startsAt: PropTypes.string })).isRequired,
-  holidays: PropTypes.arrayOf(PropTypes.shape({ day: PropTypes.string })).isRequired,
-  ...shape,
-};
+const listShape = PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string }));
+const holidaysShape = PropTypes.arrayOf(PropTypes.shape({ day: PropTypes.string }));
 
 function CycleForm({
-  initial, course, slots, holidays, onSubmit, onCancel,
+  initial, course, courses, holidays, today, onSubmit, onCancel,
 }) {
-  const [values, setValues] = useState(initial);
-  const [code, setCode] = useState(null);
-  const [invalid, setInvalid] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const valid = isIsoDate(values.startsOn) && isIsoDate(values.endsOn)
-    && values.endsOn >= values.startsOn;
-  const set = (field) => (event) => setValues(
-    (previous) => ({ ...previous, [field]: event.target.value }),
+  const [values, setValues] = useState(() => cycleValues(initial));
+  const [groups, setGroups] = useState(
+    () => (initial.slots.length ? groupSlots(initial.slots) : [blankGroup()]),
   );
+  const [errors, setErrors] = useState({});
+  const [problems, setProblems] = useState({});
+  const [code, setCode] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const setGroup = (index) => (next) => setGroups(
+    (previous) => previous.map((g, i) => (i === index ? next : g)),
+  );
+
+  const typed = ungroupSlots(groups.filter((g) => g.startsAt && g.endsAt > g.startsAt));
+  const { startsOn: badStart, endsOn: badEnd } = validateCycle(values, groups);
+  const draft = { ...toCycle(values), slots: typed };
+  const rows = badStart || badEnd ? [] : rowsOf(draft, holidays, today);
+  const inside = rows.length
+    ? holidaysInCycle({ startsOn: draft.startsOn, endsOn: rows[rows.length - 1].to }, holidays)
+    : [];
+  // Every cycle of every course, as slotClashes reads a course; this course's own are skipped.
+  const others = courses.flatMap((other) => other.cycles.map((cycle) => ({
+    ...cycle, id: other.id, roomId: other.roomId,
+  })));
+  const clashKey = (c) => `${c.courseId}-${c.weekday}-${c.startsAt}`;
+  const typedClashes = badStart
+    ? [] : slotClashes({ ...draft, id: course.id, roomId: course.roomId }, others);
+  // Two cycles of one other course can report the same clash.
+  const clashes = [...new Map(typedClashes.map((c) => [clashKey(c), c])).values()];
+  const nameOf = (id) => courses.find((c) => c.id === id)?.name ?? id;
 
   const submit = async (event) => {
     event.preventDefault();
     if (saving) return;
-    setInvalid(!valid);
+    const found = validateCycle(values, groups);
+    const slotProblems = groupErrors(groups);
+    setErrors(found);
+    setProblems(slotProblems);
     setCode(null);
-    if (!valid) return;
+    if (Object.keys(found).length > 0 || Object.keys(slotProblems).length > 0) return;
     setSaving(true);
-    const result = await onSubmit({ startsOn: values.startsOn, endsOn: values.endsOn });
-    setSaving(false);
-    if (!result.ok) setCode(result.code);
+    try {
+      const result = await onSubmit({ cycle: toCycle(values), slots: ungroupSlots(groups) });
+      if (!result.ok) setCode(result.code || RESULT_CODES.UNKNOWN);
+    } catch {
+      setCode(RESULT_CODES.UNKNOWN);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <form className="courses-admin__form" noValidate aria-label="Ciclo" onSubmit={submit}>
       {code && <p className="courses-admin__alert" role="alert">{errorMessage(code)}</p>}
-      <Field label={CYCLE_STARTS}>
-        {({ id }) => <input id={id} className="field__control" type="date" value={values.startsOn} onChange={set('startsOn')} />}
-      </Field>
-      <Field label={CYCLE_ENDS} error={invalid ? CYCLE_DATES_ERROR : undefined}>
-        {({ id, describedBy }) => <input id={id} className="field__control" type="date" value={values.endsOn} aria-describedby={describedBy} onChange={set('endsOn')} />}
-      </Field>
-      {valid && (
-        <p className="courses-admin__preview" role="status">
-          <Facts cycle={values} course={course} slots={slots} holidays={holidays} />
+      <CycleFields values={values} errors={errors} onChange={setValues} />
+      {groups.map((group, index) => (
+        // eslint-disable-next-line react/no-array-index-key -- unsaved rows have no identity
+        <div key={index} role="group" aria-label={`Rango ${index + 1}`}>
+          <SlotRange
+            group={group}
+            problems={problems[index]}
+            onChange={setGroup(index)}
+            onRemove={() => setGroups((previous) => previous.filter((_, i) => i !== index))}
+          />
+        </div>
+      ))}
+      {errors.slots && <p className="courses-admin__alert" role="alert">{ERRORS.slots}</p>}
+      <div>
+        <Button size="sm" onClick={() => setGroups((previous) => [...previous, blankGroup()])}>
+          {ADD_RANGE}
+        </Button>
+      </div>
+      {rows.length > 0 && (
+        <p className="text-md courses-admin__preview" role="status">
+          {rows.map((row) => `${monthLabel(row.month)}: ${classCount(row.classCount)}`).join(' · ')}
+          {inside.length > 0 && ` · ${HOLIDAYS_IN_CYCLE} ${holidaysText(inside)}`}
         </p>
+      )}
+      {clashes.length > 0 && (
+        <div className="courses-admin__note">
+          <p>{CLASH_WARNING}</p>
+          <ul>
+            {clashes.map((c) => (
+              <li key={clashKey(c)}>
+                {clashText(nameOf(c.courseId), dayName(c.weekday), c.startsAt, c.endsAt)}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <div className="courses-admin__actions">
         <Button type="submit" variant="primary" disabled={saving}>{SAVE}</Button>
@@ -115,34 +152,54 @@ function CycleForm({
   );
 }
 
+const courseShape = PropTypes.shape({
+  id: PropTypes.string,
+  roomId: PropTypes.string,
+  startsOn: PropTypes.string,
+  cycles: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string, startsOn: PropTypes.string })),
+});
+
 CycleForm.propTypes = {
-  initial: PropTypes.shape({ startsOn: PropTypes.string, endsOn: PropTypes.string }).isRequired,
-  slots: PropTypes.arrayOf(PropTypes.shape({ startsAt: PropTypes.string })).isRequired,
-  holidays: PropTypes.arrayOf(PropTypes.shape({ day: PropTypes.string })).isRequired,
+  initial: PropTypes.shape({
+    startsOn: PropTypes.string,
+    slots: PropTypes.arrayOf(PropTypes.shape({ weekday: PropTypes.number })),
+  }).isRequired,
+  course: courseShape.isRequired,
+  courses: listShape.isRequired,
+  holidays: holidaysShape.isRequired,
+  today: PropTypes.string.isRequired,
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
-  ...shape,
 };
 
 export default function CourseCycles({
-  course, slots, holidays, cycles, coursesAdmin, onChanged,
+  course, courses, holidays, today, coursesAdmin, onChanged,
 }) {
-  const [open, setOpen] = useState(null); // null | { kind: 'new' } | { kind: 'edit', cycle }
+  const [open, setOpen] = useState(null); // null | { kind: 'new' | 'edit', cycle }
+  const [mustClose, setMustClose] = useState(false);
   const [deleteCode, setDeleteCode] = useState(null);
+  const { cycles } = course;
 
-  const proposal = () => {
-    const latest = cycles[cycles.length - 1];
-    return latest ? nextCycle(latest) : firstCycle(course.startsOn);
+  const add = () => {
+    const last = cycles[cycles.length - 1];
+    const proposal = last
+      ? nextCycleFrom(last)
+      : { ...firstCycle(course.startsOn), monthlyPrice: null, slots: [] };
+    setMustClose(!proposal);
+    if (proposal) setOpen({ kind: 'new', cycle: proposal });
   };
 
-  const save = async (values) => {
-    const result = open.kind === 'edit'
-      ? await coursesAdmin.updateCycle(open.cycle.id, values)
-      : await coursesAdmin.createCycle(course.id, values);
-    if (result.ok) {
-      setOpen(null);
-      await onChanged();
+  const save = async ({ cycle, slots }) => {
+    const editing = open.kind === 'edit';
+    let result = editing
+      ? await coursesAdmin.updateCycle(open.cycle.id, cycle)
+      : await coursesAdmin.createCycle(course.id, { ...cycle, slots });
+    if (editing && result.ok) {
+      result = await coursesAdmin.saveSlots(open.cycle.id, withIds(slots, open.cycle.slots));
     }
+    if (result.ok) setOpen(null);
+    // A partial edit leaves earlier statements applied, so show what is stored.
+    if (result.ok || editing) await onChanged();
     return result;
   };
 
@@ -154,49 +211,54 @@ export default function CourseCycles({
     if (result.ok) await onChanged();
   };
 
-  const rows = cycles.map((cycle) => ({
-    ...cycle,
-    ...cycleFacts({
-      cycle, course, slots, holidays,
-    }),
-  }));
+  const columns = [
+    { key: 'month', header: CYCLE_MONTH, render: (row) => monthLabel(row.month) },
+    { key: 'classes', header: CYCLE_CLASSES, render: (row) => classCount(row.classCount) },
+    {
+      key: 'price', header: COLUMN_PRICE, align: 'end', render: (row) => formatPrice(row.monthlyPrice),
+    },
+    { key: 'slots', header: COLUMN_SLOTS, render: (row) => summarizeSlots(row.slots, days) },
+    {
+      key: 'holidays',
+      header: CYCLE_HOLIDAYS,
+      render: (row) => {
+        const inside = holidaysInCycle({ startsOn: row.from, endsOn: row.to }, holidays);
+        return inside.length > 0 ? holidaysText(inside) : NO_HOLIDAYS;
+      },
+    },
+  ];
 
   return (
     <section className="course-cycles" aria-label={CYCLES_TITLE}>
       <div className="course-cycles__header">
         <h3 className="heading-xs course-cycles__title">{CYCLES_TITLE}</h3>
-        <Button variant="primary" onClick={() => setOpen({ kind: 'new' })}>{ADD_CYCLE}</Button>
+        <Button variant="primary" onClick={add}>{ADD_CYCLE}</Button>
       </div>
+      {mustClose && <p className="courses-admin__note" role="status">{MUST_CLOSE_CYCLE}</p>}
       {deleteCode && <p className="courses-admin__alert" role="alert">{errorMessage(deleteCode)}</p>}
-      <DataTable
-        caption={CYCLES_TITLE}
-        rows={rows}
-        rowKey={(cycle) => cycle.id}
-        emptyMessage={NO_CYCLES}
-        columns={[
-          { key: 'dates', header: CYCLE_COLUMN, render: datesOf },
-          { key: 'classes', header: CYCLE_CLASSES, render: (c) => classCount(c.sessions.length) },
-          {
-            key: 'holidays',
-            header: CYCLE_HOLIDAYS,
-            render: (c) => (c.inside.length > 0 ? c.inside.map(holidayText).join(', ') : NO_HOLIDAYS),
-          },
-          {
-            key: 'actions',
-            header: '',
-            render: (cycle) => (
-              <div className="courses-admin__actions">
-                <Button size="sm" aria-label={`${EDIT_CYCLE} del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => setOpen({ kind: 'edit', cycle })}>
-                  {EDIT_COURSE}
-                </Button>
-                <Button size="sm" variant="ghost" aria-label={`Eliminar ciclo del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => remove(cycle)}>
-                  {DELETE_COURSE}
-                </Button>
-              </div>
-            ),
-          },
-        ]}
-      />
+      {cycles.length === 0 && <p>{NO_CYCLES}</p>}
+      {cycles.map((cycle) => (
+        <div key={cycle.id}>
+          <div className="course-cycles__header">
+            <p className="text-md courses-admin__preview">{cycleDates(cycle)}</p>
+            <div className="courses-admin__actions">
+              <Button size="sm" aria-label={`${EDIT_CYCLE} del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => setOpen({ kind: 'edit', cycle })}>
+                {EDIT_COURSE}
+              </Button>
+              <Button size="sm" variant="ghost" aria-label={`Eliminar ciclo del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => remove(cycle)}>
+                {DELETE_COURSE}
+              </Button>
+            </div>
+          </div>
+          <DataTable
+            caption={`${CYCLE_MONTHS}: ${cycleDates(cycle)}`}
+            rows={rowsOf(cycle, holidays, today)}
+            rowKey={(row) => row.month}
+            emptyMessage={NO_HOLIDAYS}
+            columns={columns}
+          />
+        </div>
+      ))}
       <SlideOver
         open={Boolean(open)}
         title={open?.kind === 'edit' ? EDIT_CYCLE : NEW_CYCLE}
@@ -204,11 +266,12 @@ export default function CourseCycles({
       >
         {open && (
           <CycleForm
-            key={open.cycle?.id ?? 'new'}
-            initial={open.kind === 'edit' ? open.cycle : proposal()}
+            key={open.cycle.id ?? 'new'}
+            initial={open.cycle}
             course={course}
-            slots={slots}
+            courses={courses}
             holidays={holidays}
+            today={today}
             onSubmit={save}
             onCancel={() => setOpen(null)}
           />
@@ -219,18 +282,18 @@ export default function CourseCycles({
 }
 
 CourseCycles.propTypes = {
-  course: PropTypes.shape({
-    id: PropTypes.string,
-    startsOn: PropTypes.string,
-    endsOn: PropTypes.string,
-  }).isRequired,
-  slots: PropTypes.arrayOf(PropTypes.shape({ startsAt: PropTypes.string })).isRequired,
-  holidays: PropTypes.arrayOf(PropTypes.shape({ day: PropTypes.string })).isRequired,
-  cycles: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string })).isRequired,
+  /** The course with its `cycles`, oldest first, each with its `slots`. */
+  course: courseShape.isRequired,
+  /** Every course with its cycles, for the clash note. */
+  courses: listShape.isRequired,
+  holidays: holidaysShape.isRequired,
+  /** Today's Lima date (ISO). */
+  today: PropTypes.string.isRequired,
   onChanged: PropTypes.func.isRequired,
   coursesAdmin: PropTypes.shape({
     createCycle: PropTypes.func,
     updateCycle: PropTypes.func,
+    saveSlots: PropTypes.func,
     removeCycle: PropTypes.func,
   }).isRequired,
 };

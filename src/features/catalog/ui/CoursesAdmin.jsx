@@ -3,8 +3,9 @@
  * calendar to see them and to start a new one from a clicked slot, a table of all
  * of them, and a slide-over panel that creates a course with the essentials and
  * opens its detail page (where it is edited). Genres, teachers, rooms, holidays
- * and the slots come from the catalog adapter; the price and the writes from the
- * courses admin one.
+ * and the cycle slots come from the catalog adapter; the cycles, the prices and
+ * the writes from the courses admin one. The table summarises each course by
+ * one of its cycles (`summaryCycle`).
  */
 import {
   useCallback, useContext, useEffect, useState,
@@ -19,11 +20,11 @@ import WeekCalendar from '../../../components/WeekCalendar/WeekCalendar';
 import { days } from '../../../data';
 import BackendContext from '../../../shared/backend/BackendContext';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
-import { weekdayOf } from '../../../shared/limaCalendar';
+import { todayInLima, weekdayOf } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../composition/useCoursesAdmin';
 import { courseEvents, fromLocalDate, holidayEvents } from '../domain/courseEvents';
 import CourseQuickCreate from './CourseQuickCreate';
-import { loadCoursesData, namedCourses } from './CoursesAdminData';
+import { loadCoursesData, namedCourses, summaryCycle } from './CoursesAdminData';
 import {
   CALENDAR_LABEL, COLUMN_COURSE, COLUMN_DATES, COLUMN_PRICE, COLUMN_SLOTS, EDIT_COURSE,
   FIELD_TEACHER, LOAD_ERROR, LOADING, NEW_COURSE, NO_COURSES, NO_TEACHER, TABLE_TITLE, TITLE,
@@ -86,9 +87,11 @@ export default function CoursesAdmin() {
     const named = namedCourses(data);
     const holidays = data.holidays.map((h) => ({ day: h.day, name: h.name }));
     const events = range ? courseEvents(named, holidays, range) : [];
+    const today = todayInLima(new Date());
+    const shown = new Map(named.map((course) => [course.id, summaryCycle(course.cycles, today)]));
 
-    const create = async ({ fields, slots }) => {
-      const result = await coursesAdmin.createCourse(fields, slots);
+    const create = async ({ fields, cycle }) => {
+      const result = await coursesAdmin.createCourse(fields, cycle);
       if (result.ok) open(result.data.id);
       return result;
     };
@@ -124,14 +127,14 @@ export default function CoursesAdmin() {
               {
                 key: 'slots',
                 header: COLUMN_SLOTS,
-                render: (course) => summarizeSlots(course.slots, days),
+                render: (course) => summarizeSlots(shown.get(course.id)?.slots ?? [], days),
               },
               { key: 'dates', header: COLUMN_DATES, render: datesText },
               {
                 key: 'price',
                 header: COLUMN_PRICE,
                 align: 'end',
-                render: (course) => formatPrice(course.monthlyPrice),
+                render: (course) => formatPrice(shown.get(course.id)?.monthlyPrice),
               },
               {
                 key: 'actions',

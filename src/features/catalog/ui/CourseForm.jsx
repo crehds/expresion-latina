@@ -1,8 +1,9 @@
 /**
- * The pieces of the course forms (S3, S6, S15), shared by the quick create in
- * the panel and the detail page: the data fields, one time range with weekday
- * chips, and the rules that say what can be saved. The forms own their state;
- * these are controlled.
+ * The pieces of the course forms (S3, S6, S15; odd/tasks/course-cycles S1-S5),
+ * shared by the quick create in the panel, the detail page and the cycle form:
+ * the identity fields of a course, the fields of a cycle, one time range with
+ * weekday chips, and the rules that say what can be saved. The forms own their
+ * state; these are controlled.
  */
 import PropTypes from 'prop-types';
 
@@ -13,26 +14,32 @@ import {
 import { isIsoDate } from '../../../shared/limaCalendar';
 import { slotGroupProblems } from '../domain/slotGroups';
 import {
-  CHOOSE, ERRORS, FIELD_ENDS_ON, FIELD_GENRE, FIELD_LEVEL, FIELD_NOTE, FIELD_PRICE, FIELD_ROOM,
-  FIELD_STARTS_ON, FIELD_TEACHER, NO_TEACHER, REMOVE_RANGE, SLOT_DAYS, SLOT_ENDS, SLOT_PROBLEMS,
-  SLOT_STARTS, weekOrder,
+  CHOOSE, CYCLE_ENDS, CYCLE_STARTS, ERRORS, FIELD_COURSE_PRICE, FIELD_ENDS_ON, FIELD_GENRE,
+  FIELD_LEVEL, FIELD_NOTE, FIELD_PRICE, FIELD_ROOM, FIELD_TEACHER, NO_TEACHER, REMOVE_RANGE,
+  SLOT_DAYS, SLOT_ENDS, SLOT_PROBLEMS, SLOT_STARTS, weekOrder,
 } from './coursesAdminCopy';
 
 const text = (value) => (value === null || value === undefined ? '' : String(value));
 const weekdays = [...days].sort((a, b) => weekOrder(a.weekday) - weekOrder(b.weekday));
 const dayOptions = weekdays.map((d) => ({ value: String(d.weekday), label: d.shortName }));
 
+const toPrice = (value) => (value === '' ? null : Number(value));
+const isNegative = (value) => value !== '' && !(Number(value) >= 0);
+// An end that is typed but is no date, or falls before the start.
+const isBadEnd = (startsOn, endsOn) => endsOn !== '' && !(isIsoDate(endsOn) && endsOn >= startsOn);
+
 export const blankGroup = () => ({ startsAt: '', endsAt: '', weekdays: [] });
 
-export function initialValues(course, rooms, startsOn = '') {
+/** The typed identity of a course; its stored start stays to check the end against. */
+export function initialValues(course, rooms) {
   return {
     genreId: course?.genreId ?? '',
     teacherId: course?.teacherId ?? '',
     roomId: course?.roomId ?? (rooms.length === 1 ? rooms[0].id : ''),
     level: text(course?.level),
     note: text(course?.note),
-    monthlyPrice: text(course?.monthlyPrice),
-    startsOn: text(course?.startsOn ?? startsOn),
+    coursePrice: text(course?.coursePrice),
+    startsOn: text(course?.startsOn),
     endsOn: text(course?.endsOn),
   };
 }
@@ -45,25 +52,48 @@ export function toFields(values) {
     roomId: values.roomId,
     level: values.level.trim() === '' ? null : values.level.trim(),
     note: values.note.trim() === '' ? null : values.note.trim(),
-    monthlyPrice: values.monthlyPrice === '' ? null : Number(values.monthlyPrice),
+    coursePrice: toPrice(values.coursePrice),
     startsOn: values.startsOn,
     endsOn: values.endsOn || null,
   };
 }
 
-/** The errors of the typed values, by key of ERRORS; empty when they can be saved. */
-export function validateCourse(values, groups) {
+/** The errors of the typed identity, by key of ERRORS; empty when it can be saved. */
+export function validateCourse(values) {
   const errors = {};
   if (!values.genreId) errors.genre = true;
   if (!values.roomId) errors.room = true;
-  if (!isIsoDate(values.startsOn)) {
-    errors.startsOn = true;
-  } else if (values.endsOn && !(isIsoDate(values.endsOn) && values.endsOn >= values.startsOn)) {
-    errors.endsOn = true;
-  }
+  if (isBadEnd(values.startsOn, values.endsOn)) errors.endsOn = true;
   if (values.level.trim().length > 60) errors.level = true;
   if (values.note.length > 200) errors.note = true;
-  if (values.monthlyPrice !== '' && !(Number(values.monthlyPrice) >= 0)) errors.price = true;
+  if (isNegative(values.coursePrice)) errors.coursePrice = true;
+  return errors;
+}
+
+/** The typed values of a cycle `{ startsOn, endsOn, monthlyPrice }`. */
+export function cycleValues(cycle) {
+  return {
+    startsOn: text(cycle?.startsOn),
+    endsOn: text(cycle?.endsOn),
+    monthlyPrice: text(cycle?.monthlyPrice),
+  };
+}
+
+/** The cycle fields to store; an empty end leaves the cycle open. */
+export function toCycle(values) {
+  return {
+    startsOn: values.startsOn,
+    endsOn: values.endsOn || null,
+    monthlyPrice: toPrice(values.monthlyPrice),
+  };
+}
+
+/** The errors of a typed cycle and its time ranges, by key of ERRORS. */
+export function validateCycle(values, groups) {
+  const errors = {};
+  if (!isIsoDate(values.startsOn)) errors.startsOn = true;
+  else if (isBadEnd(values.startsOn, values.endsOn)) errors.endsOn = true;
+  if (isNegative(values.monthlyPrice)) errors.price = true;
   if (groups.length === 0) errors.slots = true;
   return errors;
 }
@@ -82,11 +112,11 @@ const control = ({ id, describedBy, invalid }) => ({
 });
 
 /**
- * The data fields. The essentials are always there; `full` adds the note, the
- * monthly price and the end date, and the room when there is more than one.
+ * The identity fields of a course. `full` adds the note, and the room even when
+ * there is only one; `priced` adds the full-course price.
  */
 export default function CourseForm({
-  values, errors, onChange, genres, teachers, rooms, full = false,
+  values, errors, onChange, genres, teachers, rooms, full = false, priced = false,
 }) {
   const set = (field) => (event) => onChange({ ...values, [field]: event.target.value });
   return (
@@ -127,32 +157,24 @@ export default function CourseForm({
         )}
       </Field>
       {full && (
-        <>
-          <Field label={FIELD_NOTE} error={errors.note && ERRORS.note}>
-            {(props) => (
-              // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
-              <input {...control(props)} type="text" value={values.note} onChange={set('note')} />
-            )}
-          </Field>
-          <Field label={FIELD_PRICE} error={errors.price && ERRORS.price}>
-            {(props) => (
-              // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
-              <input {...control(props)} type="number" step="0.01" value={values.monthlyPrice} onChange={set('monthlyPrice')} />
-            )}
-          </Field>
-        </>
-      )}
-      <Field label={FIELD_STARTS_ON} error={errors.startsOn && ERRORS.startsOn}>
-        {(props) => (
-          // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
-          <input {...control(props)} type="date" value={values.startsOn} onChange={set('startsOn')} />
-        )}
-      </Field>
-      {full && (
-        <Field label={FIELD_ENDS_ON} error={errors.endsOn && ERRORS.endsOn}>
+        <Field label={FIELD_NOTE} error={errors.note && ERRORS.note}>
           {(props) => (
             // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
-            <input {...control(props)} type="date" value={values.endsOn} onChange={set('endsOn')} />
+            <input {...control(props)} type="text" value={values.note} onChange={set('note')} />
+          )}
+        </Field>
+      )}
+      <Field label={FIELD_ENDS_ON} error={errors.endsOn && ERRORS.endsOn}>
+        {(props) => (
+          // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+          <input {...control(props)} type="date" value={values.endsOn} onChange={set('endsOn')} />
+        )}
+      </Field>
+      {priced && (
+        <Field label={FIELD_COURSE_PRICE} error={errors.coursePrice && ERRORS.coursePrice}>
+          {(props) => (
+            // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+            <input {...control(props)} type="number" step="0.01" value={values.coursePrice} onChange={set('coursePrice')} />
           )}
         </Field>
       )}
@@ -169,8 +191,7 @@ const valuesShape = PropTypes.shape({
   roomId: PropTypes.string,
   level: PropTypes.string,
   note: PropTypes.string,
-  monthlyPrice: PropTypes.string,
-  startsOn: PropTypes.string,
+  coursePrice: PropTypes.string,
   endsOn: PropTypes.string,
 });
 const errorsShape = PropTypes.shape({
@@ -178,8 +199,7 @@ const errorsShape = PropTypes.shape({
   room: PropTypes.bool,
   level: PropTypes.bool,
   note: PropTypes.bool,
-  price: PropTypes.bool,
-  startsOn: PropTypes.bool,
+  coursePrice: PropTypes.bool,
   endsOn: PropTypes.bool,
 });
 
@@ -191,6 +211,44 @@ CourseForm.propTypes = {
   teachers: namedList.isRequired,
   rooms: namedList.isRequired,
   full: PropTypes.bool,
+  priced: PropTypes.bool,
+};
+
+/** The start, the optional end and the monthly price of a cycle. */
+export function CycleFields({ values, errors, onChange }) {
+  const set = (field) => (event) => onChange({ ...values, [field]: event.target.value });
+  return (
+    <div className="course-form">
+      <Field label={CYCLE_STARTS} error={errors.startsOn && ERRORS.startsOn}>
+        {(props) => (
+          // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+          <input {...control(props)} type="date" value={values.startsOn} onChange={set('startsOn')} />
+        )}
+      </Field>
+      <Field label={CYCLE_ENDS} error={errors.endsOn && ERRORS.endsOn}>
+        {(props) => (
+          // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+          <input {...control(props)} type="date" value={values.endsOn} onChange={set('endsOn')} />
+        )}
+      </Field>
+      <Field label={FIELD_PRICE} error={errors.price && ERRORS.price}>
+        {(props) => (
+          // eslint-disable-next-line react/jsx-props-no-spreading -- shared control attributes
+          <input {...control(props)} type="number" step="0.01" value={values.monthlyPrice} onChange={set('monthlyPrice')} />
+        )}
+      </Field>
+    </div>
+  );
+}
+
+CycleFields.propTypes = {
+  values: PropTypes.shape({
+    startsOn: PropTypes.string, endsOn: PropTypes.string, monthlyPrice: PropTypes.string,
+  }).isRequired,
+  errors: PropTypes.shape({
+    startsOn: PropTypes.bool, endsOn: PropTypes.bool, price: PropTypes.bool,
+  }).isRequired,
+  onChange: PropTypes.func.isRequired,
 };
 
 /** One time range: weekday chips, start, end and (when `onRemove` is given) remove. */

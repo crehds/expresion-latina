@@ -39,7 +39,8 @@ const CATALOG = {
   teacherGenres: [{ teacher_id: 'ana-perez', genre_id: 'bachata', position: 0 }],
   courses: [{ id: 'c1', teacher_id: 'ana-perez' }],
   holidays: [],
-  courseSlots: [],
+  courseCycles: [],
+  cycleSlots: [],
   rooms: [],
 };
 

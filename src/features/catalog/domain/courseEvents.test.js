@@ -5,8 +5,13 @@ import {
 // The week Monday 2026-12-21 to Sunday 2026-12-27, end exclusive, as the calendar reports it.
 const WEEK = { start: new Date(2026, 11, 21), end: new Date(2026, 11, 28) };
 const slots = [1, 3, 5].map((weekday) => ({ weekday, startsAt: '19:00:00', endsAt: '20:30:00' }));
+// A course with one cycle; `extra` changes that cycle.
 const course = (extra = {}) => ({
-  id: 'c-1', name: 'Salsa · Básico', startsOn: '2026-11-02', endsOn: null, slots, ...extra,
+  id: 'c-1',
+  name: 'Salsa · Básico',
+  cycles: [{
+    startsOn: '2026-11-02', endsOn: null, slots, ...extra,
+  }],
 });
 const days = (events) => events.map((e) => e.start.getDate());
 
@@ -26,16 +31,39 @@ describe('courseEvents', () => {
     expect(days(events)).toEqual([21, 23]);
   });
 
-  it('shows nothing before the course starts', () => {
+  it('shows nothing before the cycle starts', () => {
     expect(days(courseEvents([course({ startsOn: '2026-12-23' })], [], WEEK))).toEqual([23, 25]);
   });
 
-  it('shows nothing after the course ends', () => {
+  it('shows nothing after the cycle ends', () => {
     expect(days(courseEvents([course({ endsOn: '2026-12-22' })], [], WEEK))).toEqual([21]);
   });
 
   it('shows nothing when the course starts after the visible range', () => {
     expect(courseEvents([course({ startsOn: '2027-01-04' })], [], WEEK)).toEqual([]);
+  });
+
+  it('takes each date\'s slots from the cycle covering it (D2)', () => {
+    const twoCycles = {
+      id: 'c-1',
+      name: 'Salsa · Básico',
+      cycles: [
+        { startsOn: '2026-11-02', endsOn: '2026-12-22', slots },
+        {
+          startsOn: '2026-12-23',
+          endsOn: null,
+          slots: [{ weekday: 5, startsAt: '18:00:00', endsAt: '19:00:00' }],
+        },
+      ],
+    };
+    const events = courseEvents([twoCycles], [], WEEK);
+    // Mon 21 from the first cycle; Wed 23 has no slot in the second; Fri 25 at its own time.
+    expect(days(events)).toEqual([21, 25]);
+    expect(events[1].start).toEqual(new Date(2026, 11, 25, 18, 0));
+  });
+
+  it('shows nothing for a course without cycles', () => {
+    expect(courseEvents([{ id: 'c-1', name: 'Salsa', cycles: [] }], [], WEEK)).toEqual([]);
   });
 });
 

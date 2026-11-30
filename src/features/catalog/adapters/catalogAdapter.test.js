@@ -7,7 +7,8 @@ const TABLES = {
   teacher_genres: [{ teacher_id: 'ana', genre_id: 'salsa' }],
   holidays: [{ day: '2026-12-08', name: 'Inmaculada Concepción' }],
   courses: [{ id: 'c1' }],
-  course_slots: [{ id: 's1' }],
+  course_cycles: [{ id: 'y1' }],
+  cycle_slots: [{ id: 's1' }],
   rooms: [{ id: 'sala-1', name: 'Sala 1' }],
 };
 
@@ -24,7 +25,7 @@ function fakeFetchRows({ failOn = null, error = Object.assign(new Error('private
 }
 
 describe('createCatalogAdapter', () => {
-  it('loads the seven catalog tables and nothing else', async () => {
+  it('loads the eight catalog tables and nothing else', async () => {
     const { fetchRows, requests } = fakeFetchRows();
 
     const result = await createCatalogAdapter(fetchRows).loadCatalog();
@@ -37,20 +38,23 @@ describe('createCatalogAdapter', () => {
         teacherGenres: TABLES.teacher_genres,
         holidays: TABLES.holidays,
         courses: TABLES.courses,
-        courseSlots: TABLES.course_slots,
+        courseCycles: TABLES.course_cycles,
+        cycleSlots: TABLES.cycle_slots,
         rooms: TABLES.rooms,
       },
     });
     expect(requests.map(({ table }) => table).sort()).toEqual(Object.keys(TABLES).sort());
   });
 
-  it('never asks for the price or the admin-only tables', async () => {
+  it('reads the cycles with their dates and slots, never a price (D1)', async () => {
     const { fetchRows, requests } = fakeFetchRows();
 
     await createCatalogAdapter(fetchRows).loadCatalog();
 
-    expect(requests.map(({ columns }) => columns).join(',')).not.toMatch(/monthly_price/);
-    expect(requests.map(({ table }) => table)).not.toContain('course_cycles');
+    const columnsOf = (table) => requests.find((request) => request.table === table).columns;
+    expect(columnsOf('course_cycles')).toBe('id, course_id, starts_on, ends_on');
+    expect(columnsOf('cycle_slots')).toBe('id, cycle_id, weekday, starts_at, ends_at');
+    expect(requests.map(({ columns }) => columns).join(',')).not.toMatch(/price/);
   });
 
   it('fails with a code and nothing of the error when one table fails', async () => {

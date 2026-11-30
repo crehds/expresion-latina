@@ -1,7 +1,7 @@
 /**
  * The door between the public site and the catalog tables in Supabase (S2, S11):
- * genres, teachers, the holidays, the rooms and the courses with their weekly
- * slots. Anyone can read them; nothing here writes.
+ * genres, teachers, the holidays, the rooms, the courses, their cycles and the
+ * weekly slots of each cycle. Anyone can read them; nothing here writes.
  *
  * `createCatalogAdapter(fetchRows)` takes the reader of one public table
  * (`fetchPublicRows`), a plain request, so the public pages never download
@@ -9,8 +9,8 @@
  * select policy lets anon read every row, so it sees the same rows.
  * `loadCatalog` resolves to a result (`ok` / `fail`) and never throws; a failure
  * carries the result code and nothing of the error. The rows leave as the
- * database names them; `rowsToAcademy` shapes them. The price and the cycles of
- * a course are not read: the public site shows neither.
+ * database names them; `rowsToAcademy` shapes them. No price is read: the public
+ * site shows none (prices stay readable, odd/tasks/course-cycles L5).
  */
 import { fail, ok, toResultCode } from '../../../shared/backend/resultCodes';
 
@@ -21,7 +21,8 @@ const TABLES = [
   ['teacherGenres', 'teacher_genres', 'teacher_id, genre_id, position'],
   ['holidays', 'holidays', 'day, name'],
   ['courses', 'courses', 'id, genre_id, teacher_id, room_id, level, note, starts_on, ends_on'],
-  ['courseSlots', 'course_slots', 'id, course_id, weekday, starts_at, ends_at'],
+  ['courseCycles', 'course_cycles', 'id, course_id, starts_on, ends_on'],
+  ['cycleSlots', 'cycle_slots', 'id, cycle_id, weekday, starts_at, ends_at'],
   ['rooms', 'rooms', 'id, name'],
 ];
 

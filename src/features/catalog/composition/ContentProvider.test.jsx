@@ -18,8 +18,11 @@ const ROWS = {
   courses: [{
     id: 'c1', genre_id: 'salsa', teacher_id: 'ana', room_id: 'sala-1', level: null, note: null, starts_on: '2020-01-06', ends_on: null,
   }],
-  courseSlots: [{
-    id: 's1', course_id: 'c1', weekday: 1, starts_at: '19:00:00', ends_at: '20:00:00',
+  courseCycles: [{
+    id: 'y1', course_id: 'c1', starts_on: '2020-01-06', ends_on: null,
+  }],
+  cycleSlots: [{
+    id: 's1', cycle_id: 'y1', weekday: 1, starts_at: '19:00:00', ends_at: '20:00:00',
   }],
 };
 

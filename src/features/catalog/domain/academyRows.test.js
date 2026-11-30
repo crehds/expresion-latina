@@ -39,9 +39,12 @@ const baseRows = () => ({
       id: 'c1', genre_id: 'salsa', teacher_id: 'a', room_id: 'sala-1', level: 'Básico', note: null, starts_on: '2026-11-02', ends_on: null,
     },
   ],
-  courseSlots: [
+  courseCycles: [{
+    id: 'y1', course_id: 'c1', starts_on: '2026-11-02', ends_on: null,
+  }],
+  cycleSlots: [
     {
-      id: 's1', course_id: 'c1', weekday: 1, starts_at: '19:00:00', ends_at: '20:30:00',
+      id: 's1', cycle_id: 'y1', weekday: 1, starts_at: '19:00:00', ends_at: '20:30:00',
     },
   ],
 });
@@ -99,8 +102,8 @@ describe('rowsToAcademy', () => {
 
   it('gives a course with two weekdays one session per weekday', () => {
     const rows = baseRows();
-    rows.courseSlots.push({
-      id: 's2', course_id: 'c1', weekday: 3, starts_at: '19:00:00', ends_at: '20:30:00',
+    rows.cycleSlots.push({
+      id: 's2', cycle_id: 'y1', weekday: 3, starts_at: '19:00:00', ends_at: '20:30:00',
     });
 
     expect(map(rows).sessions.map((session) => [session.id, session.dayId])).toEqual([
@@ -116,30 +119,58 @@ describe('rowsToAcademy', () => {
     expect(map(rows).sessions[0].teacherId).toBeNull();
   });
 
-  it('leaves out a course that starts after today', () => {
+  it('leaves out a course whose only cycle starts after today', () => {
     const rows = baseRows();
-    rows.courses[0].starts_on = '2026-12-02';
+    rows.courseCycles[0].starts_on = '2026-12-02';
 
     expect(map(rows).sessions).toEqual([]);
   });
 
-  it('leaves out a course that ended before today and keeps one ending today', () => {
+  it('leaves out a course whose cycle ended before today and keeps one ending today', () => {
     const rows = baseRows();
-    rows.courses[0].ends_on = '2026-11-30';
+    rows.courseCycles[0].ends_on = '2026-11-30';
     expect(map(rows).sessions).toEqual([]);
 
-    rows.courses[0].ends_on = TODAY;
+    rows.courseCycles[0].ends_on = TODAY;
     expect(map(rows).sessions).toHaveLength(1);
+  });
+
+  it('takes the schedule of the cycle covering today, not of another cycle (D1)', () => {
+    const rows = baseRows();
+    rows.courseCycles = [
+      {
+        id: 'y0', course_id: 'c1', starts_on: '2026-11-02', ends_on: '2026-11-30',
+      },
+      {
+        id: 'y1', course_id: 'c1', starts_on: '2026-12-01', ends_on: null,
+      },
+      {
+        id: 'y2', course_id: 'c1', starts_on: '2027-01-01', ends_on: null,
+      },
+    ];
+    rows.cycleSlots.push(
+      {
+        id: 's0', cycle_id: 'y0', weekday: 3, starts_at: '18:00:00', ends_at: '19:00:00',
+      },
+      {
+        id: 's9', cycle_id: 'y2', weekday: 3, starts_at: '21:00:00', ends_at: '22:00:00',
+      },
+    );
+
+    const academy = map(rows);
+
+    expect(academy.sessions.map((session) => session.id)).toEqual(['s1']);
+    expect(academy.timeSlots.map((slot) => slot.id)).toEqual(['t1900-2030']);
   });
 
   it('derives the time slots from the sessions, earliest first', () => {
     const rows = baseRows();
-    rows.courseSlots.push(
+    rows.cycleSlots.push(
       {
-        id: 's2', course_id: 'c1', weekday: 3, starts_at: '18:00:00', ends_at: '19:00:00',
+        id: 's2', cycle_id: 'y1', weekday: 3, starts_at: '18:00:00', ends_at: '19:00:00',
       },
       {
-        id: 's3', course_id: 'c1', weekday: 1, starts_at: '19:00:00', ends_at: '20:30:00',
+        id: 's3', cycle_id: 'y1', weekday: 1, starts_at: '19:00:00', ends_at: '20:30:00',
       },
     );
 

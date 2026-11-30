@@ -67,7 +67,7 @@ const SUPABASE_JS_MARKER = 'GoTrueClient';
 // The public catalog every page reads without a session, with plain GETs and
 // never through supabase-js (src/features/catalog/adapters/catalogAdapter.js).
 const CATALOG_TABLES = new Set([
-  'genres', 'teachers', 'teacher_genres', 'holidays', 'courses', 'course_slots', 'rooms',
+  'genres', 'teachers', 'teacher_genres', 'holidays', 'courses', 'course_cycles', 'cycle_slots', 'rooms',
 ]);
 const isCatalogRead = (request, pathname) => request.method() === 'GET'
   && pathname.startsWith('/rest/v1/')

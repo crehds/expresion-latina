@@ -1,11 +1,12 @@
 /**
  * Maps catalog rows to the events of a visible calendar range (S4, S7, S14).
- * Each weekly slot becomes one dated occurrence inside the course's own dates,
- * and a holiday has none (S7). Dates are ISO strings on the Lima calendar; the
- * calendar speaks local `Date` objects, so conversion uses local getters only:
- * `toISOString` would shift the day in Lima.
+ * Each date takes the weekly slots of the course's cycle covering it
+ * (odd/tasks/course-cycles D2), and a holiday has none (S7). Dates are ISO
+ * strings on the Lima calendar; the calendar speaks local `Date` objects, so
+ * conversion uses local getters only: `toISOString` would shift the day in Lima.
  */
 import { addDays, isIsoDate, weekdayOf } from '../../../shared/limaCalendar';
+import { cycleOn } from './monthRows';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -40,15 +41,15 @@ function datesOf({ start, end }) {
 }
 
 /**
- * The class occurrences of `courses` (`{ id, name, startsOn, endsOn, slots }`)
- * in `range`, as events `{ id, courseId, title, start, end }`.
+ * The class occurrences of `courses` (`{ id, name, cycles }`, each cycle
+ * `{ startsOn, endsOn, slots }`) in `range`, as events
+ * `{ id, courseId, title, start, end }`.
  */
 export function courseEvents(courses, holidays, range) {
   const closed = new Set(holidays.map((h) => h.day));
   const dates = datesOf(range).filter((day) => !closed.has(day));
   return courses.flatMap((course) => dates
-    .filter((day) => day >= course.startsOn && (!course.endsOn || day <= course.endsOn))
-    .flatMap((day) => course.slots
+    .flatMap((day) => (cycleOn(course.cycles, day)?.slots ?? [])
       .filter((slot) => slot.weekday === weekdayOf(day))
       .map((slot) => ({
         id: `${course.id}@${day}`,
