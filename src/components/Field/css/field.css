@@ -38,6 +38,8 @@
   border-radius: var(--radius-sm);
   background: var(--surface-sunken);
   color: var(--text-primary);
+  /* Without it the browser draws the date and time picker icons dark on the dark field. */
+  color-scheme: dark;
   font: inherit;
   font-size: 1.6rem;
   line-height: 2.4rem;

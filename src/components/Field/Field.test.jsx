@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { render, screen } from '@testing-library/react';
 
 import Field from './Field';
@@ -44,5 +46,13 @@ describe('Field', () => {
       </>,
     );
     expect(screen.getByLabelText('A').id).not.toBe(screen.getByLabelText('B').id);
+  });
+
+  // jsdom applies no CSS. On the dark surface the browser drew the date and time
+  // picker icons dark too, so they were invisible; this pins the rule that fixes it.
+  it('tells the browser the control is dark, so the picker icons show', () => {
+    // jsdom's import.meta.url is not a file: URL, so read from the repository root.
+    const css = readFileSync('src/components/Field/css/field.css', 'utf8');
+    expect(css).toMatch(/\.field__control\s*\{[^}]*color-scheme:\s*dark;/);
   });
 });
