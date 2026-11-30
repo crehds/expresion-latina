@@ -376,3 +376,144 @@ from
   join public.course_cycles cc
     on cc.course_id = ('c2000000-0000-0000-0000-' || lpad(v.n::text, 12, '0'))::uuid
 on conflict do nothing;
+
+-- Ten fictional members to see the member side of the app locally. All
+-- sign in with their email and password `local-member-pass`. Same
+-- confirmed-email + consent pattern as the local admin above (the
+-- handle_new_user trigger records consent from raw_user_meta_data), and
+-- created_at = now(), so none matches a purge rule: consent is recorded
+-- (not pending), the email is confirmed, and the account is brand new
+-- (not dormant). Local only, never production.
+-- Ids b1-b9 and ba: 4 active, 2 expired, 1 starting next week, 3 never paid.
+insert into
+  auth.users (
+    id,
+    instance_id,
+    aud,
+    role,
+    email,
+    encrypted_password,
+    email_confirmed_at,
+    confirmation_token,
+    recovery_token,
+    email_change,
+    email_change_token_new,
+    raw_app_meta_data,
+    raw_user_meta_data,
+    created_at,
+    updated_at
+  )
+select
+  ('00000000-0000-0000-0000-0000000000' || v.hex)::uuid,
+  '00000000-0000-0000-0000-000000000000',
+  'authenticated',
+  'authenticated',
+  v.email,
+  extensions.crypt('local-member-pass', extensions.gen_salt('bf')),
+  now(),
+  '',
+  '',
+  '',
+  '',
+  '{"provider":"email","providers":["email"]}',
+  jsonb_build_object('full_name', v.full_name, 'consent_version', '2026-01-01'),
+  now(),
+  now()
+from
+  (
+    values
+      ('b1', 'ana.quispe@example.test', 'Ana Quispe Mamani'),
+      ('b2', 'bruno.salas@example.test', 'Bruno Salas Vidal'),
+      ('b3', 'carla.mendoza@example.test', 'Carla Mendoza Ruiz'),
+      ('b4', 'dario.huaman@example.test', 'Darío Huamán Soto'),
+      ('b5', 'elena.paredes@example.test', 'Elena Paredes Luna'),
+      ('b6', 'fabian.rios@example.test', 'Fabián Ríos Cabrera'),
+      ('b7', 'gabriela.neyra@example.test', 'Gabriela Neyra Arce'),
+      ('b8', 'hugo.campos@example.test', 'Hugo Campos Tello'),
+      ('b9', 'ines.valdez@example.test', 'Inés Valdez Rojas'),
+      ('ba', 'joaquin.mejia@example.test', 'Joaquín Mejía Ponce')
+  ) as v (hex, email, full_name)
+on conflict (id) do nothing;
+
+insert into
+  auth.identities (id, provider_id, user_id, identity_data, provider, created_at, updated_at)
+select
+  u.id,
+  u.id,
+  u.id,
+  jsonb_build_object('sub', u.id, 'email', u.email, 'email_verified', true),
+  'email',
+  now(),
+  now()
+from
+  auth.users u
+where
+  u.id::text like '00000000-0000-0000-0000-0000000000b%'
+on conflict do nothing;
+
+-- Paid periods relative to today in Lima (private.lima_today(), the day
+-- the app uses). The admin records them in production; here postgres
+-- writes them directly, so recorded_by stays null.
+--   b1 active, long; b2 active, ends in 5 days; b3 active, started 3 days
+--   ago; b4 active, wide; b5/b6 ended last month; b7 starts in 7 days;
+--   b8-ba never paid.
+insert into
+  public.paid_periods (member_id, starts_on, ends_on)
+select
+  ('00000000-0000-0000-0000-0000000000' || v.hex)::uuid,
+  t.d + v.s,
+  t.d + v.e
+from
+  (select private.lima_today() as d) t,
+  (
+    values
+      ('b1', -20, 10),
+      ('b2', -25, 5),
+      ('b3', -3, 27),
+      ('b4', -60, 60),
+      ('b5', -70, -35),
+      ('b6', -65, -40),
+      ('b7', 7, 37)
+  ) as v (hex, s, e)
+on conflict do nothing;
+
+-- Confirmations: for each member with a period, about a third of the real
+-- occurrences of the seeded schedule from 14 days back to 4 days ahead,
+-- only on dates that period covers. An occurrence is a cycle slot of a
+-- cycle covering the date, on the slot's weekday (0 = Sunday), carrying
+-- the same genre id/name and room key/label the app builds. The window
+-- stays inside the 30-day purge of attendance_confirmations. Inserted as
+-- postgres, so confirm_own does not apply; the trigger still sets
+-- starts_at. A fixed hash (not random()) keeps a reset reproducible.
+insert into
+  public.attendance_confirmations (
+    member_id, class_date, start_time, end_time, genre_id, room_key, genre_name, room_label
+  )
+select distinct on (pp.member_id, d.day, cs.starts_at, c.genre_id, c.room_id)
+  pp.member_id,
+  d.day,
+  cs.starts_at,
+  cs.ends_at,
+  c.genre_id,
+  c.room_id,
+  g.name,
+  r.name
+from
+  public.paid_periods pp
+  cross join lateral generate_series(
+    private.lima_today() - 14, private.lima_today() + 4, interval '1 day'
+  ) as d (day)
+  join public.course_cycles cc
+    on cc.starts_on <= d.day::date and coalesce(cc.ends_on, d.day::date) >= d.day::date
+  join public.cycle_slots cs on cs.cycle_id = cc.id and cs.weekday = extract(dow from d.day)
+  join public.courses c on c.id = cc.course_id
+  join public.genres g on g.id = c.genre_id
+  join public.rooms r on r.id = c.room_id
+where
+  pp.member_id::text like '00000000-0000-0000-0000-0000000000b%'
+  and pp.starts_on <= d.day::date
+  and pp.ends_on >= d.day::date
+  and pp.starts_on <= private.lima_today()
+  and pp.ends_on >= private.lima_today()
+  and abs(hashtext(pp.member_id::text || cs.id::text || d.day::date::text)) % 3 = 0
+on conflict do nothing;
