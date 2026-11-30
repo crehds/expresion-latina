@@ -48,3 +48,20 @@
 .courses-admin__alert {
   margin: 0;
 }
+
+/* The list controls sit in one wrapping row; the groups stack with a small gap. */
+.courses-list,
+.courses-list__controls {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.courses-list {
+  flex-direction: column;
+}
+
+.courses-list__controls {
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+}

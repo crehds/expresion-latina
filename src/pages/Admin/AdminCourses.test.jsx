@@ -227,7 +227,7 @@ describe('AdminCourses quick create', () => {
 
   // Fills the identity and a Monday 19:00-20:00 first cycle starting on `startsOn`.
   async function fill(user, { startsOn = '2026-11-02', price = '120' } = {}) {
-    await user.selectOptions(screen.getByLabelText('Género'), 'salsa');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Género' }), 'salsa');
     type('Inicio del ciclo', startsOn);
     type('Mensualidad en soles (opcional)', price);
     await user.click(screen.getByRole('checkbox', { name: 'Lun' }));
@@ -241,10 +241,14 @@ describe('AdminCourses quick create', () => {
   it('asks for the identity and the first cycle', async () => {
     await openNew();
     [
-      'Género', 'Profesor', 'Nivel (opcional)', 'Fin del curso (opcional)', 'Inicio del ciclo',
+      'Nivel (opcional)', 'Fin del curso (opcional)', 'Inicio del ciclo',
       'Fin del ciclo (opcional)', 'Mensualidad en soles (opcional)', 'Desde', 'Hasta',
     ].forEach((label) => {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
+    });
+    // The list's grouping chips share these names, so the selects are found by role.
+    ['Género', 'Profesor'].forEach((name) => {
+      expect(screen.getByRole('combobox', { name })).toBeInTheDocument();
     });
     expect(screen.getByRole('group', { name: 'Días' })).toBeInTheDocument();
     ['Nota (opcional)', COURSE_PRICE].forEach((label) => {
@@ -292,7 +296,7 @@ describe('AdminCourses quick create', () => {
   it('creates the course with its first cycle and opens its detail page', async () => {
     const { user, coursesAdmin } = await openNew();
     await fill(user);
-    await user.selectOptions(screen.getByLabelText('Profesor'), 't-1');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Profesor' }), 't-1');
     type('Nivel (opcional)', ' Básico ');
     await user.click(screen.getByRole('checkbox', { name: 'Mié' }));
     await create(user);
@@ -401,5 +405,154 @@ describe('AdminCourses layout (odd/tasks/admin-polish S1, S9)', () => {
     const bar = screen.getByRole('button', { name: 'Crear y abrir' }).parentElement;
     expect(bar).toHaveClass('slide-over__actions');
     expect(within(bar).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+});
+
+describe('AdminCourses list grouping, filter and search (odd/tasks/admin-polish S10)', () => {
+  const cycle = (id, courseId, startsOn, endsOn = null) => ({
+    id, courseId, startsOn, endsOn, monthlyPrice: 100,
+  });
+  const base = { ...COURSE, level: null };
+  // Today is Sun 2026-11-29. c-1 Salsa/Ana runs Mon+Wed; c-2 Bachata/Luis starts Dec 1 on Sat;
+  // c-3 Salsa without teacher ended in October on Fri; c-4 Salsa has no cycles.
+  const SCENARIO = {
+    catalog: {
+      ...CATALOG,
+      teachers: [{ id: 't-1', name: 'Ana Pérez' }, { id: 't-2', name: 'Luis Gómez' }],
+      cycleSlots: [
+        slotRow('s-1', 'y-1', 1), slotRow('s-2', 'y-1', 3),
+        slotRow('s-3', 'y-2', 6), slotRow('s-4', 'y-3', 5),
+      ],
+    },
+    courses: [
+      { ...base, id: 'c-1', level: 'Básico' },
+      {
+        ...base, id: 'c-2', genreId: 'bachata', teacherId: 't-2', note: 'Con sala grande',
+      },
+      {
+        ...base, id: 'c-3', teacherId: null, level: 'Avanzado',
+      },
+      { ...base, id: 'c-4', level: 'Inicial' },
+    ],
+    cycles: [
+      cycle('y-1', 'c-1', '2026-11-02'),
+      cycle('y-2', 'c-2', '2026-12-01'),
+      cycle('y-3', 'c-3', '2026-09-01', '2026-10-31'),
+    ],
+  };
+  const names = () => screen.queryAllByRole('button', { name: /^Editar /, hidden: true }).map((b) => b.getAttribute('aria-label'));
+
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  it('groups by genre by default, each group closed with a one-line summary', async () => {
+    setup(SCENARIO);
+    expect(await screen.findByText('Bachata · 1 curso · 0 vigentes')).toBeInTheDocument();
+    expect(screen.getByText('Salsa · 3 cursos · 1 vigente')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Género' })).toBeChecked();
+    expect(document.querySelectorAll('details[open]')).toHaveLength(0);
+  });
+
+  it('groups by teacher, with "Sin profesor" for a course without one', async () => {
+    const { user } = setup(SCENARIO);
+    await user.click(await screen.findByRole('radio', { name: 'Profesor' }));
+    expect(screen.getByText('Ana Pérez · 2 cursos · 1 vigente')).toBeInTheDocument();
+    expect(screen.getByText('Luis Gómez · 1 curso · 0 vigentes')).toBeInTheDocument();
+    expect(screen.getByText('Sin profesor · 1 curso · 0 vigentes')).toBeInTheDocument();
+  });
+
+  it('groups by weekday of the summary cycle: a course with several days appears under each', async () => {
+    const { user } = setup(SCENARIO);
+    await user.click(await screen.findByRole('radio', { name: 'Día' }));
+    expect(screen.getByText('Lunes · 1 curso · 1 vigente')).toBeInTheDocument();
+    expect(screen.getByText('Miércoles · 1 curso · 1 vigente')).toBeInTheDocument();
+    expect(screen.getByText('Viernes · 1 curso · 0 vigentes')).toBeInTheDocument();
+    expect(screen.getByText('Sábado · 1 curso · 0 vigentes')).toBeInTheDocument();
+    expect(screen.getByText('Sin horario · 1 curso · 0 vigentes')).toBeInTheDocument();
+    expect(names().filter((n) => n === 'Editar Salsa · Básico')).toHaveLength(2);
+  });
+
+  it('filters by status; a course without cycles counts as próximo', async () => {
+    const { user } = setup(SCENARIO);
+    await screen.findByText('Bachata · 1 curso · 0 vigentes');
+    await user.click(screen.getByRole('radio', { name: 'Vigentes' }));
+    expect(names()).toEqual(['Editar Salsa · Básico']);
+    await user.click(screen.getByRole('radio', { name: 'Próximos' }));
+    expect(names().sort()).toEqual(['Editar Bachata', 'Editar Salsa · Inicial']);
+    await user.click(screen.getByRole('radio', { name: 'Terminados' }));
+    expect(names()).toEqual(['Editar Salsa · Avanzado']);
+  });
+
+  it('says so when the filter leaves nothing', async () => {
+    const { user } = setup({ ...SCENARIO, cycles: [] });
+    await screen.findByText('Salsa · 3 cursos · 0 vigentes');
+    await user.click(screen.getByRole('radio', { name: 'Terminados' }));
+    expect(screen.getByText('No hay cursos que coincidan.')).toBeInTheDocument();
+  });
+
+  it('searches genre, teacher, level and note across the groups', async () => {
+    const { user } = setup(SCENARIO);
+    const search = await screen.findByRole('searchbox', { name: 'Buscar cursos' });
+    await user.type(search, 'luis');
+    expect(names()).toEqual(['Editar Bachata']);
+    expect(screen.queryByText(/^Salsa ·/)).not.toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'AVANZADO');
+    expect(names()).toEqual(['Editar Salsa · Avanzado']);
+    await user.clear(search);
+    await user.type(search, 'sala grande');
+    expect(names()).toEqual(['Editar Bachata']);
+    await user.clear(search);
+    await user.type(search, 'zzz');
+    expect(screen.getByText('No hay cursos que coincidan.')).toBeInTheDocument();
+  });
+
+  it('opens the groups that match while searching', async () => {
+    const { user } = setup(SCENARIO);
+    await user.type(await screen.findByRole('searchbox', { name: 'Buscar cursos' }), 'luis');
+    expect(document.querySelectorAll('details[open]')).toHaveLength(1);
+  });
+
+  it('shows 20 courses of a group and 20 more on "Mostrar más"', async () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({ ...base, id: `m-${i}`, level: `Nivel ${i}` }));
+    const { user } = setup({ ...SCENARIO, courses: many, cycles: [] });
+    await screen.findByText('Salsa · 25 cursos · 0 vigentes');
+    expect(names()).toHaveLength(20);
+    await user.click(screen.getByRole('button', { name: 'Mostrar más' }));
+    expect(names()).toHaveLength(25);
+    expect(screen.queryByRole('button', { name: 'Mostrar más' })).not.toBeInTheDocument();
+  });
+
+  it('remembers the grouping and the filter', async () => {
+    const first = setup(SCENARIO);
+    await first.user.click(await screen.findByRole('radio', { name: 'Profesor' }));
+    await first.user.click(screen.getByRole('radio', { name: 'Vigentes' }));
+    document.body.innerHTML = '';
+    setup(SCENARIO);
+    expect(await screen.findByRole('radio', { name: 'Profesor' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Vigentes' })).toBeChecked();
+  });
+
+  it('renders with the defaults when the storage throws', async () => {
+    const boom = () => { throw new Error('blocked'); };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(boom);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(boom);
+    const { user } = setup(SCENARIO);
+    expect(await screen.findByRole('radio', { name: 'Género' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Profesor' }));
+    expect(screen.getByRole('radio', { name: 'Profesor' })).toBeChecked();
+  });
+
+  it('ignores a stored value it does not know', async () => {
+    window.localStorage.setItem('courses-admin:group', 'nonsense');
+    setup(SCENARIO);
+    expect(await screen.findByRole('radio', { name: 'Género' })).toBeChecked();
+  });
+
+  it('still creates from the panel and deletes nothing by itself', async () => {
+    const { user, coursesAdmin } = setup(SCENARIO);
+    await user.click(await screen.findByRole('button', { name: 'Nuevo curso' }));
+    expect(screen.getByRole('button', { name: 'Crear y abrir' })).toBeInTheDocument();
+    expect(coursesAdmin.removeCourse).not.toHaveBeenCalled();
   });
 });

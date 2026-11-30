@@ -23,4 +23,13 @@ describe('Disclosure', () => {
     const { container } = render(<Disclosure summary="Lunes"><p>x</p></Disclosure>);
     expect(container.querySelector('details > summary')).toHaveTextContent('Lunes');
   });
+
+  it('opens when `open` turns true and still toggles by click afterwards', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Disclosure summary="Lunes"><p>Salsa 19:00</p></Disclosure>);
+    rerender(<Disclosure summary="Lunes" open><p>Salsa 19:00</p></Disclosure>);
+    expect(screen.getByText('Salsa 19:00')).toBeVisible();
+    await user.click(screen.getByText('Lunes'));
+    expect(screen.getByText('Salsa 19:00')).not.toBeVisible();
+  });
 });
