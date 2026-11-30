@@ -5,8 +5,8 @@
  * `BackendProvider` receives this function as a prop instead of knowing the
  * adapters. It gets the lazy client getter and returns the adapters; none of
  * them loads supabase-js until a method runs. What an adapter needs besides the
- * client, such as the reader of the backend's public Auth settings, is wired in
- * here too, so the adapters stay free of the build configuration.
+ * client, such as the reader of the backend's public Auth settings or of the
+ * public catalog rows, is wired in here too, so the adapters stay free of the build configuration.
  */
 import { createAuthAdapter } from '../features/accounts/adapters/authAdapter';
 import { createAttendanceAdapter } from '../features/attendance/adapters/attendanceAdapter';
@@ -16,14 +16,14 @@ import { createGenresAdminAdapter } from '../features/catalog/adapters/genresAdm
 import { createHolidaysAdminAdapter } from '../features/catalog/adapters/holidaysAdminAdapter';
 import { createTeachersAdminAdapter } from '../features/catalog/adapters/teachersAdminAdapter';
 import { createMembershipAdapter } from '../features/membership/adapters/membershipAdapter';
-import { fetchAuthSettings } from '../shared/backend/client';
+import { fetchAuthSettings, fetchPublicRows } from '../shared/backend/client';
 
 export default function createServices(getClient) {
   return {
     auth: createAuthAdapter(getClient, { fetchSettings: fetchAuthSettings }),
     membership: createMembershipAdapter(getClient),
     attendance: createAttendanceAdapter(getClient),
-    catalog: createCatalogAdapter(getClient),
+    catalog: createCatalogAdapter(fetchPublicRows),
     genresAdmin: createGenresAdminAdapter(getClient),
     holidaysAdmin: createHolidaysAdminAdapter(getClient),
     teachersAdmin: createTeachersAdminAdapter(getClient),

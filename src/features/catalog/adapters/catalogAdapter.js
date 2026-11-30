@@ -3,12 +3,16 @@
  * genres, teachers, the holidays, the rooms and the courses with their weekly
  * slots. Anyone can read them; nothing here writes.
  *
- * `createCatalogAdapter(getClient)` takes the lazy client getter and calls it
- * only when `loadCatalog` runs. It resolves to a result (`ok` / `fail`) and never
- * throws. The rows leave as the database names them; `rowsToAcademy` shapes them.
- * The price and the cycles of a course are not read: the public site shows neither.
+ * `createCatalogAdapter(fetchRows)` takes the reader of one public table
+ * (`fetchPublicRows`), a plain request, so the public pages never download
+ * supabase-js. The administration reads the catalog here too: every catalog
+ * select policy lets anon read every row, so it sees the same rows.
+ * `loadCatalog` resolves to a result (`ok` / `fail`) and never throws; a failure
+ * carries the result code and nothing of the error. The rows leave as the
+ * database names them; `rowsToAcademy` shapes them. The price and the cycles of
+ * a course are not read: the public site shows neither.
  */
-import { createRequestRunner } from '../../../shared/backend/requestRunner';
+import { fail, ok, toResultCode } from '../../../shared/backend/resultCodes';
 
 // Result key, table and the columns read. Each table answers on its own request.
 const TABLES = [
@@ -21,26 +25,18 @@ const TABLES = [
   ['rooms', 'rooms', 'id, name'],
 ];
 
-export function createCatalogAdapter(getClient) {
-  const run = createRequestRunner(getClient);
-
+export function createCatalogAdapter(fetchRows) {
   return {
-    loadCatalog: () => run(
-      async (client) => {
+    loadCatalog: async () => {
+      try {
         const answers = await Promise.all(
-          TABLES.map(([, table, columns]) => client.from(table).select(columns)),
+          TABLES.map(([, table, columns]) => fetchRows(table, columns)),
         );
-        const failed = answers.find((answer) => answer.error);
-        if (failed) {
-          return { data: null, error: failed.error };
-        }
-        return {
-          data: Object.fromEntries(TABLES.map(([key], index) => [key, answers[index].data ?? []])),
-          error: null,
-        };
-      },
-      (rows) => rows,
-    ),
+        return ok(Object.fromEntries(TABLES.map(([key], index) => [key, answers[index] ?? []])));
+      } catch (error) {
+        return fail(toResultCode(error));
+      }
+    },
   };
 }
 

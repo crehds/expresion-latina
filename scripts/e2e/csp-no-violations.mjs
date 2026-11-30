@@ -9,8 +9,9 @@
  *
  *  1. The default build, with the backend feature off.
  *  2. A build with a (fake) Supabase project configured, which widens
- *     `connect-src` to that origin. On the public routes nothing may call that
- *     origin and the supabase-js chunk must not even be requested, because no
+ *     `connect-src` to that origin. On the public routes the only calls to that
+ *     origin are the plain GETs of the public catalog tables, which every page
+ *     reads, and the supabase-js chunk must not even be requested, because no
  *     session is stored: the feature stays lazy until it is needed. This build
  *     also visits the privacy notice, which is static and so held to the same
  *     rule, and the login page, which uses the backend by design: it loads
@@ -62,6 +63,15 @@ const FAKE_SUPABASE_ORIGIN = 'https://abcd1234.supabase.co';
 
 // Marker of the supabase-js bundle (auth-js's client class survives minifying).
 const SUPABASE_JS_MARKER = 'GoTrueClient';
+
+// The public catalog every page reads without a session, with plain GETs and
+// never through supabase-js (src/features/catalog/adapters/catalogAdapter.js).
+const CATALOG_TABLES = new Set([
+  'genres', 'teachers', 'teacher_genres', 'holidays', 'courses', 'course_slots', 'rooms',
+]);
+const isCatalogRead = (request, pathname) => request.method() === 'GET'
+  && pathname.startsWith('/rest/v1/')
+  && CATALOG_TABLES.has(pathname.slice('/rest/v1/'.length));
 
 // The pages that depend on the feature switch. `heading` is what proves the
 // page rendered under the policy, and that it is the right page and not a blank
@@ -188,7 +198,8 @@ async function visitRoutes(browser, baseUrl, variant, routes, supabaseChunks) {
       return;
     }
     const { origin: target, pathname } = new URL(request.url());
-    if (variant.supabaseOrigin && target === variant.supabaseOrigin) {
+    if (variant.supabaseOrigin && target === variant.supabaseOrigin
+      && !isCatalogRead(request, pathname)) {
       problems.push(`${visit.path}: pidió ${request.url()} sin una sesión guardada.`);
     }
     if (target === origin && supabaseChunks.some((chunk) => pathname.endsWith(chunk))) {
@@ -305,7 +316,7 @@ async function main() {
   console.log(
     '\nNinguna ruta pública viola la política de seguridad, con la función apagada y encendida, '
     + 'ni tampoco el aviso de privacidad ni la página del enlace del correo (no encontrados con la '
-    + 'función apagada, sin pedir nada al backend con la función encendida) ni la página de '
+    + 'función apagada, sin pedir al backend más que el catálogo público con la función encendida) ni la página de '
     + 'ingreso ni las de la cuenta y de administración (el directorio de miembros, la página de '
     + 'un miembro y la de asistencia: no encontradas con la función apagada; con la función encendida y sin sesión '
     + 'llevan al ingreso).',

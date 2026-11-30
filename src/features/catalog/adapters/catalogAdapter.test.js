@@ -1,3 +1,4 @@
+import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { createCatalogAdapter } from './catalogAdapter';
 
 const TABLES = {
@@ -10,28 +11,23 @@ const TABLES = {
   rooms: [{ id: 'sala-1', name: 'Sala 1' }],
 };
 
-// Answers each plain `.from(table).select(columns)` with the rows of that table,
-// or with `error` for the table named in `failOn`.
-function fakeClient({ failOn = null, error = { code: '57014', message: 'private detail' } } = {}) {
+// Answers each `fetchRows(table, columns)` with the rows of that table, or
+// rejects with `error` for the table named in `failOn`.
+function fakeFetchRows({ failOn = null, error = Object.assign(new Error('private detail'), { status: 500 }) } = {}) {
   const requests = [];
-  return {
-    requests,
-    from: (table) => ({
-      select: async (columns) => {
-        requests.push({ table, columns });
-        return table === failOn
-          ? { data: null, error }
-          : { data: TABLES[table], error: null };
-      },
-    }),
+  const fetchRows = async (table, columns) => {
+    requests.push({ table, columns });
+    if (table === failOn) throw error;
+    return TABLES[table];
   };
+  return { fetchRows, requests };
 }
 
 describe('createCatalogAdapter', () => {
   it('loads the seven catalog tables and nothing else', async () => {
-    const client = fakeClient();
+    const { fetchRows, requests } = fakeFetchRows();
 
-    const result = await createCatalogAdapter(async () => client).loadCatalog();
+    const result = await createCatalogAdapter(fetchRows).loadCatalog();
 
     expect(result).toEqual({
       ok: true,
@@ -45,41 +41,40 @@ describe('createCatalogAdapter', () => {
         rooms: TABLES.rooms,
       },
     });
-    expect(client.requests.map(({ table }) => table).sort()).toEqual(Object.keys(TABLES).sort());
+    expect(requests.map(({ table }) => table).sort()).toEqual(Object.keys(TABLES).sort());
   });
 
   it('never asks for the price or the admin-only tables', async () => {
-    const client = fakeClient();
+    const { fetchRows, requests } = fakeFetchRows();
 
-    await createCatalogAdapter(async () => client).loadCatalog();
+    await createCatalogAdapter(fetchRows).loadCatalog();
 
-    expect(client.requests.map(({ columns }) => columns).join(',')).not.toMatch(/monthly_price/);
-    expect(client.requests.map(({ table }) => table)).not.toContain('course_cycles');
+    expect(requests.map(({ columns }) => columns).join(',')).not.toMatch(/monthly_price/);
+    expect(requests.map(({ table }) => table)).not.toContain('course_cycles');
   });
 
   it('fails with a code and nothing of the error when one table fails', async () => {
-    const getClient = async () => fakeClient({ failOn: 'courses' });
+    const { fetchRows } = fakeFetchRows({ failOn: 'courses' });
 
-    const result = await createCatalogAdapter(getClient).loadCatalog();
+    const result = await createCatalogAdapter(fetchRows).loadCatalog();
 
-    expect(result.ok).toBe(false);
-    expect(typeof result.code).toBe('string');
+    expect(result).toEqual({ ok: false, code: RESULT_CODES.UNKNOWN });
     expect(JSON.stringify(result)).not.toMatch(/private detail/);
   });
 
-  it('fails instead of throwing when the client cannot be loaded', async () => {
-    const getClient = vi.fn(async () => { throw new Error('offline'); });
+  it('fails as a network failure, instead of throwing, when a request gets no answer', async () => {
+    const { fetchRows } = fakeFetchRows({ failOn: 'genres', error: new TypeError('Failed to fetch') });
 
-    const result = await createCatalogAdapter(getClient).loadCatalog();
+    const result = await createCatalogAdapter(fetchRows).loadCatalog();
 
-    expect(result.ok).toBe(false);
+    expect(result).toEqual({ ok: false, code: RESULT_CODES.NETWORK });
   });
 
-  it('does not touch the client until a method runs', () => {
-    const getClient = vi.fn();
+  it('does not request anything until a method runs', () => {
+    const fetchRows = vi.fn();
 
-    createCatalogAdapter(getClient);
+    createCatalogAdapter(fetchRows);
 
-    expect(getClient).not.toHaveBeenCalled();
+    expect(fetchRows).not.toHaveBeenCalled();
   });
 });

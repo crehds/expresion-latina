@@ -45,6 +45,14 @@ describe('createServices', () => {
     expect(getClient).not.toHaveBeenCalled();
   });
 
+  it('reads the public catalog without the client, so supabase-js never loads for it', async () => {
+    const getClient = vi.fn();
+
+    await createServices(getClient).catalog.loadCatalog();
+
+    expect(getClient).not.toHaveBeenCalled();
+  });
+
   it('hands the getter to the adapter, which calls it when a method runs', async () => {
     const client = { auth: { getSession: async () => ({ data: { session: null }, error: null }) } };
     const getClient = vi.fn(async () => client);
