@@ -64,13 +64,30 @@ Neither deletes the data; only `--no-backup` would.
 
 ## Seed data
 
-`supabase/seed.sql` is synthetic local-only data: one privacy notice
-version and one fake member, on the RFC 6761 reserved `example.test`
-domain. It never contains real personal data. It runs whenever migrations
-are applied to a fresh or reset local database -- `supabase db reset`
+`supabase/seed.sql` is synthetic local-only data. It never contains real
+personal data and never runs in production. It runs whenever migrations are
+applied to a fresh or reset local database -- `supabase db reset`
 (including `npm run test:db`), or `supabase db start` the first time it
 initializes a brand new local Docker volume (the path CI relies on, since
-it never resets).
+it never resets). It holds:
+
+- one privacy notice version and one fake member (`seed-member@example.test`);
+- a local admin you can sign in with: `admin@example.test` / `local-admin-pass`
+  (consent recorded, email confirmed, `is_admin`). Local only, never production;
+- a complete, clearly fictional catalog: 12 genres, 12 teachers with full
+  profiles (no photos, the site shows initials), 20 courses in `sala-1` with
+  weekly slots and cycles, and Peru's national holidays for 2026 and 2027.
+  Course and cycle dates are relative to the reset day, so the data stays
+  current. One deliberate room clash (course 12, mambo, and course 18, open
+  rehearsal, both on Fridays evening) exercises the clash warning.
+
+The catalog schema (rooms, genres, teachers, teacher_genres, teacher_accounts,
+holidays, courses, course_slots, course_cycles) is created by
+`20261128120000_catalog_base.sql`, which also ships the single room
+(`sala-1`). No migration loads catalog content: production starts with an
+empty catalog that the admin fills in from the admin panel. The public
+pages read the catalog with no session (anon), so the public site depends
+on the project being up.
 
 ## Email sign-up requires a consent version
 

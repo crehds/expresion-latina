@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
+import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
 import Home from './Home';
 import getPosters from './services/posters';
 
@@ -31,8 +32,10 @@ function LocationProbe() {
 
 const renderAt = (entry) => render(
   <MemoryRouter initialEntries={[entry]}>
-    <Home />
-    <LocationProbe />
+    <ContentTestProvider>
+      <Home />
+      <LocationProbe />
+    </ContentTestProvider>
   </MemoryRouter>,
 );
 

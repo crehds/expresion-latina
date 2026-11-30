@@ -1,0 +1,50 @@
+/* Scrolls sideways on a phone instead of widening the page. */
+.data-table {
+  overflow-x: auto;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.data-table__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1.5rem;
+  line-height: 2.2rem;
+  text-align: start;
+}
+
+.data-table__head,
+.data-table__cell,
+.data-table__empty {
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.data-table__head {
+  border-bottom: 1px solid var(--surface-border-strong);
+  color: var(--text-secondary);
+  font-size: 1.4rem;
+  font-weight: 400;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.data-table__cell {
+  border-bottom: 1px solid var(--surface-border);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+tr:last-child > .data-table__cell {
+  border-bottom: 0;
+}
+
+.data-table__head--end,
+.data-table__cell--end {
+  text-align: end;
+}
+
+.data-table__empty {
+  color: var(--text-secondary);
+  text-align: center;
+}

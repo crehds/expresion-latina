@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 
-import { classGenres, studio, whatsappLink } from '../../../data';
-import { groupGenresBySchedule } from '../../../data/selectors';
+import { studio, whatsappLink } from '../../../data';
+import { useContent } from '../../../features/catalog/composition/ContentProvider';
 
 import '../css/hero.css';
 
@@ -13,8 +13,7 @@ import '../css/hero.css';
  * styles running twice a week were cut. A visitor who arrives for one of those
  * finds no class. Falls through to the unscheduled ones only to fill the row.
  */
-const { scheduled, upcoming } = groupGenresBySchedule(classGenres);
-const featuredGenres = [...scheduled, ...upcoming].slice(0, 8);
+const FEATURED_COUNT = 8;
 
 /**
  * The first screen: what this place is, where it is, and the two things a
@@ -24,6 +23,10 @@ const featuredGenres = [...scheduled, ...upcoming].slice(0, 8);
  * so a month without Heels stops advertising Heels.
  */
 function Hero() {
+  const { classGenres, groupGenresBySchedule } = useContent();
+  const { scheduled, upcoming } = groupGenresBySchedule(classGenres);
+  const featuredGenres = [...scheduled, ...upcoming].slice(0, FEATURED_COUNT);
+
   // The schema allows a studio with no WhatsApp number, and the address is
   // optional in the same way. Dereferencing either unconditionally would turn
   // a missing field into a TypeError during render, and because this is the

@@ -1,0 +1,84 @@
+/*
+ * The calendar library reads its look from --ec-* variables; here they come from
+ * the brand tokens. The library sizes in rem, and the root is 62.5%, so its
+ * text and buttons are lifted to the admin scale.
+ */
+.week-calendar {
+  min-width: 0;
+  font-size: 1.4rem;
+}
+
+.week-calendar .ec {
+  color-scheme: dark;
+  --ec-bg-color: var(--surface-raised);
+  --ec-text-color: var(--text-primary);
+  --ec-border-color: var(--surface-border);
+  --ec-color-50: var(--surface-page);
+  --ec-color-100: var(--surface-raised);
+  --ec-color-200: var(--surface-overlay);
+  --ec-color-300: var(--surface-border);
+  --ec-color-400: var(--surface-border-strong);
+  --ec-button-bg-color: transparent;
+  --ec-button-border-color: var(--surface-border-strong);
+  --ec-button-active-bg-color: var(--surface-overlay);
+  --ec-button-active-border-color: var(--accent);
+  --ec-today-bg-color: color-mix(
+    in srgb,
+    var(--accent) 10%,
+    var(--surface-raised)
+  );
+  --ec-highlight-color: color-mix(
+    in srgb,
+    var(--accent) 28%,
+    var(--surface-raised)
+  );
+  --ec-event-bg-color: var(--accent-strong);
+  --ec-event-text-color: var(--text-on-accent);
+  --ec-bg-event-color: var(--accent-alt);
+  --ec-bg-event-opacity: 0.22;
+  --ec-now-indicator-color: var(--accent-alt);
+  --ec-popup-bg-color: var(--surface-overlay);
+
+  font-size: 1.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  padding: var(--space-xs);
+}
+
+.week-calendar .ec-title {
+  font-size: 1.8rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.week-calendar .ec-button {
+  min-height: 3.6rem;
+  min-width: 3.6rem;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
+  font-size: 1.4rem;
+}
+
+.week-calendar .ec-button:focus-visible,
+.week-calendar .ec-event:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.week-calendar .ec-event {
+  padding: var(--space-3xs);
+  border-radius: var(--radius-sm);
+  font-size: 1.3rem;
+}
+
+/* A holiday: the whole day shaded and striped, so it reads as "no classes". */
+.week-calendar .ec-bg-event {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 0.8rem,
+    var(--surface-border-strong) 0.8rem 1rem
+  );
+  color: var(--text-primary);
+  font-size: 1.2rem;
+}

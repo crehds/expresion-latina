@@ -1,0 +1,11 @@
+.holidays-admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.holidays-admin-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}

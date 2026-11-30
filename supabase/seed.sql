@@ -54,3 +54,294 @@ values
     now()
   )
 on conflict (id) do nothing;
+
+-- Local admin you can sign in with (local only, never production):
+--   email    admin@example.test
+--   password local-admin-pass
+-- Same consent/confirmed-email pattern as the seed member; is_admin cannot
+-- be set by any client, so it is flipped here as postgres. The
+-- auth.identities row is what Supabase Studio and newer GoTrue expect for
+-- an email/password user. Token columns are '' (not null) or GoTrue fails
+-- to scan the row at sign-in.
+insert into
+  auth.users (
+    id,
+    instance_id,
+    aud,
+    role,
+    email,
+    encrypted_password,
+    email_confirmed_at,
+    confirmation_token,
+    recovery_token,
+    email_change,
+    email_change_token_new,
+    raw_app_meta_data,
+    raw_user_meta_data,
+    created_at,
+    updated_at
+  )
+values
+  (
+    '00000000-0000-0000-0000-0000000000a1',
+    '00000000-0000-0000-0000-000000000000',
+    'authenticated',
+    'authenticated',
+    'admin@example.test',
+    extensions.crypt('local-admin-pass', extensions.gen_salt('bf')),
+    now(),
+    '',
+    '',
+    '',
+    '',
+    '{"provider":"email","providers":["email"]}',
+    '{"full_name":"Admin Local","consent_version":"2026-01-01"}',
+    now(),
+    now()
+  )
+on conflict (id) do nothing;
+
+insert into
+  auth.identities (
+    id,
+    provider_id,
+    user_id,
+    identity_data,
+    provider,
+    created_at,
+    updated_at
+  )
+values
+  (
+    '00000000-0000-0000-0000-0000000000a1',
+    '00000000-0000-0000-0000-0000000000a1',
+    '00000000-0000-0000-0000-0000000000a1',
+    '{"sub":"00000000-0000-0000-0000-0000000000a1","email":"admin@example.test","email_verified":true}',
+    'email',
+    now(),
+    now()
+  )
+on conflict do nothing;
+
+update public.profiles
+set
+  is_admin = true
+where
+  id = '00000000-0000-0000-0000-0000000000a1';
+
+-- Complete, clearly fictional catalog (no real people, no photos: the site
+-- shows initials). Dates are relative to the reset day so it stays current.
+insert into
+  public.genres (id, name, kind, description, accent_color, position)
+values
+  ('salsa', 'Salsa', 'class', 'Baile en pareja de ritmo vivo. Aprenderás pasos básicos, giros y conexión con tu compañero.', '#e63946', 1),
+  ('bachata', 'Bachata', 'class', 'Un baile sensual y cercano, con movimientos de cadera y mucha musicalidad.', '#d62f8a', 2),
+  ('merengue', 'Merengue', 'class', 'El ritmo más sencillo para empezar: pasos marcados, alegres y fáciles de seguir.', '#f4a300', 3),
+  ('cumbia', 'Cumbia', 'class', 'Ritmo popular de gran energía, ideal para soltarse y divertirse en grupo.', '#2a9d8f', 4),
+  ('kizomba', 'Kizomba', 'class', 'Baile suave y fluido en pareja, con un abrazo cercano y pasos pausados.', '#6a4c93', 5),
+  ('zouk', 'Zouk', 'class', 'Movimientos ondulantes y giros de cabeza que se bailan con calma y control.', '#3a86ff', 6),
+  ('tango', 'Tango', 'class', 'Elegancia y precisión: caminata, pausas y adornos sobre música clásica.', '#8d0801', 7),
+  ('reggaeton', 'Reggaetón', 'class', 'Coreografías urbanas con mucho ritmo, ideales para aprender en grupo.', '#ff6b35', 8),
+  ('marinera', 'Marinera', 'class', 'Baile tradicional de coqueteo con pañuelo, zapateo y mucha gracia.', '#c9184a', 9),
+  ('mambo', 'Mambo', 'class', 'Ritmo clásico con quiebres y cambios de tiempo para bailarines con experiencia.', '#b5651d', 10),
+  ('ritmos-fit', 'Ritmos Fit', 'class', 'Clase de ejercicio al ritmo de música latina para mover todo el cuerpo.', '#52b788', 11),
+  ('ensayo-libre', 'Ensayo libre', 'rehearsal', 'Sala reservada para practicar por tu cuenta o ensayar con tu grupo.', '#6c757d', 12)
+on conflict (id) do nothing;
+
+insert into
+  public.teachers (id, name, short_name, bio, birth_date, achievements, instagram_url, facebook_url, tiktok_url, position)
+values
+  ('valeria-montoya', 'Valeria Montoya Ríos', 'Valeria', 'Bailarina de salsa desde los doce años. Disfruta de enseñar a quienes pisan una pista por primera vez. Sus clases son pacientes y llenas de risas.', '1990-03-14', '[{"title":"Campeona nacional de salsa en pareja","year":2016},{"title":"Finalista del festival Ritmo Abierto","year":2019}]', 'https://instagram.example/valeria.baila', null, null, 1),
+  ('diego-alarcon', 'Diego Alarcón Peña', 'Diego', 'Profesor de bachata con enfoque en la musicalidad. Ha dado talleres en varias ciudades y le gusta que cada alumno encuentre su propio estilo.', '1988-07-02', '[{"title":"Jurado invitado del concurso Bachata Viva","year":2021},{"title":"Instructor certificado de baile social","year":null}]', 'https://instagram.example/diego.bachata', 'https://facebook.example/diegoalarcon', null, 2),
+  ('camila-torres', 'Camila Torres Vega', 'Camila', 'Se especializa en ritmos tropicales. Sus clases de merengue son las más animadas de la academia y siempre terminan con una sonrisa.', '1995-11-23', '[{"title":"Coreógrafa del espectáculo Noche Tropical","year":2022}]', null, null, 'https://tiktok.example/@camila.tropical', 3),
+  ('mateo-quispe', 'Mateo Quispe Salas', 'Mateo', 'Músico y bailarín. Lleva la cumbia en la sangre y comparte su pasión con grupos de todos los niveles, siempre con buen humor.', '1992', '[{"title":"Director del grupo Sabor Andino","year":2018},{"title":"Premio al mejor bailarín del certamen Baila Perú","year":2015},{"title":"Gira de baile por tres países","year":2023}]', 'https://instagram.example/mateo.cumbia', null, null, 4),
+  ('lucia-fernandez', 'Lucía Fernández Cano', 'Lucía', 'Instructora de kizomba y de ritmos suaves en pareja. Cree que el baile se aprende escuchando al compañero y dándose tiempo.', '1991-05-30', '[{"title":"Residencia de baile en festival de verano","year":2020}]', 'https://instagram.example/lucia.kizomba', null, null, 5),
+  ('andres-rojas', 'Andrés Rojas Lima', 'Andrés', 'Bailarín de zouk con formación en danza contemporánea. Sus clases trabajan el equilibrio, el eje y la fluidez del movimiento.', '1993-09-08', '[{"title":"Bailarín en la gala Cielo y Mar","year":2017},{"title":"Taller internacional de zouk","year":2022}]', null, null, null, 6),
+  ('sofia-paredes', 'Sofía Paredes Núñez', 'Sofía', 'Maestra de tango con muchos años de escenario. Enseña la técnica con rigor y mucho cariño, paso a paso, desde la postura hasta el abrazo.', '1985-01-19', '[{"title":"Primer lugar del torneo Tango del Sur","year":2013},{"title":"Fundadora de la milonga Luna Llena","year":2018}]', 'https://instagram.example/sofia.tango', 'https://facebook.example/sofiaparedes', null, 7),
+  ('javier-cordova', 'Javier Córdova Díaz', 'Javi', 'Coreógrafo urbano. Arma rutinas divertidas y exigentes de reggaetón para quienes quieren sudar y aprender a la vez.', '1998-12-04', '[{"title":"Campeón del concurso Urban Fest","year":2020}]', 'https://instagram.example/javi.urbano', null, 'https://tiktok.example/@javi.urbano', 8),
+  ('rosa-delgado', 'Rosa Delgado Huamán', 'Rosa', 'Cultora de la marinera desde niña. Transmite la gracia del pañuelo y el zapateo con mucho respeto por la tradición.', '1980-06-27', '[{"title":"Reina del certamen Marinera de Plata","year":2008},{"title":"Jurado de concursos locales","year":null}]', null, 'https://facebook.example/rosadelgado', null, 9),
+  ('nicolas-vargas', 'Nicolás Vargas Ibáñez', 'Nico', 'Bailarín de mambo y salsa en línea. Enseña estructura, tiempos y adornos para quienes ya dominan lo básico.', '1987', '[{"title":"Solista en la orquesta La Gran Pista","year":2014},{"title":"Campeón de salsa en línea","year":2017}]', 'https://instagram.example/nico.mambo', null, null, 10),
+  ('paula-guerrero', 'Paula Guerrero Soto', 'Pau', 'Instructora de acondicionamiento físico con música latina. Sus clases combinan baile y ejercicio y son aptas para todas las edades.', '1994-04-16', '[{"title":"Certificación en acondicionamiento físico grupal","year":2019}]', 'https://instagram.example/pau.fit', null, null, 11),
+  ('tomas-bravo', 'Tomás Bravo Castro', 'Tomás', 'Profesor versátil de salsa y bachata. Explica con ejemplos sencillos y convierte cada clase en un buen momento para aprender.', '1996-08-11', '[{"title":"Instructor del año de la academia","year":2024}]', 'https://instagram.example/tomas.baila', null, null, 12)
+on conflict (id) do nothing;
+
+insert into
+  public.teacher_genres (teacher_id, genre_id, position)
+values
+  ('valeria-montoya', 'salsa', 1),
+  ('valeria-montoya', 'mambo', 2),
+  ('diego-alarcon', 'bachata', 1),
+  ('camila-torres', 'merengue', 1),
+  ('camila-torres', 'cumbia', 2),
+  ('mateo-quispe', 'cumbia', 1),
+  ('mateo-quispe', 'merengue', 2),
+  ('lucia-fernandez', 'kizomba', 1),
+  ('lucia-fernandez', 'zouk', 2),
+  ('andres-rojas', 'zouk', 1),
+  ('andres-rojas', 'kizomba', 2),
+  ('sofia-paredes', 'tango', 1),
+  ('javier-cordova', 'reggaeton', 1),
+  ('rosa-delgado', 'marinera', 1),
+  ('nicolas-vargas', 'mambo', 1),
+  ('nicolas-vargas', 'salsa', 2),
+  ('nicolas-vargas', 'bachata', 3),
+  ('paula-guerrero', 'ritmos-fit', 1),
+  ('paula-guerrero', 'reggaeton', 2),
+  ('tomas-bravo', 'salsa', 1),
+  ('tomas-bravo', 'bachata', 2)
+on conflict do nothing;
+
+-- Peru's national public holidays, 2026 and 2027 (Holy Thursday and Good
+-- Friday move with Easter: 2026-04-05 and 2027-03-28).
+insert into
+  public.holidays (day, name)
+values
+  ('2026-01-01', 'Año Nuevo'),
+  ('2026-04-02', 'Jueves Santo'),
+  ('2026-04-03', 'Viernes Santo'),
+  ('2026-05-01', 'Día del Trabajo'),
+  ('2026-06-07', 'Día de la Bandera y Batalla de Arica'),
+  ('2026-06-29', 'San Pedro y San Pablo'),
+  ('2026-07-23', 'Día de la Fuerza Aérea del Perú'),
+  ('2026-07-28', 'Fiestas Patrias'),
+  ('2026-07-29', 'Fiestas Patrias'),
+  ('2026-08-06', 'Batalla de Junín'),
+  ('2026-08-30', 'Santa Rosa de Lima'),
+  ('2026-10-08', 'Combate de Angamos'),
+  ('2026-11-01', 'Día de Todos los Santos'),
+  ('2026-12-08', 'Inmaculada Concepción'),
+  ('2026-12-09', 'Batalla de Ayacucho'),
+  ('2026-12-25', 'Navidad'),
+  ('2027-01-01', 'Año Nuevo'),
+  ('2027-03-25', 'Jueves Santo'),
+  ('2027-03-26', 'Viernes Santo'),
+  ('2027-05-01', 'Día del Trabajo'),
+  ('2027-06-07', 'Día de la Bandera y Batalla de Arica'),
+  ('2027-06-29', 'San Pedro y San Pablo'),
+  ('2027-07-23', 'Día de la Fuerza Aérea del Perú'),
+  ('2027-07-28', 'Fiestas Patrias'),
+  ('2027-07-29', 'Fiestas Patrias'),
+  ('2027-08-06', 'Batalla de Junín'),
+  ('2027-08-30', 'Santa Rosa de Lima'),
+  ('2027-10-08', 'Combate de Angamos'),
+  ('2027-11-01', 'Día de Todos los Santos'),
+  ('2027-12-08', 'Inmaculada Concepción'),
+  ('2027-12-09', 'Batalla de Ayacucho'),
+  ('2027-12-25', 'Navidad')
+on conflict (day) do nothing;
+
+-- 20 courses. `start` is relative to the Lima month of the reset:
+-- 'm' = first of this month, 'n' = first of next month, 'mid' = the 15th,
+-- 'ended' = started three months ago and ended last month.
+-- One deliberate room clash (exercises the clash warning): course 12
+-- (mambo, Fri 20:30-22:00) and course 18 (open rehearsal, Fri 21:00-22:30).
+insert into
+  public.courses (id, genre_id, teacher_id, room_id, level, note, monthly_price, starts_on, ends_on)
+select
+  ('c2000000-0000-0000-0000-' || lpad(v.n::text, 12, '0'))::uuid,
+  v.genre_id,
+  v.teacher_id,
+  'sala-1',
+  v.level,
+  v.note,
+  v.price,
+  case v.start
+    when 'm' then t.m
+    when 'n' then (t.m + interval '1 month')::date
+    when 'mid' then t.m + 14
+    else (t.m - interval '3 months')::date
+  end,
+  case when v.start = 'ended' then t.m - 1 end
+from
+  (select date_trunc('month', private.lima_today())::date as m) t,
+  (
+    values
+      (1, 'salsa', 'valeria-montoya', 'Principiantes', null, 160.00, 'm'),
+      (2, 'salsa', 'valeria-montoya', 'Intermedio', null, 170.00, 'm'),
+      (3, 'bachata', 'diego-alarcon', 'Principiantes', null, 150.00, 'm'),
+      (4, 'bachata', 'diego-alarcon', 'Avanzado', null, 190.00, 'm'),
+      (5, 'merengue', 'camila-torres', 'Básico', 'Cupos limitados', 120.00, 'm'),
+      (6, 'cumbia', 'mateo-quispe', 'Todos los niveles', null, 130.00, 'm'),
+      (7, 'kizomba', 'lucia-fernandez', 'Principiantes', null, 140.00, 'm'),
+      (8, 'zouk', 'andres-rojas', 'Intermedio', null, 180.00, 'm'),
+      (9, 'tango', 'sofia-paredes', 'Básico', null, null, 'm'),
+      (10, 'reggaeton', 'javier-cordova', 'Todos los niveles', null, 125.00, 'n'),
+      (11, 'marinera', 'rosa-delgado', 'Principiantes', null, 135.00, 'm'),
+      (12, 'mambo', 'nicolas-vargas', 'Avanzado', null, 210.00, 'm'),
+      (13, 'ritmos-fit', 'paula-guerrero', 'Todos los niveles', null, 140.00, 'm'),
+      (14, 'ritmos-fit', 'paula-guerrero', 'Todos los niveles', null, 145.00, 'm'),
+      (15, 'salsa', 'tomas-bravo', 'Básico', 'Trae zapatillas cómodas', 150.00, 'm'),
+      (16, 'bachata', 'tomas-bravo', 'Todos los niveles', null, 155.00, 'n'),
+      (17, 'ensayo-libre', null, 'Todos los niveles', 'Reserva tu hora en recepción', null, 'm'),
+      (18, 'ensayo-libre', null, 'Todos los niveles', null, null, 'm'),
+      (19, 'kizomba', 'lucia-fernandez', 'Intermedio', null, 220.00, 'ended'),
+      (20, 'tango', 'sofia-paredes', 'Intermedio', null, 200.00, 'mid')
+  ) as v (n, genre_id, teacher_id, level, note, price, start)
+on conflict (id) do nothing;
+
+-- Weekday: 0 = Sunday ... 6 = Saturday.
+insert into
+  public.course_slots (course_id, weekday, starts_at, ends_at)
+select
+  ('c2000000-0000-0000-0000-' || lpad(v.n::text, 12, '0'))::uuid,
+  v.weekday,
+  v.starts_at::time,
+  v.ends_at::time
+from
+  (
+    values
+      (1, 1, '19:00', '20:30'), (1, 3, '19:00', '20:30'),
+      (2, 1, '20:30', '22:00'), (2, 3, '20:30', '22:00'),
+      (3, 2, '19:00', '20:30'), (3, 4, '19:00', '20:30'),
+      (4, 2, '20:30', '22:00'), (4, 4, '20:30', '22:00'),
+      (5, 6, '10:00', '11:30'),
+      (6, 5, '19:00', '20:30'),
+      (7, 2, '18:00', '19:00'), (7, 4, '18:00', '19:00'),
+      (8, 6, '11:30', '13:00'),
+      (9, 1, '17:30', '19:00'),
+      (10, 2, '17:00', '18:00'), (10, 4, '17:00', '18:00'),
+      (11, 3, '17:00', '18:30'),
+      (12, 5, '20:30', '22:00'),
+      (13, 1, '08:00', '09:00'), (13, 3, '08:00', '09:00'), (13, 5, '08:00', '09:00'),
+      (14, 1, '09:30', '10:30'), (14, 3, '09:30', '10:30'), (14, 5, '10:00', '11:00'),
+      (15, 2, '10:00', '11:30'), (15, 4, '10:00', '11:30'),
+      (16, 6, '15:00', '16:30'),
+      (17, 6, '17:00', '19:00'),
+      (18, 1, '14:00', '16:00'), (18, 3, '14:00', '16:00'), (18, 5, '21:00', '22:30'),
+      (19, 6, '13:30', '15:00'),
+      (20, 5, '17:00', '18:30')
+  ) as v (n, weekday, starts_at, ends_at)
+on conflict do nothing;
+
+-- Cycles: previous, current and next calendar month where the course is
+-- active. Course 1's next cycle starts earlier, on the Monday of the week
+-- that holds the 1st (when the 1st is not already a Monday), and its
+-- current cycle ends the day before so the two never overlap.
+insert into
+  public.course_cycles (course_id, starts_on, ends_on)
+select
+  c.id,
+  case
+    when c.id = 'c2000000-0000-0000-0000-000000000001' and k.k = 1
+      then date_trunc('week', k.ms)::date
+    else greatest(c.starts_on, k.ms)
+  end,
+  case
+    when c.id = 'c2000000-0000-0000-0000-000000000001' and k.k = 0
+      then date_trunc('week', k.ms + interval '1 month')::date - 1
+    else least(k.me, coalesce(c.ends_on, k.me))
+  end
+from
+  public.courses c
+  cross join lateral (
+    select
+      k,
+      (date_trunc('month', private.lima_today()) + k * interval '1 month')::date as ms,
+      (date_trunc('month', private.lima_today()) + (k + 1) * interval '1 month')::date - 1 as me
+    from generate_series(-1, 1) k
+  ) k
+where
+  c.id::text like 'c2000000-%'
+  and c.starts_on <= k.me
+  and coalesce(c.ends_on, k.me) >= k.ms
+on conflict do nothing;

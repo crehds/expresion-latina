@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
-import { getTeacherById } from '../../../data';
+import { useContent } from '../../../features/catalog/composition/ContentProvider';
 import TeacherPanel from './TeacherPanel';
 
 // The router state that marks a profile opened from a page's own cards, as opposed to
@@ -33,6 +33,7 @@ export const teacherProfileLink = (pathname) => (teacher) => ({
  * An unknown id shows the page alone, the same as the teachers page does.
  */
 function TeacherProfileOverlay() {
+  const { getTeacherById } = useContent();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();

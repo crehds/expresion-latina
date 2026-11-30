@@ -4,6 +4,7 @@ import './index.css';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import createServices from './composition/createServices';
+import ContentProvider from './features/catalog/composition/ContentProvider';
 import { SessionProvider } from './features/accounts/composition/SessionProvider';
 import { BackendProvider } from './shared/backend/BackendContext';
 
@@ -13,7 +14,9 @@ root.render(
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <BackendProvider createServices={createServices}>
         <SessionProvider>
-          <App />
+          <ContentProvider>
+            <App />
+          </ContentProvider>
         </SessionProvider>
       </BackendProvider>
     </BrowserRouter>

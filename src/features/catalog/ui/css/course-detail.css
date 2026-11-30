@@ -1,0 +1,81 @@
+/* The course detail page: data and slots beside a summary, the cycles below. */
+.course-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+
+.course-detail__main,
+.course-detail__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.course-detail__main {
+  gap: var(--space-md);
+}
+
+.course-detail__section h3,
+.course-detail__summary h3,
+.course-cycles__title {
+  margin: 0;
+}
+
+/* The data fields sit in as many columns as fit. */
+.course-detail__section .course-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--space-xs);
+}
+
+.course-detail__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+}
+
+.course-detail__summary p,
+.course-detail__saved,
+.course-detail__confirm p {
+  margin: 0;
+}
+
+/* The root is 62.5%, so text without a size renders at 10px; use the body size. */
+.course-detail__summary p {
+  font-size: 1.6rem;
+  line-height: 1.5;
+}
+
+.course-cycles {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.course-cycles__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.course-detail__confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2xs);
+}
+
+@media (max-width: 900px) {
+  .course-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

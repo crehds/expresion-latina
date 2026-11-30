@@ -1,0 +1,131 @@
+/**
+ * The page of one course (S15): the title, the "Datos" and "Horarios" sections
+ * to edit, the "Resumen" on the side and the "Ciclos" table below. It reads the
+ * catalog, the courses and the cycles, and reads them again after every change,
+ * so the page shows what is stored.
+ */
+import PropTypes from 'prop-types';
+import {
+  useCallback, useContext, useEffect, useState,
+} from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+
+import { AdminPage, Button } from '../../../components';
+import BackendContext from '../../../shared/backend/BackendContext';
+import useCoursesAdmin from '../composition/useCoursesAdmin';
+import CourseCycles from './CourseCycles';
+import CourseDetailEditor from './CourseDetailEditor';
+import CourseDetailSummary from './CourseDetailSummary';
+import { loadCoursesData, namedCourses } from './CoursesAdminData';
+import {
+  BACK_TO_COURSES, CONFIRM_DELETE, DELETE_QUESTION, DELETE_THIS_COURSE, LOAD_ERROR, LOADING,
+  NOT_FOUND_COURSE, TITLE_DETAIL, errorMessage,
+} from './coursesAdminCopy';
+
+import './css/course-detail.css';
+
+const LIST_PATH = '/admin/courses';
+
+function BackLink() {
+  return <Link className="button button--ghost button--md" to={LIST_PATH}>{BACK_TO_COURSES}</Link>;
+}
+
+export default function CourseDetail({ courseId }) {
+  const coursesAdmin = useCoursesAdmin();
+  const { services } = useContext(BackendContext);
+  const catalog = services?.catalog ?? null;
+  const navigate = useNavigate();
+  const [data, setData] = useState(null);
+  const [cycles, setCycles] = useState([]);
+  const [failed, setFailed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [deleteCode, setDeleteCode] = useState(null);
+
+  const load = useCallback(async () => {
+    const [result, cycleList] = await Promise.all([
+      loadCoursesData(catalog, coursesAdmin), coursesAdmin.listCycles(courseId),
+    ]);
+    setFailed(!(result.ok && cycleList.ok));
+    if (result.ok && cycleList.ok) {
+      setData(result.data);
+      setCycles(cycleList.data);
+    }
+  }, [catalog, coursesAdmin, courseId]);
+
+  useEffect(() => {
+    if (catalog && coursesAdmin) load();
+  }, [catalog, coursesAdmin, load]);
+
+  if (!catalog || !coursesAdmin) return <AdminPage title={TITLE_DETAIL} />;
+  if (failed) {
+    return <AdminPage title={TITLE_DETAIL}><p role="alert">{LOAD_ERROR}</p></AdminPage>;
+  }
+  if (!data) return <AdminPage title={TITLE_DETAIL}><p role="status">{LOADING}</p></AdminPage>;
+
+  const courses = namedCourses(data);
+  const course = courses.find((c) => c.id === courseId);
+  if (!course) {
+    return (
+      <AdminPage title={TITLE_DETAIL} actions={<BackLink />}>
+        <p>{NOT_FOUND_COURSE}</p>
+      </AdminPage>
+    );
+  }
+
+  const holidays = data.holidays.map((h) => ({ day: h.day, name: h.name }));
+  const remove = async () => {
+    const result = await coursesAdmin.removeCourse(course.id);
+    setDeleteCode(result.ok ? null : result.code);
+    if (result.ok) navigate(LIST_PATH);
+  };
+
+  return (
+    <AdminPage
+      title={course.name}
+      actions={(
+        <>
+          <BackLink />
+          <Button variant="danger" onClick={() => setConfirming(true)}>{DELETE_THIS_COURSE}</Button>
+        </>
+      )}
+    >
+      {confirming && (
+        <div role="group" aria-label="Confirmar eliminación" className="course-detail__confirm">
+          <p>{DELETE_QUESTION}</p>
+          {deleteCode && <p role="alert">{errorMessage(deleteCode)}</p>}
+          <Button variant="danger" onClick={remove}>{CONFIRM_DELETE}</Button>
+        </div>
+      )}
+      <div className="course-detail">
+        <CourseDetailEditor
+          key={course.id}
+          course={course}
+          slots={course.slots}
+          genres={data.genres}
+          teachers={data.teachers}
+          rooms={data.rooms}
+          courses={courses}
+          coursesAdmin={coursesAdmin}
+          onSaved={load}
+        />
+        <CourseDetailSummary
+          course={course}
+          slots={course.slots}
+          cycles={cycles}
+          holidays={holidays}
+          now={new Date()}
+        />
+        <CourseCycles
+          course={course}
+          slots={course.slots}
+          holidays={holidays}
+          cycles={cycles}
+          coursesAdmin={coursesAdmin}
+          onChanged={load}
+        />
+      </div>
+    </AdminPage>
+  );
+}
+
+CourseDetail.propTypes = { courseId: PropTypes.string.isRequired };

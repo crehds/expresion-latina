@@ -56,9 +56,16 @@ describe('AdminFrame', () => {
 
     const links = within(subNavigation()).getAllByRole('link');
 
-    expect(links.map((link) => link.textContent)).toEqual(['Miembros', 'Asistencia']);
-    expect(links.map((link) => link.getAttribute('href')))
-      .toEqual(['/admin/members', '/admin/attendance']);
+    expect(links.map((link) => link.textContent))
+      .toEqual(['Miembros', 'Asistencia', 'Cursos', 'Profesores', 'Géneros', 'Feriados']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/admin/members',
+      '/admin/attendance',
+      '/admin/courses',
+      '/admin/teachers',
+      '/admin/genres',
+      '/admin/holidays',
+    ]);
   });
 
   it('marks the attendance page, and only it, when that page is shown', () => {

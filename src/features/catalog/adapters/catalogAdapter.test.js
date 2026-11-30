@@ -1,0 +1,80 @@
+import { RESULT_CODES } from '../../../shared/backend/resultCodes';
+import { createCatalogAdapter } from './catalogAdapter';
+
+const TABLES = {
+  genres: [{ id: 'salsa' }],
+  teachers: [{ id: 'ana' }],
+  teacher_genres: [{ teacher_id: 'ana', genre_id: 'salsa' }],
+  holidays: [{ day: '2026-12-08', name: 'Inmaculada Concepción' }],
+  courses: [{ id: 'c1' }],
+  course_slots: [{ id: 's1' }],
+  rooms: [{ id: 'sala-1', name: 'Sala 1' }],
+};
+
+// Answers each `fetchRows(table, columns)` with the rows of that table, or
+// rejects with `error` for the table named in `failOn`.
+function fakeFetchRows({ failOn = null, error = Object.assign(new Error('private detail'), { status: 500 }) } = {}) {
+  const requests = [];
+  const fetchRows = async (table, columns) => {
+    requests.push({ table, columns });
+    if (table === failOn) throw error;
+    return TABLES[table];
+  };
+  return { fetchRows, requests };
+}
+
+describe('createCatalogAdapter', () => {
+  it('loads the seven catalog tables and nothing else', async () => {
+    const { fetchRows, requests } = fakeFetchRows();
+
+    const result = await createCatalogAdapter(fetchRows).loadCatalog();
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        genres: TABLES.genres,
+        teachers: TABLES.teachers,
+        teacherGenres: TABLES.teacher_genres,
+        holidays: TABLES.holidays,
+        courses: TABLES.courses,
+        courseSlots: TABLES.course_slots,
+        rooms: TABLES.rooms,
+      },
+    });
+    expect(requests.map(({ table }) => table).sort()).toEqual(Object.keys(TABLES).sort());
+  });
+
+  it('never asks for the price or the admin-only tables', async () => {
+    const { fetchRows, requests } = fakeFetchRows();
+
+    await createCatalogAdapter(fetchRows).loadCatalog();
+
+    expect(requests.map(({ columns }) => columns).join(',')).not.toMatch(/monthly_price/);
+    expect(requests.map(({ table }) => table)).not.toContain('course_cycles');
+  });
+
+  it('fails with a code and nothing of the error when one table fails', async () => {
+    const { fetchRows } = fakeFetchRows({ failOn: 'courses' });
+
+    const result = await createCatalogAdapter(fetchRows).loadCatalog();
+
+    expect(result).toEqual({ ok: false, code: RESULT_CODES.UNKNOWN });
+    expect(JSON.stringify(result)).not.toMatch(/private detail/);
+  });
+
+  it('fails as a network failure, instead of throwing, when a request gets no answer', async () => {
+    const { fetchRows } = fakeFetchRows({ failOn: 'genres', error: new TypeError('Failed to fetch') });
+
+    const result = await createCatalogAdapter(fetchRows).loadCatalog();
+
+    expect(result).toEqual({ ok: false, code: RESULT_CODES.NETWORK });
+  });
+
+  it('does not request anything until a method runs', () => {
+    const fetchRows = vi.fn();
+
+    createCatalogAdapter(fetchRows);
+
+    expect(fetchRows).not.toHaveBeenCalled();
+  });
+});

@@ -2,8 +2,7 @@ import { Component } from 'react';
 import PropTypes from 'prop-types';
 
 import { Page } from '../../components';
-import { getTeacherById, teachers } from '../../data';
-import { getActiveTeacherIds } from '../../data/selectors';
+import { ContentContext } from '../../features/catalog/composition/ContentProvider';
 import withRouter from '../../hocs/withRouter';
 import { TeacherPanel, TeachersGrid } from './components';
 
@@ -31,6 +30,7 @@ class Teachers extends Component {
 
   render() {
     const { params } = this.props;
+    const { getActiveTeacherIds, getTeacherById, teachers } = this.context;
 
     // An unknown id in the URL shows the faculty rather than an empty modal,
     // which is what a stale link from an old schedule produces.
@@ -62,6 +62,8 @@ class Teachers extends Component {
     );
   }
 }
+
+Teachers.contextType = ContentContext;
 
 Teachers.propTypes = {
   navigate: PropTypes.func.isRequired,

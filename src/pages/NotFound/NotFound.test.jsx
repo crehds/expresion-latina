@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import App from '../../App';
+import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
 
 /*
  * Without a route of its own, an address nobody recognises rendered the nav
@@ -15,7 +16,7 @@ import App from '../../App';
 function renderAt(route) {
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <App />
+      <ContentTestProvider><App /></ContentTestProvider>
     </MemoryRouter>,
   );
 }

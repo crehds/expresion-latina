@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import SessionContext from '../../features/accounts/composition/SessionProvider';
 import BackendContext from '../../shared/backend/BackendContext';
 import { getActiveDays, getSessionsForWeekday } from '../../data/selectors';
+import { withContent } from '../../features/catalog/composition/contentTestUtils';
 import Schedules from './Schedules';
 
 const USER = '0b1a4c6e-7d52-4f0a-9d3e-2c5f8a1b7e90';
@@ -60,7 +61,7 @@ async function renderPage(contexts) {
       </BackendContext.Provider>
     )
     : <Schedules />;
-  const view = render(page, { wrapper: MemoryRouter });
+  const view = render(page, { wrapper: withContent(MemoryRouter) });
   await act(async () => {});
   return view;
 }

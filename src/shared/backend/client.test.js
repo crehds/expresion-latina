@@ -435,3 +435,74 @@ describe('fetchAuthSettings', () => {
     });
   });
 });
+
+describe('fetchPublicRows', () => {
+  const ROWS = [{ id: 'salsa', name: 'Salsa' }];
+
+  const answer = (body, status = 200) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+  });
+
+  function stubFetch(response) {
+    const fetchMock = vi.fn(async () => response);
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reads GET /rest/v1/<table> with the columns and only the publishable key', async () => {
+    configure('http://127.0.0.1:54321/');
+    const fetchMock = stubFetch(answer(ROWS));
+    const { fetchPublicRows } = await loadClient();
+
+    await expect(fetchPublicRows('genres', 'id, name')).resolves.toEqual(ROWS);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    const requested = new URL(url);
+    expect(requested.origin + requested.pathname).toBe('http://127.0.0.1:54321/rest/v1/genres');
+    expect(requested.searchParams.get('select')).toBe('id,name');
+    expect(init.headers).toEqual({ apikey: KEY_ENV });
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('never loads supabase-js', async () => {
+    configure();
+    stubFetch(answer(ROWS));
+    const { fetchPublicRows, factory } = await loadClient();
+
+    await fetchPublicRows('genres', 'id');
+
+    expect(factory).not.toHaveBeenCalled();
+  });
+
+  it('fails closed without a request while the backend is not configured', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', '');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', '');
+    const fetchMock = stubFetch(answer(ROWS));
+    const { fetchPublicRows, BackendNotConfiguredError } = await loadClient();
+
+    await expect(fetchPublicRows('genres', 'id')).rejects.toBeInstanceOf(BackendNotConfiguredError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 500])(
+    'rejects with the HTTP status, and nothing of the body, when the backend answers %i',
+    async (status) => {
+      configure();
+      stubFetch(answer({ message: 'private detail' }, status));
+      const { fetchPublicRows, BackendRequestError } = await loadClient();
+
+      const error = await fetchPublicRows('genres', 'id').catch((caught) => caught);
+
+      expect(error).toBeInstanceOf(BackendRequestError);
+      expect(error.status).toBe(status);
+      expect(error.message).not.toMatch(/private detail/);
+    },
+  );
+});

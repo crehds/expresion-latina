@@ -4,6 +4,7 @@ import {
   Link, MemoryRouter, useLocation, useNavigate,
 } from 'react-router-dom';
 
+import { ContentTestProvider } from '../../../features/catalog/composition/contentTestUtils';
 import TeacherProfileOverlay, { teacherProfileLink } from './TeacherProfileOverlay';
 
 const TEACHER = { id: 'mishel-fernandez', name: 'Mishel Fernández' };
@@ -35,7 +36,9 @@ function Host() {
 
 const renderAt = (...entries) => render(
   <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
-    <Host />
+    <ContentTestProvider>
+      <Host />
+    </ContentTestProvider>
   </MemoryRouter>,
 );
 

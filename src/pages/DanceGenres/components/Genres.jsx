@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 
 import { Page } from '../../../components';
-import { getActiveTeachersByGenreId, groupGenresBySchedule } from '../../../data/selectors';
+import { useContent } from '../../../features/catalog/composition/ContentProvider';
 
 import '../css/genres.css';
 import Genre from './Genre';
@@ -13,6 +13,8 @@ const genreShape = PropTypes.shape({
 });
 
 function GenreList({ genres }) {
+  const { getActiveTeachersByGenreId } = useContent();
+
   return (
     <ul className="dance-genres">
       {genres.map((genre) => (
@@ -42,6 +44,7 @@ GenreList.propTypes = { genres: PropTypes.arrayOf(genreShape).isRequired };
  */
 function Genres(props) {
   const { danceGenres } = props;
+  const { groupGenresBySchedule } = useContent();
   const { scheduled, upcoming } = groupGenresBySchedule(danceGenres);
   const split = scheduled.length > 0 && upcoming.length > 0;
 

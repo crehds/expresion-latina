@@ -8,12 +8,25 @@ vi.mock('../shared/backend/client', async (importOriginal) => ({
 }));
 
 describe('createServices', () => {
-  it('builds the auth, the membership and the attendance adapters from the lazy client getter', () => {
+  it('builds the auth, the membership, the attendance and the catalog adapters from the lazy client getter', () => {
     const getClient = vi.fn();
 
     const services = createServices(getClient);
 
-    expect(Object.keys(services)).toEqual(['auth', 'membership', 'attendance']);
+    expect(Object.keys(services)).toEqual([
+      'auth',
+      'membership',
+      'attendance',
+      'catalog',
+      'genresAdmin',
+      'holidaysAdmin',
+      'teachersAdmin',
+      'coursesAdmin',
+    ]);
+    expect(typeof services.genresAdmin.create).toBe('function');
+    expect(typeof services.holidaysAdmin.add).toBe('function');
+    expect(typeof services.teachersAdmin.replaceGenres).toBe('function');
+    expect(typeof services.coursesAdmin.saveSlots).toBe('function');
     expect(typeof services.auth.getSession).toBe('function');
     expect(typeof services.auth.signOut).toBe('function');
     expect(typeof services.membership.searchMembers).toBe('function');
@@ -21,12 +34,21 @@ describe('createServices', () => {
     expect(typeof services.attendance.listOwnConfirmations).toBe('function');
     expect(typeof services.attendance.confirm).toBe('function');
     expect(typeof services.attendance.cancel).toBe('function');
+    expect(typeof services.catalog.loadCatalog).toBe('function');
   });
 
   it('does not load the client while building the services', () => {
     const getClient = vi.fn();
 
     createServices(getClient);
+
+    expect(getClient).not.toHaveBeenCalled();
+  });
+
+  it('reads the public catalog without the client, so supabase-js never loads for it', async () => {
+    const getClient = vi.fn();
+
+    await createServices(getClient).catalog.loadCatalog();
 
     expect(getClient).not.toHaveBeenCalled();
   });

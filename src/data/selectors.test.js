@@ -29,6 +29,7 @@ function selectorsForFixture(data = fixture) {
     getTeachersByGenreId: (genreId) => data.teachers.filter(
       (teacher) => (teacher.genreIds ?? []).includes(genreId),
     ),
+    holidays: data.holidays,
   });
 }
 
@@ -104,6 +105,42 @@ describe('schedule selectors', () => {
       const empty = { ...fixture, sessions: [] };
 
       expect(selectorsForFixture(empty).getNextOpenDay(1)).toBeNull();
+    });
+
+    // 2025-10-06 is a Monday and 2025-10-11 the Saturday after it.
+    describe('on a concrete date', () => {
+      const holidays = (...days) => ({
+        ...fixture,
+        holidays: days.map((day) => ({ day, name: 'Feriado' })),
+      });
+
+      it('behaves as the weekday-only call when the date is no holiday', () => {
+        const open = selectorsForFixture(holidays('2025-10-09')).getNextOpenDay(1, '2025-10-06');
+
+        expect(open.day.name).toBe('Lunes');
+        expect(open.isToday).toBe(true);
+      });
+
+      it('shows no classes on a holiday and rolls to the next open day', () => {
+        const open = selectorsForFixture(holidays('2025-10-06')).getNextOpenDay(1, '2025-10-06');
+
+        expect(open.day.name).toBe('Sábado');
+        expect(open.isToday).toBe(false);
+      });
+
+      it('finds next week when every open day of this one is a holiday', () => {
+        const open = selectorsForFixture(holidays('2025-10-06', '2025-10-11'))
+          .getNextOpenDay(1, '2025-10-06');
+
+        expect(open.day.name).toBe('Lunes');
+        expect(open.isToday).toBe(false);
+      });
+
+      it('ignores holidays when asked by weekday alone', () => {
+        const open = selectorsForFixture(holidays('2025-10-06')).getNextOpenDay(1);
+
+        expect(open.isToday).toBe(true);
+      });
     });
   });
 
