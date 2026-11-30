@@ -4,6 +4,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 
+import academy from '../../data/academy.json';
 import { getSessionsForWeekday } from '../../data/selectors';
 import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
 import { occurrenceKey, occurrenceOn } from '../../features/attendance/domain/occurrences';
@@ -76,7 +77,7 @@ const WEEK = [row('Luis Soto'), row('Ana Perez'), row('Carla Díaz', {}, OTHER)]
 
 function renderPage(
   listUpcomingConfirmations,
-  { attendance = { listUpcomingConfirmations }, url = PAGE } = {},
+  { attendance = { listUpcomingConfirmations }, url = PAGE, source } = {},
 ) {
   const router = createMemoryRouter(
     [{ path: PAGE, element: <AdminAttendance /> }],
@@ -84,7 +85,7 @@ function renderPage(
   );
   const view = render(
     <BackendContext.Provider value={{ enabled: true, services: { attendance } }}>
-      <ContentTestProvider>
+      <ContentTestProvider source={source}>
         <RouterProvider router={router} />
       </ContentTestProvider>
     </BackendContext.Provider>,
@@ -597,6 +598,38 @@ describe('AdminAttendance', () => {
     expect(within(mismatch).queryByText('Ana Perez')).not.toBeInTheDocument();
     expect(namesOf(OCCURRENCE.genreName)).toEqual(['Ana Perez']);
     expect(counter('Confirmados de la semana')).toHaveTextContent('1');
+  });
+
+  describe('a class of a cycle that starts later this week (S13)', () => {
+    // Wednesday 2026-10-28 is the last day of the window; today, Wednesday the 21st, has no class.
+    const [wednesday] = getSessionsForWeekday(3);
+    const LATER = '2026-10-28';
+    const source = {
+      ...academy,
+      sessions: [{
+        id: `late:${LATER}`,
+        date: LATER,
+        dayId: wednesday.day.id,
+        slotId: wednesday.slot.id,
+        genreId: wednesday.genre.id,
+        teacherId: wednesday.teacher?.id ?? null,
+        level: null,
+        room: wednesday.room,
+      }],
+    };
+    const later = occurrenceOn(wednesday, LATER);
+
+    it('does not list its valid confirmation as no longer matching, and still lists a real mismatch', async () => {
+      renderPage(
+        answer([row('Ana Perez', {}, later), row('Beto Ruiz', {}, occurrenceOn(wednesday, '2026-10-21'))]),
+        { source },
+      );
+      await loaded();
+
+      const mismatch = screen.getByRole('region', { name: 'Ya no coincide con el horario' });
+      expect(within(mismatch).getByText('Beto Ruiz')).toBeInTheDocument();
+      expect(within(mismatch).queryByText('Ana Perez')).not.toBeInTheDocument();
+    });
   });
 
   it('shows the mismatch section in the overview as well', async () => {

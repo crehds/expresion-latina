@@ -22,15 +22,16 @@ import { OCCURRENCE_KEY_FIELDS, occurrenceKey, occurrenceOn } from './occurrence
  * disagree with how a confirmation's own key is built. Each class carries the
  * session's teacher (null when it has none), which no confirmation stores.
  *
- * @param {(weekday: number) => object[]} getSessionsForWeekday the
- *   `getSessionsForWeekday` selector of src/data/selectors.js (0 = Sunday)
+ * @param {(isoDate: string) => object[]} getSessionsForDate the
+ *   `getSessionsForDate` selector of src/data/selectors.js, so a class that
+ *   starts or changes mid-range counts on its own dates
  * @param {string} fromDate ISO date, the first day
  * @param {string} toDate ISO date, the last day; not before `fromDate`
  * @returns {Map<string, ReturnType<occurrenceOn> & {teacher: object|null}>}
  */
-export function scheduledOccurrences(getSessionsForWeekday, fromDate, toDate) {
-  if (typeof getSessionsForWeekday !== 'function') {
-    throw new Error('Expected getSessionsForWeekday to be a function.');
+export function scheduledOccurrences(getSessionsForDate, fromDate, toDate) {
+  if (typeof getSessionsForDate !== 'function') {
+    throw new Error('Expected getSessionsForDate to be a function.');
   }
 
   // weekdayOf validates each bound; an ISO date sorts like the calendar.
@@ -42,7 +43,7 @@ export function scheduledOccurrences(getSessionsForWeekday, fromDate, toDate) {
 
   const classes = new Map();
   for (let date = fromDate; date <= toDate; date = addDays(date, 1)) {
-    getSessionsForWeekday(weekdayOf(date)).forEach((session) => {
+    getSessionsForDate(date).forEach((session) => {
       const occurrence = occurrenceOn(session, date);
       classes.set(occurrenceKey(occurrence), { ...occurrence, teacher: session.teacher ?? null });
     });
@@ -56,8 +57,8 @@ export function scheduledOccurrences(getSessionsForWeekday, fromDate, toDate) {
  *
  * @returns {Set<string>}
  */
-export function expectedOccurrenceKeys(getSessionsForWeekday, fromDate, toDate) {
-  return new Set(scheduledOccurrences(getSessionsForWeekday, fromDate, toDate).keys());
+export function expectedOccurrenceKeys(getSessionsForDate, fromDate, toDate) {
+  return new Set(scheduledOccurrences(getSessionsForDate, fromDate, toDate).keys());
 }
 
 /**

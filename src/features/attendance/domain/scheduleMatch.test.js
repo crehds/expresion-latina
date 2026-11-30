@@ -1,3 +1,4 @@
+import { weekdayOf } from '../../../shared/limaCalendar';
 import { expectedOccurrenceKeys, flagScheduleMismatch, scheduledOccurrences } from './scheduleMatch';
 
 function buildSession({
@@ -19,9 +20,9 @@ function buildSession({
   };
 }
 
-/** A stand-in for the `getSessionsForWeekday` selector over a fixed list. */
+/** A stand-in for the `getSessionsForDate` selector over a fixed weekly list. */
 function selectorOver(sessions) {
-  return (weekday) => sessions.filter((session) => session.day.weekday === weekday);
+  return (date) => sessions.filter((session) => session.day.weekday === weekdayOf(date));
 }
 
 const SCHEDULE = [
@@ -85,11 +86,22 @@ describe('expectedOccurrenceKeys', () => {
     expect(expectedOccurrenceKeys(selectorOver([]), '2026-09-28', '2026-10-04').size).toBe(0);
   });
 
-  it('asks the selector for each date weekday (0 = Sunday)', () => {
+  it('asks the selector for each date of the range', () => {
     const asked = [];
-    expectedOccurrenceKeys((weekday) => { asked.push(weekday); return []; }, '2026-10-03', '2026-10-05');
+    expectedOccurrenceKeys((date) => { asked.push(date); return []; }, '2026-10-03', '2026-10-05');
 
-    expect(asked).toEqual([6, 0, 1]);
+    expect(asked).toEqual(['2026-10-03', '2026-10-04', '2026-10-05']);
+  });
+
+  it('takes a class only on the dates the selector gives it', () => {
+    const monday = buildSession({ weekday: 1 });
+    const keys = expectedOccurrenceKeys(
+      (date) => (date === '2026-10-05' ? [monday] : []),
+      '2026-09-28',
+      '2026-10-05',
+    );
+
+    expect(keys).toEqual(new Set(['2026-10-05|19:00|salsa|sala-1']));
   });
 
   it('throws for a malformed or impossible date', () => {

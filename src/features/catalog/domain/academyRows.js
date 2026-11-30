@@ -6,7 +6,12 @@
  * Pure: the rows, today's Lima date and the static weekday names come in; the
  * clock is never read here.
  */
+import { addDays, weekdayOf } from '../../../shared/limaCalendar';
 import { cycleOn } from './monthRows';
+
+// Today and the seven days after it: the public week (today..+6) and the admin
+// attendance window (today..+7).
+const WEEK_DATES = 8;
 
 const byPosition = (a, b) => a.position - b.position;
 
@@ -17,8 +22,8 @@ const toMinute = (time) => time.slice(0, 5);
 const slotIdOf = (start, end) => `t${start.replace(':', '')}-${end.replace(':', '')}`;
 
 /**
- * A course is listed when one of its cycles covers today, with that cycle's
- * slots (odd/tasks/course-cycles D1).
+ * The sessions of the next eight dates, each from the cycle covering that date
+ * (odd/tasks/course-cycles D1) and carrying its ISO `date`.
  *
  * @param {object} rows `{genres, teachers, teacherGenres, holidays, rooms,
  *   courses, courseCycles, cycleSlots}` as the catalog adapter reads them
@@ -59,34 +64,34 @@ export default function rowsToAcademy(rows, { today, days }) {
   const cycles = rows.courseCycles.map((cycle) => ({
     id: cycle.id, courseId: cycle.course_id, startsOn: cycle.starts_on, endsOn: cycle.ends_on,
   }));
-  // The course of each cycle that covers today.
-  const active = new Map();
-  rows.courses.forEach((course) => {
-    const current = cycleOn(cycles.filter((cycle) => cycle.courseId === course.id), today);
-    if (current) active.set(current.id, course);
-  });
   const roomNames = new Map(rows.rooms.map((room) => [room.id, room.name]));
   const dayIds = new Map(days.map((day) => [day.weekday, day.id]));
 
-  const activeSlots = rows.cycleSlots.filter((slot) => active.has(slot.cycle_id));
+  // Each date takes the cycle covering that date, so a course starting, ending or
+  // changing its hours mid-week shows on the right days (odd/tasks/admin-polish S13).
+  const dated = Array.from({ length: WEEK_DATES }, (_, offset) => addDays(today, offset))
+    .flatMap((date) => rows.courses.flatMap((course) => {
+      const current = cycleOn(cycles.filter((cycle) => cycle.courseId === course.id), date);
+      if (!current) return [];
+      return rows.cycleSlots
+        .filter((slot) => slot.cycle_id === current.id && slot.weekday === weekdayOf(date))
+        .map((slot) => ({ slot, course, date }));
+    }));
 
-  const sessions = activeSlots
-    .map((slot) => {
-      const course = active.get(slot.cycle_id);
-      return {
-        id: slot.id,
-        dayId: dayIds.get(slot.weekday),
-        slotId: slotIdOf(toMinute(slot.starts_at), toMinute(slot.ends_at)),
-        genreId: course.genre_id,
-        teacherId: course.teacher_id,
-        level: course.level,
-        room: roomNames.get(course.room_id) ?? null,
-        note: course.note,
-      };
-    });
+  const sessions = dated.map(({ slot, course, date }) => ({
+    id: `${slot.id}:${date}`,
+    date,
+    dayId: dayIds.get(slot.weekday),
+    slotId: slotIdOf(toMinute(slot.starts_at), toMinute(slot.ends_at)),
+    genreId: course.genre_id,
+    teacherId: course.teacher_id,
+    level: course.level,
+    room: roomNames.get(course.room_id) ?? null,
+    note: course.note,
+  }));
 
   const slots = new Map();
-  activeSlots.forEach((slot) => {
+  dated.forEach(({ slot }) => {
     const start = toMinute(slot.starts_at);
     const end = toMinute(slot.ends_at);
     slots.set(slotIdOf(start, end), {

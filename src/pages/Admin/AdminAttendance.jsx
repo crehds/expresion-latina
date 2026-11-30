@@ -103,9 +103,9 @@ function groupByOccurrence(rows) {
 // confirmations and the confirmations that stopped matching, or the best effort when
 // it cannot tell. A class keeps the snapshot its confirmations stored; one nobody
 // confirmed is written from the schedule, which also names every teacher.
-function compareWithSchedule(rows, { fromDate, toDate }, getSessionsForWeekday) {
+function compareWithSchedule(rows, { fromDate, toDate }, getSessionsForDate) {
   try {
-    const scheduled = scheduledOccurrences(getSessionsForWeekday, fromDate, toDate);
+    const scheduled = scheduledOccurrences(getSessionsForDate, fromDate, toDate);
     const { byOccurrence, mismatched } = flagScheduleMismatch(rows, new Set(scheduled.keys()));
     const classes = [...scheduled].map(([key, occurrence]) => {
       const confirmed = byOccurrence.get(key) ?? [];
@@ -255,7 +255,7 @@ ClassesView.propTypes = {
 export default function AdminAttendance() {
   const { services } = useContext(BackendContext);
   const attendance = services?.attendance ?? null;
-  const { getSessionsForWeekday } = useContent();
+  const { getSessionsForDate } = useContent();
   const titleId = useId();
   const [state, setState] = useState(LOADING);
   const [query, setQuery] = useState('');
@@ -293,8 +293,8 @@ export default function AdminAttendance() {
   }, [attendance, load]);
 
   const view = useMemo(
-    () => (state.phase === 'done' ? compareWithSchedule(state.rows, state.window, getSessionsForWeekday) : null),
-    [state, getSessionsForWeekday],
+    () => (state.phase === 'done' ? compareWithSchedule(state.rows, state.window, getSessionsForDate) : null),
+    [state, getSessionsForDate],
   );
 
   if (!attendance) {
