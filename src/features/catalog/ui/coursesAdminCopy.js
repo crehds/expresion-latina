@@ -3,6 +3,7 @@
  * call shows the fixed message of its result code, never what the backend said.
  */
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
+import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
 
 export const TITLE = 'Cursos';
 export const NO_COURSES = 'Todavía no hay cursos.';
@@ -15,7 +16,6 @@ export const TITLE_DETAIL = 'Curso';
 export const BACK_TO_COURSES = 'Volver a cursos';
 export const NOT_FOUND_COURSE = 'No encontramos este curso.';
 export const DATA_TITLE = 'Datos';
-export const SLOTS_SECTION = 'Horarios';
 export const SUMMARY_TITLE = 'Resumen';
 export const DELETE_THIS_COURSE = 'Eliminar curso';
 export const CALENDAR_LABEL = 'Calendario semanal de cursos';
@@ -40,8 +40,8 @@ export const FIELD_ROOM = 'Sala';
 export const FIELD_LEVEL = 'Nivel (opcional)';
 export const FIELD_NOTE = 'Nota (opcional)';
 export const FIELD_PRICE = 'Mensualidad en soles (opcional)';
-export const FIELD_STARTS_ON = 'Inicio';
-export const FIELD_ENDS_ON = 'Fin (opcional)';
+export const FIELD_COURSE_PRICE = 'Precio del curso completo en soles (opcional)';
+export const FIELD_ENDS_ON = 'Fin del curso (opcional)';
 export const SLOT_DAYS = 'Días';
 export const SLOT_STARTS = 'Desde';
 export const SLOT_ENDS = 'Hasta';
@@ -57,6 +57,7 @@ export const ERRORS = {
   level: 'El nivel admite hasta 60 caracteres.',
   note: 'La nota admite hasta 200 caracteres.',
   price: 'La mensualidad no puede ser negativa.',
+  coursePrice: 'El precio del curso no puede ser negativo.',
   slots: 'Agrega al menos un rango de horario.',
 };
 
@@ -70,7 +71,8 @@ export const CLASH_WARNING = 'Se cruza con otro curso en la misma sala:';
 export const clashText = (name, dayName, startsAt, endsAt) => `${name}, ${dayName} ${startsAt}-${endsAt}`;
 
 export const CYCLES_TITLE = 'Ciclos';
-export const CYCLE_COLUMN = 'Ciclo';
+export const CYCLE_MONTH = 'Mes';
+export const CYCLE_MONTHS = 'Meses del ciclo';
 export const CYCLE_CLASSES = 'Clases';
 export const CYCLE_HOLIDAYS = 'Feriados';
 export const NEW_CYCLE = 'Nuevo ciclo';
@@ -84,10 +86,11 @@ export const NO_NEXT_CLASS = 'No hay una próxima clase.';
 export const NO_CYCLES = 'Este curso todavía no tiene ciclos.';
 export const ADD_CYCLE = 'Agregar ciclo';
 export const CYCLE_STARTS = 'Inicio del ciclo';
-export const CYCLE_ENDS = 'Fin del ciclo';
+export const CYCLE_ENDS = 'Fin del ciclo (opcional)';
+export const MUST_CLOSE_CYCLE = 'Ponle un fin al ciclo abierto antes de agregar otro.';
 export const CYCLE_OVERLAP = 'Se cruza con otro ciclo de este curso';
-export const CYCLE_DATES_ERROR = 'Indica fechas válidas; el fin no puede ser antes del inicio.';
 export const HOLIDAYS_IN_CYCLE = 'Feriados en el ciclo:';
+export const HOLIDAYS_IN_MONTH = 'Feriados del mes:';
 export const classCount = (count) => (count === 1 ? '1 clase' : `${count} clases`);
 
 const CODE_MESSAGES = new Map([
@@ -99,6 +102,25 @@ const CODE_MESSAGES = new Map([
 ]);
 
 export const errorMessage = (code) => CODE_MESSAGES.get(code) ?? 'No pudimos guardar los cambios. Inténtalo de nuevo.';
+
+/** "Del 1 de diciembre de 2026 al 31 de diciembre de 2026", or "Desde el …, sin fin" when open. */
+export const cycleDates = (cycle) => (cycle.endsOn
+  ? `Del ${formatDateOnlyOrNull(cycle.startsOn)} al ${formatDateOnlyOrNull(cycle.endsOn)}`
+  : `Desde el ${formatDateOnlyOrNull(cycle.startsOn)}, sin fin`);
+
+/** "8 de diciembre de 2026 (Inmaculada), 25 de diciembre de 2026 (Navidad)". */
+export const holidaysText = (holidays) => holidays
+  .map((h) => `${formatDateOnlyOrNull(h.day)} (${h.name})`).join(', ');
+
+// Built at UTC midnight and written in UTC, as dateOnly does, so no zone moves the month.
+const MONTH_FORMAT = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** "Diciembre de 2026" for '2026-12'. */
+export function monthLabel(month) {
+  const [year, number] = month.split('-').map(Number);
+  const text = MONTH_FORMAT.format(new Date(Date.UTC(year, number - 1, 1)));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 export const formatPrice = (price) => (price === null || price === undefined ? 'Sin precio' : `S/ ${Number(price).toFixed(2)}`);
 

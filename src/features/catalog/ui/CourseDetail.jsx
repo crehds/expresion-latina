@@ -1,8 +1,9 @@
 /**
- * The page of one course (S15): the title, the "Datos" and "Horarios" sections
- * to edit, the "Resumen" on the side and the "Ciclos" table below. It reads the
- * catalog, the courses and the cycles, and reads them again after every change,
- * so the page shows what is stored.
+ * The page of one course (S15; odd/tasks/course-cycles D5): the title, the
+ * "Datos" section to edit its identity, the "Resumen" on the side and the
+ * "Ciclos" below, where the schedule is edited. It reads the catalog, the
+ * courses and the cycles, and reads them again after every change, so the page
+ * shows what is stored.
  */
 import PropTypes from 'prop-types';
 import {
@@ -12,6 +13,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { AdminPage, Button } from '../../../components';
 import BackendContext from '../../../shared/backend/BackendContext';
+import { todayInLima } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../composition/useCoursesAdmin';
 import CourseCycles from './CourseCycles';
 import CourseDetailEditor from './CourseDetailEditor';
@@ -36,21 +38,15 @@ export default function CourseDetail({ courseId }) {
   const catalog = services?.catalog ?? null;
   const navigate = useNavigate();
   const [data, setData] = useState(null);
-  const [cycles, setCycles] = useState([]);
   const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleteCode, setDeleteCode] = useState(null);
 
   const load = useCallback(async () => {
-    const [result, cycleList] = await Promise.all([
-      loadCoursesData(catalog, coursesAdmin), coursesAdmin.listCycles(courseId),
-    ]);
-    setFailed(!(result.ok && cycleList.ok));
-    if (result.ok && cycleList.ok) {
-      setData(result.data);
-      setCycles(cycleList.data);
-    }
-  }, [catalog, coursesAdmin, courseId]);
+    const result = await loadCoursesData(catalog, coursesAdmin);
+    setFailed(!result.ok);
+    if (result.ok) setData(result.data);
+  }, [catalog, coursesAdmin]);
 
   useEffect(() => {
     if (catalog && coursesAdmin) load();
@@ -73,6 +69,7 @@ export default function CourseDetail({ courseId }) {
   }
 
   const holidays = data.holidays.map((h) => ({ day: h.day, name: h.name }));
+  const now = new Date();
   const remove = async () => {
     const result = await coursesAdmin.removeCourse(course.id);
     setDeleteCode(result.ok ? null : result.code);
@@ -100,26 +97,18 @@ export default function CourseDetail({ courseId }) {
         <CourseDetailEditor
           key={course.id}
           course={course}
-          slots={course.slots}
           genres={data.genres}
           teachers={data.teachers}
           rooms={data.rooms}
-          courses={courses}
           coursesAdmin={coursesAdmin}
           onSaved={load}
         />
-        <CourseDetailSummary
-          course={course}
-          slots={course.slots}
-          cycles={cycles}
-          holidays={holidays}
-          now={new Date()}
-        />
+        <CourseDetailSummary cycles={course.cycles} holidays={holidays} now={now} />
         <CourseCycles
           course={course}
-          slots={course.slots}
+          courses={courses}
           holidays={holidays}
-          cycles={cycles}
+          today={todayInLima(now)}
           coursesAdmin={coursesAdmin}
           onChanged={load}
         />

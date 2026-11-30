@@ -1,25 +1,29 @@
 /**
- * The door the courses admin screen uses to write courses, their weekly slots
- * and their cycles (S3-S8). Reads of genres, teachers, rooms, holidays and the
- * slots of every course come from `loadCatalog`; this adapter only adds what that
- * one lacks: `monthly_price`, the writes, and `course_cycles` (admin only).
- * Only an administrator can write; the database enforces it.
+ * The door the courses admin screens use to write courses, their cycles and
+ * the weekly slots of each cycle (S3-S8; odd/tasks/course-cycles S1-S5). Reads
+ * of genres, teachers, rooms, holidays and the cycle slots come from
+ * `loadCatalog`; this adapter adds what that one lacks: the prices and the
+ * writes. Only an administrator can write; the database enforces it.
  *
  * Nothing here is atomic, because supabase-js has no transaction:
- * - `createCourse` inserts the course and then its slots. If the slots fail it
- *   deletes the new course (best effort) and returns the failure.
+ * - `createCourse` inserts the course, then its first cycle, then that cycle's
+ *   slots; `createCycle` inserts a cycle, then its slots. When a later insert
+ *   fails, what was just inserted is deleted (best effort) and the failure is
+ *   returned.
  * - `saveSlots` deletes removed slots, updates changed ones, then inserts new
  *   ones, and stops at the first failure. A failure part way leaves the earlier
  *   statements applied; the screen reloads the slots to show what is stored.
  * A repeated weekday and start is refused here with INVALID, because the unique
  * violation (23505) has no result code of its own.
  */
-import { RESULT_CODES, fail } from '../../../shared/backend/resultCodes';
+import { RESULT_CODES, fail, ok } from '../../../shared/backend/resultCodes';
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
 import requireRows from './requireRows';
 
-const COURSE_COLUMNS = 'id, genre_id, teacher_id, room_id, level, note, monthly_price, starts_on, ends_on';
-const CYCLE_COLUMNS = 'id, course_id, starts_on, ends_on';
+const COURSE_COLUMNS = 'id, genre_id, teacher_id, room_id, level, note, course_price, starts_on, ends_on';
+const CYCLE_COLUMNS = 'id, course_id, starts_on, ends_on, monthly_price';
+
+const money = (value) => (value === null ? null : Number(value));
 
 const toCourse = (row) => ({
   id: row.id,
@@ -28,7 +32,7 @@ const toCourse = (row) => ({
   roomId: row.room_id,
   level: row.level,
   note: row.note,
-  monthlyPrice: row.monthly_price === null ? null : Number(row.monthly_price),
+  coursePrice: money(row.course_price),
   startsOn: row.starts_on,
   endsOn: row.ends_on,
 });
@@ -39,16 +43,22 @@ const toCourseRow = (course) => ({
   room_id: course.roomId,
   level: course.level,
   note: course.note,
-  monthly_price: course.monthlyPrice,
+  course_price: course.coursePrice,
   starts_on: course.startsOn,
   ends_on: course.endsOn,
 });
 
 const toCycle = (row) => ({
-  id: row.id, courseId: row.course_id, startsOn: row.starts_on, endsOn: row.ends_on,
+  id: row.id,
+  courseId: row.course_id,
+  startsOn: row.starts_on,
+  endsOn: row.ends_on,
+  monthlyPrice: money(row.monthly_price),
 });
 
-const toCycleRow = (cycle) => ({ starts_on: cycle.startsOn, ends_on: cycle.endsOn });
+const toCycleRow = (cycle) => ({
+  starts_on: cycle.startsOn, ends_on: cycle.endsOn, monthly_price: cycle.monthlyPrice,
+});
 
 const toSlotRow = (slot) => ({
   weekday: slot.weekday, starts_at: slot.startsAt, ends_at: slot.endsAt,
@@ -73,9 +83,28 @@ export function createCoursesAdminAdapter(getClient) {
   // An UPDATE or DELETE asks for the ids it touched; none back means NOT_FOUND.
   const touching = (statement) => async (client) => requireRows(await statement(client).select('id'));
 
-  const insertSlots = (courseId, slots) => (client) => client
-    .from('course_slots')
-    .insert(slots.map((slot) => ({ course_id: courseId, ...toSlotRow(slot) })));
+  const insertSlots = (cycleId, slots) => (client) => client
+    .from('cycle_slots')
+    .insert(slots.map((slot) => ({ cycle_id: cycleId, ...toSlotRow(slot) })));
+
+  // Inserts a row and then `next(id)`; when `next` fails, deletes the row (best effort).
+  const insertThen = async (table, row, next) => {
+    const created = await run(
+      (client) => client.from(table).insert(row).select('id').single(),
+      (answer) => ({ id: answer.id }),
+    );
+    if (!created.ok) return created;
+    const after = await next(created.data.id);
+    if (after.ok) return created;
+    await run((client) => client.from(table).delete().eq('id', created.data.id), done);
+    return after;
+  };
+
+  const addCycle = (courseId, cycle) => insertThen(
+    'course_cycles',
+    { course_id: courseId, ...toCycleRow(cycle) },
+    async (id) => (cycle.slots.length ? run(insertSlots(id, cycle.slots), done) : ok(null)),
+  );
 
   return {
     listCourses: () => run(
@@ -83,17 +112,10 @@ export function createCoursesAdminAdapter(getClient) {
       (rows) => (rows ?? []).map(toCourse),
     ),
 
-    createCourse: async (course, slots) => {
-      if (hasRepeat(slots)) return fail(RESULT_CODES.INVALID);
-      const created = await run(
-        (client) => client.from('courses').insert(toCourseRow(course)).select('id').single(),
-        (row) => ({ id: row.id }),
-      );
-      if (!created.ok || slots.length === 0) return created;
-      const written = await run(insertSlots(created.data.id, slots), done);
-      if (written.ok) return created;
-      await run((client) => client.from('courses').delete().eq('id', created.data.id), done);
-      return written;
+    /** `cycle` is the first one: `{ startsOn, endsOn, monthlyPrice, slots }`. */
+    createCourse: async (course, cycle) => {
+      if (hasRepeat(cycle.slots)) return fail(RESULT_CODES.INVALID);
+      return insertThen('courses', toCourseRow(course), (id) => addCycle(id, cycle));
     },
 
     updateCourse: (id, course) => run(
@@ -103,36 +125,38 @@ export function createCoursesAdminAdapter(getClient) {
 
     removeCourse: (id) => run(touching((client) => client.from('courses').delete().eq('id', id)), done),
 
-    saveSlots: async (courseId, slots) => {
+    saveSlots: async (cycleId, slots) => {
       if (hasRepeat(slots)) return fail(RESULT_CODES.INVALID);
       return run(
         async (client) => {
-          const stored = await client.from('course_slots').select('id').eq('course_id', courseId);
+          const stored = await client.from('cycle_slots').select('id').eq('cycle_id', cycleId);
           if (stored.error) return stored;
           const kept = new Set(slots.filter((s) => s.id).map((s) => s.id));
           const removed = (stored.data ?? []).map((row) => row.id).filter((id) => !kept.has(id));
           const changed = slots.filter((s) => s.id);
           const added = slots.filter((s) => !s.id);
           return inOrder([
-            ...(removed.length ? [touching((c) => c.from('course_slots').delete().in('id', removed))] : []),
-            ...changed.map((s) => touching((c) => c.from('course_slots').update(toSlotRow(s)).eq('id', s.id))),
-            ...(added.length ? [insertSlots(courseId, added)] : []),
+            ...(removed.length ? [touching((c) => c.from('cycle_slots').delete().in('id', removed))] : []),
+            ...changed.map((s) => touching((c) => c.from('cycle_slots').update(toSlotRow(s)).eq('id', s.id))),
+            ...(added.length ? [insertSlots(cycleId, added)] : []),
           ])(client);
         },
         done,
       );
     },
 
-    listCycles: (courseId) => run(
-      (client) => client.from('course_cycles').select(CYCLE_COLUMNS).eq('course_id', courseId).order('starts_on'),
+    /** Every cycle of every course, oldest first; slots come from the catalog. */
+    listCycles: () => run(
+      (client) => client.from('course_cycles').select(CYCLE_COLUMNS).order('starts_on'),
       (rows) => (rows ?? []).map(toCycle),
     ),
 
-    createCycle: (courseId, cycle) => run(
-      (client) => client.from('course_cycles').insert({ course_id: courseId, ...toCycleRow(cycle) }),
-      done,
-    ),
+    createCycle: async (courseId, cycle) => {
+      if (hasRepeat(cycle.slots)) return fail(RESULT_CODES.INVALID);
+      return addCycle(courseId, cycle);
+    },
 
+    /** Writes the dates and the price; the slots go through `saveSlots`. */
     updateCycle: (id, cycle) => run(
       touching((client) => client.from('course_cycles').update(toCycleRow(cycle)).eq('id', id)),
       done,

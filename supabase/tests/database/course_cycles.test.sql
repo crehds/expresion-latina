@@ -1,0 +1,174 @@
+-- Course cycles (20261201120000_course_cycles.sql): a cycle may be open, its
+-- slots live on the cycle, and the two prices stay readable.
+-- Fixtures are inserted as postgres; roles are switched with `set local role`.
+begin;
+
+select plan(19);
+
+-- Without RLS the slot and cycle policies stop applying, and no other test notices.
+select ok(
+  (select relrowsecurity from pg_class where oid = 'public.cycle_slots'::regclass)
+    and (select relrowsecurity from pg_class where oid = 'public.course_cycles'::regclass),
+  'RLS is enabled on cycle_slots and course_cycles'
+);
+
+insert into auth.users (
+  id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values (
+  'c0000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'cyc-admin@example.com', now(),
+  '{"provider":"email","providers":["email"]}',
+  '{"full_name":"Admin Cycles","consent_version":"2026-01-01"}', now(), now()
+);
+update public.profiles set is_admin = true where id = 'c0000000-0000-0000-0000-0000000000a1';
+
+insert into public.genres (id, name) values ('cyc-genre', 'Cyc Genre');
+insert into public.courses (id, genre_id, room_id, starts_on, course_price)
+values ('c1000000-0000-0000-0000-0000000000a1', 'cyc-genre', 'sala-1', '2026-12-01', 300);
+
+-- ---- constraints (as postgres) ----
+select lives_ok(
+  $$insert into public.course_cycles (id, course_id, starts_on, ends_on, monthly_price)
+    values ('c1100000-0000-0000-0000-0000000000a1', 'c1000000-0000-0000-0000-0000000000a1', '2026-12-01', null, 120)$$,
+  'a cycle can be open (no end date)'
+);
+
+select throws_ok(
+  $$insert into public.course_cycles (course_id, starts_on, ends_on)
+    values ('c1000000-0000-0000-0000-0000000000a1', '2030-01-01', '2030-01-31')$$,
+  '23P01',
+  null,
+  'an open cycle rejects any later cycle of the same course'
+);
+
+select throws_ok(
+  $$insert into public.course_cycles (course_id, starts_on, ends_on)
+    values ('c1000000-0000-0000-0000-0000000000a1', '2026-11-01', null)$$,
+  '23P01',
+  null,
+  'an open cycle rejects an earlier open cycle that would overlap it'
+);
+
+select lives_ok(
+  $$insert into public.course_cycles (course_id, starts_on, ends_on)
+    values ('c1000000-0000-0000-0000-0000000000a1', '2026-10-01', '2026-11-30')$$,
+  'a cycle that ends before the open cycle starts is allowed'
+);
+
+select throws_ok(
+  $$insert into public.course_cycles (course_id, starts_on, ends_on)
+    values ('c1000000-0000-0000-0000-0000000000a1', '2026-08-31', '2026-08-01')$$,
+  '23514',
+  null,
+  'a closed cycle must end on or after it starts'
+);
+
+select throws_ok(
+  $$insert into public.course_cycles (course_id, starts_on, monthly_price)
+    values ('c1000000-0000-0000-0000-0000000000a1', '2026-01-01', -1)$$,
+  '23514',
+  null,
+  'a monthly price cannot be negative'
+);
+
+select throws_ok(
+  $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+    values ('c1100000-0000-0000-0000-0000000000a1', 2, '20:00', '19:00')$$,
+  '23514',
+  null,
+  'a cycle slot must end after it starts'
+);
+
+select lives_ok(
+  $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+    values ('c1100000-0000-0000-0000-0000000000a1', 2, '19:00', '20:30')$$,
+  'a cycle slot can be added'
+);
+
+select throws_ok(
+  $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+    values ('c1100000-0000-0000-0000-0000000000a1', 2, '19:00', '21:00')$$,
+  '23505',
+  null,
+  'a cycle cannot have the same weekday and start time twice'
+);
+
+select ok(
+  to_regclass('public.course_slots') is null
+  and not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'courses' and column_name = 'monthly_price'
+  ),
+  'course_slots and courses.monthly_price are gone'
+);
+
+-- ---- anon: dates, slots and prices ----
+set local role anon;
+set local request.jwt.claims to '{"role":"anon"}';
+
+select is(
+  (select count(*)::int from public.course_cycles where course_id = 'c1000000-0000-0000-0000-0000000000a1'),
+  2,
+  'anon reads the cycle dates'
+);
+
+select is(
+  (select count(*)::int from public.cycle_slots where cycle_id = 'c1100000-0000-0000-0000-0000000000a1'),
+  1,
+  'anon reads the cycle slots'
+);
+
+select is(
+  (select monthly_price from public.course_cycles where id = 'c1100000-0000-0000-0000-0000000000a1'),
+  120.00::numeric,
+  'anon reads the cycle monthly price'
+);
+
+select is(
+  (select course_price from public.courses where id = 'c1000000-0000-0000-0000-0000000000a1'),
+  300.00::numeric,
+  'anon reads the course price'
+);
+
+reset role;
+
+-- ---- admin: full DML, prices readable ----
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"c0000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+
+select is(
+  (select monthly_price from public.course_cycles where id = 'c1100000-0000-0000-0000-0000000000a1'),
+  120.00::numeric,
+  'an admin reads the cycle monthly price'
+);
+
+update public.course_cycles set ends_on = '2026-12-31', monthly_price = 130
+where id = 'c1100000-0000-0000-0000-0000000000a1';
+update public.courses set course_price = 350 where id = 'c1000000-0000-0000-0000-0000000000a1';
+insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+values ('c1100000-0000-0000-0000-0000000000a1', 4, '19:00', '20:30');
+delete from public.cycle_slots
+where cycle_id = 'c1100000-0000-0000-0000-0000000000a1' and weekday = 2;
+
+reset role;
+
+select results_eq(
+  $$select ends_on, monthly_price from public.course_cycles where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  $$values ('2026-12-31'::date, 130.00::numeric)$$,
+  'an admin can close a cycle and change its price'
+);
+
+select is(
+  (select course_price from public.courses where id = 'c1000000-0000-0000-0000-0000000000a1'),
+  350.00::numeric,
+  'an admin can change the course price'
+);
+
+select results_eq(
+  $$select weekday from public.cycle_slots where cycle_id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  $$values (4::smallint)$$,
+  'an admin can add one cycle slot and delete another'
+);
+
+select * from finish();
+rollback;

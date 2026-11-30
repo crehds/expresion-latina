@@ -39,9 +39,9 @@ const FIELDS = {
   roomId: 'sala-1',
   level: 'Básico',
   note: null,
-  monthlyPrice: 120,
+  coursePrice: 240,
   startsOn: '2026-11-30',
-  endsOn: null,
+  endsOn: '2027-01-31',
 };
 const COURSE_ROW = {
   genre_id: 'salsa',
@@ -49,48 +49,67 @@ const COURSE_ROW = {
   room_id: 'sala-1',
   level: 'Básico',
   note: null,
-  monthly_price: 120,
+  course_price: 240,
   starts_on: '2026-11-30',
-  ends_on: null,
+  ends_on: '2027-01-31',
 };
 const SLOT = { weekday: 1, startsAt: '19:00', endsAt: '20:30' };
 const SLOT_ROW = { weekday: 1, starts_at: '19:00', ends_at: '20:30' };
+const CYCLE = {
+  startsOn: '2026-11-30', endsOn: '2026-12-31', monthlyPrice: 120, slots: [SLOT],
+};
+const CYCLE_ROW = { starts_on: '2026-11-30', ends_on: '2026-12-31', monthly_price: 120 };
+const FAILED = { data: null, error: { code: '42501', message: 'x' } };
 
 describe('createCoursesAdminAdapter', () => {
-  it('lists courses with their monthly price, mapped to camelCase', async () => {
-    const { adapter, statements } = adapterWith([{ data: [{ id: 'c-1', ...COURSE_ROW, monthly_price: '120.00' }], error: null }]);
+  it('lists courses with their full-course price, mapped to camelCase', async () => {
+    const { adapter, statements } = adapterWith([{ data: [{ id: 'c-1', ...COURSE_ROW, course_price: '240.00' }], error: null }]);
     const result = await adapter.listCourses();
-    expect(result).toEqual({ ok: true, data: [{ id: 'c-1', ...FIELDS, monthlyPrice: 120 }] });
+    expect(result).toEqual({ ok: true, data: [{ id: 'c-1', ...FIELDS }] });
     expect(statements[0].table).toBe('courses');
-    expect(statements[0].calls[0][1]).toContain('monthly_price');
+    expect(statements[0].calls[0][1]).toContain('course_price');
+    expect(statements[0].calls[0][1]).not.toContain('monthly_price');
   });
 
-  it('creates a course, then its slots, and returns the new id', async () => {
-    const { adapter, statements } = adapterWith([{ data: { id: 'c-9' }, error: null }]);
-    const result = await adapter.createCourse(FIELDS, [SLOT]);
-    expect(result).toEqual({ ok: true, data: { id: 'c-9' } });
-    expect(statements[0].calls).toContainEqual(['insert', COURSE_ROW]);
-    expect(statements[1]).toEqual({
-      table: 'course_slots',
-      calls: [['insert', [{ course_id: 'c-9', ...SLOT_ROW }]]],
-    });
-  });
-
-  it('removes the new course when its slots cannot be written', async () => {
+  it('creates a course, then its first cycle, then the cycle\'s slots, and returns the course id', async () => {
     const { adapter, statements } = adapterWith([
       { data: { id: 'c-9' }, error: null },
-      { data: null, error: { code: '42501', message: 'x' } },
+      { data: { id: 'y-9' }, error: null },
     ]);
-    const result = await adapter.createCourse(FIELDS, [SLOT]);
+    const result = await adapter.createCourse(FIELDS, CYCLE);
+    expect(result).toEqual({ ok: true, data: { id: 'c-9' } });
+    expect(statements.map((statement) => statement.table)).toEqual(['courses', 'course_cycles', 'cycle_slots']);
+    expect(statements[0].calls).toContainEqual(['insert', COURSE_ROW]);
+    expect(statements[1].calls).toEqual([
+      ['insert', { course_id: 'c-9', ...CYCLE_ROW }], ['select', 'id'], ['single'],
+    ]);
+    expect(statements[2].calls).toEqual([['insert', [{ cycle_id: 'y-9', ...SLOT_ROW }]]]);
+  });
+
+  it('removes the new course when its first cycle cannot be written', async () => {
+    const { adapter, statements } = adapterWith([{ data: { id: 'c-9' }, error: null }, FAILED]);
+    const result = await adapter.createCourse(FIELDS, CYCLE);
     expect(result).toEqual({ ok: false, code: 'FORBIDDEN' });
-    expect(statements[2].table).toBe('courses');
-    expect(statements[2].calls).toEqual([['delete'], ['eq', 'id', 'c-9']]);
+    expect(statements[2]).toEqual({ table: 'courses', calls: [['delete'], ['eq', 'id', 'c-9']] });
+    expect(statements).toHaveLength(3);
+  });
+
+  it('removes the new course when the slots of its first cycle cannot be written', async () => {
+    const { adapter, statements } = adapterWith([
+      { data: { id: 'c-9' }, error: null },
+      { data: { id: 'y-9' }, error: null },
+      FAILED,
+    ]);
+    const result = await adapter.createCourse(FIELDS, CYCLE);
+    expect(result).toEqual({ ok: false, code: 'FORBIDDEN' });
+    expect(statements[statements.length - 1]).toEqual({ table: 'courses', calls: [['delete'], ['eq', 'id', 'c-9']] });
   });
 
   it('refuses a repeated weekday and start before writing anything', async () => {
     const { adapter, statements } = adapterWith([]);
-    const result = await adapter.createCourse(FIELDS, [SLOT, { ...SLOT, endsAt: '21:00' }]);
-    expect(result).toEqual({ ok: false, code: 'INVALID' });
+    const repeated = { ...CYCLE, slots: [SLOT, { ...SLOT, endsAt: '21:00' }] };
+    expect(await adapter.createCourse(FIELDS, repeated)).toEqual({ ok: false, code: 'INVALID' });
+    expect(await adapter.createCycle('c-1', repeated)).toEqual({ ok: false, code: 'INVALID' });
     expect(statements).toHaveLength(0);
   });
 
@@ -102,31 +121,32 @@ describe('createCoursesAdminAdapter', () => {
     expect(statements[1].calls).toEqual([['delete'], ['eq', 'id', 'c-1'], ['select', 'id']]);
   });
 
-  it('saves slots: deletes the removed, updates the changed, inserts the new', async () => {
+  it('saves the slots of a cycle: deletes the removed, updates the changed, inserts the new', async () => {
     const { adapter, statements } = adapterWith([
       { data: [{ id: 's-1' }, { id: 's-2' }], error: null },
       ROWS,
       ROWS,
     ]);
-    const result = await adapter.saveSlots('c-1', [
+    const result = await adapter.saveSlots('y-1', [
       {
         id: 's-2', weekday: 3, startsAt: '19:00', endsAt: '20:30',
       },
       { weekday: 5, startsAt: '19:00', endsAt: '20:30' },
     ]);
     expect(result.ok).toBe(true);
-    expect(statements[0].table).toBe('course_slots');
+    expect(statements[0]).toEqual({ table: 'cycle_slots', calls: [['select', 'id'], ['eq', 'cycle_id', 'y-1']] });
     expect(statements[1].calls).toEqual([['delete'], ['in', 'id', ['s-1']], ['select', 'id']]);
     expect(statements[2].calls).toEqual([
       ['update', { weekday: 3, starts_at: '19:00', ends_at: '20:30' }],
       ['eq', 'id', 's-2'],
       ['select', 'id'],
     ]);
-    expect(statements[3].calls).toEqual([
-      ['insert', [{
-        course_id: 'c-1', weekday: 5, starts_at: '19:00', ends_at: '20:30',
-      }]],
-    ]);
+    expect(statements[3]).toEqual({
+      table: 'cycle_slots',
+      calls: [['insert', [{
+        cycle_id: 'y-1', weekday: 5, starts_at: '19:00', ends_at: '20:30',
+      }]]],
+    });
   });
 
   it('stops at the first failing statement of a slot save', async () => {
@@ -134,53 +154,77 @@ describe('createCoursesAdminAdapter', () => {
       { data: [{ id: 's-1' }], error: null },
       { data: null, error: { code: '57014', message: 'x' } },
     ]);
-    const result = await adapter.saveSlots('c-1', [{ weekday: 5, startsAt: '19:00', endsAt: '20:00' }]);
+    const result = await adapter.saveSlots('y-1', [{ weekday: 5, startsAt: '19:00', endsAt: '20:00' }]);
     expect(result.ok).toBe(false);
     expect(statements).toHaveLength(2);
   });
 
-  it('lists a course\'s cycles oldest first', async () => {
+  it('lists every cycle with its monthly price, oldest first', async () => {
     const { adapter, statements } = adapterWith([
       {
-        data: [{
-          id: 'y-1', course_id: 'c-1', starts_on: '2026-11-30', ends_on: '2026-12-31',
-        }],
+        data: [
+          {
+            id: 'y-1', course_id: 'c-1', starts_on: '2026-11-30', ends_on: '2026-12-31', monthly_price: '120.00',
+          },
+          {
+            id: 'y-2', course_id: 'c-2', starts_on: '2027-01-01', ends_on: null, monthly_price: null,
+          },
+        ],
         error: null,
       },
     ]);
-    expect(await adapter.listCycles('c-1')).toEqual({
+    expect(await adapter.listCycles()).toEqual({
       ok: true,
-      data: [{
-        id: 'y-1', courseId: 'c-1', startsOn: '2026-11-30', endsOn: '2026-12-31',
-      }],
+      data: [
+        {
+          id: 'y-1', courseId: 'c-1', startsOn: '2026-11-30', endsOn: '2026-12-31', monthlyPrice: 120,
+        },
+        {
+          id: 'y-2', courseId: 'c-2', startsOn: '2027-01-01', endsOn: null, monthlyPrice: null,
+        },
+      ],
     });
-    expect(statements[0].calls).toContainEqual(['eq', 'course_id', 'c-1']);
+    expect(statements[0].table).toBe('course_cycles');
+    expect(statements[0].calls[0][1]).toContain('monthly_price');
     expect(statements[0].calls).toContainEqual(['order', 'starts_on']);
   });
 
-  it('creates, updates and removes a cycle, and maps an overlap to OVERLAP', async () => {
+  it('creates a cycle, then its slots, and returns the cycle id', async () => {
+    const { adapter, statements } = adapterWith([{ data: { id: 'y-9' }, error: null }]);
+    expect(await adapter.createCycle('c-1', CYCLE)).toEqual({ ok: true, data: { id: 'y-9' } });
+    expect(statements[0].calls).toEqual([
+      ['insert', { course_id: 'c-1', ...CYCLE_ROW }], ['select', 'id'], ['single'],
+    ]);
+    expect(statements[1]).toEqual({ table: 'cycle_slots', calls: [['insert', [{ cycle_id: 'y-9', ...SLOT_ROW }]]] });
+  });
+
+  it('removes the new cycle when its slots cannot be written', async () => {
+    const { adapter, statements } = adapterWith([{ data: { id: 'y-9' }, error: null }, FAILED]);
+    expect(await adapter.createCycle('c-1', CYCLE)).toEqual({ ok: false, code: 'FORBIDDEN' });
+    expect(statements[2]).toEqual({ table: 'course_cycles', calls: [['delete'], ['eq', 'id', 'y-9']] });
+  });
+
+  it('updates an open cycle and removes a cycle, and maps an overlap to OVERLAP', async () => {
     const { adapter, statements } = adapterWith([
-      { data: null, error: null },
       ROWS,
       ROWS,
       { data: null, error: { code: '23P01', message: 'x' } },
     ]);
-    const cycle = { startsOn: '2026-12-01', endsOn: '2026-12-31' };
-    expect((await adapter.createCycle('c-1', cycle)).ok).toBe(true);
-    expect((await adapter.updateCycle('y-1', cycle)).ok).toBe(true);
+    const open = { ...CYCLE, endsOn: null, monthlyPrice: null };
+    expect((await adapter.updateCycle('y-1', open)).ok).toBe(true);
     expect((await adapter.removeCycle('y-1')).ok).toBe(true);
-    expect(statements[0].calls).toEqual([['insert', { course_id: 'c-1', starts_on: '2026-12-01', ends_on: '2026-12-31' }]]);
-    expect(statements[1].calls).toEqual([['update', { starts_on: '2026-12-01', ends_on: '2026-12-31' }], ['eq', 'id', 'y-1'], ['select', 'id']]);
-    expect(statements[2].calls).toEqual([['delete'], ['eq', 'id', 'y-1'], ['select', 'id']]);
-    expect(await adapter.createCycle('c-1', cycle)).toEqual({ ok: false, code: 'OVERLAP' });
+    expect(statements[0].calls).toEqual([
+      ['update', { starts_on: '2026-11-30', ends_on: null, monthly_price: null }], ['eq', 'id', 'y-1'], ['select', 'id'],
+    ]);
+    expect(statements[1].calls).toEqual([['delete'], ['eq', 'id', 'y-1'], ['select', 'id']]);
+    expect(await adapter.createCycle('c-1', CYCLE)).toEqual({ ok: false, code: 'OVERLAP' });
   });
 
   it('reports NOT_FOUND when a course, slot or cycle write matches no row', async () => {
     const gone = { ok: false, code: 'NOT_FOUND' };
-    const cycle = { startsOn: '2026-12-01', endsOn: '2026-12-31' };
     expect(await adapterWith([NONE]).adapter.updateCourse('c-1', FIELDS)).toEqual(gone);
     expect(await adapterWith([NONE]).adapter.removeCourse('c-1')).toEqual(gone);
-    expect(await adapterWith([NONE]).adapter.updateCycle('y-1', cycle)).toEqual(gone);
+    expect(await adapterWith([NONE]).adapter.updateCycle('y-1', CYCLE)).toEqual(gone);
     expect(await adapterWith([NONE]).adapter.removeCycle('y-1')).toEqual(gone);
   });
 
@@ -189,10 +233,10 @@ describe('createCoursesAdminAdapter', () => {
     const slot = { weekday: 5, startsAt: '19:00', endsAt: '20:00' };
     const other = { ...slot, weekday: 6 };
     const removal = adapterWith([stored, NONE]);
-    expect(await removal.adapter.saveSlots('c-1', [{ id: 's-2', ...slot }, other])).toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect(await removal.adapter.saveSlots('y-1', [{ id: 's-2', ...slot }, other])).toEqual({ ok: false, code: 'NOT_FOUND' });
     expect(removal.statements).toHaveLength(2);
     const update = adapterWith([stored, ROWS, NONE]);
-    expect(await update.adapter.saveSlots('c-1', [{ id: 's-2', ...slot }, other])).toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect(await update.adapter.saveSlots('y-1', [{ id: 's-2', ...slot }, other])).toEqual({ ok: false, code: 'NOT_FOUND' });
     expect(update.statements).toHaveLength(3);
   });
 });

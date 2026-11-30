@@ -82,9 +82,12 @@ it never resets). It holds:
   rehearsal, both on Fridays evening) exercises the clash warning.
 
 The catalog schema (rooms, genres, teachers, teacher_genres, teacher_accounts,
-holidays, courses, course_slots, course_cycles) is created by
+holidays, courses, course_cycles) is created by
 `20261128120000_catalog_base.sql`, which also ships the single room
-(`sala-1`). No migration loads catalog content: production starts with an
+(`sala-1`). `20261201120000_course_cycles.sql` moves the weekly schedule
+from the course to its cycles: each cycle has its own slots
+(`cycle_slots`), an optional end and a monthly price, and the course keeps
+an optional full-course price. No migration loads catalog content: production starts with an
 empty catalog that the admin fills in from the admin panel. The public
 pages read the catalog with no session (anon), so the public site depends
 on the project being up.

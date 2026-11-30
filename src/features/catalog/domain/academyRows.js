@@ -6,6 +6,7 @@
  * Pure: the rows, today's Lima date and the static weekday names come in; the
  * clock is never read here.
  */
+import { cycleOn } from './monthRows';
 
 const byPosition = (a, b) => a.position - b.position;
 
@@ -15,12 +16,12 @@ const toMinute = (time) => time.slice(0, 5);
 // The id the importer gave a slot, e.g. 't1900-2030', so ids match across both sources.
 const slotIdOf = (start, end) => `t${start.replace(':', '')}-${end.replace(':', '')}`;
 
-const isActiveOn = (course, today) => course.starts_on <= today
-  && (course.ends_on === null || course.ends_on >= today);
-
 /**
+ * A course is listed when one of its cycles covers today, with that cycle's
+ * slots (odd/tasks/course-cycles D1).
+ *
  * @param {object} rows `{genres, teachers, teacherGenres, holidays, rooms,
- *   courses, courseSlots}` as the catalog adapter reads them
+ *   courses, courseCycles, cycleSlots}` as the catalog adapter reads them
  * @param {{today: string, days: object[]}} context today's Lima date (ISO) and
  *   the static days, which name the weekdays
  */
@@ -55,17 +56,23 @@ export default function rowsToAcademy(rows, { today, days }) {
     videoIds: teacher.video_ids,
   }));
 
-  const active = new Map(
-    rows.courses.filter((course) => isActiveOn(course, today)).map((course) => [course.id, course]),
-  );
+  const cycles = rows.courseCycles.map((cycle) => ({
+    id: cycle.id, courseId: cycle.course_id, startsOn: cycle.starts_on, endsOn: cycle.ends_on,
+  }));
+  // The course of each cycle that covers today.
+  const active = new Map();
+  rows.courses.forEach((course) => {
+    const current = cycleOn(cycles.filter((cycle) => cycle.courseId === course.id), today);
+    if (current) active.set(current.id, course);
+  });
   const roomNames = new Map(rows.rooms.map((room) => [room.id, room.name]));
   const dayIds = new Map(days.map((day) => [day.weekday, day.id]));
 
-  const activeSlots = rows.courseSlots.filter((slot) => active.has(slot.course_id));
+  const activeSlots = rows.cycleSlots.filter((slot) => active.has(slot.cycle_id));
 
   const sessions = activeSlots
     .map((slot) => {
-      const course = active.get(slot.course_id);
+      const course = active.get(slot.cycle_id);
       return {
         id: slot.id,
         dayId: dayIds.get(slot.weekday),
