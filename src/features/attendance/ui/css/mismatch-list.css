@@ -1,8 +1,9 @@
 /*
- * The confirmations whose class left the schedule: one card each, with the name
- * of the member first. The section is set apart from the classes by its border
- * and its title, which say it in words; colour alone tells nothing. No inline
- * style, because the CSP has no 'unsafe-inline' for styles.
+ * The classes that left the schedule and who to contact for each: one card per class,
+ * its header, then its members' names as links and the button that copies them. The
+ * section is set apart from the classes by its border and its title, which say it in
+ * words; colour alone tells nothing. No inline style, because the CSP has no
+ * 'unsafe-inline' for styles.
  */
 .mismatch-list {
   display: flex;
@@ -13,21 +14,27 @@
   border-radius: var(--radius-md);
 }
 
-.mismatch-list__title {
+.mismatch-list__title,
+.mismatch-list__genre {
   margin: 0;
   color: var(--text-primary);
 }
 
-.mismatch-list__items {
-  display: flex;
-  flex-direction: column;
+.mismatch-list__intro {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.mismatch-list__classes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(28rem, 1fr));
   gap: var(--space-xs);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.mismatch-list__item {
+.mismatch-list__class {
   display: flex;
   flex-direction: column;
   gap: var(--space-3xs);
@@ -39,16 +46,42 @@
   line-height: 2.4rem;
 }
 
+.mismatch-list__class p {
+  margin: 0;
+}
+
+.mismatch-list__when,
+.mismatch-list__gone {
+  color: var(--text-secondary);
+}
+
+.mismatch-list__members {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  margin: 0;
+  padding: var(--space-2xs) 0;
+  list-style: none;
+}
+
 .mismatch-list__name {
-  color: var(--text-primary);
+  color: var(--accent);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.mismatch-list__class {
-  color: var(--text-primary);
+.mismatch-list__name:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.mismatch-list__when {
+.mismatch-list__copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.mismatch-list__status {
   color: var(--text-secondary);
 }

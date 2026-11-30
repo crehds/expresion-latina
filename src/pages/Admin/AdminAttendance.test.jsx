@@ -44,6 +44,8 @@ const LATE = MONDAY_CLASSES[2];
 
 const LINE = '26 de octubre de 2026 · 18:00 a 19:00 · Sala 1';
 const PAGE = '/admin/attendance';
+// The section of the confirmations whose class left the schedule (S14).
+const CHANGED = 'Clases que cambiaron: a quién avisar';
 const ON_MONDAY = `${PAGE}?view=focus&by=day&value=${MONDAY}`;
 // The same address, with one class of it chosen.
 const choosing = (url, occurrence) => `${url}&class=${encodeURIComponent(occurrenceKey(occurrence))}`;
@@ -588,10 +590,30 @@ describe('AdminAttendance', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('groups by class the confirmations that left the schedule, each name a link to the member page', async () => {
+    renderPage(answer([
+      row('Ana Perez'),
+      offSchedule('Beto Ruiz', { email: 'beto@example.test', phone: '+51 999 888 777' }),
+      offSchedule('Carla Soto'),
+      offSchedule('Dani Paz', { classDate: '2026-10-22' }),
+    ]), { url: ON_MONDAY });
+
+    const section = await screen.findByRole('region', { name: CHANGED });
+    expect(within(section).getAllByText(/^Ya no está en el horario · /).map((line) => line.textContent))
+      .toEqual(['Ya no está en el horario · 1 persona', 'Ya no está en el horario · 2 personas']);
+    expect(within(section).getByText('22 de octubre de 2026 · 23:30 a 00:30 · Sala 1')).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: 'Beto Ruiz' }))
+      .toHaveAttribute('href', '/admin/members/id-Beto%20Ruiz');
+    expect(within(section).getByRole('button', { name: /^Copiar nombres de .*, viernes, 23 de octubre, 23:30$/ }))
+      .toBeInTheDocument();
+    expect(section.innerHTML).not.toMatch(/beto@example\.test|999 888 777|mailto:|tel:/);
+    expect(counter('Confirmados de la semana')).toHaveTextContent('1');
+  });
+
   it('puts a confirmation that left the schedule under the fixed title, apart from the classes', async () => {
     renderPage(answer([row('Ana Perez'), offSchedule('Beto Ruiz')]), { url: ON_MONDAY });
 
-    const mismatch = await screen.findByRole('region', { name: 'Ya no coincide con el horario' });
+    const mismatch = await screen.findByRole('region', { name: CHANGED });
     expect(within(mismatch).getByText('Beto Ruiz')).toBeInTheDocument();
     expect(within(mismatch).getByText('23 de octubre de 2026 · 23:30 a 00:30 · Sala 1'))
       .toBeInTheDocument();
@@ -626,7 +648,7 @@ describe('AdminAttendance', () => {
       );
       await loaded();
 
-      const mismatch = screen.getByRole('region', { name: 'Ya no coincide con el horario' });
+      const mismatch = screen.getByRole('region', { name: CHANGED });
       expect(within(mismatch).getByText('Beto Ruiz')).toBeInTheDocument();
       expect(within(mismatch).queryByText('Ana Perez')).not.toBeInTheDocument();
     });
@@ -636,13 +658,13 @@ describe('AdminAttendance', () => {
     renderPage(answer([row('Ana Perez'), offSchedule('Beto Ruiz')]), { url: `${PAGE}?view=overview` });
     await loaded();
 
-    expect(screen.getByRole('region', { name: 'Ya no coincide con el horario' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: CHANGED })).toBeInTheDocument();
   });
 
   it('shows the mismatch section even when every confirmation left the schedule', async () => {
     renderPage(answer([offSchedule('Beto Ruiz')]));
 
-    expect(await screen.findByRole('region', { name: 'Ya no coincide con el horario' }))
+    expect(await screen.findByRole('region', { name: CHANGED }))
       .toBeInTheDocument();
     expect(screen.queryByText('Nadie ha confirmado todavía.')).not.toBeInTheDocument();
     expect(counter('La clase más llena')).toHaveTextContent('Ninguna todavía');
@@ -706,7 +728,7 @@ describe('AdminAttendance', () => {
       const first = namesOf(OCCURRENCE.genreName);
       await userEvent.click(classLinks()[1]);
       expect([...first, ...namesOf(OCCURRENCE.genreName)].sort()).toEqual(['Ana Perez', 'Beto Ruiz']);
-      expect(screen.queryByText('Ya no coincide con el horario')).not.toBeInTheDocument();
+      expect(screen.queryByText(CHANGED)).not.toBeInTheDocument();
       expect(screen.queryByText('Nadie ha confirmado todavía.')).not.toBeInTheDocument();
     });
 

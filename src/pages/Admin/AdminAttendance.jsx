@@ -8,11 +8,12 @@
  * on, as soon as it opens, and again on "Reintentar". A failed read shows one fixed
  * alert and nothing the backend said. The answer is then compared with the classes
  * the current schedule produces for the same days: every class of the week is listed,
- * with the confirmations that match it, and those that match none go under their own
- * title. Above the list go three counters of the whole week. The list is either an
- * overview, one tile per day, genre or teacher ("Agrupar por", remembered by the
- * browser when it lets us), or the focused view of one of them: its classes listed
- * one line each, beside the names of the one chosen (odd/tasks/admin-polish S11, S12).
+ * with the confirmations that match it, and those that match none go, by the class
+ * they were for, under who to contact (S14). Above the list go three counters of the
+ * whole week. The list is either an overview, one tile per day, genre or teacher
+ * ("Agrupar por", remembered by the browser when it lets us), or the focused view of
+ * one of them: its classes listed one line each, beside the names of the one chosen
+ * (odd/tasks/admin-polish S11, S12).
  * The address holds the view and the chosen class, so the back button and a shared
  * link work. It opens on today, on the class in progress or the next one. A search
  * filters both views.

@@ -115,7 +115,7 @@ describe('attendanceCopy', () => {
     expect(SCHEDULE_COMPARE_ERROR).toBe(
       'No pudimos comparar las confirmaciones con el horario actual.',
     );
-    expect(MISMATCH_TITLE).toBe('Ya no coincide con el horario');
+    expect(MISMATCH_TITLE).toBe('Clases que cambiaron: a quién avisar');
     expect(UNNAMED_MEMBER).toBe('Miembro sin nombre');
     expect(DATE_UNAVAILABLE).toBe('Fecha no disponible');
   });

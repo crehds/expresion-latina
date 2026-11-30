@@ -116,9 +116,15 @@ export const ADMIN_READ_ERROR = 'No pudimos cargar las confirmaciones de asisten
 // The schedule could not be compared with the confirmations, so the list is shown
 // without telling which of them stopped matching.
 export const SCHEDULE_COMPARE_ERROR = 'No pudimos comparar las confirmaciones con el horario actual.';
-// The title of the confirmations whose class is no longer in the schedule; the
-// words are fixed by the spec (Schedule Changes).
-export const MISMATCH_TITLE = 'Ya no coincide con el horario';
+// The section of the confirmations whose class is no longer in the schedule, said as
+// what the administrator does with it (owner, odd/tasks/admin-polish S14).
+export const MISMATCH_TITLE = 'Clases que cambiaron: a quién avisar';
+export const MISMATCH_INTRO = 'Confirmaciones de clases que ya no están en el horario porque se '
+  + 'cancelaron o se movieron. Comunícate con estos miembros para llegar a un acuerdo.';
+export const NOT_IN_SCHEDULE = 'Ya no está en el horario';
+export const COPY_NAMES = 'Copiar nombres';
+export const NAMES_COPIED = 'Nombres copiados';
+export const COPY_FAILED = 'No pudimos copiar los nombres. Selecciónalos en la lista.';
 // A member whose profile did not come with the confirmation, or has no name.
 export const UNNAMED_MEMBER = 'Miembro sin nombre';
 export const DATE_UNAVAILABLE = 'Fecha no disponible';
@@ -169,6 +175,14 @@ export const groupNumbers = (classes, people) => `${classCount(classes)} · ${at
 export const matchCount = (count) => (count === 1
   ? '1 clase coincide con tu búsqueda.'
   : `${count} clases coinciden con tu búsqueda.`);
+
+/** The line under a class that changed: it left the schedule, and how many confirmed it. */
+export const notInScheduleLine = (count) => `${NOT_IN_SCHEDULE} · ${attendeeCount(count)}`;
+
+/** The name of the button that copies the names of a class that changed. */
+export const copyNamesLabel = ({ genreName, classDate, startTime }) => (
+  `${COPY_NAMES} de ${genreName}, ${dayLabel(classDate)}, ${startTime}`
+);
 
 /** The fullest class of the week, for its counter. */
 export const fullestClassLine = ({ genreName, classDate, startTime }, count) => (

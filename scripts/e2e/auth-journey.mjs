@@ -59,7 +59,8 @@
  * a time that is never in the schedule and 520 more are added, which makes the
  * list need a second request: it must start after the last id of the first, and
  * the two together must be exactly the rows of the database, with the
- * confirmation that matches no class under "Ya no coincide con el horario". Back
+ * confirmation that matches no class under "Clases que cambiaron: a quién avisar",
+ * in the card of its class, its name a link to the member page. Back
  * on the home page, the account is made a plain member again with SQL, and
  * /admin/attendance is the not-found page, with no "Admin" in the menu and no
  * request for the confirmations.
@@ -882,8 +883,8 @@ const startOf = (schedule, session) => schedule.timeSlots
 // The room key of a class: the slug of its room, the way slugifyRoom of
 // src/features/attendance/domain/occurrences.js writes it. It is written again
 // here because that module is bundled by vite and node cannot load it. If the two
-// ever differ, the class confirmed below lands under "Ya no coincide con el
-// horario" and not under its class, and the leg says so. The diacritics are the
+// ever differ, the class confirmed below lands under "Clases que cambiaron: a
+// quién avisar" and not under its class, and the leg says so. The diacritics are the
 // range U+0300-U+036F written as an escape, as COMBINING_MARKS_PATTERN does there,
 // so that this source stays ASCII and the two copies can be compared at a glance.
 const roomKeyOf = (room) => room
@@ -1429,7 +1430,7 @@ function attendanceScene(page, userId) {
       startTime: OFF_SCHEDULE_START,
       endTime: OFF_SCHEDULE_END,
     },
-    mismatch: page.getByRole('region', { name: 'Ya no coincide con el horario' }),
+    mismatch: page.getByRole('region', { name: 'Clases que cambiaron: a quién avisar' }),
     // The day of the class, searched for the member's name, then the class chosen by
     // its line, shows the class with its names.
     showMember: async () => {
@@ -1533,7 +1534,7 @@ async function listConfirmedClass(page, scene) {
   assert.equal(
     await mismatch.getByText(NAME, { exact: true }).count(),
     0,
-    'una confirmación del horario aparece como "Ya no coincide con el horario"',
+    'una confirmación del horario aparece en "Clases que cambiaron: a quién avisar"',
   );
   await expectNoFailure('con una clase confirmada');
 }
@@ -1611,17 +1612,19 @@ async function listInTwoPages(page, scene) {
   );
 
   // What the administrator sees now: the class is where it was, and the
-  // confirmations that match no class are under their own title.
+  // confirmations that match no class are under their own title, in the card of the
+  // class they were for, each member a link to the member page.
   await showMember();
   assert.ok((await namesInCard()).includes(NAME), `la clase dejó de listar a ${NAME}`);
   const offRow = mismatch.getByRole('listitem').filter({ hasText: occurrenceLine(offSchedule) });
   await offRow.waitFor();
   assert.equal(await offRow.getByText(NAME, { exact: true }).count(), 1);
   assert.equal(await offRow.getByText(offSchedule.genreName, { exact: true }).count(), 1);
-  const mismatched = await mismatch.getByRole('listitem').count();
+  // One link to the member page for each confirmation that matches no class.
+  const mismatched = await mismatch.getByRole('link').count();
   assert.ok(
     mismatched >= EXTRA_CONFIRMATIONS + 1,
-    `la sección de lo que ya no coincide muestra ${mismatched} filas y faltan algunas`,
+    `la sección de lo que ya no coincide muestra ${mismatched} confirmaciones y faltan algunas`,
   );
   await expectNoFailure('con la lista en dos páginas');
 }
