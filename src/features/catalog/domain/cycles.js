@@ -13,7 +13,7 @@
 import { addDays, weekdayOf } from '../../../shared/limaCalendar';
 
 /** The last day of the calendar month an ISO date falls in. */
-function endOfMonth(isoDate) {
+export function endOfMonth(isoDate) {
   const [year, month] = isoDate.split('-').map(Number);
   // Day 0 of the next month is the last day of this one.
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
