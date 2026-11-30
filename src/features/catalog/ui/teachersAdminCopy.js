@@ -34,6 +34,7 @@ export const ACHIEVEMENT_TITLE_LABEL = 'Logro';
 export const ACHIEVEMENT_YEAR_LABEL = 'Año (opcional)';
 export const GENRES_LABEL = 'Géneros';
 export const GENRES_HINT = 'El orden en que los eliges es el orden en que se muestran.';
+export const PROFILE_SECTION = 'Perfil';
 export const DATA_SECTION = 'Datos';
 export const NETWORKS_SECTION = 'Redes';
 export const ACCOUNT_SECTION = 'Cuenta';

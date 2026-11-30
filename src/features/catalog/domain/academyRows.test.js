@@ -87,9 +87,10 @@ describe('rowsToAcademy', () => {
     expect(map(baseRows()).holidays).toEqual([{ day: '2026-12-08', name: 'Inmaculada Concepción' }]);
   });
 
-  it('derives one session per slot, cutting seconds and naming the room', () => {
+  it('derives one session per slot and date, cutting seconds and naming the room', () => {
     expect(map(baseRows()).sessions).toEqual([{
-      id: 's1',
+      id: 's1:2026-12-07',
+      date: '2026-12-07',
       dayId: 'lunes',
       slotId: 't1900-2030',
       genreId: 'salsa',
@@ -107,8 +108,8 @@ describe('rowsToAcademy', () => {
     });
 
     expect(map(rows).sessions.map((session) => [session.id, session.dayId])).toEqual([
-      ['s1', 'lunes'],
-      ['s2', 'miercoles'],
+      ['s2:2026-12-02', 'miercoles'],
+      ['s1:2026-12-07', 'lunes'],
     ]);
   });
 
@@ -119,23 +120,23 @@ describe('rowsToAcademy', () => {
     expect(map(rows).sessions[0].teacherId).toBeNull();
   });
 
-  it('leaves out a course whose only cycle starts after today', () => {
+  it('leaves out a course whose only cycle starts after the week', () => {
     const rows = baseRows();
-    rows.courseCycles[0].starts_on = '2026-12-02';
+    rows.courseCycles[0].starts_on = '2026-12-09';
 
     expect(map(rows).sessions).toEqual([]);
   });
 
-  it('leaves out a course whose cycle ended before today and keeps one ending today', () => {
+  it('leaves out a course whose cycle ended before today and keeps one ending on the Monday', () => {
     const rows = baseRows();
     rows.courseCycles[0].ends_on = '2026-11-30';
     expect(map(rows).sessions).toEqual([]);
 
-    rows.courseCycles[0].ends_on = TODAY;
+    rows.courseCycles[0].ends_on = '2026-12-07';
     expect(map(rows).sessions).toHaveLength(1);
   });
 
-  it('takes the schedule of the cycle covering today, not of another cycle (D1)', () => {
+  it('takes the schedule of the cycle covering each date, not of another cycle (D1)', () => {
     const rows = baseRows();
     rows.courseCycles = [
       {
@@ -159,7 +160,7 @@ describe('rowsToAcademy', () => {
 
     const academy = map(rows);
 
-    expect(academy.sessions.map((session) => session.id)).toEqual(['s1']);
+    expect(academy.sessions.map((session) => session.id)).toEqual(['s1:2026-12-07']);
     expect(academy.timeSlots.map((slot) => slot.id)).toEqual(['t1900-2030']);
   });
 
@@ -182,5 +183,56 @@ describe('rowsToAcademy', () => {
         id: 't1900-2030', start: '19:00', end: '20:30', label: '19:00 - 20:30',
       },
     ]);
+  });
+});
+
+describe('rowsToAcademy, per date (S13)', () => {
+  // Monday 2026-11-30 and Tuesday 2026-12-01; the course meets on Mondays and Tuesdays.
+  const DAYS_MT = [...DAYS, {
+    id: 'martes', name: 'Martes', shortName: 'Mar', weekday: 2,
+  }];
+  const at = (rows, today) => rowsToAcademy(rows, { today, days: DAYS_MT });
+  const slot = (id, cycle, weekday, start = '19:00:00') => ({
+    id, cycle_id: cycle, weekday, starts_at: start, ends_at: '20:30:00',
+  });
+  const cycle = (id, startsOn, endsOn = null) => ({
+    id, course_id: 'c1', starts_on: startsOn, ends_on: endsOn,
+  });
+
+  it('gives a cycle starting tomorrow tomorrow\'s session, with its date, and not today\'s', () => {
+    const rows = baseRows();
+    rows.courseCycles = [cycle('y1', '2026-12-01')];
+    rows.cycleSlots = [slot('s1', 'y1', 1), slot('s2', 'y1', 2)];
+
+    const { sessions } = at(rows, '2026-11-30');
+
+    expect(sessions.map((session) => [session.id, session.date, session.dayId])).toEqual([
+      ['s2:2026-12-01', '2026-12-01', 'martes'],
+      ['s1:2026-12-07', '2026-12-07', 'lunes'],
+    ]);
+  });
+
+  it('gives a cycle ending today today\'s session and not tomorrow\'s', () => {
+    const rows = baseRows();
+    rows.courseCycles = [cycle('y1', '2026-11-02', '2026-11-30')];
+    rows.cycleSlots = [slot('s1', 'y1', 1), slot('s2', 'y1', 2)];
+
+    expect(at(rows, '2026-11-30').sessions.map((session) => session.date)).toEqual(['2026-11-30']);
+  });
+
+  it('gives each date the slot of its own cycle when the schedule changes mid-week', () => {
+    const rows = baseRows();
+    rows.courseCycles = [cycle('y0', '2026-11-02', '2026-12-01'), cycle('y1', '2026-12-02')];
+    rows.cycleSlots = [
+      slot('o1', 'y0', 2, '18:00:00'), slot('o2', 'y0', 3, '18:00:00'), slot('n2', 'y1', 3, '20:00:00'),
+    ];
+
+    const { sessions, timeSlots } = at(rows, '2026-12-01');
+
+    expect(sessions.map((session) => [session.date, session.slotId])).toEqual([
+      ['2026-12-01', 't1800-2030'],
+      ['2026-12-02', 't2000-2030'],
+    ]);
+    expect(timeSlots.map((entry) => entry.id)).toEqual(['t1800-2030', 't2000-2030']);
   });
 });

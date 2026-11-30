@@ -1,13 +1,22 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import {
+  MemoryRouter, Route, Routes, useLocation,
+} from 'react-router-dom';
 
 import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
 import DanceGenres from './DanceGenres';
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="where">{pathname + search}</output>;
+}
 
 function renderAt(path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <ContentTestProvider>
+        <Where />
         <Routes>
           <Route path="/dances/*" element={<DanceGenres />} />
         </Routes>
@@ -58,6 +67,51 @@ describe('DanceGenres', () => {
       renderAt('/dances/tango/videos');
 
       expect(screen.getByRole('heading', { name: /no encontrado/i })).toBeInTheDocument();
+    });
+
+    describe('the teachers of a genre', () => {
+      const teacherLinks = () => screen.getAllByRole('link', { name: /.+/ })
+        .filter((link) => link.getAttribute('href')?.includes('teacher='));
+
+      it('opens the profile over the genre page instead of leaving it', async () => {
+        const user = userEvent.setup();
+        renderAt('/dances/salsa/videos');
+        const [link] = teacherLinks();
+        const name = link.querySelector('.dance-videos__teacher-name').textContent;
+
+        await user.click(link);
+
+        expect(screen.getByRole('dialog', { name })).toBeInTheDocument();
+        expect(screen.getByTestId('where').textContent).toMatch(/^\/dances\/salsa\/videos\?teacher=/);
+        expect(screen.getByRole('heading', { name: 'Salsa' })).toBeInTheDocument();
+      });
+
+      it('closing the profile returns to the bare genre page', async () => {
+        const user = userEvent.setup();
+        renderAt('/dances/salsa/videos');
+
+        await user.click(teacherLinks()[0]);
+        await user.click(screen.getByRole('button', { name: 'Cerrar' }));
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(screen.getByTestId('where').textContent).toBe('/dances/salsa/videos');
+      });
+
+      it('comes before the videos', () => {
+        // Salsa has no footage of its own, so it shows the academy reel: still videos.
+        renderAt('/dances/salsa/videos');
+        const heading = screen.getByRole('heading', { name: 'Quién la dicta' });
+        const video = document.querySelector('video');
+
+        expect(heading.compareDocumentPosition(video)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+    });
+
+    it('offers a named way back to every class', () => {
+      renderAt('/dances/salsa/videos');
+
+      expect(screen.getByRole('link', { name: /Todas las clases/ }))
+        .toHaveAttribute('href', '/dances');
     });
   });
 });

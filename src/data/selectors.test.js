@@ -17,7 +17,7 @@ function byId(collection) {
   return (id) => map.get(id);
 }
 
-function selectorsForFixture(data = fixture) {
+function selectorsForFixture(data = fixture, today = undefined) {
   return createSelectors({
     days: data.days,
     timeSlots: [...data.timeSlots].sort((a, b) => a.start.localeCompare(b.start)),
@@ -30,7 +30,7 @@ function selectorsForFixture(data = fixture) {
       (teacher) => (teacher.genreIds ?? []).includes(genreId),
     ),
     holidays: data.holidays,
-  });
+  }, today);
 }
 
 describe('schedule selectors', () => {
@@ -387,5 +387,57 @@ describe('isGenreScheduled', () => {
 
   it('is false for a genre the academy lists but does not dictate', () => {
     expect(selectorsForFixture().isGenreScheduled('jazz')).toBe(false);
+  });
+});
+
+describe('sessions per date (S13)', () => {
+  const sessionOn = (date, dayId, slotId = 't1900', genreId = 'salsa') => ({
+    id: `${slotId}:${date}`, date, dayId, slotId, genreId, teacherId: null, level: null, room: 'Sala 1',
+  });
+  // Today is Monday 2026-11-30: Tuesday 12-01 holds a class, and so does the Monday after.
+  const dated = {
+    ...fixture,
+    sessions: [
+      sessionOn('2026-12-01', 'martes', 't2000', 'bachata'),
+      sessionOn('2026-12-07', 'lunes'),
+      sessionOn('2026-12-08', 'martes'),
+    ],
+  };
+  const select = (data) => selectorsForFixture(data, () => '2026-11-30');
+
+  it('gives the sessions of a date, and none for a date without classes', () => {
+    const { getSessionsForDate } = select(dated);
+
+    expect(getSessionsForDate('2026-12-01').map((session) => session.id)).toEqual(['t2000:2026-12-01']);
+    expect(getSessionsForDate('2026-11-30')).toEqual([]);
+  });
+
+  it('falls back to the weekday for content without dates', () => {
+    const { getSessionsForDate } = selectorsForFixture();
+
+    expect(getSessionsForDate('2026-11-30').map((session) => session.id))
+      .toEqual(selectorsForFixture().getSessionsForWeekday(1).map((session) => session.id));
+    expect(getSessionsForDate('2026-12-01')).toEqual([]);
+  });
+
+  it('gives a weekday the session of its date in today..today+6', () => {
+    const rolling = select(dated);
+
+    expect(rolling.getSessionsForWeekday(2).map((session) => session.date)).toEqual(['2026-12-01']);
+    // Monday 12-07 is today+7: outside the rolling week.
+    expect(rolling.getSessionsForWeekday(1)).toEqual([]);
+  });
+
+  it('finds the next open day by date, a class starting later this week included', () => {
+    const open = select(dated).getNextOpenDay(1, '2026-11-30');
+
+    expect(open.day.id).toBe('martes');
+    expect(open.isToday).toBe(false);
+  });
+
+  it('lists each weekday once in the week matrix, whatever the dates held', () => {
+    const matrix = select(dated).buildWeekMatrix();
+
+    expect(matrix.flat(2).map((session) => session.date)).toEqual(['2026-12-01']);
   });
 });

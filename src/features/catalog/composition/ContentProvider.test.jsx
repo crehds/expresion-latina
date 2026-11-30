@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { useMemo } from 'react';
 
 import BackendContext from '../../../shared/backend/BackendContext';
+import { addDays, todayInLima, weekdayOf } from '../../../shared/limaCalendar';
 import ContentProvider, { useContent } from './ContentProvider';
 
 const ROWS = {
@@ -42,6 +43,28 @@ const wrapperFor = (services) => {
 const servicesWith = (loadCatalog) => ({ catalog: { loadCatalog } });
 
 describe('ContentProvider', () => {
+  it('lists a course whose cycle starts tomorrow on tomorrow only (S13)', async () => {
+    const today = todayInLima(new Date());
+    const tomorrow = addDays(today, 1);
+    const rows = {
+      ...ROWS,
+      courseCycles: [{
+        id: 'y1', course_id: 'c1', starts_on: tomorrow, ends_on: null,
+      }],
+      cycleSlots: [{
+        id: 's1', cycle_id: 'y1', weekday: weekdayOf(tomorrow), starts_at: '19:00:00', ends_at: '20:00:00',
+      }],
+    };
+    const { result } = renderHook(() => useContent(), {
+      wrapper: wrapperFor(servicesWith(async () => ({ ok: true, data: rows }))),
+    });
+    await act(async () => {});
+
+    expect(result.current.getSessionsForDate(tomorrow).map((session) => session.genre.id)).toEqual(['salsa']);
+    expect(result.current.getSessionsForDate(today)).toEqual([]);
+    expect(result.current.getSessionsForWeekday(weekdayOf(tomorrow))).toHaveLength(1);
+  });
+
   it('is loading until the catalog arrives, then ready with the pages\' content', async () => {
     const { result } = renderHook(() => useContent(), {
       wrapper: wrapperFor(servicesWith(async () => ({ ok: true, data: ROWS }))),

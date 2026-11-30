@@ -50,14 +50,17 @@
  * a reload still shows "Cancelar asistencia", and cancelling leaves no row.
  * Last of the admin area, the attendee list, while the member is still an
  * administrator: a class of the schedule is confirmed with SQL, and "Asistencia"
- * in the sub-navigation lists the member by name under it. The request is checked
+ * in the sub-navigation opens on today; the day of that class, picked in the strip
+ * of days and searched for the member's name, lists the class, and its line chosen
+ * shows it with the member listed under it. The request is checked
  * (the week from today, the name through the profiles embed, no filter on a
  * member, the rows in pages of 500 by id) and so is the row (the database prints
  * its times as HH:MM:SS and the page shows them as HH:MM). Then a confirmation for
  * a time that is never in the schedule and 520 more are added, which makes the
  * list need a second request: it must start after the last id of the first, and
  * the two together must be exactly the rows of the database, with the
- * confirmation that matches no class under "Ya no coincide con el horario". Back
+ * confirmation that matches no class under "Clases que cambiaron: a quién avisar",
+ * in the card of its class, its name a link to the member page. Back
  * on the home page, the account is made a plain member again with SQL, and
  * /admin/attendance is the not-found page, with no "Admin" in the menu and no
  * request for the confirmations.
@@ -467,6 +470,16 @@ function longDate(isoDate) {
   return LONG_DATE.format(new Date(Date.UTC(year, month - 1, day)));
 }
 
+const DAY_LABEL = new Intl.DateTimeFormat('es-PE', {
+  weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+});
+
+// How the attendee list names a day in its strip of days: "lunes, 26 de octubre".
+function dayLabel(isoDate) {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return DAY_LABEL.format(new Date(Date.UTC(year, month - 1, day)));
+}
+
 const rangeText = (startsOn, endsOn) => `Del ${longDate(startsOn)} al ${longDate(endsOn)}`;
 
 // The Lima day this run works with, read ONCE and in ONE query, so that the date
@@ -870,8 +883,8 @@ const startOf = (schedule, session) => schedule.timeSlots
 // The room key of a class: the slug of its room, the way slugifyRoom of
 // src/features/attendance/domain/occurrences.js writes it. It is written again
 // here because that module is bundled by vite and node cannot load it. If the two
-// ever differ, the class confirmed below lands under "Ya no coincide con el
-// horario" and not under its class, and the leg says so. The diacritics are the
+// ever differ, the class confirmed below lands under "Clases que cambiaron: a
+// quién avisar" and not under its class, and the leg says so. The diacritics are the
 // range U+0300-U+036F written as an escape, as COMBINING_MARKS_PATTERN does there,
 // so that this source stays ASCII and the two copies can be compared at a glance.
 const roomKeyOf = (room) => room
@@ -1354,14 +1367,31 @@ const occurrenceLine = ({
   classDate, startTime, endTime, roomLabel,
 }) => `${longDate(classDate)} · ${startTime} a ${endTime} · ${roomLabel}`;
 
-// The block of one class in the list: its name as the heading and its date, times
-// and room as the page writes them.
+// The line of a class in the list of the focused day, which chooses it: found by its
+// name and its times.
+const classLine = (page, confirmation) => page
+  .getByRole('list', { name: 'Clases' })
+  .getByRole('link')
+  .filter({ has: page.getByText(confirmation.genreName, { exact: true }) })
+  .filter({ hasText: `${confirmation.startTime} a ${confirmation.endTime}` });
+
+// The chosen class beside the list, with its names: a region named by the class and
+// headed by its date, times and room as the page writes them.
 const classCard = (page, confirmation) => page
-  .getByRole('listitem')
-  .filter({
-    has: page.getByRole('heading', { level: 3, name: confirmation.genreName, exact: true }),
-  })
+  .getByRole('region', { name: confirmation.genreName, exact: true })
   .filter({ has: page.getByText(occurrenceLine(confirmation), { exact: true }) });
+
+// The day of a class, picked in the strip of days of the focused view (the page
+// opens focused on today, and keeps the picked day in its address across a reload).
+const focusDay = (page, isoDate) => page
+  .getByRole('navigation', { name: 'Días' })
+  .getByRole('link', { name: dayLabel(isoDate), exact: true })
+  .click();
+
+// The search of the focused day, which keeps the classes and the names that match.
+const searchAttendance = (page, text) => page
+  .getByRole('searchbox', { name: 'Buscar miembro o clase' })
+  .fill(text);
 
 // The answers that the page gets to a GET of a table from now until `stop()`.
 function watchReads(page, table) {
@@ -1400,10 +1430,18 @@ function attendanceScene(page, userId) {
       startTime: OFF_SCHEDULE_START,
       endTime: OFF_SCHEDULE_END,
     },
-    card,
-    mismatch: page.getByRole('region', { name: 'Ya no coincide con el horario' }),
+    mismatch: page.getByRole('region', { name: 'Clases que cambiaron: a quién avisar' }),
+    // The day of the class, searched for the member's name, then the class chosen by
+    // its line, shows the class with its names.
+    showMember: async () => {
+      await focusDay(page, confirmed.classDate);
+      await searchAttendance(page, NAME);
+      await classLine(page, confirmed).click();
+      await card.waitFor();
+    },
+    // The names of the chosen class, named by the class.
     namesInCard: () => card
-      .getByRole('list', { name: confirmed.genreName })
+      .getByRole('list', { name: confirmed.genreName, exact: true })
       .getByRole('listitem')
       .allTextContents(),
     // Nothing failed on the page, and nothing of the member but the name is shown.
@@ -1426,7 +1464,7 @@ function attendanceScene(page, userId) {
 // and asks the database for exactly what it needs.
 async function listConfirmedClass(page, scene) {
   const {
-    userId, today, lastDay, confirmed, card, mismatch, namesInCard, expectNoFailure,
+    userId, today, lastDay, confirmed, showMember, mismatch, namesInCard, expectNoFailure,
   } = scene;
 
   console.log('Confirmando una clase del horario con SQL y abriendo "Asistencia"...');
@@ -1449,7 +1487,7 @@ async function listConfirmedClass(page, scene) {
   await page.waitForURL(`${SITE}/admin/attendance`);
   await page.getByRole('heading', { level: 2, name: 'Asistencia' }).waitFor();
   try {
-    await card.waitFor();
+    await showMember();
   } catch {
     throw new Error(
       'la clase confirmada no apareció con su nombre y su fecha en la lista de asistencia '
@@ -1496,7 +1534,7 @@ async function listConfirmedClass(page, scene) {
   assert.equal(
     await mismatch.getByText(NAME, { exact: true }).count(),
     0,
-    'una confirmación del horario aparece como "Ya no coincide con el horario"',
+    'una confirmación del horario aparece en "Clases que cambiaron: a quién avisar"',
   );
   await expectNoFailure('con una clase confirmada');
 }
@@ -1506,7 +1544,7 @@ async function listConfirmedClass(page, scene) {
 // missing, and shows the one that matches no class under its own title.
 async function listInTwoPages(page, scene) {
   const {
-    userId, today, lastDay, offSchedule, mismatch, namesInCard, expectNoFailure,
+    userId, today, lastDay, offSchedule, showMember, mismatch, namesInCard, expectNoFailure,
   } = scene;
 
   console.log(
@@ -1574,16 +1612,19 @@ async function listInTwoPages(page, scene) {
   );
 
   // What the administrator sees now: the class is where it was, and the
-  // confirmations that match no class are under their own title.
+  // confirmations that match no class are under their own title, in the card of the
+  // class they were for, each member a link to the member page.
+  await showMember();
   assert.ok((await namesInCard()).includes(NAME), `la clase dejó de listar a ${NAME}`);
   const offRow = mismatch.getByRole('listitem').filter({ hasText: occurrenceLine(offSchedule) });
   await offRow.waitFor();
   assert.equal(await offRow.getByText(NAME, { exact: true }).count(), 1);
   assert.equal(await offRow.getByText(offSchedule.genreName, { exact: true }).count(), 1);
-  const mismatched = await mismatch.getByRole('listitem').count();
+  // One link to the member page for each confirmation that matches no class.
+  const mismatched = await mismatch.getByRole('link').count();
   assert.ok(
     mismatched >= EXTRA_CONFIRMATIONS + 1,
-    `la sección de lo que ya no coincide muestra ${mismatched} filas y faltan algunas`,
+    `la sección de lo que ya no coincide muestra ${mismatched} confirmaciones y faltan algunas`,
   );
   await expectNoFailure('con la lista en dos páginas');
 }

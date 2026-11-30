@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import SlideOver from './SlideOver';
+import SlideOver, { SlideOverActions } from './SlideOver';
 
 // eslint-disable-next-line react/prop-types
 function Harness({ onClose = () => {} }) {
@@ -92,5 +92,28 @@ describe('SlideOver styles', () => {
     // jsdom's import.meta.url is not a file: URL, so read from the repository root.
     const css = readFileSync('src/components/SlideOver/css/slide-over.css', 'utf8');
     expect(css).toMatch(/\.slide-over:not\(\[open\]\)\s*\{\s*display:\s*none;\s*\}/);
+  });
+
+  // A long form scrolls inside the panel; its actions stick to the panel's bottom
+  // edge, and the body leaves no padding under them to scroll through.
+  it('keeps the form actions in view at the bottom of the panel', () => {
+    const css = readFileSync('src/components/SlideOver/css/slide-over.css', 'utf8');
+    expect(css).toMatch(/\.slide-over__actions\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0;/);
+    expect(css).toMatch(/\.slide-over__body:has\(\.slide-over__actions\)\s*\{\s*padding-bottom:\s*0;\s*\}/);
+  });
+});
+
+describe('SlideOverActions', () => {
+  it('holds the buttons of a form in the panel in its sticky bar', () => {
+    render(
+      <SlideOver open title="Nuevo" onClose={() => {}}>
+        <form>
+          <input aria-label="Nombre" />
+          <SlideOverActions><button type="submit">Guardar</button></SlideOverActions>
+        </form>
+      </SlideOver>,
+    );
+    const button = screen.getByRole('button', { name: 'Guardar' });
+    expect(button.parentElement).toHaveClass('slide-over__actions');
   });
 });

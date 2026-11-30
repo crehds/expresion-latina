@@ -1,4 +1,5 @@
-import { expectedOccurrenceKeys, flagScheduleMismatch } from './scheduleMatch';
+import { weekdayOf } from '../../../shared/limaCalendar';
+import { expectedOccurrenceKeys, flagScheduleMismatch, scheduledOccurrences } from './scheduleMatch';
 
 function buildSession({
   weekday = 1,
@@ -19,9 +20,9 @@ function buildSession({
   };
 }
 
-/** A stand-in for the `getSessionsForWeekday` selector over a fixed list. */
+/** A stand-in for the `getSessionsForDate` selector over a fixed weekly list. */
 function selectorOver(sessions) {
-  return (weekday) => sessions.filter((session) => session.day.weekday === weekday);
+  return (date) => sessions.filter((session) => session.day.weekday === weekdayOf(date));
 }
 
 const SCHEDULE = [
@@ -85,11 +86,22 @@ describe('expectedOccurrenceKeys', () => {
     expect(expectedOccurrenceKeys(selectorOver([]), '2026-09-28', '2026-10-04').size).toBe(0);
   });
 
-  it('asks the selector for each date weekday (0 = Sunday)', () => {
+  it('asks the selector for each date of the range', () => {
     const asked = [];
-    expectedOccurrenceKeys((weekday) => { asked.push(weekday); return []; }, '2026-10-03', '2026-10-05');
+    expectedOccurrenceKeys((date) => { asked.push(date); return []; }, '2026-10-03', '2026-10-05');
 
-    expect(asked).toEqual([6, 0, 1]);
+    expect(asked).toEqual(['2026-10-03', '2026-10-04', '2026-10-05']);
+  });
+
+  it('takes a class only on the dates the selector gives it', () => {
+    const monday = buildSession({ weekday: 1 });
+    const keys = expectedOccurrenceKeys(
+      (date) => (date === '2026-10-05' ? [monday] : []),
+      '2026-09-28',
+      '2026-10-05',
+    );
+
+    expect(keys).toEqual(new Set(['2026-10-05|19:00|salsa|sala-1']));
   });
 
   it('throws for a malformed or impossible date', () => {
@@ -106,6 +118,29 @@ describe('expectedOccurrenceKeys', () => {
 
   it('throws when the selector is not a function', () => {
     expect(() => expectedOccurrenceKeys(null, '2026-09-28', '2026-09-29')).toThrow();
+  });
+});
+
+describe('scheduledOccurrences', () => {
+  it('gives each class of the range by its key, in date and start order, with its teacher', () => {
+    const classes = scheduledOccurrences(selectorOver(SCHEDULE), '2026-10-02', '2026-10-05');
+
+    expect([...classes.keys()]).toEqual([...expectedOccurrenceKeys(selectorOver(SCHEDULE), '2026-10-02', '2026-10-05')]);
+    expect(classes.get('2026-10-05|20:00|bachata|sala-2')).toMatchObject({
+      classDate: '2026-10-05',
+      startTime: '20:00',
+      endTime: '19:55',
+      genreName: 'Bachata',
+      roomLabel: 'Sala 2',
+      teacher: { id: 'ana' },
+    });
+  });
+
+  it('gives a class without a teacher a null one', () => {
+    const select = selectorOver([{ ...buildSession(), teacher: null }]);
+
+    expect(scheduledOccurrences(select, '2026-09-28', '2026-09-28').get('2026-09-28|19:00|salsa|sala-1').teacher)
+      .toBeNull();
   });
 });
 

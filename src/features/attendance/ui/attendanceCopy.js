@@ -10,6 +10,7 @@
  */
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
+import { isIsoDate } from '../../../shared/limaCalendar';
 
 // The names of the toggle of a class (its aria-label): the action it performs.
 export const CONFIRM_ATTENDANCE = 'Confirmar asistencia';
@@ -115,9 +116,15 @@ export const ADMIN_READ_ERROR = 'No pudimos cargar las confirmaciones de asisten
 // The schedule could not be compared with the confirmations, so the list is shown
 // without telling which of them stopped matching.
 export const SCHEDULE_COMPARE_ERROR = 'No pudimos comparar las confirmaciones con el horario actual.';
-// The title of the confirmations whose class is no longer in the schedule; the
-// words are fixed by the spec (Schedule Changes).
-export const MISMATCH_TITLE = 'Ya no coincide con el horario';
+// The section of the confirmations whose class is no longer in the schedule, said as
+// what the administrator does with it (owner, odd/tasks/admin-polish S14).
+export const MISMATCH_TITLE = 'Clases que cambiaron: a quién avisar';
+export const MISMATCH_INTRO = 'Confirmaciones de clases que ya no están en el horario porque se '
+  + 'cancelaron o se movieron. Comunícate con estos miembros para llegar a un acuerdo.';
+export const NOT_IN_SCHEDULE = 'Ya no está en el horario';
+export const COPY_NAMES = 'Copiar nombres';
+export const NAMES_COPIED = 'Nombres copiados';
+export const COPY_FAILED = 'No pudimos copiar los nombres. Selecciónalos en la lista.';
 // A member whose profile did not come with the confirmation, or has no name.
 export const UNNAMED_MEMBER = 'Miembro sin nombre';
 export const DATE_UNAVAILABLE = 'Fecha no disponible';
@@ -125,15 +132,73 @@ export const DATE_UNAVAILABLE = 'Fecha no disponible';
 /** How many people confirmed a class. */
 export const attendeeCount = (count) => (count === 1 ? '1 persona' : `${count} personas`);
 
+// How the administrator folds the week (owner, L6): "Agrupar por: Día · Género · Profesor".
+export const GROUP_BY_LEGEND = 'Agrupar por';
+export const GROUP_BY_OPTIONS = Object.freeze([
+  { value: 'day', label: 'Día' },
+  { value: 'genre', label: 'Género' },
+  { value: 'teacher', label: 'Profesor' },
+]);
+// What the tiles of the overview and the strip of the focused view are, by grouping.
+export const GROUP_NAMES = Object.freeze({ day: 'Días', genre: 'Géneros', teacher: 'Profesores' });
+// The link from the focused view back to the overview (owner, S11: "‹ Semana").
+export const BACK_TO_WEEK = 'Semana';
+export const DAY_STEPS = Object.freeze({ previous: 'Día anterior', next: 'Día siguiente' });
+// The list of the classes of a focused day, genre or teacher, each one a choice.
+export const CLASSES_LABEL = 'Clases';
+export const SEARCH_LABEL = 'Buscar miembro o clase';
+export const NO_SEARCH_MATCH = 'Ninguna clase ni miembro coincide con tu búsqueda.';
+// The group of the classes the schedule names no teacher for.
+export const NO_TEACHER = 'Sin profesor asignado';
+// The three counters above the list, always of the whole week.
+export const CONFIRMED_THIS_WEEK = 'Confirmados de la semana';
+export const FULLEST_CLASS = 'La clase más llena';
+export const NO_FULLEST_CLASS = 'Ninguna todavía';
+export const EMPTY_CLASSES = 'Clases sin nadie';
+
+const classCount = (count) => (count === 1 ? '1 clase' : `${count} clases`);
+
+// "lunes, 26 de octubre": the year is already in each class line.
+const DAY_FORMAT = new Intl.DateTimeFormat('es-PE', {
+  weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+});
+
+/** The day a stored class falls on, or a neutral line when it is no calendar day. */
+export const dayLabel = (isoDate) => (
+  isIsoDate(isoDate) ? DAY_FORMAT.format(new Date(`${isoDate}T00:00:00Z`)) : DATE_UNAVAILABLE
+);
+
+/** The numbers of a tile of the overview: how many classes and how many people. */
+export const groupNumbers = (classes, people) => `${classCount(classes)} · ${attendeeCount(people)}`;
+
+/** How many classes a search in the overview kept. */
+export const matchCount = (count) => (count === 1
+  ? '1 clase coincide con tu búsqueda.'
+  : `${count} clases coinciden con tu búsqueda.`);
+
+/** The line under a class that changed: it left the schedule, and how many confirmed it. */
+export const notInScheduleLine = (count) => `${NOT_IN_SCHEDULE} · ${attendeeCount(count)}`;
+
+/** The name of the button that copies the names of a class that changed. */
+export const copyNamesLabel = ({ genreName, classDate, startTime }) => (
+  `${COPY_NAMES} de ${genreName}, ${dayLabel(classDate)}, ${startTime}`
+);
+
+/** The fullest class of the week, for its counter. */
+export const fullestClassLine = ({ genreName, classDate, startTime }, count) => (
+  `${genreName} · ${dayLabel(classDate)}, ${startTime} · ${attendeeCount(count)}`
+);
+
+/** When a class starts and ends: "18:00 a 19:00". */
+export const timeRange = ({ startTime, endTime }) => `${startTime} a ${endTime}`;
+
 /**
  * Where and when a stored class was: the date, the times and the room, as they
  * were written when the member confirmed. A date that is no calendar day gets a
  * neutral line instead of taking the list down.
  */
-export const occurrenceLine = ({
-  classDate, startTime, endTime, roomLabel,
-}) => (
-  `${formatDateOnlyOrNull(classDate) ?? DATE_UNAVAILABLE} · ${startTime} a ${endTime} · ${roomLabel}`
+export const occurrenceLine = (info) => (
+  `${formatDateOnlyOrNull(info.classDate) ?? DATE_UNAVAILABLE} · ${timeRange(info)} · ${info.roomLabel}`
 );
 
 // The notice above the schedule when the member's attendance could not be read.

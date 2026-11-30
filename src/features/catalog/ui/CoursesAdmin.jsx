@@ -1,42 +1,35 @@
 /**
  * The courses of the academy for the administrator (S3-S8, S12-S15): a week
- * calendar to see them and to start a new one from a clicked slot, a table of all
- * of them, and a slide-over panel that creates a course with the essentials and
- * opens its detail page (where it is edited). Genres, teachers, rooms, holidays
- * and the cycle slots come from the catalog adapter; the cycles, the prices and
- * the writes from the courses admin one. The table summarises each course by
- * one of its cycles (`summaryCycle`).
+ * calendar to see them and to start a new one from a clicked slot, a list of all
+ * of them (an overview by genre, teacher or day, and the focused table of one of
+ * them), and a slide-over panel that creates a
+ * course with the essentials and opens its detail page (where it is edited). Genres,
+ * teachers, rooms, holidays and the cycle slots come from the catalog adapter; the cycles,
+ * the prices and the writes from the courses admin one. The list summarises each course
+ * by one of its cycles (`summaryCycle`).
  */
 import {
   useCallback, useContext, useEffect, useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import {
-  AdminPage, Button, DataTable, SlideOver,
-} from '../../../components';
+import { AdminPage, Button, SlideOver } from '../../../components';
 // Not in the components barrel: public pages import it, and would carry the calendar library.
 import WeekCalendar from '../../../components/WeekCalendar/WeekCalendar';
-import { days } from '../../../data';
 import BackendContext from '../../../shared/backend/BackendContext';
-import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
 import { todayInLima, weekdayOf } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../composition/useCoursesAdmin';
 import { courseEvents, fromLocalDate, holidayEvents } from '../domain/courseEvents';
 import CourseQuickCreate from './CourseQuickCreate';
-import { loadCoursesData, namedCourses, summaryCycle } from './CoursesAdminData';
+import { loadCoursesData, namedCourses } from './CoursesAdminData';
 import {
-  CALENDAR_LABEL, COLUMN_COURSE, COLUMN_DATES, COLUMN_PRICE, COLUMN_SLOTS, EDIT_COURSE,
-  FIELD_TEACHER, LOAD_ERROR, LOADING, NEW_COURSE, NO_COURSES, NO_TEACHER, TABLE_TITLE, TITLE,
-  formatPrice, summarizeSlots,
+  CALENDAR_LABEL, LOAD_ERROR, LOADING, NEW_COURSE, TABLE_TITLE, TITLE,
 } from './coursesAdminCopy';
+import CoursesList from './CoursesList';
 
 import './css/courses-admin.css';
 
 const HOUR_MS = 60 * 60 * 1000;
-
-const datesText = (course) => `Del ${formatDateOnlyOrNull(course.startsOn)}${
-  course.endsOn ? ` al ${formatDateOnlyOrNull(course.endsOn)}` : ''}`;
 
 /** The prefill of a new course from a selected stretch of calendar. */
 function prefillOf({ start, end }) {
@@ -83,12 +76,10 @@ export default function CoursesAdmin() {
   } else if (catalog && coursesAdmin && !data) {
     body = <p role="status">{LOADING}</p>;
   } else if (data) {
-    const teachers = new Map(data.teachers.map((t) => [t.id, t]));
     const named = namedCourses(data);
     const holidays = data.holidays.map((h) => ({ day: h.day, name: h.name }));
     const events = range ? courseEvents(named, holidays, range) : [];
     const today = todayInLima(new Date());
-    const shown = new Map(named.map((course) => [course.id, summaryCycle(course.cycles, today)]));
 
     const create = async ({ fields, cycle }) => {
       const result = await coursesAdmin.createCourse(fields, cycle);
@@ -112,40 +103,12 @@ export default function CoursesAdmin() {
         </section>
         <section className="courses-admin__all" aria-labelledby="courses-admin-all">
           <h3 className="heading-xs courses-admin__all-title" id="courses-admin-all">{TABLE_TITLE}</h3>
-          <DataTable
-            caption={TABLE_TITLE}
-            rows={named}
-            rowKey={(course) => course.id}
-            emptyMessage={NO_COURSES}
-            columns={[
-              { key: 'name', header: COLUMN_COURSE },
-              {
-                key: 'teacher',
-                header: FIELD_TEACHER,
-                render: (course) => teachers.get(course.teacherId)?.name ?? NO_TEACHER,
-              },
-              {
-                key: 'slots',
-                header: COLUMN_SLOTS,
-                render: (course) => summarizeSlots(shown.get(course.id)?.slots ?? [], days),
-              },
-              { key: 'dates', header: COLUMN_DATES, render: datesText },
-              {
-                key: 'price',
-                header: COLUMN_PRICE,
-                align: 'end',
-                render: (course) => formatPrice(shown.get(course.id)?.monthlyPrice),
-              },
-              {
-                key: 'actions',
-                header: '',
-                render: (course) => (
-                  <Button size="sm" aria-label={`${EDIT_COURSE} ${course.name}`} onClick={() => open(course.id)}>
-                    {EDIT_COURSE}
-                  </Button>
-                ),
-              },
-            ]}
+          <CoursesList
+            courses={named}
+            genres={data.genres}
+            teachers={data.teachers}
+            today={today}
+            onEdit={open}
           />
         </section>
       </>

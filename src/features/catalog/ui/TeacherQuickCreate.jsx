@@ -6,7 +6,7 @@
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 
-import { Button, Field } from '../../../components';
+import { Button, Field, SlideOverActions } from '../../../components';
 import { toTeacherInput, validateTeacher } from './TeachersAdminRules';
 import {
   CANCEL, CREATE_AND_OPEN, NAME_LABEL, SAVING, SHORT_NAME_LABEL, saveErrorMessage,
@@ -69,12 +69,12 @@ export default function TeacherQuickCreate({ teachers, onCreate, onCancel }) {
       {input('name', NAME_LABEL)}
       {input('shortName', SHORT_NAME_LABEL)}
       {failure && <p className="teachers-admin__alert" role="alert">{failure}</p>}
-      <div className="teachers-admin__actions">
+      <SlideOverActions>
         <Button type="submit" variant="primary" disabled={saving}>
           {saving ? SAVING : CREATE_AND_OPEN}
         </Button>
         <Button onClick={onCancel}>{CANCEL}</Button>
-      </div>
+      </SlideOverActions>
     </form>
   );
 }

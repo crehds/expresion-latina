@@ -198,3 +198,18 @@ describe('AdminTeachers', () => {
     window.confirm.mockRestore();
   });
 });
+
+describe('AdminTeachers layout (odd/tasks/admin-polish S1, S9)', () => {
+  it('groups the row actions and keeps the quick create actions in the panel sticky bar', async () => {
+    const user = userEvent.setup();
+    setup();
+    const row = (await screen.findByText('Ana Pérez')).closest('tr');
+    const group = within(row).getByRole('group');
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Editar Ana Pérez', 'Eliminar Ana Pérez']);
+    await user.click(screen.getByRole('button', { name: 'Nuevo profesor' }));
+    const bar = screen.getByRole('button', { name: 'Crear y abrir' }).parentElement;
+    expect(bar).toHaveClass('slide-over__actions');
+    expect(within(bar).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+});

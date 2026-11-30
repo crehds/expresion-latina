@@ -101,6 +101,17 @@ export default function SlideOver({
   );
 }
 
+/**
+ * The buttons of a form inside the panel: they stay in view at the panel's bottom
+ * edge while the fields scroll. Put it last in the form, so a submit still submits.
+ * (`footer` above is for actions that belong to no form.)
+ */
+export function SlideOverActions({ children }) {
+  return <div className="slide-over__actions">{children}</div>;
+}
+
+SlideOverActions.propTypes = { children: PropTypes.node.isRequired };
+
 SlideOver.propTypes = {
   open: PropTypes.bool.isRequired,
   title: PropTypes.string.isRequired,

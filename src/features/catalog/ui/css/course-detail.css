@@ -6,50 +6,35 @@
   align-items: start;
 }
 
-.course-detail__main,
-.course-detail__section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
+.course-detail__main {
   min-width: 0;
 }
 
-.course-detail__main {
-  gap: var(--space-md);
-}
-
-.course-detail__section h3,
-.course-detail__summary h3,
 .course-cycles__title {
   margin: 0;
 }
 
 /* The data fields sit in as many columns as fit. */
-.course-detail__section .course-form {
+.course-detail__main .course-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
   gap: var(--space-xs);
 }
 
-.course-detail__summary {
+/* The course start reads like a field (label, value, hint), with no control. */
+.course-detail__start {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
-  padding: var(--space-sm);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-md);
+  gap: var(--space-3xs);
 }
 
-.course-detail__summary p,
+.course-detail__start dd {
+  font-weight: 700;
+}
+
 .course-detail__saved,
 .course-detail__confirm p {
   margin: 0;
-}
-
-/* The root is 62.5%, so text without a size renders at 10px; use the body size. */
-.course-detail__summary p {
-  font-size: 1.6rem;
-  line-height: 1.5;
 }
 
 .course-cycles {

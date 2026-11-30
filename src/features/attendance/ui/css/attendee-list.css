@@ -1,46 +1,154 @@
 /*
- * One card per upcoming class: the class name, when and where it is, how many
- * people confirmed and their names. The count is told by its words, never by
- * colour. No inline style, because the CSP has no 'unsafe-inline' for styles.
+ * The classes of a focused day, genre or teacher, one at a time: a compact list of
+ * them, one link per class, and the chosen class with its names in columns. On a
+ * narrow screen the two stack, the list first; from 900px they sit side by side.
+ * The count is told by its words, never only by the bar. No inline style, because
+ * the CSP has no 'unsafe-inline' for styles.
  */
 .attendee-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .attendee-list {
+    grid-template-columns: minmax(24rem, 1fr) minmax(0, 2fr);
+  }
+}
+
+.attendee-list__classes {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: var(--space-3xs);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.attendee-list__occurrence {
+.attendee-list__pick {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3xs);
-  padding: var(--space-sm);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2xs);
+  min-height: 4.4rem;
+  padding: var(--space-3xs) var(--space-xs);
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-md);
   background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+  text-decoration: none;
 }
 
-.attendee-list__title {
+.attendee-list__pick:hover {
+  border-color: var(--accent);
+}
+
+.attendee-list__pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The chosen class: accent and bold, so it is not told by color alone. */
+.attendee-list__pick[aria-current="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 700;
+}
+
+.attendee-list__pick-date,
+.attendee-list__pick-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.attendee-list__pick-genre {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.attendee-list__pick-count {
+  margin-inline-start: auto;
+}
+
+.attendee-list__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-sm);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+.attendee-list__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding-bottom: var(--space-xs);
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.attendee-list__header p {
+  margin: 0;
+}
+
+.attendee-list__genre {
   margin: 0;
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }
 
-.attendee-list__when {
+.attendee-list__when,
+.attendee-list__teacher {
   color: var(--text-secondary);
 }
 
+.attendee-list__occupancy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.attendee-list__bar {
+  appearance: none;
+  width: 12rem;
+  height: 0.8rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-border);
+}
+
+.attendee-list__bar::-webkit-meter-bar {
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-border);
+}
+
+.attendee-list__bar::-webkit-meter-optimum-value {
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.attendee-list__bar::-moz-meter-bar {
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
 .attendee-list__count {
-  color: var(--text-primary);
   font-weight: 700;
 }
 
+/* As many columns of names as fit, so 20 or more people stay a few rows tall. */
 .attendee-list__names {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3xs);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--space-3xs) var(--space-md);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -51,10 +159,6 @@
   overflow-wrap: anywhere;
 }
 
-@media (min-width: 768px) {
-  .attendee-list__names {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3xs) var(--space-md);
-  }
+.attendee-list__empty {
+  color: var(--text-secondary);
 }

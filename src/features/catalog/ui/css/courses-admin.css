@@ -49,9 +49,20 @@
   margin: 0;
 }
 
-.courses-admin__actions {
+/* The list controls sit in one wrapping row; the focus bar, the controls and the
+   tiles or the table stack with a small gap. */
+.courses-list,
+.courses-list__controls {
   display: flex;
+  gap: var(--space-xs);
+}
+
+.courses-list {
+  flex-direction: column;
+}
+
+.courses-list__controls {
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2xs);
+  align-items: flex-end;
+  justify-content: space-between;
 }

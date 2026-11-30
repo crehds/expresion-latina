@@ -80,6 +80,21 @@ it never resets). It holds:
   Course and cycle dates are relative to the reset day, so the data stays
   current. One deliberate room clash (course 12, mambo, and course 18, open
   rehearsal, both on Fridays evening) exercises the clash warning.
+- ten fictional members, all signing in with `local-member-pass` (consent
+  recorded, email confirmed, so no purge touches them). Paid periods are
+  relative to the reset day:
+  - paid, covering today: `ana.quispe@`, `bruno.salas@` (ends in 5 days),
+    `carla.mendoza@` (started 3 days ago), `dario.huaman@`;
+  - period ended last month: `elena.paredes@`, `fabian.rios@`;
+  - period starting in 7 days: `gabriela.neyra@`;
+  - never paid: `hugo.campos@`, `ines.valdez@`, `joaquin.mejia@`
+    (all `@example.test`);
+- attendance confirmations for the four paid members: about a third of the
+  real occurrences of the seeded schedule from 14 days back to 4 days
+  ahead, within their period (inside the 30-day retention window). Each
+  matches a cycle slot, genre and `sala-1`, so the admin attendance page
+  groups them under the right class. Members without an active period
+  have none.
 
 The catalog schema (rooms, genres, teachers, teacher_genres, teacher_accounts,
 holidays, courses, course_cycles) is created by

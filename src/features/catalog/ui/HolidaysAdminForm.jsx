@@ -7,7 +7,7 @@
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 
-import { Button, Field } from '../../../components';
+import { Button, Field, SlideOverActions } from '../../../components';
 import { isIsoDate } from '../../../shared/limaCalendar';
 import * as copy from './holidaysAdminCopy';
 
@@ -53,12 +53,12 @@ export default function HolidaysAdminForm({
           <input className="field__control" id={id} aria-describedby={describedBy} value={name} onChange={(event) => setName(event.target.value)} />
         )}
       </Field>
-      <div className="holidays-admin-form__actions">
+      <SlideOverActions>
         <Button type="submit" variant="primary" disabled={saving}>
           {holiday ? copy.SAVE : copy.ADD}
         </Button>
         <Button disabled={saving} onClick={onCancel}>{copy.CANCEL}</Button>
-      </div>
+      </SlideOverActions>
     </form>
   );
 }

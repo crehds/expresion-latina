@@ -1,16 +1,15 @@
 .dance-videos__back {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.8rem;
   flex-shrink: 0;
-  width: 4.4rem;
-  height: 4.4rem;
+  min-height: 4.4rem;
+  padding: 0 var(--space-sm);
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-pill);
-  background: none;
   color: var(--text-secondary);
-  font-size: 1.8rem;
-  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .dance-videos__back:hover {
@@ -89,10 +88,13 @@
   margin-top: var(--space-lg);
 }
 
+/* A band above the footage: who teaches a style matters more than a preview of it. */
 .dance-videos__teachers {
-  margin-top: 4rem;
-  padding-top: 2.4rem;
-  border-top: 1px solid var(--surface-border);
+  margin-bottom: var(--space-lg);
+  padding: var(--space-sm);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
 }
 
 .dance-videos__subheading {
@@ -140,13 +142,13 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 4rem;
-  height: 4rem;
+  width: 6.4rem;
+  height: 6.4rem;
   border-radius: 50%;
   object-fit: cover;
   background: var(--surface-overlay);
   color: var(--text-secondary);
-  font-size: 1.3rem;
+  font-size: 1.8rem;
   font-weight: 700;
 }
 

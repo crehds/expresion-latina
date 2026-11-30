@@ -1,0 +1,70 @@
+/*
+ * The back link above a strip of pill links that scrolls sideways when the groups
+ * do not fit, so a long week or many genres never push the page wider.
+ */
+.focus-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-width: 0;
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+.focus-bar__back {
+  align-self: flex-start;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.focus-bar__strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.focus-bar__items {
+  display: flex;
+  gap: var(--space-2xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 var(--space-3xs);
+  overflow-x: auto;
+  list-style: none;
+}
+
+.focus-bar__item,
+.focus-bar__step {
+  display: inline-flex;
+  align-items: center;
+  min-height: 4.4rem;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 1.4rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.focus-bar__step {
+  flex: none;
+  color: var(--text-primary);
+}
+
+/* The focused group: accent and bold, so it is not told by color alone. */
+.focus-bar__item[aria-current="page"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 700;
+}
+
+.focus-bar__back:focus-visible,
+.focus-bar__item:focus-visible,
+.focus-bar__step:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

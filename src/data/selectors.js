@@ -1,5 +1,5 @@
 import * as academy from './index';
-import { addDays } from '../shared/limaCalendar';
+import { addDays, todayInLima, weekdayOf } from '../shared/limaCalendar';
 
 /**
  * @typedef {object} EnrichedSession
@@ -10,14 +10,20 @@ import { addDays } from '../shared/limaCalendar';
  * @property {object|null} teacher resolved teacher entity, when the class has one
  */
 
+const DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6];
+
 /**
  * Builds the derived views over a set of academy entities.
  *
  * Takes its data rather than reaching for the module so the views can be
  * exercised against a deliberately sparse fixture: the real dataset cannot
  * cover a closed day or a double-booked hour without inventing classes.
+ *
+ * Sessions of the catalog carry the `date` they happen on (odd/tasks/admin-polish
+ * S13); the static academy.json has none and repeats by weekday. `getToday` names
+ * the start of the rolling week for the dated ones and is read at each call.
  */
-export function createSelectors(data) {
+export function createSelectors(data, getToday = () => todayInLima(new Date())) {
   const {
     days, timeSlots, sessions, getDayById, getTimeSlotById, getGenreById, getTeacherById,
     getTeachersByGenreId, holidays = [],
@@ -51,17 +57,40 @@ export function createSelectors(data) {
     return enrichedCache;
   }
 
+  const isDated = () => allEnriched().some((session) => session.date);
+
   /**
-   * Classes on one calendar weekday, earliest first.
+   * Classes on one calendar date, earliest first. Dated content answers by the
+   * date; content without dates by the weekday of that date.
+   *
+   * @param {string} isoDate
+   * @returns {EnrichedSession[]}
+   */
+  function getSessionsForDate(isoDate) {
+    const dated = isDated();
+    const weekday = weekdayOf(isoDate);
+    return allEnriched()
+      .filter((session) => (dated ? session.date === isoDate : session.day.weekday === weekday))
+      .sort(byStart);
+  }
+
+  /**
+   * Classes on one calendar weekday, earliest first. Dated content gives the
+   * ones of that weekday's date in today..today+6, the week the schedule shows.
    * A day the academy is closed returns [] — that is data, not an error.
    *
    * @param {number} weekday 0 is Sunday, matching Date#getDay()
    * @returns {EnrichedSession[]}
    */
   function getSessionsForWeekday(weekday) {
-    return allEnriched()
-      .filter((session) => session.day.weekday === weekday)
-      .sort(byStart);
+    if (!isDated()) {
+      return allEnriched()
+        .filter((session) => session.day.weekday === weekday)
+        .sort(byStart);
+    }
+    const today = getToday();
+    const date = addDays(today, (weekday - weekdayOf(today) + 7) % 7);
+    return getSessionsForDate(date);
   }
 
   /**
@@ -101,11 +130,15 @@ export function createSelectors(data) {
    */
   function getNextOpenDay(fromWeekday, fromDate = null) {
     const holidayDates = new Set(holidays.map((holiday) => holiday.day));
+    // With a date the day's own classes count: a course may start later this week.
+    const listOf = (weekday, step) => (fromDate === null
+      ? getSessionsForWeekday(weekday)
+      : getSessionsForDate(addDays(fromDate, step)));
 
     for (let step = 0; step < 8; step += 1) {
       const weekday = (fromWeekday + step) % 7;
       const closed = fromDate !== null && holidayDates.has(addDays(fromDate, step));
-      const daySessions = closed ? [] : getSessionsForWeekday(weekday);
+      const daySessions = closed ? [] : listOf(weekday, step);
 
       if (daySessions.length > 0) {
         return { day: daySessions[0].day, sessions: daySessions, isToday: step === 0 };
@@ -149,7 +182,8 @@ export function createSelectors(data) {
    */
   function buildWeekMatrix() {
     const activeSlots = getActiveTimeSlots();
-    const enriched = allEnriched();
+    // Dated content spans eight dates: the weekday shows once, as in the schedule.
+    const enriched = DAYS_OF_WEEK.flatMap((weekday) => getSessionsForWeekday(weekday));
 
     return activeSlots.map((slot) => days.map((day) => enriched.filter(
       (session) => session.slot.id === slot.id && session.day.id === day.id,
@@ -207,6 +241,7 @@ export function createSelectors(data) {
   }
 
   return {
+    getSessionsForDate,
     getSessionsForWeekday,
     getNextOpenDay,
     getActiveTeacherIds,
@@ -224,6 +259,7 @@ export function createSelectors(data) {
 const selectors = createSelectors(academy);
 
 export const {
+  getSessionsForDate,
   getSessionsForWeekday,
   getNextOpenDay,
   getActiveTeacherIds,

@@ -8,6 +8,7 @@ import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
 export const TITLE = 'Cursos';
 export const NO_COURSES = 'Todavía no hay cursos.';
 export const NO_TEACHER = 'Sin profesor';
+export const NO_SCHEDULE = 'Sin horario';
 export const NEW_COURSE = 'Nuevo curso';
 export const EDIT_COURSE = 'Editar';
 export const DELETE_COURSE = 'Eliminar';
@@ -16,6 +17,8 @@ export const TITLE_DETAIL = 'Curso';
 export const BACK_TO_COURSES = 'Volver a cursos';
 export const NOT_FOUND_COURSE = 'No encontramos este curso.';
 export const DATA_TITLE = 'Datos';
+export const COURSE_START = 'Inicio del curso';
+export const COURSE_START_HINT = 'Lo fija el primer ciclo: para cambiarlo, edita ese ciclo.';
 export const SUMMARY_TITLE = 'Resumen';
 export const DELETE_THIS_COURSE = 'Eliminar curso';
 export const CALENDAR_LABEL = 'Calendario semanal de cursos';
@@ -146,3 +149,28 @@ export function summarizeSlots(slots, days) {
 }
 
 export { weekOrder };
+
+export const GROUP_BY = 'Agrupar por';
+// What the tiles of the overview and the strip of the focused view are, by grouping.
+export const GROUP_NAMES = { genre: 'Géneros', teacher: 'Profesores', day: 'Días' };
+export const DAY_STEPS = { previous: 'Día anterior', next: 'Día siguiente' };
+export const GROUP_OPTIONS = [
+  { value: 'genre', label: 'Género' },
+  { value: 'teacher', label: 'Profesor' },
+  { value: 'day', label: 'Día' },
+];
+export const STATUS_FILTER = 'Mostrar';
+export const STATUS_OPTIONS = [
+  { value: 'all', label: 'Todos' },
+  { value: 'current', label: 'Vigentes' },
+  { value: 'upcoming', label: 'Próximos' },
+  { value: 'ended', label: 'Terminados' },
+];
+export const SEARCH_COURSES = 'Buscar cursos';
+export const NO_MATCHES = 'No hay cursos que coincidan.';
+export const SHOW_MORE = 'Mostrar más';
+export const PAGE_SIZE = 20;
+
+/** The numbers of a tile of the overview: "4 cursos · 3 vigentes". */
+export const groupNumbers = (total, current) => `${total} ${
+  total === 1 ? 'curso' : 'cursos'} · ${current} ${current === 1 ? 'vigente' : 'vigentes'}`;

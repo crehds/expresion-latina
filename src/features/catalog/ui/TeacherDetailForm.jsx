@@ -1,19 +1,22 @@
 /**
  * The editable sections of a teacher's page (S15): Datos, Géneros, Logros and Redes,
- * saved together. `onSave(input, genreIds)` resolves to a result; a failure shows the
- * fixed message of its code. Nothing is sent until the fields pass `validateTeacher`.
+ * in one "Perfil" card saved together from its footer (odd/tasks/admin-polish S8).
+ * `onSave(input, genreIds)` resolves to a result; a failure shows the fixed message
+ * of its code. Nothing is sent until the fields pass `validateTeacher`.
  * The genres are chips: the order they are chosen in is the order they are saved in.
  */
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 
-import { Button, ChipGroup, Field } from '../../../components';
+import {
+  Button, Card, ChipGroup, Field,
+} from '../../../components';
 import { toTeacherInput, validateTeacher } from './TeachersAdminRules';
 import {
   ACHIEVEMENTS_LABEL, ACHIEVEMENT_TITLE_LABEL, ACHIEVEMENT_YEAR_LABEL, ADD_ACHIEVEMENT, BIO_LABEL,
   BIRTH_DATE_LABEL, DATA_SECTION, FACEBOOK_LABEL, GENRES_HINT, GENRES_LABEL, INSTAGRAM_LABEL,
-  NAME_LABEL, NETWORKS_SECTION, REMOVE_ROW, SAVE, SAVED, SAVING, SHORT_NAME_LABEL, TIKTOK_LABEL,
-  saveErrorMessage,
+  NAME_LABEL, NETWORKS_SECTION, PROFILE_SECTION, REMOVE_ROW, SAVE, SAVED, SAVING, SHORT_NAME_LABEL,
+  TIKTOK_LABEL, saveErrorMessage,
 } from './teachersAdminCopy';
 
 import './css/teacher-detail.css';
@@ -36,7 +39,7 @@ const initialValues = (teacher) => ({
 function Section({ title, children }) {
   return (
     <section className="teacher-detail__section">
-      <h3 className="teacher-detail__section-title">{title}</h3>
+      <h4 className="teacher-detail__section-title">{title}</h4>
       {children}
     </section>
   );
@@ -95,96 +98,102 @@ export default function TeacherDetailForm({
 
   return (
     <form className="teacher-detail__form" onSubmit={handleSubmit} noValidate>
-      <Section title={DATA_SECTION}>
-        {input('name', NAME_LABEL)}
-        {input('shortName', SHORT_NAME_LABEL)}
-        {input('birthDate', BIRTH_DATE_LABEL)}
-        <Field label={BIO_LABEL} error={errors.bio}>
-          {({ id, describedBy, invalid }) => (
-            <textarea
-              id={id}
-              className="field__control"
-              rows={5}
-              value={values.bio}
-              onChange={(event) => setField('bio', event.target.value)}
-              aria-invalid={invalid || undefined}
-              aria-describedby={describedBy}
-            />
-          )}
-        </Field>
-      </Section>
-      <div className="teacher-detail__section">
-        <ChipGroup
-          legend={GENRES_LABEL}
-          hint={GENRES_HINT}
-          options={genres.map((genre) => ({ value: genre.id, label: genre.name }))}
-          value={genreIds}
-          onChange={setGenreIds}
-        />
-      </div>
-      <Section title={ACHIEVEMENTS_LABEL}>
-        {values.achievements.map((row, index) => (
-          // Rows have no id; they only move by index, so the index is their identity.
-          // eslint-disable-next-line react/no-array-index-key
-          <div className="teacher-detail__row" key={index}>
-            <Field label={ACHIEVEMENT_TITLE_LABEL}>
-              {({ id, describedBy }) => (
-                <input
-                  id={id}
-                  className="field__control"
-                  aria-describedby={describedBy}
-                  value={row.title}
-                  onChange={(event) => setRow(index, 'title', event.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={ACHIEVEMENT_YEAR_LABEL}>
-              {({ id, describedBy }) => (
-                <input
-                  id={id}
-                  className="field__control"
-                  aria-describedby={describedBy}
-                  inputMode="numeric"
-                  value={row.year}
-                  onChange={(event) => setRow(index, 'year', event.target.value)}
-                />
-              )}
-            </Field>
+      <Card
+        title={PROFILE_SECTION}
+        footer={(
+          <>
+            <Button type="submit" variant="primary" disabled={saving}>
+              {saving ? SAVING : SAVE}
+            </Button>
+            {message.text && (
+              <p className="teachers-admin__alert" role={message.kind}>{message.text}</p>
+            )}
+          </>
+        )}
+      >
+        <Section title={DATA_SECTION}>
+          {input('name', NAME_LABEL)}
+          {input('shortName', SHORT_NAME_LABEL)}
+          {input('birthDate', BIRTH_DATE_LABEL)}
+          <Field label={BIO_LABEL} error={errors.bio}>
+            {({ id, describedBy, invalid }) => (
+              <textarea
+                id={id}
+                className="field__control"
+                rows={5}
+                value={values.bio}
+                onChange={(event) => setField('bio', event.target.value)}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
+              />
+            )}
+          </Field>
+        </Section>
+        <div className="teacher-detail__section">
+          <ChipGroup
+            legend={GENRES_LABEL}
+            hint={GENRES_HINT}
+            options={genres.map((genre) => ({ value: genre.id, label: genre.name }))}
+            value={genreIds}
+            onChange={setGenreIds}
+          />
+        </div>
+        <Section title={ACHIEVEMENTS_LABEL}>
+          {values.achievements.map((row, index) => (
+            // Rows have no id; they only move by index, so the index is their identity.
+            // eslint-disable-next-line react/no-array-index-key
+            <div className="teacher-detail__row" key={index}>
+              <Field label={ACHIEVEMENT_TITLE_LABEL}>
+                {({ id, describedBy }) => (
+                  <input
+                    id={id}
+                    className="field__control"
+                    aria-describedby={describedBy}
+                    value={row.title}
+                    onChange={(event) => setRow(index, 'title', event.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label={ACHIEVEMENT_YEAR_LABEL}>
+                {({ id, describedBy }) => (
+                  <input
+                    id={id}
+                    className="field__control"
+                    aria-describedby={describedBy}
+                    inputMode="numeric"
+                    value={row.year}
+                    onChange={(event) => setRow(index, 'year', event.target.value)}
+                  />
+                )}
+              </Field>
+              <Button
+                size="sm"
+                onClick={() => setValues((previous) => ({
+                  ...previous, achievements: previous.achievements.filter((_, i) => i !== index),
+                }))}
+              >
+                {REMOVE_ROW}
+              </Button>
+            </div>
+          ))}
+          {errors.achievements && <p className="teachers-admin__alert">{errors.achievements}</p>}
+          <div>
             <Button
               size="sm"
               onClick={() => setValues((previous) => ({
-                ...previous, achievements: previous.achievements.filter((_, i) => i !== index),
+                ...previous, achievements: [...previous.achievements, { title: '', year: '' }],
               }))}
             >
-              {REMOVE_ROW}
+              {ADD_ACHIEVEMENT}
             </Button>
           </div>
-        ))}
-        {errors.achievements && <p className="teachers-admin__alert">{errors.achievements}</p>}
-        <div>
-          <Button
-            size="sm"
-            onClick={() => setValues((previous) => ({
-              ...previous, achievements: [...previous.achievements, { title: '', year: '' }],
-            }))}
-          >
-            {ADD_ACHIEVEMENT}
-          </Button>
-        </div>
-      </Section>
-      <Section title={NETWORKS_SECTION}>
-        {input('facebookUrl', FACEBOOK_LABEL, 'url')}
-        {input('instagramUrl', INSTAGRAM_LABEL, 'url')}
-        {input('tiktokUrl', TIKTOK_LABEL, 'url')}
-      </Section>
-      {message.text && (
-        <p className="teachers-admin__alert" role={message.kind}>{message.text}</p>
-      )}
-      <div>
-        <Button type="submit" variant="primary" disabled={saving}>
-          {saving ? SAVING : SAVE}
-        </Button>
-      </div>
+        </Section>
+        <Section title={NETWORKS_SECTION}>
+          {input('facebookUrl', FACEBOOK_LABEL, 'url')}
+          {input('instagramUrl', INSTAGRAM_LABEL, 'url')}
+          {input('tiktokUrl', TIKTOK_LABEL, 'url')}
+        </Section>
+      </Card>
     </form>
   );
 }

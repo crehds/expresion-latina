@@ -163,3 +163,18 @@ describe('AdminHolidays', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos ese registro.');
   });
 });
+
+describe('AdminHolidays layout (odd/tasks/admin-polish S1, S9)', () => {
+  it('groups the row actions and keeps the panel actions in its sticky bar', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const row = (await screen.findByText(HOLIDAYS[0].name)).closest('tr');
+    const group = within(row).getByRole('group');
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
+      .toEqual([`Renombrar ${HOLIDAYS[0].name}`, `Eliminar ${HOLIDAYS[0].name}`]);
+    await user.click(screen.getByRole('button', { name: 'Nuevo feriado' }));
+    const bar = within(screen.getByRole('dialog')).getByRole('button', { name: 'Agregar feriado' }).parentElement;
+    expect(bar).toHaveClass('slide-over__actions');
+    expect(within(bar).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+});

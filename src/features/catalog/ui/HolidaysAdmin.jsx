@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import {
-  AdminPage, Button, DataTable, SlideOver,
+  AdminPage, Button, DataTable, RowActions, SlideOver,
 } from '../../../components';
 import { formatDateOnly } from '../../../shared/dateOnly';
 import useHolidaysAdmin from '../composition/useHolidaysAdmin';
@@ -89,11 +89,10 @@ export default function HolidaysAdmin() {
       header: copy.ACTIONS_HEADER,
       align: 'end',
       render: (holiday) => (
-        <>
+        <RowActions>
           <Button size="sm" disabled={saving} onClick={() => open(holiday.day)} aria-label={`${copy.EDIT} ${holiday.name}`}>{copy.EDIT}</Button>
-          {' '}
           <Button size="sm" variant="danger" disabled={saving} onClick={() => remove(holiday)} aria-label={`${copy.DELETE} ${holiday.name}`}>{copy.DELETE}</Button>
-        </>
+        </RowActions>
       ),
     },
   ];

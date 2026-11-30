@@ -67,6 +67,25 @@ html:has(dialog.slide-over[open]) {
   border-top: 1px solid var(--surface-border);
 }
 
+.slide-over__actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  /* Bleeds over the body's side padding so the bar spans the panel like the footer. */
+  margin-inline: calc(-1 * var(--space-md));
+  padding: var(--space-sm) var(--space-md);
+  border-top: 1px solid var(--surface-border);
+  background: var(--surface-overlay);
+}
+
+/* The bar ends the panel, so no body padding scrolls under it. */
+.slide-over__body:has(.slide-over__actions) {
+  padding-bottom: 0;
+}
+
 @keyframes slide-over-in {
   from {
     transform: translateX(-100%);

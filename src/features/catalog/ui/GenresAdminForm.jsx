@@ -6,13 +6,15 @@
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 
-import { Button, Field } from '../../../components';
+import { Button, Field, SlideOverActions } from '../../../components';
 import { toSlug } from '../domain/slug';
 import * as copy from './genresAdminCopy';
 
 import './css/genres-admin.css';
 
 const text = (value) => value ?? '';
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 function validate(values, genres, editing) {
   const name = values.name.trim();
@@ -87,7 +89,17 @@ export default function GenresAdminForm({
       </Field>
       <Field label={copy.COLOR_LABEL}>
         {({ id, describedBy }) => (
-          <input className="field__control" id={id} aria-describedby={describedBy} value={values.accentColor} onChange={setField('accentColor')} />
+          <div className="genres-admin-form__color">
+            {/* The picker only speaks #rrggbb; any other code keeps the text and shows black. */}
+            <input
+              className="genres-admin-form__swatch"
+              type="color"
+              aria-label={copy.COLOR_PICKER}
+              value={HEX_COLOR.test(values.accentColor.trim()) ? values.accentColor.trim() : '#000000'}
+              onChange={setField('accentColor')}
+            />
+            <input className="field__control" id={id} aria-describedby={describedBy} value={values.accentColor} onChange={setField('accentColor')} />
+          </div>
         )}
       </Field>
       <Field label={copy.POSITION_LABEL}>
@@ -95,12 +107,12 @@ export default function GenresAdminForm({
           <input className="field__control" id={id} aria-describedby={describedBy} inputMode="numeric" placeholder={String(nextPosition)} value={values.position} onChange={setField('position')} />
         )}
       </Field>
-      <div className="genres-admin-form__actions">
+      <SlideOverActions>
         <Button type="submit" variant="primary" disabled={saving}>
           {genre ? copy.SAVE : copy.CREATE}
         </Button>
         <Button disabled={saving} onClick={onCancel}>{copy.CANCEL}</Button>
-      </div>
+      </SlideOverActions>
     </form>
   );
 }

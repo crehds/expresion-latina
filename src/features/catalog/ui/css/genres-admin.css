@@ -4,8 +4,20 @@
   gap: var(--space-sm);
 }
 
-.genres-admin-form__actions {
+/* The colour picker beside the code it edits. */
+.genres-admin-form__color {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+.genres-admin-form__swatch {
+  flex-shrink: 0;
+  width: 4.4rem;
+  height: 4.4rem;
+  padding: 0.2rem;
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  cursor: pointer;
 }

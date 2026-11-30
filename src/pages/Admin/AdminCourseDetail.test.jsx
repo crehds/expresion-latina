@@ -408,3 +408,39 @@ describe('AdminCourseDetail delete', () => {
     expect(screen.queryByText('Lista de cursos')).not.toBeInTheDocument();
   });
 });
+
+describe('AdminCourseDetail layout (odd/tasks/admin-polish)', () => {
+  it('saves the Datos from a button inside the Datos card (S3)', async () => {
+    setup();
+    const data = await screen.findByRole('region', { name: 'Datos' });
+    expect(within(data).getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Resumen' })).toBeInTheDocument();
+  });
+
+  it('shows the course start in Datos, from the first cycle and not editable (S2)', async () => {
+    setup({ cycles: [{ ...NOVEMBER, startsOn: '2026-11-04' }, DECEMBER] });
+    const data = await screen.findByRole('region', { name: 'Datos' });
+    expect(within(data).getByRole('term')).toHaveTextContent('Inicio del curso');
+    expect(within(data).getByRole('definition')).toHaveTextContent('4 de noviembre de 2026');
+    expect(within(data).getByText('Lo fija el primer ciclo: para cambiarlo, edita ese ciclo.')).toBeInTheDocument();
+    expect(within(data).queryByLabelText(/Inicio/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the Editar and Eliminar of each cycle together in one group (S1)', async () => {
+    setup({ cycles: [NOVEMBER, DECEMBER] });
+    await screen.findByRole('button', { name: 'Editar ciclo del 2 de noviembre de 2026' });
+    const groups = within(section('Ciclos')).getAllByRole('group');
+    expect(groups.map((group) => within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label')))).toEqual([
+      ['Editar ciclo del 2 de noviembre de 2026', 'Eliminar ciclo del 2 de noviembre de 2026'],
+      ['Editar ciclo del 1 de diciembre de 2026', 'Eliminar ciclo del 1 de diciembre de 2026'],
+    ]);
+  });
+
+  it('keeps the cycle panel actions in its sticky bar (S9)', async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole('button', { name: 'Agregar ciclo' }));
+    const bar = within(screen.getByRole('form', { name: 'Ciclo' })).getByRole('button', { name: 'Guardar' }).parentElement;
+    expect(bar).toHaveClass('slide-over__actions');
+    expect(within(bar).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+});
