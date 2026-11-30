@@ -1,5 +1,5 @@
 import {
-  render, screen, waitFor, within,
+  fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -78,6 +78,34 @@ describe('AdminGenres', () => {
       id: 'cumbia-n', name: 'Cumbia Ñ', kind: 'rehearsal', description: '', accentColor: null, position: 3,
     });
     expect(services.catalog.loadCatalog).toHaveBeenCalledTimes(2);
+  });
+
+  it('picks the accent colour with the colour picker and shows its code', async () => {
+    const user = userEvent.setup();
+    const services = renderPage({ genres: GENRES, courses: [] });
+    await screen.findByText('Salsa');
+
+    await user.click(screen.getByRole('button', { name: 'Nuevo género' }));
+    await user.type(screen.getByLabelText('Nombre'), 'Zouk');
+    // jsdom has no picker dialog; a change event is what the browser sends on a pick.
+    fireEvent.input(screen.getByLabelText('Elegir color'), { target: { value: '#ff8800' } });
+    expect(screen.getByLabelText('Color de acento (opcional)')).toHaveValue('#ff8800');
+    await user.click(screen.getByRole('button', { name: 'Crear género' }));
+
+    expect(services.genresAdmin.create).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'zouk', accentColor: '#ff8800' }),
+    );
+  });
+
+  it('shows a typed six-digit code in the colour picker', async () => {
+    const user = userEvent.setup();
+    renderPage({ genres: GENRES, courses: [] });
+    await screen.findByText('Salsa');
+
+    await user.click(screen.getByRole('button', { name: 'Nuevo género' }));
+    await user.type(screen.getByLabelText('Color de acento (opcional)'), '#12ab34');
+
+    expect(screen.getByLabelText('Elegir color')).toHaveValue('#12ab34');
   });
 
   it('rejects a name whose id already exists, without writing', async () => {

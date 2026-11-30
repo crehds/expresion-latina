@@ -14,6 +14,7 @@ export const NAME_LABEL = 'Nombre';
 export const KIND_LABEL = 'Tipo';
 export const DESCRIPTION_LABEL = 'Descripción';
 export const COLOR_LABEL = 'Color de acento (opcional)';
+export const COLOR_PICKER = 'Elegir color';
 export const POSITION_LABEL = 'Posición';
 export const CREATE = 'Crear género';
 export const SAVE = 'Guardar cambios';

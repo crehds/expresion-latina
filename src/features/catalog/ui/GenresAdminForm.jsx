@@ -14,6 +14,8 @@ import './css/genres-admin.css';
 
 const text = (value) => value ?? '';
 
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
 function validate(values, genres, editing) {
   const name = values.name.trim();
   if (!name) return copy.NAME_REQUIRED;
@@ -87,7 +89,17 @@ export default function GenresAdminForm({
       </Field>
       <Field label={copy.COLOR_LABEL}>
         {({ id, describedBy }) => (
-          <input className="field__control" id={id} aria-describedby={describedBy} value={values.accentColor} onChange={setField('accentColor')} />
+          <div className="genres-admin-form__color">
+            {/* The picker only speaks #rrggbb; any other code keeps the text and shows black. */}
+            <input
+              className="genres-admin-form__swatch"
+              type="color"
+              aria-label={copy.COLOR_PICKER}
+              value={HEX_COLOR.test(values.accentColor.trim()) ? values.accentColor.trim() : '#000000'}
+              onChange={setField('accentColor')}
+            />
+            <input className="field__control" id={id} aria-describedby={describedBy} value={values.accentColor} onChange={setField('accentColor')} />
+          </div>
         )}
       </Field>
       <Field label={copy.POSITION_LABEL}>
