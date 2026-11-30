@@ -1,7 +1,8 @@
 import {
-  fireEvent, render, screen, within,
+  act, fireEvent, render, screen, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 
 import { getSessionsForWeekday } from '../../data/selectors';
 import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
@@ -31,6 +32,8 @@ const SCHEDULED = Array.from({ length: 8 }, (_, day) => addDays('2026-10-21', da
   .flatMap((date) => getSessionsForWeekday(weekdayOf(date)));
 
 const LINE = '26 de octubre de 2026 · 18:00 a 19:00 · Sala 1';
+const PAGE = '/admin/attendance';
+const ON_MONDAY = `${PAGE}?view=focus&by=day&value=${MONDAY}`;
 
 const row = (fullName, overrides = {}, occurrence = OCCURRENCE) => ({
   memberId: `id-${fullName}`,
@@ -55,24 +58,38 @@ const WEEK = [row('Luis Soto'), row('Ana Perez'), row('Carla Díaz', {}, OTHER)]
 
 function renderPage(
   listUpcomingConfirmations,
-  { attendance = { listUpcomingConfirmations } } = {},
+  { attendance = { listUpcomingConfirmations }, url = PAGE } = {},
 ) {
-  return render(
+  const router = createMemoryRouter(
+    [{ path: PAGE, element: <AdminAttendance /> }],
+    { initialEntries: [url] },
+  );
+  const view = render(
     <BackendContext.Provider value={{ enabled: true, services: { attendance } }}>
       <ContentTestProvider>
-        <AdminAttendance />
+        <RouterProvider router={router} />
       </ContentTestProvider>
     </BackendContext.Provider>,
   );
+  return { ...view, router };
 }
 
 const answer = (data) => vi.fn(async () => ({ ok: true, data }));
 
-// The one-line summary of a closed group, which opens it when clicked.
-const groupSummary = (start) => screen.getByText((text, element) => element.tagName === 'SUMMARY'
-  && element.classList.contains('disclosure__summary') && text.startsWith(start));
-const groupTitles = () => [...document.querySelectorAll('.attendee-list__group > details > summary')]
-  .map((summary) => summary.textContent);
+// The page once the week is read: its counters are always there.
+const loaded = () => screen.findByText('Confirmados de la semana', { selector: 'dt' });
+const counter = (term) => screen.getByText(term, { selector: 'dt' }).nextElementSibling;
+
+// The overview: one tile per group, a link with its title and its numbers.
+const tiles = (list = 'Días') => within(screen.getByRole('list', { name: list }))
+  .getAllByRole('link').map((link) => link.textContent);
+// The focused view: the strip names the focused group as the current page.
+const focused = (bar = 'Días') => within(screen.getByRole('navigation', { name: bar }))
+  .getByRole('link', { current: 'page' }).textContent;
+const classLines = () => [...document.querySelectorAll('.attendee-list__when')].map((when) => when.textContent);
+const namesOf = (genreName) => within(screen.getByRole('list', { name: genreName }))
+  .getAllByRole('listitem').map((item) => item.textContent);
+const search = (text) => userEvent.type(screen.getByRole('searchbox', { name: 'Buscar miembro o clase' }), text);
 
 describe('AdminAttendance', () => {
   beforeEach(() => {
@@ -93,7 +110,7 @@ describe('AdminAttendance', () => {
     const section = screen.getByRole('region', { name: 'Asistencia' });
     expect(within(section).getByRole('heading', { level: 2, name: 'Asistencia' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
-    await screen.findByText('Ana Perez');
+    await loaded();
   });
 
   it('reads the week from today in Lima to seven days on, once', async () => {
@@ -113,104 +130,191 @@ describe('AdminAttendance', () => {
     expect(screen.queryByText('Nadie ha confirmado todavía.')).not.toBeInTheDocument();
   });
 
-  describe('grouping', () => {
-    it('groups the classes by day by default, each group closed behind a one-line summary', async () => {
+  describe('the focused view', () => {
+    it('opens on today, every class of the day with its count, and no grouping to choose', async () => {
       renderPage(answer(WEEK));
+      await loaded();
 
-      await screen.findByText('Ana Perez');
-      expect(screen.getByRole('group', { name: 'Agrupar por' })).toBeInTheDocument();
-      expect(screen.getByRole('radio', { name: 'Día' })).toBeChecked();
-      // Six days of the window hold classes; Saturday and Sunday hold none.
-      expect(groupTitles()).toEqual([
-        'miércoles, 21 de octubre · 3 clases · 0 personas',
-        'jueves, 22 de octubre · 3 clases · 1 persona',
-        'viernes, 23 de octubre · 3 clases · 0 personas',
-        'lunes, 26 de octubre · 3 clases · 2 personas',
-        'martes, 27 de octubre · 3 clases · 0 personas',
-        'miércoles, 28 de octubre · 3 clases · 0 personas',
-      ]);
-      expect(screen.getByText(LINE)).not.toBeVisible();
-
-      await userEvent.click(groupSummary('lunes, 26 de octubre'));
-
-      expect(screen.getByText(LINE)).toBeVisible();
+      expect(focused()).toBe('miércoles, 21 de octubre');
+      expect(screen.getByRole('heading', { level: 3, name: 'miércoles, 21 de octubre' })).toBeInTheDocument();
+      const today = getSessionsForWeekday(3);
+      expect(classLines()).toHaveLength(today.length);
+      expect(classLines().every((line) => line.startsWith('21 de octubre de 2026'))).toBe(true);
+      expect(screen.queryByRole('group', { name: 'Agrupar por' })).not.toBeInTheDocument();
     });
 
-    it('groups the same classes by genre', async () => {
+    it('opens on the next day with classes when today has none', async () => {
+      // Sunday the 25th: the academy has no class on Sundays.
+      vi.setSystemTime(new Date('2026-10-25T17:00:00Z'));
       renderPage(answer(WEEK));
-      await screen.findByText('Ana Perez');
+      await loaded();
 
-      await userEvent.click(screen.getByRole('radio', { name: 'Género' }));
-
-      const genres = new Set(SCHEDULED.map((session) => session.genre.name));
-      expect(groupTitles()).toHaveLength(genres.size);
-      const sameGenre = SCHEDULED.filter((session) => session.genre.id === SESSION.genre.id).length;
-      expect(groupTitles()).toContain(`${SESSION.genre.name} · ${sameGenre} clases · 2 personas`);
-      await userEvent.click(groupSummary(`${SESSION.genre.name} ·`));
-      expect(screen.getByText(LINE)).toBeVisible();
+      expect(focused()).toBe('lunes, 26 de octubre');
     });
 
-    it('groups the same classes by teacher, and gathers the classes without one', async () => {
+    it('switches to another day from the strip, its attendees shown directly, sorted', async () => {
       renderPage(answer(WEEK));
-      await screen.findByText('Ana Perez');
+      await loaded();
 
-      await userEvent.click(screen.getByRole('radio', { name: 'Profesor' }));
+      await userEvent.click(screen.getByRole('link', { name: 'lunes, 26 de octubre' }));
 
-      const sameTeacher = SCHEDULED.filter((session) => session.teacher?.id === SESSION.teacher.id);
-      expect(groupTitles())
-        .toContain(`${SESSION.teacher.name} · ${sameTeacher.length} clases · 2 personas`);
-      const withNobody = SCHEDULED.filter((session) => !session.teacher).length;
-      expect(groupTitles()).toContain(`Sin profesor asignado · ${withNobody} clases · 0 personas`);
-    });
-  });
-
-  describe('one line per class', () => {
-    it('writes the class, when and where, its teacher and its count, with the names closed', async () => {
-      renderPage(answer([row('Luis Soto'), row('Ana Perez')]));
-      await screen.findByText('Ana Perez');
-      await userEvent.click(groupSummary('lunes, 26 de octubre'));
-
-      const line = screen.getByText(LINE).closest('summary');
-      expect(line).toHaveTextContent(OCCURRENCE.genreName);
-      expect(line).toHaveTextContent(SESSION.teacher.name);
-      expect(line).toHaveTextContent('2 personas');
-      expect(screen.getByText('Ana Perez')).not.toBeVisible();
-
-      await userEvent.click(screen.getByText(LINE));
-
-      const names = screen.getByRole('list', { name: OCCURRENCE.genreName });
-      expect(within(names).getAllByRole('listitem').map((item) => item.textContent))
-        .toEqual(['Ana Perez', 'Luis Soto']);
+      expect(focused()).toBe('lunes, 26 de octubre');
+      expect(namesOf(OCCURRENCE.genreName)).toEqual(['Ana Perez', 'Luis Soto']);
       expect(screen.getByText('Ana Perez')).toBeVisible();
+      expect(document.querySelector('.attendee-list details')).toBeNull();
     });
 
-    it('shows a class nobody confirmed as one line with no names to open', async () => {
-      renderPage(answer([row('Ana Perez')]));
-      await screen.findByText('Ana Perez');
-      await userEvent.click(groupSummary('lunes, 26 de octubre'));
+    it('steps to the next and the previous day, with no previous on the first', async () => {
+      renderPage(answer(WEEK));
+      await loaded();
+      expect(screen.queryByRole('link', { name: 'Día anterior' })).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('link', { name: 'Día siguiente' }));
+      expect(focused()).toBe('jueves, 22 de octubre');
+      await userEvent.click(screen.getByRole('link', { name: 'Día anterior' }));
+      expect(focused()).toBe('miércoles, 21 de octubre');
+    });
+
+    it('writes each class, when and where, its teacher and its count', async () => {
+      renderPage(answer([row('Luis Soto'), row('Ana Perez')]), { url: ON_MONDAY });
+      await loaded();
+
+      const item = screen.getByText(LINE).closest('.attendee-list__class');
+      expect(item).toHaveTextContent(OCCURRENCE.genreName);
+      expect(item).toHaveTextContent(SESSION.teacher.name);
+      expect(within(item).getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
+    });
+
+    it('shows a class nobody confirmed with no names under it', async () => {
+      renderPage(answer([row('Ana Perez')]), { url: ON_MONDAY });
+      await loaded();
 
       const empty = screen.getByText('26 de octubre de 2026 · 20:30 a 22:00 · Sala 1')
         .closest('.attendee-list__class');
       expect(empty).toHaveTextContent('0 personas');
-      expect(empty.querySelector('details')).toBeNull();
+      expect(empty.querySelector('ul')).toBeNull();
     });
 
-    it('draws the occupancy as a bar against the fullest class, hidden from screen readers', async () => {
-      renderPage(answer(WEEK));
-      await screen.findByText('Ana Perez');
+    it('draws the occupancy as a bar against the fullest class of the week, hidden from screen readers', async () => {
+      renderPage(answer(WEEK), { url: `${PAGE}?view=focus&by=day&value=${THURSDAY}` });
+      await loaded();
 
-      const bar = screen.getByText(LINE).closest('.attendee-list__class').querySelector('meter');
-      expect(bar).toHaveAttribute('value', '2');
+      const bar = screen.getByText('Carla Díaz').closest('.attendee-list__class').querySelector('meter');
+      expect(bar).toHaveAttribute('value', '1');
       expect(bar).toHaveAttribute('max', '2');
       expect(bar).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('focuses a genre from the address, with its classes of the whole week', async () => {
+      renderPage(answer(WEEK), {
+        url: `${PAGE}?view=focus&by=genre&value=${encodeURIComponent(SESSION.genre.name)}`,
+      });
+      await loaded();
+
+      expect(focused('Géneros')).toBe(SESSION.genre.name);
+      const sameGenre = SCHEDULED.filter((session) => session.genre.id === SESSION.genre.id);
+      expect(classLines()).toHaveLength(sameGenre.length);
+      expect(namesOf(OCCURRENCE.genreName)).toEqual(['Ana Perez', 'Luis Soto']);
+      expect(screen.queryByRole('link', { name: 'Día siguiente' })).not.toBeInTheDocument();
+    });
+
+    it('shows the overview for a value the address names that is no group', async () => {
+      renderPage(answer(WEEK), { url: `${PAGE}?view=focus&by=day&value=2030-01-01` });
+      await loaded();
+
+      expect(tiles()).toHaveLength(6);
+    });
+  });
+
+  describe('the overview', () => {
+    const toOverview = async () => {
+      await loaded();
+      await userEvent.click(screen.getByRole('link', { name: 'Semana' }));
+    };
+
+    it('is one compact tile per day with its numbers, back from the focused view', async () => {
+      renderPage(answer(WEEK));
+      await toOverview();
+
+      expect(screen.getByRole('radio', { name: 'Día' })).toBeChecked();
+      // Six days of the window hold classes; Saturday and Sunday hold none.
+      expect(tiles()).toEqual([
+        'miércoles, 21 de octubre 3 clases · 0 personas',
+        'jueves, 22 de octubre 3 clases · 1 persona',
+        'viernes, 23 de octubre 3 clases · 0 personas',
+        'lunes, 26 de octubre 3 clases · 2 personas',
+        'martes, 27 de octubre 3 clases · 0 personas',
+        'miércoles, 28 de octubre 3 clases · 0 personas',
+      ]);
+      expect(screen.queryByText('Ana Perez')).not.toBeInTheDocument();
+      expect(screen.queryByRole('navigation', { name: 'Días' })).not.toBeInTheDocument();
+    });
+
+    it('opens the focused view of a day from its tile', async () => {
+      renderPage(answer(WEEK));
+      await toOverview();
+
+      await userEvent.click(screen.getByRole('link', { name: /^lunes, 26 de octubre/ }));
+
+      expect(focused()).toBe('lunes, 26 de octubre');
+      expect(screen.getByText('Ana Perez')).toBeVisible();
+    });
+
+    it('groups the same classes by genre', async () => {
+      renderPage(answer(WEEK));
+      await toOverview();
+
+      await userEvent.click(screen.getByRole('radio', { name: 'Género' }));
+
+      const genres = new Set(SCHEDULED.map((session) => session.genre.name));
+      expect(tiles('Géneros')).toHaveLength(genres.size);
+      const sameGenre = SCHEDULED.filter((session) => session.genre.id === SESSION.genre.id).length;
+      expect(tiles('Géneros')).toContain(`${SESSION.genre.name} ${sameGenre} clases · 2 personas`);
+    });
+
+    it('groups the same classes by teacher, and gathers the classes without one', async () => {
+      renderPage(answer(WEEK), { url: `${PAGE}?view=overview&by=teacher` });
+      await loaded();
+
+      expect(screen.getByRole('radio', { name: 'Profesor' })).toBeChecked();
+      const sameTeacher = SCHEDULED.filter((session) => session.teacher?.id === SESSION.teacher.id);
+      expect(tiles('Profesores'))
+        .toContain(`${SESSION.teacher.name} ${sameTeacher.length} clases · 2 personas`);
+      const withNobody = SCHEDULED.filter((session) => !session.teacher).length;
+      expect(tiles('Profesores')).toContain(`Sin profesor asignado ${withNobody} clases · 0 personas`);
+    });
+  });
+
+  describe('the address', () => {
+    it('lets the back button undo each step', async () => {
+      const { router } = renderPage(answer(WEEK));
+      await loaded();
+      await userEvent.click(screen.getByRole('link', { name: 'Semana' }));
+      await userEvent.click(screen.getByRole('radio', { name: 'Género' }));
+      await userEvent.click(screen.getByRole('link', { name: new RegExp(`^${OTHER.genreName} `) }));
+      expect(focused('Géneros')).toBe(OTHER.genreName);
+
+      await act(() => router.navigate(-1));
+      expect(tiles('Géneros').length).toBeGreaterThan(1);
+      await act(() => router.navigate(-1));
+      expect(tiles('Días')).toHaveLength(6);
+      await act(() => router.navigate(-1));
+      expect(focused()).toBe('miércoles, 21 de octubre');
+    });
+
+    it('writes the view, the grouping and the value into the address', async () => {
+      const { router } = renderPage(answer(WEEK));
+      await loaded();
+      await userEvent.click(screen.getByRole('link', { name: 'lunes, 26 de octubre' }));
+
+      expect(router.state.location.search).toBe(`?view=focus&by=day&value=${MONDAY}`);
     });
   });
 
   it('counts the confirmations of the week, the fullest class and the classes with nobody', async () => {
     renderPage(answer(WEEK));
-    await screen.findByText('Ana Perez');
+    await loaded();
 
-    const counter = (term) => screen.getByText(term, { selector: 'dt' }).nextElementSibling;
     expect(counter('Confirmados de la semana')).toHaveTextContent('3');
     expect(counter('La clase más llena'))
       .toHaveTextContent(`${OCCURRENCE.genreName} · lunes, 26 de octubre, 18:00 · 2 personas`);
@@ -218,65 +322,95 @@ describe('AdminAttendance', () => {
   });
 
   describe('search', () => {
-    const search = (text) => userEvent.type(screen.getByRole('searchbox', { name: 'Buscar miembro o clase' }), text);
-
-    it('finds a member across the groups, showing only where they are, opened', async () => {
-      renderPage(answer(WEEK));
-      await screen.findByText('Ana Perez');
+    it('keeps only the tiles with matches in the overview, and says how many classes match', async () => {
+      renderPage(answer(WEEK), { url: `${PAGE}?view=overview&by=day` });
+      await loaded();
 
       await search('carla diaz');
 
-      expect(groupTitles()).toEqual(['jueves, 22 de octubre · 1 clase · 1 persona']);
-      expect(screen.getByText('Carla Díaz')).toBeVisible();
-      expect(screen.queryByText('Ana Perez')).not.toBeInTheDocument();
+      expect(tiles()).toEqual(['jueves, 22 de octubre 1 clase · 1 persona']);
+      expect(screen.getByRole('status')).toHaveTextContent('1 clase coincide con tu búsqueda.');
     });
 
     it('finds a class by its name, in whatever grouping', async () => {
-      renderPage(answer(WEEK));
-      await screen.findByText('Ana Perez');
-      await userEvent.click(screen.getByRole('radio', { name: 'Profesor' }));
+      renderPage(answer(WEEK), { url: `${PAGE}?view=overview&by=teacher` });
+      await loaded();
 
       await search(OTHER.genreName.toUpperCase());
 
-      const classes = [...document.querySelectorAll('.attendee-list__genre')].map((genre) => genre.textContent);
-      expect(classes.length).toBeGreaterThan(0);
-      expect(new Set(classes)).toEqual(new Set([OTHER.genreName]));
-      expect(screen.getByText('Carla Díaz')).toBeVisible();
+      const sameGenre = SCHEDULED.filter((session) => session.genre.id === OTHER_SESSION.genre.id);
+      expect(screen.getByRole('status'))
+        .toHaveTextContent(`${sameGenre.length} clases coinciden con tu búsqueda.`);
     });
 
-    it('says so when nothing matches, and the counters stay those of the week', async () => {
-      renderPage(answer(WEEK));
-      await screen.findByText('Ana Perez');
+    it('filters the classes and the names of the focused day', async () => {
+      renderPage(answer(WEEK), { url: ON_MONDAY });
+      await loaded();
+
+      await search('luis');
+
+      expect(classLines()).toEqual([LINE]);
+      expect(namesOf(OCCURRENCE.genreName)).toEqual(['Luis Soto']);
+    });
+
+    it('keeps every name of a class found by its name', async () => {
+      renderPage(answer(WEEK), { url: ON_MONDAY });
+      await loaded();
+
+      await search(OCCURRENCE.genreName);
+
+      expect(namesOf(OCCURRENCE.genreName)).toEqual(['Ana Perez', 'Luis Soto']);
+    });
+
+    it.each([
+      ['the overview', `${PAGE}?view=overview&by=day`],
+      ['the focused view', ON_MONDAY],
+    ])('says so when nothing matches in %s, and the counters stay those of the week', async (_label, url) => {
+      renderPage(answer(WEEK), { url });
+      await loaded();
 
       await search('zzz');
 
       expect(screen.getByText('Ninguna clase ni miembro coincide con tu búsqueda.')).toBeInTheDocument();
-      expect(groupTitles()).toEqual([]);
-      expect(screen.getByText('Confirmados de la semana', { selector: 'dt' }).nextElementSibling)
-        .toHaveTextContent('3');
+      expect(screen.queryByRole('list', { name: 'Días' })).not.toBeInTheDocument();
+      expect(document.querySelectorAll('.attendee-list__class')).toHaveLength(0);
+      expect(counter('Confirmados de la semana')).toHaveTextContent('3');
     });
   });
 
   describe('remembering the grouping', () => {
-    it('opens with the last grouping chosen', async () => {
-      const first = renderPage(answer(WEEK));
-      await screen.findByText('Ana Perez');
+    it('lands on today by day whatever grouping is remembered, which the overview then takes', async () => {
+      const first = renderPage(answer(WEEK), { url: `${PAGE}?view=overview&by=day` });
+      await loaded();
       await userEvent.click(screen.getByRole('radio', { name: 'Género' }));
       first.unmount();
 
-      renderPage(answer(WEEK));
-      await screen.findByText('Ana Perez');
+      const { router } = renderPage(answer(WEEK));
+      await loaded();
 
+      expect(focused()).toBe('miércoles, 21 de octubre');
+      await userEvent.click(screen.getByRole('link', { name: 'Semana' }));
+      expect(router.state.location.search).toBe('?view=overview');
       expect(screen.getByRole('radio', { name: 'Género' })).toBeChecked();
+      expect(tiles('Géneros').length).toBeGreaterThan(1);
     });
 
-    it('works by day, and still lets the grouping change, when the storage throws', async () => {
+    it('lets the address win over the remembered grouping', async () => {
+      window.localStorage.setItem('admin-attendance-group-by', 'genre');
+      renderPage(answer(WEEK), { url: `${PAGE}?view=overview&by=teacher` });
+      await loaded();
+
+      expect(screen.getByRole('radio', { name: 'Profesor' })).toBeChecked();
+    });
+
+    it('works on today, and still lets the grouping change, when the storage throws', async () => {
       vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
       renderPage(answer(WEEK));
-      await screen.findByText('Ana Perez');
+      await loaded();
 
-      expect(screen.getByRole('radio', { name: 'Día' })).toBeChecked();
+      expect(focused()).toBe('miércoles, 21 de octubre');
+      await userEvent.click(screen.getByRole('link', { name: 'Semana' }));
       await userEvent.click(screen.getByRole('radio', { name: 'Profesor' }));
       expect(screen.getByRole('radio', { name: 'Profesor' })).toBeChecked();
     });
@@ -284,9 +418,9 @@ describe('AdminAttendance', () => {
     it('ignores a stored value that is no grouping', async () => {
       window.localStorage.setItem('admin-attendance-group-by', 'room');
       renderPage(answer(WEEK));
-      await screen.findByText('Ana Perez');
+      await loaded();
 
-      expect(screen.getByRole('radio', { name: 'Día' })).toBeChecked();
+      expect(focused()).toBe('miércoles, 21 de octubre');
     });
   });
 
@@ -295,22 +429,28 @@ describe('AdminAttendance', () => {
 
     expect(await screen.findByText('Nadie ha confirmado todavía.')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Agrupar por' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Días' })).not.toBeInTheDocument();
     expect(screen.queryByText('Confirmados de la semana')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('puts a confirmation that left the schedule under the fixed title, apart from the classes', async () => {
-    renderPage(answer([row('Ana Perez'), offSchedule('Beto Ruiz')]));
+    renderPage(answer([row('Ana Perez'), offSchedule('Beto Ruiz')]), { url: ON_MONDAY });
 
     const mismatch = await screen.findByRole('region', { name: 'Ya no coincide con el horario' });
     expect(within(mismatch).getByText('Beto Ruiz')).toBeInTheDocument();
     expect(within(mismatch).getByText('23 de octubre de 2026 · 23:30 a 00:30 · Sala 1'))
       .toBeInTheDocument();
     expect(within(mismatch).queryByText('Ana Perez')).not.toBeInTheDocument();
-    const names = screen.getByRole('list', { name: OCCURRENCE.genreName });
-    expect(within(names).queryByText('Beto Ruiz')).not.toBeInTheDocument();
-    expect(screen.getByText('Confirmados de la semana', { selector: 'dt' }).nextElementSibling)
-      .toHaveTextContent('1');
+    expect(namesOf(OCCURRENCE.genreName)).toEqual(['Ana Perez']);
+    expect(counter('Confirmados de la semana')).toHaveTextContent('1');
+  });
+
+  it('shows the mismatch section in the overview as well', async () => {
+    renderPage(answer([row('Ana Perez'), offSchedule('Beto Ruiz')]), { url: `${PAGE}?view=overview` });
+    await loaded();
+
+    expect(screen.getByRole('region', { name: 'Ya no coincide con el horario' })).toBeInTheDocument();
   });
 
   it('shows the mismatch section even when every confirmation left the schedule', async () => {
@@ -319,12 +459,11 @@ describe('AdminAttendance', () => {
     expect(await screen.findByRole('region', { name: 'Ya no coincide con el horario' }))
       .toBeInTheDocument();
     expect(screen.queryByText('Nadie ha confirmado todavía.')).not.toBeInTheDocument();
-    expect(screen.getByText('La clase más llena', { selector: 'dt' }).nextElementSibling)
-      .toHaveTextContent('Ninguna todavía');
+    expect(counter('La clase más llena')).toHaveTextContent('Ninguna todavía');
   });
 
   it('shows nothing of a member but the name', async () => {
-    renderPage(answer([{ ...row('Ana Perez'), email: 'ana@example.test', status: 'active' }]));
+    renderPage(answer([{ ...row('Ana Perez'), email: 'ana@example.test', status: 'active' }]), { url: ON_MONDAY });
 
     await screen.findByText('Ana Perez');
     expect(screen.queryByText(/ana@example\.test|active|id-Ana/)).not.toBeInTheDocument();
@@ -347,7 +486,7 @@ describe('AdminAttendance', () => {
       const list = vi.fn()
         .mockResolvedValueOnce({ ok: false, code: 'UNKNOWN' })
         .mockResolvedValueOnce({ ok: true, data: [row('Ana Perez')] });
-      renderPage(list);
+      renderPage(list, { url: ON_MONDAY });
       fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
 
       expect(await screen.findByText('Ana Perez')).toBeInTheDocument();
@@ -366,11 +505,13 @@ describe('AdminAttendance', () => {
   // flagScheduleMismatch fails for the whole list on one malformed row, on purpose.
   // The page must still show who confirmed, and say it could not compare.
   describe('when the confirmations cannot be compared with the schedule (P3)', () => {
+    const byGenre = `${PAGE}?view=focus&by=genre&value=${encodeURIComponent(OCCURRENCE.genreName)}`;
+
     it.each([
       ['a start time with seconds', { startTime: '19:00:30' }],
       ['a date that is no calendar day', { classDate: '2026-02-30' }],
     ])('shows an alert and the best-effort list, with no mismatch section, for %s', async (_label, bad) => {
-      renderPage(answer([row('Ana Perez'), row('Beto Ruiz', bad)]));
+      renderPage(answer([row('Ana Perez'), row('Beto Ruiz', bad)]), { url: byGenre });
 
       expect(await screen.findByRole('alert'))
         .toHaveTextContent('No pudimos comparar las confirmaciones con el horario actual.');
@@ -388,6 +529,7 @@ describe('AdminAttendance', () => {
       ]));
 
       await screen.findByRole('alert');
+      expect(focused()).toBe('lunes, 26 de octubre');
       expect(document.querySelectorAll('.attendee-list__class')).toHaveLength(2);
       expect(screen.getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
       expect(screen.getByText('1 persona', { selector: '.attendee-list__count' })).toBeInTheDocument();
@@ -398,13 +540,15 @@ describe('AdminAttendance', () => {
       renderPage(answer([row('Beto Ruiz', { classDate: 'internal-detail-7' })]));
 
       await screen.findByRole('alert');
+      expect(focused()).toBe('Fecha no disponible');
       expect(screen.queryByText(/internal-detail-7/)).not.toBeInTheDocument();
+      expect(document.body.innerHTML).not.toMatch(/internal-detail-7/);
     });
 
     it('does not raise the alert for a list that compares fine', async () => {
       renderPage(answer([row('Ana Perez')]));
 
-      await screen.findByText('Ana Perez');
+      await loaded();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
   });

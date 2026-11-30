@@ -1,8 +1,8 @@
 /*
  * The attendance page of the admin frame: its title, then the status or the alert,
- * the counters of the week, the grouping and the search, then the classes and the
- * confirmations that left the schedule. No inline style,
- * because the CSP has no 'unsafe-inline' for styles.
+ * the counters of the week, the focus bar or the grouping, the search, then the tiles
+ * or the focused classes and the confirmations that left the schedule. No inline
+ * style, because the CSP has no 'unsafe-inline' for styles.
  */
 .admin-attendance {
   display: flex;
@@ -89,4 +89,9 @@
 
 .admin-attendance__controls .search-field {
   flex: 1 1 24rem;
+}
+
+.admin-attendance__focus-title {
+  margin: 0;
+  color: var(--text-primary);
 }

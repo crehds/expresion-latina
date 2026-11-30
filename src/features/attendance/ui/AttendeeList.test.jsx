@@ -1,5 +1,4 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 import AttendeeList from './AttendeeList';
 
@@ -24,14 +23,9 @@ const lesson = (key, rows, { info = rows[0] ?? row(), teacherName = 'Omar López
 
 const LINE = '26 de octubre de 2026 · 19:00 a 20:00 · Sala 1';
 
-function renderList(classes, { groupBy = 'day', query = '' } = {}) {
-  return render(<AttendeeList classes={classes} groupBy={groupBy} query={query} />);
+function renderList(classes, { most = 3, query = '' } = {}) {
+  return render(<AttendeeList classes={classes} most={most} query={query} />);
 }
-
-const openClass = async (line = LINE) => {
-  await userEvent.click(screen.getByText(/^lunes, 26 de octubre/));
-  await userEvent.click(screen.getByText(line));
-};
 
 const names = () => within(screen.getByRole('list', { name: 'Salsa' })).getAllByRole('listitem')
   .map((item) => item.textContent);
@@ -53,22 +47,19 @@ describe('AttendeeList', () => {
 
     expect(screen.getByText('1 persona', { selector: '.attendee-list__count' })).toBeInTheDocument();
     expect(screen.getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
-    expect(screen.getByText('lunes, 26 de octubre · 2 clases · 3 personas')).toBeInTheDocument();
   });
 
-  it('lists the names of an opened class sorted, whatever the order they came in', async () => {
+  it('lists the names of each class sorted, with nothing to open, whatever the order they came in', () => {
     renderList([lesson('a', [
       row({ memberId: 'm-1', fullName: 'Luis Soto' }),
       row({ memberId: 'm-2', fullName: 'Ana Perez' }),
       row({ memberId: 'm-3', fullName: 'Álvaro Gil' }),
       row({ memberId: 'm-4', fullName: 'Beto Ruiz' }),
     ])]);
-    expect(screen.getByText('Ana Perez')).not.toBeVisible();
-
-    await openClass();
 
     expect(names()).toEqual(['Álvaro Gil', 'Ana Perez', 'Beto Ruiz', 'Luis Soto']);
     expect(screen.getByText('Ana Perez')).toBeVisible();
+    expect(document.querySelector('details')).toBeNull();
   });
 
   it('words a member without a name neutrally and sorts it with the rest', () => {
@@ -94,7 +85,6 @@ describe('AttendeeList', () => {
     renderList([lesson('a', [row({ classDate: 'not-a-date' })])]);
 
     expect(screen.getByText('Fecha no disponible · 19:00 a 20:00 · Sala 1')).toBeInTheDocument();
-    expect(screen.getByText('Fecha no disponible · 1 clase · 1 persona')).toBeInTheDocument();
     expect(screen.queryByText(/not-a-date/)).not.toBeInTheDocument();
   });
 
@@ -106,20 +96,40 @@ describe('AttendeeList', () => {
   });
 
   it('leaves out the teacher of a class the schedule names none for', () => {
-    renderList([lesson('a', [row()], { teacherName: null })], { groupBy: 'teacher' });
+    renderList([lesson('a', [row()], { teacherName: null })]);
 
-    expect(screen.getByText('Sin profesor asignado · 1 clase · 1 persona')).toBeInTheDocument();
     expect(screen.queryByText('Omar López')).not.toBeInTheDocument();
+    expect(document.querySelector('.attendee-list__teacher')).toBeNull();
   });
 
-  it('measures every bar against the fullest class of the week, even while searching', () => {
+  it('measures every bar against the fullest class of the week it is given, even while searching', () => {
     renderList([
       lesson('a', [row({ memberId: 'm-1' }), row({ memberId: 'm-2' }), row({ memberId: 'm-3' })]),
       lesson('b', [row({ memberId: 'm-4', fullName: 'Beto Ruiz', startTime: '20:00' })]),
-    ], { query: 'beto' });
+    ], { query: 'beto', most: 5 });
 
     const bar = document.querySelector('meter');
     expect(bar).toHaveAttribute('value', '1');
-    expect(bar).toHaveAttribute('max', '3');
+    expect(bar).toHaveAttribute('max', '5');
+  });
+
+  it('names only the members who match a search, but every member of a class that matches', () => {
+    const classes = [lesson('a', [
+      row({ memberId: 'm-1', fullName: 'Luis Soto' }),
+      row({ memberId: 'm-2', fullName: 'Ana Perez' }),
+    ])];
+    const { rerender } = renderList(classes, { query: 'PÉREZ' });
+    expect(names()).toEqual(['Ana Perez']);
+    expect(screen.getByText('2 personas', { selector: '.attendee-list__count' })).toBeInTheDocument();
+
+    rerender(<AttendeeList classes={classes} most={3} query="omar" />);
+    expect(names()).toEqual(['Ana Perez', 'Luis Soto']);
+  });
+
+  it('says so when the search leaves no class', () => {
+    renderList([lesson('a', [row()])], { query: 'zzz' });
+
+    expect(screen.getByText('Ninguna clase ni miembro coincide con tu búsqueda.')).toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 });

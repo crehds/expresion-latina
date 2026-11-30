@@ -1,7 +1,8 @@
 /**
  * The courses of the academy for the administrator (S3-S8, S12-S15): a week
  * calendar to see them and to start a new one from a clicked slot, a list of all
- * of them grouped by genre, teacher or day, and a slide-over panel that creates a
+ * of them (an overview by genre, teacher or day, and the focused table of one of
+ * them), and a slide-over panel that creates a
  * course with the essentials and opens its detail page (where it is edited). Genres,
  * teachers, rooms, holidays and the cycle slots come from the catalog adapter; the cycles,
  * the prices and the writes from the courses admin one. The list summarises each course

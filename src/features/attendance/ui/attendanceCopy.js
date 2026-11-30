@@ -133,6 +133,11 @@ export const GROUP_BY_OPTIONS = Object.freeze([
   { value: 'genre', label: 'Género' },
   { value: 'teacher', label: 'Profesor' },
 ]);
+// What the tiles of the overview and the strip of the focused view are, by grouping.
+export const GROUP_NAMES = Object.freeze({ day: 'Días', genre: 'Géneros', teacher: 'Profesores' });
+// The link from the focused view back to the overview (owner, S11: "‹ Semana").
+export const BACK_TO_WEEK = 'Semana';
+export const DAY_STEPS = Object.freeze({ previous: 'Día anterior', next: 'Día siguiente' });
 export const SEARCH_LABEL = 'Buscar miembro o clase';
 export const NO_SEARCH_MATCH = 'Ninguna clase ni miembro coincide con tu búsqueda.';
 // The group of the classes the schedule names no teacher for.
@@ -155,10 +160,13 @@ export const dayLabel = (isoDate) => (
   isIsoDate(isoDate) ? DAY_FORMAT.format(new Date(`${isoDate}T00:00:00Z`)) : DATE_UNAVAILABLE
 );
 
-/** The one line of a closed group: its name, how many classes and how many people. */
-export const groupLine = (label, classes, people) => (
-  `${label} · ${classCount(classes)} · ${attendeeCount(people)}`
-);
+/** The numbers of a tile of the overview: how many classes and how many people. */
+export const groupNumbers = (classes, people) => `${classCount(classes)} · ${attendeeCount(people)}`;
+
+/** How many classes a search in the overview kept. */
+export const matchCount = (count) => (count === 1
+  ? '1 clase coincide con tu búsqueda.'
+  : `${count} clases coinciden con tu búsqueda.`);
 
 /** The fullest class of the week, for its counter. */
 export const fullestClassLine = ({ genreName, classDate, startTime }, count) => (

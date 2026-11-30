@@ -50,8 +50,9 @@
  * a reload still shows "Cancelar asistencia", and cancelling leaves no row.
  * Last of the admin area, the attendee list, while the member is still an
  * administrator: a class of the schedule is confirmed with SQL, and "Asistencia"
- * in the sub-navigation, searched for the member's name, opens that class with the
- * member listed under it (the groups and classes start closed). The request is checked
+ * in the sub-navigation opens on today; the day of that class, picked in the strip
+ * of days and searched for the member's name, shows the class with the member listed
+ * under it (nothing is folded in the focused day). The request is checked
  * (the week from today, the name through the profiles embed, no filter on a
  * member, the rows in pages of 500 by id) and so is the row (the database prints
  * its times as HH:MM:SS and the page shows them as HH:MM). Then a confirmation for
@@ -466,6 +467,16 @@ const LONG_DATE = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeZone
 function longDate(isoDate) {
   const [year, month, day] = isoDate.split('-').map(Number);
   return LONG_DATE.format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+const DAY_LABEL = new Intl.DateTimeFormat('es-PE', {
+  weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+});
+
+// How the attendee list names a day in its strip of days: "lunes, 26 de octubre".
+function dayLabel(isoDate) {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return DAY_LABEL.format(new Date(Date.UTC(year, month - 1, day)));
 }
 
 const rangeText = (startsOn, endsOn) => `Del ${longDate(startsOn)} al ${longDate(endsOn)}`;
@@ -1355,14 +1366,21 @@ const occurrenceLine = ({
   classDate, startTime, endTime, roomLabel,
 }) => `${longDate(classDate)} · ${startTime} a ${endTime} · ${roomLabel}`;
 
-// The line of one class in the list, which opens its names: its name and its date,
-// times and room as the page writes them. The groups and the classes start closed.
+// One class of the focused day, with its names under it: found by its name and its
+// date, times and room as the page writes them.
 const classCard = (page, confirmation) => page
-  .locator('summary')
+  .getByRole('listitem')
   .filter({ has: page.getByText(confirmation.genreName, { exact: true }) })
   .filter({ has: page.getByText(occurrenceLine(confirmation), { exact: true }) });
 
-// The search across the groups, which opens the groups and the classes it keeps.
+// The day of a class, picked in the strip of days of the focused view (the page
+// opens focused on today, and keeps the picked day in its address across a reload).
+const focusDay = (page, isoDate) => page
+  .getByRole('navigation', { name: 'Días' })
+  .getByRole('link', { name: dayLabel(isoDate), exact: true })
+  .click();
+
+// The search of the focused day, which keeps the classes and the names that match.
 const searchAttendance = (page, text) => page
   .getByRole('searchbox', { name: 'Buscar miembro o clase' })
   .fill(text);
@@ -1405,14 +1423,14 @@ function attendanceScene(page, userId) {
       endTime: OFF_SCHEDULE_END,
     },
     mismatch: page.getByRole('region', { name: 'Ya no coincide con el horario' }),
-    // Searching the member's name opens the class where they are.
+    // The day of the class, searched for the member's name, shows the class.
     showMember: async () => {
+      await focusDay(page, confirmed.classDate);
       await searchAttendance(page, NAME);
       await card.waitFor();
     },
-    // The names sit beside the class line, in the class it opens.
+    // The names sit under the class line, named by the class.
     namesInCard: () => card
-      .locator('..')
       .getByRole('list', { name: confirmed.genreName, exact: true })
       .getByRole('listitem')
       .allTextContents(),

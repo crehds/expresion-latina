@@ -151,6 +151,9 @@ export function summarizeSlots(slots, days) {
 export { weekOrder };
 
 export const GROUP_BY = 'Agrupar por';
+// What the tiles of the overview and the strip of the focused view are, by grouping.
+export const GROUP_NAMES = { genre: 'Géneros', teacher: 'Profesores', day: 'Días' };
+export const DAY_STEPS = { previous: 'Día anterior', next: 'Día siguiente' };
 export const GROUP_OPTIONS = [
   { value: 'genre', label: 'Género' },
   { value: 'teacher', label: 'Profesor' },
@@ -168,6 +171,6 @@ export const NO_MATCHES = 'No hay cursos que coincidan.';
 export const SHOW_MORE = 'Mostrar más';
 export const PAGE_SIZE = 20;
 
-/** "Salsa · 4 cursos · 3 vigentes". */
-export const groupSummary = (label, total, current) => `${label} · ${total} ${
+/** The numbers of a tile of the overview: "4 cursos · 3 vigentes". */
+export const groupNumbers = (total, current) => `${total} ${
   total === 1 ? 'curso' : 'cursos'} · ${current} ${current === 1 ? 'vigente' : 'vigentes'}`;

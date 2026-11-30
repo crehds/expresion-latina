@@ -9,8 +9,11 @@
  * alert and nothing the backend said. The answer is then compared with the classes
  * the current schedule produces for the same days: every class of the week is listed,
  * with the confirmations that match it, and those that match none go under their own
- * title. Above the list go three counters of the whole week, the grouping ("Agrupar
- * por", remembered by the browser when it lets us) and a search across the groups.
+ * title. Above the list go three counters of the whole week. The list is either an
+ * overview, one tile per day, genre or teacher ("Agrupar por", remembered by the
+ * browser when it lets us), or the focused view of one of them with every class and
+ * its names (odd/tasks/admin-polish S11); the address holds which, so the back button
+ * and a shared link work. It opens on today. A search filters both.
  *
  * The comparison fails for the whole list on one malformed confirmation, on
  * purpose. Then the page says it could not compare, and still lists who confirmed
@@ -23,26 +26,35 @@ import {
   useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
 } from 'react';
 
-import { SearchField, SegmentedControl } from '../../components';
+import {
+  FocusBar, OverviewTiles, SearchField, SegmentedControl, useGroupedView,
+} from '../../components';
 import { useContent } from '../../features/catalog/composition/ContentProvider';
 import { occurrenceKey } from '../../features/attendance/domain/occurrences';
 import { flagScheduleMismatch, scheduledOccurrences } from '../../features/attendance/domain/scheduleMatch';
 import AttendeeList from '../../features/attendance/ui/AttendeeList';
+import { groupClasses, peopleIn, searchClasses } from '../../features/attendance/ui/attendanceGroups';
 import {
   ADMIN_ATTENDANCE_TITLE,
   ADMIN_READ_ERROR,
+  BACK_TO_WEEK,
   CONFIRMED_THIS_WEEK,
+  DAY_STEPS,
   EMPTY_CLASSES,
   FULLEST_CLASS,
   GROUP_BY_LEGEND,
   GROUP_BY_OPTIONS,
+  GROUP_NAMES,
   LOADING_ATTENDEES,
   NO_ATTENDEES,
   NO_FULLEST_CLASS,
+  NO_SEARCH_MATCH,
   RETRY,
   SCHEDULE_COMPARE_ERROR,
   SEARCH_LABEL,
   fullestClassLine,
+  groupNumbers,
+  matchCount,
 } from '../../features/attendance/ui/attendanceCopy';
 import MismatchList from '../../features/attendance/ui/MismatchList';
 import BackendContext from '../../shared/backend/BackendContext';
@@ -56,24 +68,7 @@ const WINDOW_DAYS = 7;
 const LOADING = { phase: 'loading' };
 
 const GROUPING_KEY = 'admin-attendance-group-by';
-
-// The grouping chosen last; storage may be blocked or hold anything, then by day.
-function rememberedGrouping() {
-  try {
-    const value = window.localStorage.getItem(GROUPING_KEY);
-    return GROUP_BY_OPTIONS.some((option) => option.value === value) ? value : 'day';
-  } catch {
-    return 'day';
-  }
-}
-
-function rememberGrouping(value) {
-  try {
-    window.localStorage.setItem(GROUPING_KEY, value);
-  } catch {
-    // Storage is only a convenience: the choice still holds for this visit.
-  }
-}
+const GROUPINGS = GROUP_BY_OPTIONS.map((option) => option.value);
 
 const byStart = (a, b) => `${a.info.classDate} ${a.info.startTime}`
   .localeCompare(`${b.info.classDate} ${b.info.startTime}`);
@@ -155,13 +150,91 @@ WeekCounters.propTypes = {
   degraded: PropTypes.bool.isRequired,
 };
 
+// With no view in the address the page lands on its first day, whatever grouping is
+// remembered (owner, L9: "Asistencia en hoy"): today, or the next day with classes.
+function focusedGroup(groups, { view, value }) {
+  if (view === 'focus') return groups.find((group) => group.key === value) ?? null;
+  return view === null ? groups[0] : null;
+}
+
+// The overview of the week (a tile per day, genre or teacher) or the focused view of
+// one of them, as the address says, with the search shared by both.
+function ClassesView({ classes, query, onQuery }) {
+  const {
+    view, by, value, overviewTo, focusTo, chooseGrouping,
+  } = useGroupedView({
+    storageKey: GROUPING_KEY, groupings: GROUPINGS, fallback: 'day', landing: 'day',
+  });
+  const groups = groupClasses(classes, by);
+  const focused = focusedGroup(groups, { view, value });
+  // Of the whole week, so a bar keeps its length from one view to another.
+  const most = Math.max(1, ...classes.map((item) => item.rows.length));
+  const matching = searchClasses(classes, query);
+  const searching = query.trim() !== '';
+
+  return (
+    <>
+      {focused && (
+        <FocusBar
+          label={GROUP_NAMES[by]}
+          back={{ label: BACK_TO_WEEK, to: overviewTo }}
+          items={groups.map(({ key, label }) => ({ key, label, to: focusTo(key) }))}
+          current={focused.key}
+          steps={by === 'day' ? DAY_STEPS : undefined}
+        />
+      )}
+      <div className="admin-attendance__controls">
+        {!focused && (
+          <SegmentedControl
+            legend={GROUP_BY_LEGEND}
+            options={GROUP_BY_OPTIONS}
+            value={by}
+            onChange={chooseGrouping}
+          />
+        )}
+        <SearchField label={SEARCH_LABEL} value={query} onChange={onQuery} />
+      </div>
+      {focused && (
+        <>
+          <h3 className="heading-xs admin-attendance__focus-title">{focused.label}</h3>
+          <AttendeeList classes={focused.classes} most={most} query={query} />
+        </>
+      )}
+      {!focused && searching && (
+        <p className="text-md admin-attendance__status" role="status">
+          {matching.length > 0 ? matchCount(matching.length) : NO_SEARCH_MATCH}
+        </p>
+      )}
+      {!focused && matching.length > 0 && (
+        <OverviewTiles
+          label={GROUP_NAMES[by]}
+          tiles={groupClasses(matching, by).map((group) => ({
+            key: group.key,
+            title: group.label,
+            detail: groupNumbers(group.classes.length, peopleIn(group.classes)),
+            to: focusTo(group.key),
+          }))}
+        />
+      )}
+    </>
+  );
+}
+
+ClassesView.propTypes = {
+  classes: PropTypes.arrayOf(PropTypes.shape({
+    key: PropTypes.string.isRequired,
+    rows: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+  })).isRequired,
+  query: PropTypes.string.isRequired,
+  onQuery: PropTypes.func.isRequired,
+};
+
 export default function AdminAttendance() {
   const { services } = useContext(BackendContext);
   const attendance = services?.attendance ?? null;
   const { getSessionsForWeekday } = useContent();
   const titleId = useId();
   const [state, setState] = useState(LOADING);
-  const [groupBy, setGroupBy] = useState(rememberedGrouping);
   const [query, setQuery] = useState('');
   // Counts the reads, so that only the latest one may write its answer, and an
   // unmounted page writes none.
@@ -205,11 +278,6 @@ export default function AdminAttendance() {
     return null;
   }
 
-  const chooseGrouping = (value) => {
-    setGroupBy(value);
-    rememberGrouping(value);
-  };
-
   return (
     <section className="admin-attendance" aria-labelledby={titleId}>
       <h2 className="heading-sm admin-attendance__title" id={titleId}>{ADMIN_ATTENDANCE_TITLE}</h2>
@@ -233,16 +301,7 @@ export default function AdminAttendance() {
       {view && state.rows.length > 0 && view.classes.length > 0 && (
         <>
           <WeekCounters classes={view.classes} degraded={view.degraded} />
-          <div className="admin-attendance__controls">
-            <SegmentedControl
-              legend={GROUP_BY_LEGEND}
-              options={GROUP_BY_OPTIONS}
-              value={groupBy}
-              onChange={chooseGrouping}
-            />
-            <SearchField label={SEARCH_LABEL} value={query} onChange={setQuery} />
-          </div>
-          <AttendeeList classes={view.classes} groupBy={groupBy} query={query} />
+          <ClassesView classes={view.classes} query={query} onQuery={setQuery} />
         </>
       )}
       {view && <MismatchList rows={view.mismatched} />}
