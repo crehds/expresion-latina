@@ -785,18 +785,25 @@ these entries:
 
 ```text
 https://<production-origin>/auth/callback
+https://<develop-origin>/auth/callback
 http://localhost:3000/auth/callback
 http://127.0.0.1:3000/auth/callback
 ```
+
+`<develop-origin>` is the stable address Vercel gives the `develop` branch,
+in the form `expresion-latina-git-develop-<team>.vercel.app`; copy it from
+Vercel -> Deployments -> a `develop` deployment -> Domains. Its previews are
+the only ones that receive the Supabase environment variables (see below).
 
 The last two are the local callbacks exactly as `supabase/config.toml` lists
 them (`additional_redirect_urls`; the Vite dev server runs on port 3000, and
 `127.0.0.1` is another origin for the same server). Leave them out if nobody
 will sign in against the hosted project from a local dev server. Nothing
-else: no wildcards, no preview-deployment domains. Preview deployments never
-receive the Supabase environment variables in the first place (see below), so
-they have nothing to redirect back from. The links inside the emails do not
-depend on this list; they go to `{{ .SiteURL }}/auth/confirm`.
+else: no wildcards, no other preview domain. Every other preview builds
+without the Supabase environment variables, so it has nothing to redirect back
+from. The links inside the emails do not depend on this list; they go to
+`{{ .SiteURL }}/auth/confirm`, the production origin, so an account created
+on the `develop` preview is confirmed on the production site.
 
 ### Privacy notice values
 
@@ -824,20 +831,22 @@ that was typed in but is wrong. Two checks are manual, before launch:
 
 (Step 8.)
 
-| Name                            | Value                                                                                                                                | Where                                                         |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `VITE_SUPABASE_URL`             | The project's URL, `https://<project-ref>.supabase.co`                                                                               | Vercel (**Production** only), and a GitHub Actions **secret** |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | The **publishable** key (starts with `sb_publishable_`), never the `sb_secret_` one                                                  | Vercel (**Production** only), and a GitHub Actions **secret** |
-| `VITE_KEEPALIVE_ALERT_DAYS`     | Optional. Unset: the admin notice appears after 3 days. `off`: no notice. Anything malformed fails the build (see "Keep-alive ping") | Vercel (**Production** only)                                  |
-| `KEEPALIVE_STRICT`              | `true`                                                                                                                               | A GitHub Actions **variable**, not a secret (step 10)         |
+| Name                            | Value                                                                                                                                | Where                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`             | The project's URL, `https://<project-ref>.supabase.co`                                                                               | Vercel (**Production**, and **Preview** for the `develop` branch only), and a GitHub Actions **secret** |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | The **publishable** key (starts with `sb_publishable_`), never the `sb_secret_` one                                                  | Vercel (**Production**, and **Preview** for the `develop` branch only), and a GitHub Actions **secret** |
+| `VITE_KEEPALIVE_ALERT_DAYS`     | Optional. Unset: the admin notice appears after 3 days. `off`: no notice. Anything malformed fails the build (see "Keep-alive ping") | Vercel (**Production** only)                                                                            |
+| `KEEPALIVE_STRICT`              | `true`                                                                                                                               | A GitHub Actions **variable**, not a secret (step 10)                                                   |
 
 The URL and the keys are in the Supabase Dashboard, in the project's API
 settings: the API keys page lists the publishable key and the secret key, and
 the project URL is always `https://<project-ref>.supabase.co`. Dashboard pages
 get renamed; look for "API keys".
 
-In Vercel: Project -> Settings -> Environment Variables, ticking **only
-Production** for each. In GitHub: repository Settings -> Secrets and variables
+In Vercel: Project -> Settings -> Environment Variables, ticking
+**Production** for each; then add the two `VITE_SUPABASE_` names once more
+for **Preview** with the Git branch set to `develop`, so no other preview gets
+them. In GitHub: repository Settings -> Secrets and variables
 -> Actions, the **Secrets** tab for the two `VITE_` names and the **Variables**
 tab for `KEEPALIVE_STRICT`.
 
@@ -852,16 +861,24 @@ tab for `KEEPALIVE_STRICT`.
   database's row level security.
 - **They are fixed at build time.** Setting or changing them does nothing to
   a deployment that already exists: **redeploy** afterwards (Vercel ->
-  Deployments -> the latest Production deployment -> Redeploy). Only then do
-  `/login`, `/auth/callback` and `/auth/confirm` exist.
+  Deployments -> the latest Production deployment, and the latest `develop`
+  one, -> Redeploy). Only then do `/login`, `/auth/callback` and
+  `/auth/confirm` exist, and the public pages show the catalog.
 - **The Content-Security-Policy follows by itself.** `vite.config.js` passes
   `VITE_SUPABASE_URL` to the CSP plugin (`src/shared/security/csp.js`), which
   adds that origin to the policy of the built page. There is nothing to
   configure for it.
-- **Production only.** Preview deployments build with the variables unset, so
-  the feature stays off and previews never touch the real database. The same
-  two values, as repository secrets, are what `.github/workflows/keepalive.yml`
-  uses.
+- **Production and the `develop` previews, nothing else.** The public
+  catalog lives in the database, with no static fallback, so a build without
+  the variables shows an error on every public page. The `develop` previews
+  therefore get the same values: they read and write the production database,
+  under the same row level security as production, and the administrator can
+  load the catalog there before `main` is published. Every other preview
+  builds with the variables unset, shows that error state and never touches
+  the database. If Vercel's Deployment Protection is on for previews, the
+  `develop` preview asks for a Vercel login first; whoever has to use it needs
+  that access. The same two values, as repository secrets, are what
+  `.github/workflows/keepalive.yml` uses.
 
 ### First admin
 
