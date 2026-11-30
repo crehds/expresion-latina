@@ -32,7 +32,7 @@ function DanceVideos(props) {
   // A link, not navigate(-1): a visitor who arrived by a shared link has no
   // previous entry on this site to go back to.
   const back = (
-    <Link className="dance-videos__back" to="/dances">
+    <Link className="text-md dance-videos__back" to="/dances">
       <span aria-hidden="true">‹</span>
       Todas las clases
     </Link>
@@ -70,7 +70,7 @@ function DanceVideos(props) {
                       {teacher.initials}
                     </span>
                   )}
-                  <span className="text-sm dance-videos__teacher-name">{teacher.name}</span>
+                  <span className="text-md dance-videos__teacher-name">{teacher.name}</span>
                 </Link>
               </li>
             ))}
@@ -101,7 +101,7 @@ function DanceVideos(props) {
             {genre.name}
             .
           </p>
-          <Link className="dance-videos__empty-link" to="/schedules">
+          <Link className="text-md dance-videos__empty-link" to="/schedules">
             Ver cuándo se dicta
           </Link>
         </div>
