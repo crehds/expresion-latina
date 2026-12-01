@@ -10,6 +10,7 @@ const TABLES = {
   course_cycles: [{ id: 'y1' }],
   cycle_slots: [{ id: 's1' }],
   rooms: [{ id: 'sala-1', name: 'Sala 1' }],
+  class_cancellations: [{ course_id: 'c1', date: '2026-12-07', starts_at: '19:00:00' }],
 };
 
 // Answers each `fetchRows(table, columns)` with the rows of that table, or
@@ -25,7 +26,7 @@ function fakeFetchRows({ failOn = null, error = Object.assign(new Error('private
 }
 
 describe('createCatalogAdapter', () => {
-  it('loads the eight catalog tables and nothing else', async () => {
+  it('loads the nine catalog tables and nothing else', async () => {
     const { fetchRows, requests } = fakeFetchRows();
 
     const result = await createCatalogAdapter(fetchRows).loadCatalog();
@@ -41,6 +42,7 @@ describe('createCatalogAdapter', () => {
         courseCycles: TABLES.course_cycles,
         cycleSlots: TABLES.cycle_slots,
         rooms: TABLES.rooms,
+        classCancellations: TABLES.class_cancellations,
       },
     });
     expect(requests.map(({ table }) => table).sort()).toEqual(Object.keys(TABLES).sort());
@@ -55,6 +57,17 @@ describe('createCatalogAdapter', () => {
     expect(columnsOf('course_cycles')).toBe('id, course_id, starts_on, ends_on');
     expect(columnsOf('cycle_slots')).toBe('id, cycle_id, weekday, starts_at, ends_at');
     expect(requests.map(({ columns }) => columns).join(',')).not.toMatch(/price/);
+  });
+
+  it('reads only the cancelled course, date and start, and the rented flag of a course', async () => {
+    const { fetchRows, requests } = fakeFetchRows();
+
+    await createCatalogAdapter(fetchRows).loadCatalog();
+
+    const columnsOf = (table) => requests.find((request) => request.table === table).columns;
+    expect(columnsOf('class_cancellations')).toBe('course_id, date, starts_at');
+    expect(columnsOf('courses')).toMatch(/\bis_rented\b/);
+    expect(requests.map(({ columns }) => columns).join(',')).not.toMatch(/reason|renter|monthly_rent/);
   });
 
   it('fails with a code and nothing of the error when one table fails', async () => {

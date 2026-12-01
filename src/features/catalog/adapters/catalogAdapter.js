@@ -1,7 +1,7 @@
 /**
  * The door between the public site and the catalog tables in Supabase (S2, S11):
- * genres, teachers, the holidays, the rooms, the courses, their cycles and the
- * weekly slots of each cycle. Anyone can read them; nothing here writes.
+ * genres, teachers, the holidays, the rooms, the courses, their cycles, the
+ * weekly slots of each cycle and the cancelled dates. Anyone can read them; nothing here writes.
  *
  * `createCatalogAdapter(fetchRows)` takes the reader of one public table
  * (`fetchPublicRows`), a plain request, so the public pages never download
@@ -20,10 +20,11 @@ const TABLES = [
   ['teachers', 'teachers', 'id, name, short_name, image_key, bio, facebook_url, instagram_url, tiktok_url, birth_date, achievements, video_ids, position'],
   ['teacherGenres', 'teacher_genres', 'teacher_id, genre_id, position'],
   ['holidays', 'holidays', 'day, name'],
-  ['courses', 'courses', 'id, genre_id, teacher_id, room_id, level, note, starts_on, ends_on'],
+  ['courses', 'courses', 'id, genre_id, teacher_id, room_id, level, note, starts_on, ends_on, is_rented'],
   ['courseCycles', 'course_cycles', 'id, course_id, starts_on, ends_on'],
   ['cycleSlots', 'cycle_slots', 'id, cycle_id, weekday, starts_at, ends_at'],
   ['rooms', 'rooms', 'id, name'],
+  ['classCancellations', 'class_cancellations', 'course_id, date, starts_at'],
 ];
 
 export function createCatalogAdapter(fetchRows) {

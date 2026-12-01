@@ -26,7 +26,7 @@ const slotIdOf = (start, end) => `t${start.replace(':', '')}-${end.replace(':', 
  * (odd/tasks/course-cycles D1) and carrying its ISO `date`.
  *
  * @param {object} rows `{genres, teachers, teacherGenres, holidays, rooms,
- *   courses, courseCycles, cycleSlots}` as the catalog adapter reads them
+ *   courses, courseCycles, cycleSlots, classCancellations?}` as the catalog adapter reads them
  * @param {{today: string, days: object[]}} context today's Lima date (ISO) and
  *   the static days, which name the weekdays
  */
@@ -69,12 +69,17 @@ export default function rowsToAcademy(rows, { today, days }) {
 
   // Each date takes the cycle covering that date, so a course starting, ending or
   // changing its hours mid-week shows on the right days (odd/tasks/admin-polish S13).
+  // A cancelled date leaves the schedule: same course, date and start (S7).
+  const cancelled = new Set((rows.classCancellations ?? [])
+    .map((c) => `${c.course_id}|${c.date}|${toMinute(c.starts_at)}`));
+
   const dated = Array.from({ length: WEEK_DATES }, (_, offset) => addDays(today, offset))
     .flatMap((date) => rows.courses.flatMap((course) => {
       const current = cycleOn(cycles.filter((cycle) => cycle.courseId === course.id), date);
       if (!current) return [];
       return rows.cycleSlots
         .filter((slot) => slot.cycle_id === current.id && slot.weekday === weekdayOf(date))
+        .filter((slot) => !cancelled.has(`${course.id}|${date}|${toMinute(slot.starts_at)}`))
         .map((slot) => ({ slot, course, date }));
     }));
 
@@ -88,6 +93,7 @@ export default function rowsToAcademy(rows, { today, days }) {
     level: course.level,
     room: roomNames.get(course.room_id) ?? null,
     note: course.note,
+    isRented: course.is_rented === true,
   }));
 
   const slots = new Map();

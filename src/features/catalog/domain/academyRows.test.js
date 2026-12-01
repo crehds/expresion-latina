@@ -98,6 +98,7 @@ describe('rowsToAcademy', () => {
       level: 'Básico',
       room: 'Sala 1',
       note: null,
+      isRented: false,
     }]);
   });
 
@@ -234,5 +235,38 @@ describe('rowsToAcademy, per date (S13)', () => {
       ['2026-12-02', 't2000-2030'],
     ]);
     expect(timeSlots.map((entry) => entry.id)).toEqual(['t1800-2030', 't2000-2030']);
+  });
+});
+
+describe('rowsToAcademy, cancelled dates (S7) and rented courses (A1)', () => {
+  const cancelled = (rows, cancellations) => map({ ...rows, classCancellations: cancellations });
+
+  it('drops the session of a cancelled date, matching course, date and start', () => {
+    const rows = baseRows();
+    const out = cancelled(rows, [{ course_id: 'c1', date: '2026-12-07', starts_at: '19:00:00' }]);
+    expect(out.sessions).toEqual([]);
+    expect(out.timeSlots).toEqual([]);
+  });
+
+  it('keeps sessions of another course, date or start', () => {
+    const rows = baseRows();
+    const out = cancelled(rows, [
+      { course_id: 'other', date: '2026-12-07', starts_at: '19:00:00' },
+      { course_id: 'c1', date: '2026-12-14', starts_at: '19:00:00' },
+      { course_id: 'c1', date: '2026-12-07', starts_at: '18:00:00' },
+    ]);
+    expect(out.sessions.map((session) => session.id)).toEqual(['s1:2026-12-07']);
+  });
+
+  it('carries is_rented to the session as isRented, false when absent', () => {
+    const rows = baseRows();
+    expect(map(rows).sessions[0].isRented).toBe(false);
+    rows.courses[0].is_rented = true;
+    expect(map(rows).sessions[0].isRented).toBe(true);
+  });
+
+  it('behaves as before when no cancellations are given', () => {
+    const withNone = map({ ...baseRows(), classCancellations: [] });
+    expect(withNone.sessions).toEqual(map(baseRows()).sessions);
   });
 });
