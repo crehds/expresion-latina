@@ -11,6 +11,9 @@ const TABLES = {
   cycle_slots: [{ id: 's1' }],
   rooms: [{ id: 'sala-1', name: 'Sala 1' }],
   class_cancellations: [{ course_id: 'c1', date: '2026-12-07', starts_at: '19:00:00' }],
+  rental_blocks: [{
+    room_id: 'sala-1', date: '2026-12-08', starts_at: '10:00:00', ends_at: '12:00:00', title: null,
+  }],
 };
 
 // Answers each `fetchRows(table, columns)` with the rows of that table, or
@@ -26,7 +29,7 @@ function fakeFetchRows({ failOn = null, error = Object.assign(new Error('private
 }
 
 describe('createCatalogAdapter', () => {
-  it('loads the nine catalog tables and nothing else', async () => {
+  it('loads the ten catalog sources and nothing else', async () => {
     const { fetchRows, requests } = fakeFetchRows();
 
     const result = await createCatalogAdapter(fetchRows).loadCatalog();
@@ -43,9 +46,20 @@ describe('createCatalogAdapter', () => {
         cycleSlots: TABLES.cycle_slots,
         rooms: TABLES.rooms,
         classCancellations: TABLES.class_cancellations,
+        rentalBlocks: TABLES.rental_blocks,
       },
     });
     expect(requests.map(({ table }) => table).sort()).toEqual(Object.keys(TABLES).sort());
+  });
+
+  it('reads the public rental_blocks view and no longer courses.is_rented', async () => {
+    const { fetchRows, requests } = fakeFetchRows();
+
+    await createCatalogAdapter(fetchRows).loadCatalog();
+
+    const columnsOf = (table) => requests.find((request) => request.table === table).columns;
+    expect(columnsOf('rental_blocks')).toBe('room_id, date, starts_at, ends_at, title');
+    expect(columnsOf('courses')).not.toMatch(/rented/);
   });
 
   it('reads the cycles with their dates and slots, never a price (D1)', async () => {
@@ -59,14 +73,13 @@ describe('createCatalogAdapter', () => {
     expect(requests.map(({ columns }) => columns).join(',')).not.toMatch(/price/);
   });
 
-  it('reads only the cancelled course, date and start, and the rented flag of a course', async () => {
+  it('reads only the cancelled course, date and start', async () => {
     const { fetchRows, requests } = fakeFetchRows();
 
     await createCatalogAdapter(fetchRows).loadCatalog();
 
     const columnsOf = (table) => requests.find((request) => request.table === table).columns;
     expect(columnsOf('class_cancellations')).toBe('course_id, date, starts_at');
-    expect(columnsOf('courses')).toMatch(/\bis_rented\b/);
     expect(requests.map(({ columns }) => columns).join(',')).not.toMatch(/reason|renter|monthly_rent/);
   });
 

@@ -89,3 +89,13 @@ describe('freeGaps', () => {
       .toEqual([{ startsAt: '08:00', endsAt: '20:00' }]);
   });
 });
+
+describe('occupancyOf with cancelled rentals (S10)', () => {
+  it('leaves a cancelled one-off rental out, so its hours are free', () => {
+    const cancelled = { ...rentals[0], cancelledAt: '2026-12-01T10:00:00Z', cancelReason: null };
+    const out = occupancyOf({
+      date: '2026-12-07', room: { id: 'sala-1', name: 'Sala 1' }, sessions, timeSlots, rentals: [cancelled],
+    });
+    expect(out.map((item) => item.id)).toEqual(['s2:2026-12-07', 's1:2026-12-07']);
+  });
+});

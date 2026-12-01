@@ -69,6 +69,7 @@ const SUPABASE_JS_MARKER = 'GoTrueClient';
 const CATALOG_TABLES = new Set([
   'genres', 'teachers', 'teacher_genres', 'holidays', 'courses', 'course_cycles', 'cycle_slots', 'rooms',
   'class_cancellations',
+  'rental_blocks',
 ]);
 const isCatalogRead = (request, pathname) => request.method() === 'GET'
   && pathname.startsWith('/rest/v1/')

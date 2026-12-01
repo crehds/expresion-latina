@@ -29,7 +29,7 @@ export function occupancyOf({
       source: session,
     }));
   const rented = rentals
-    .filter((rental) => rental.date === date && rental.roomId === room.id)
+    .filter((rental) => rental.date === date && rental.roomId === room.id && !rental.cancelledAt)
     .map((rental) => ({
       kind: 'rental',
       id: rental.id,

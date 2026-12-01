@@ -98,7 +98,6 @@ describe('rowsToAcademy', () => {
       level: 'Básico',
       room: 'Sala 1',
       note: null,
-      isRented: false,
     }]);
   });
 
@@ -258,11 +257,56 @@ describe('rowsToAcademy, cancelled dates (S7) and rented courses (A1)', () => {
     expect(out.sessions.map((session) => session.id)).toEqual(['s1:2026-12-07']);
   });
 
-  it('carries is_rented to the session as isRented, false when absent', () => {
+  it('gives sessions no isRented flag even when the course row still carries is_rented', () => {
     const rows = baseRows();
-    expect(map(rows).sessions[0].isRented).toBe(false);
     rows.courses[0].is_rented = true;
-    expect(map(rows).sessions[0].isRented).toBe(true);
+    expect(map(rows).sessions[0]).not.toHaveProperty('isRented');
+  });
+
+  describe('rental blocks (S9)', () => {
+    const block = (over = {}) => ({
+      room_id: 'sala-1', date: '2026-12-02', starts_at: '10:00:00', ends_at: '12:00:00', title: null, ...over,
+    });
+    const withBlocks = (blocks) => map({ ...baseRows(), rentalBlocks: blocks });
+
+    it('maps a block to its day, HH:MM times and room name, never to a session', () => {
+      const out = withBlocks([block(), block({
+        date: '2026-12-02', starts_at: '13:30:00', ends_at: '15:00:00', title: 'Profesor invitado: Ana',
+      })]);
+      expect(out.rentalBlocks).toEqual([
+        {
+          id: 'sala-1:2026-12-02:10:00',
+          date: '2026-12-02',
+          dayId: 'miercoles',
+          start: '10:00',
+          end: '12:00',
+          room: 'Sala 1',
+          title: null,
+        },
+        {
+          id: 'sala-1:2026-12-02:13:30',
+          date: '2026-12-02',
+          dayId: 'miercoles',
+          start: '13:30',
+          end: '15:00',
+          room: 'Sala 1',
+          title: 'Profesor invitado: Ana',
+        },
+      ]);
+      expect(out.sessions.map((session) => session.id)).toEqual(['s1:2026-12-07']);
+      expect(out.timeSlots.map((slot) => slot.id)).toEqual(['t1900-2030']);
+    });
+
+    it('keeps only the dates the schedule covers (today and the seven after)', () => {
+      const out = withBlocks([
+        block({ date: '2026-11-30' }), block({ date: '2026-12-01' }), block({ date: '2026-12-08' }), block({ date: '2026-12-09' }),
+      ]);
+      expect(out.rentalBlocks.map((b) => b.date)).toEqual(['2026-12-01', '2026-12-08']);
+    });
+
+    it('is an empty list when the catalog has no blocks', () => {
+      expect(map(baseRows()).rentalBlocks).toEqual([]);
+    });
   });
 
   it('behaves as before when no cancellations are given', () => {

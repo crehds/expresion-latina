@@ -21,6 +21,18 @@ describe('createContent', () => {
     expect(() => { content.holidays[0].name = 'Otro'; }).toThrow(TypeError);
   });
 
+  it('has no rental blocks unless the source lists them, and freezes what it hands out', () => {
+    expect(createContent(fixture).rentalBlocks).toEqual([]);
+
+    const block = {
+      id: 'sala-1:2026-12-08:10:00', date: '2026-12-08', dayId: 'martes', start: '10:00', end: '12:00', room: 'Sala 1', title: null,
+    };
+    const content = createContent({ ...fixture, rentalBlocks: [block] });
+
+    expect(content.rentalBlocks).toEqual([block]);
+    expect(() => { content.rentalBlocks[0].start = '11:00'; }).toThrow(TypeError);
+  });
+
   it('keeps classGenres free of rehearsals', () => {
     const content = createContent({
       ...fixture,

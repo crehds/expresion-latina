@@ -24,13 +24,13 @@ export function defaultRentCents(block, rates) {
   return covered === end - start ? Math.round(centMinutes / 60) : null;
 }
 
-/** The summed default rent of classes `{startsAt, endsAt}`, null when any has no rate. */
+/** The summed default rent of blocks `{startsAt, endsAt}`, null when any has no rate. */
 export function classesRentCents(classes, rates) {
   const parts = classes.map((item) => defaultRentCents(item, rates));
   return parts.includes(null) ? null : parts.reduce((sum, cents) => sum + cents, 0);
 }
 
-/** A rented course's month rent: its monthly rent when set, else its classes' default rent. */
+/** A repeating rental's month rent: the agreed monthly rent, else its dates' default rent. */
 export function monthRentCents({ monthlyRent, classes }, rates) {
   return monthlyRent === null || monthlyRent === undefined
     ? classesRentCents(classes, rates)

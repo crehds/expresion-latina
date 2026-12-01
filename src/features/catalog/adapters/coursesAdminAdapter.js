@@ -18,6 +18,8 @@
  *   reloads the slots to show what is stored.
  *   shortcut: a changed slot moved onto a removed slot's weekday and start is
  *   refused by the unique key; upgrade with a transactional RPC if it matters.
+ * - `cancelClassDate` inserts the cancellation, then its reason when given; a
+ *   reason that cannot be stored removes the cancellation just inserted.
  * A repeated weekday and start is refused here with INVALID, because the unique
  * violation (23505) has no result code of its own.
  */
@@ -25,7 +27,7 @@ import { RESULT_CODES, fail, ok } from '../../../shared/backend/resultCodes';
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
 import requireRows from './requireRows';
 
-const COURSE_COLUMNS = 'id, genre_id, teacher_id, room_id, level, note, course_price, starts_on, ends_on, renter_id';
+const COURSE_COLUMNS = 'id, genre_id, teacher_id, room_id, level, note, course_price, starts_on, ends_on';
 const CYCLE_COLUMNS = 'id, course_id, starts_on, ends_on, monthly_price';
 
 const money = (value) => (value === null ? null : Number(value));
@@ -40,7 +42,6 @@ const toCourse = (row) => ({
   coursePrice: money(row.course_price),
   startsOn: row.starts_on,
   endsOn: row.ends_on,
-  renterId: row.renter_id,
 });
 
 const toCourseRow = (course) => ({
@@ -52,7 +53,6 @@ const toCourseRow = (course) => ({
   course_price: course.coursePrice,
   starts_on: course.startsOn,
   ends_on: course.endsOn,
-  renter_id: course.renterId, // undefined leaves it alone; null makes an academy course
 });
 
 const toCycle = (row) => ({
@@ -174,6 +174,55 @@ export function createCoursesAdminAdapter(getClient) {
     /** Writes the dates and the price; the slots go through `saveSlots`. */
     updateCycle: (id, cycle) => run(
       touching((client) => client.from('course_cycles').update(toCycleRow(cycle)).eq('id', id)),
+      done,
+    ),
+
+    /** One date of a course, with the private reason when given (S7). */
+    listCancellations: () => run(
+      (client) => client
+        .from('class_cancellations')
+        .select('id, course_id, date, starts_at, class_cancellation_reasons(reason)')
+        .order('date'),
+      (rows) => (rows ?? []).map((r) => {
+        // A one-to-one embed comes as an object; accept a list too.
+        const reason = [r.class_cancellation_reasons].flat()[0]?.reason ?? null;
+        return {
+          id: r.id,
+          courseId: r.course_id,
+          date: r.date,
+          startsAt: r.starts_at.slice(0, 5),
+          reason,
+        };
+      }),
+    ),
+
+    /** The cancellation, then the reason when given; a failed reason removes the cancellation. */
+    cancelClassDate: async ({
+      courseId, date, startsAt, reason,
+    }) => {
+      const created = await run(
+        (client) => client
+          .from('class_cancellations')
+          .insert({ course_id: courseId, date, starts_at: startsAt })
+          .select('id')
+          .single(),
+        (answer) => ({ id: answer.id }),
+      );
+      if (!created.ok || !reason) return created;
+      const stored = await run(
+        (client) => client
+          .from('class_cancellation_reasons')
+          .insert({ cancellation_id: created.data.id, reason }),
+        done,
+      );
+      if (stored.ok) return created;
+      await run((client) => client.from('class_cancellations').delete().eq('id', created.data.id), done);
+      return stored;
+    },
+
+    /** OVERLAP when a rental took the slot meanwhile. */
+    restoreClassDate: (id) => run(
+      touching((client) => client.from('class_cancellations').delete().eq('id', id)),
       done,
     ),
 

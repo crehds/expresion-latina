@@ -33,7 +33,6 @@ const adapterWith = (answers) => {
 const callOf = (statement, method) => statement.calls.find(([name]) => name === method);
 const ROWS = { data: [{ id: 'x' }], error: null };
 const NONE = { data: [], error: null };
-const FAILED = { data: null, error: { code: '42501', message: 'x' } };
 const withCode = (code) => ({ data: null, error: { code, message: 'x' } });
 
 describe('createRentalsAdminAdapter', () => {
@@ -124,6 +123,9 @@ describe('createRentalsAdminAdapter', () => {
       ends_at: '12:00:00',
       rent: '50.00',
       note: null,
+      public_title: 'Salsa con Ana',
+      cancelled_at: null,
+      cancel_reason: null,
       renters: { name: 'Ana' },
     };
     const RENTAL = {
@@ -135,7 +137,14 @@ describe('createRentalsAdminAdapter', () => {
       expect(await adapter.listRentals()).toEqual({
         ok: true,
         data: [{
-          id: 'l-1', ...RENTAL, startsAt: '10:00', endsAt: '12:00', renterName: 'Ana',
+          id: 'l-1',
+          ...RENTAL,
+          startsAt: '10:00',
+          endsAt: '12:00',
+          renterName: 'Ana',
+          publicTitle: 'Salsa con Ana',
+          cancelledAt: null,
+          cancelReason: null,
         }],
       });
       expect(callOf(statements[0], 'select')[1]).toContain('renters(name)');
@@ -147,6 +156,31 @@ describe('createRentalsAdminAdapter', () => {
       expect(callOf(statements[0], 'insert')[1]).toEqual({
         room_id: 'sala-1', renter_id: 'r-1', date: '2026-12-05', starts_at: '10:00', ends_at: '12:00', rent: 50, note: null,
       });
+    });
+
+    it('writes the public text as public_title', async () => {
+      const { adapter, statements } = adapterWith([ROWS]);
+      await adapter.updateRental('l-1', { publicTitle: 'Salsa con Ana' });
+      expect(callOf(statements[0], 'update')[1]).toEqual({ public_title: 'Salsa con Ana' });
+    });
+
+    it('cancels a rental with an optional reason, stamping the time', async () => {
+      const { adapter, statements } = adapterWith([ROWS, ROWS]);
+      expect(await adapter.cancelRental('l-1', 'Broke the rules')).toEqual({ ok: true, data: null });
+      await adapter.cancelRental('l-1');
+      const first = callOf(statements[0], 'update')[1];
+      expect(first.cancel_reason).toBe('Broke the rules');
+      expect(new Date(first.cancelled_at).toISOString()).toBe(first.cancelled_at);
+      expect(callOf(statements[0], 'eq')).toEqual(['eq', 'id', 'l-1']);
+      expect(callOf(statements[1], 'update')[1].cancel_reason).toBeNull();
+    });
+
+    it('restores a rental by clearing both fields; OVERLAP when the room was taken, NOT_FOUND for a stale id', async () => {
+      const { adapter, statements } = adapterWith([ROWS, withCode('23P01'), NONE]);
+      expect(await adapter.restoreRental('l-1')).toEqual({ ok: true, data: null });
+      expect(callOf(statements[0], 'update')[1]).toEqual({ cancelled_at: null, cancel_reason: null });
+      expect(await adapter.restoreRental('l-2')).toEqual({ ok: false, code: 'OVERLAP' });
+      expect(await adapter.restoreRental('gone')).toEqual({ ok: false, code: 'NOT_FOUND' });
     });
 
     it('answers OVERLAP when the room is taken, on create and on update', async () => {
@@ -181,36 +215,36 @@ describe('createRentalsAdminAdapter', () => {
     it('lists payments mapped to camelCase', async () => {
       const { adapter } = adapterWith([{
         data: [{
-          id: 'p-1', rental_id: 'l-1', course_id: null, month: null, ...PAY_ROW, amount: '50.00',
+          id: 'p-1', rental_id: 'l-1', recurring_rental_id: null, month: null, ...PAY_ROW, amount: '50.00',
         }],
         error: null,
       }]);
       expect(await adapter.listRentPayments()).toEqual({
         ok: true,
         data: [{
-          id: 'p-1', rentalId: 'l-1', courseId: null, month: null, ...PAY,
+          id: 'p-1', rentalId: 'l-1', recurringRentalId: null, month: null, ...PAY,
         }],
       });
     });
 
-    it('adds a payment for a rental, with no course or month', async () => {
+    it('adds a payment for a rental, with no repeating rental or month', async () => {
       const { adapter, statements } = adapterWith([{ data: { id: 'p-9' }, error: null }]);
       expect(await adapter.addRentPayment({ rentalId: 'l-1', ...PAY })).toEqual({ ok: true, data: { id: 'p-9' } });
       expect(statements[0].table).toBe('rent_payments');
       expect(callOf(statements[0], 'insert')[1]).toEqual({ rental_id: 'l-1', ...PAY_ROW });
     });
 
-    it('adds a payment for a rented course month, with no rental', async () => {
+    it('adds a payment for one month of a repeating rental, with no rental', async () => {
       const { adapter, statements } = adapterWith([{ data: { id: 'p-8' }, error: null }]);
-      await adapter.addRentPayment({ courseId: 'c-1', month: '2026-12-01', ...PAY });
-      expect(callOf(statements[0], 'insert')[1]).toEqual({ course_id: 'c-1', month: '2026-12-01', ...PAY_ROW });
+      await adapter.addRentPayment({ recurringRentalId: 'g-1', month: '2026-12-01', ...PAY });
+      expect(callOf(statements[0], 'insert')[1]).toEqual({ recurring_rental_id: 'g-1', month: '2026-12-01', ...PAY_ROW });
     });
 
     it('refuses a payment that names no target, or both, with INVALID and no call', async () => {
       const { adapter, statements } = adapterWith([]);
       expect(await adapter.addRentPayment(PAY)).toEqual({ ok: false, code: 'INVALID' });
       expect(await adapter.addRentPayment({
-        rentalId: 'l-1', courseId: 'c-1', month: '2026-12-01', ...PAY,
+        rentalId: 'l-1', recurringRentalId: 'g-1', month: '2026-12-01', ...PAY,
       })).toEqual({ ok: false, code: 'INVALID' });
       expect(statements).toEqual([]);
     });
@@ -222,103 +256,134 @@ describe('createRentalsAdminAdapter', () => {
     });
   });
 
-  describe('class cancellations', () => {
-    it('lists cancellations with the reason embedded, whether it comes as an object, a list or nothing', async () => {
-      const base = { course_id: 'c-1', date: '2026-12-07', starts_at: '19:00:00' };
-      const { adapter, statements } = adapterWith([{
-        data: [
-          { id: 'k-1', ...base, class_cancellation_reasons: { reason: 'Teacher ill' } },
-          { id: 'k-2', ...base, class_cancellation_reasons: [{ reason: 'Holiday' }] },
-          { id: 'k-3', ...base, class_cancellation_reasons: null },
-        ],
-        error: null,
-      }]);
-      expect(await adapter.listCancellations()).toEqual({
-        ok: true,
-        data: [
-          {
-            id: 'k-1', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Teacher ill',
-          },
-          {
-            id: 'k-2', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Holiday',
-          },
-          {
-            id: 'k-3', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: null,
-          },
-        ],
-      });
-      expect(callOf(statements[0], 'select')[1]).toContain('class_cancellation_reasons(reason)');
-    });
-
-    const CANCEL = {
-      courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Teacher ill',
+  describe('repeating rentals', () => {
+    const ROW = {
+      id: 'g-1',
+      room_id: 'sala-1',
+      renter_id: 'r-1',
+      weekdays: [2],
+      starts_at: '19:00:00',
+      ends_at: '21:00:00',
+      starts_on: '2026-12-01',
+      ends_on: null,
+      monthly_rent: '400.00',
+      public_title: null,
+      note: null,
+      cancelled_from: null,
+      cancel_reason: null,
+      renters: { name: 'Ana' },
+    };
+    const FIELDS = {
+      roomId: 'sala-1',
+      renterId: 'r-1',
+      weekdays: [2],
+      startsAt: '19:00',
+      endsAt: '21:00',
+      startsOn: '2026-12-01',
+      endsOn: null,
+      monthlyRent: 400,
+      publicTitle: null,
+      note: null,
+    };
+    const FIELDS_ROW = {
+      room_id: 'sala-1',
+      renter_id: 'r-1',
+      weekdays: [2],
+      starts_at: '19:00',
+      ends_at: '21:00',
+      starts_on: '2026-12-01',
+      ends_on: null,
+      monthly_rent: 400,
+      public_title: null,
+      note: null,
     };
 
-    it('cancels a date, then stores the reason', async () => {
-      const { adapter, statements } = adapterWith([{ data: { id: 'k-9' }, error: null }]);
-      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: true, data: { id: 'k-9' } });
-      expect(statements.map((s) => s.table)).toEqual(['class_cancellations', 'class_cancellation_reasons']);
-      expect(callOf(statements[0], 'insert')[1]).toEqual({ course_id: 'c-1', date: '2026-12-07', starts_at: '19:00' });
-      expect(callOf(statements[1], 'insert')[1]).toEqual({ cancellation_id: 'k-9', reason: 'Teacher ill' });
+    it('lists them with HH:MM times, the rent as a number and the renter name embedded', async () => {
+      const { adapter, statements } = adapterWith([{ data: [ROW, { ...ROW, id: 'g-2', monthly_rent: null }], error: null }]);
+      const result = await adapter.listRecurringRentals();
+      expect(result.data[0]).toEqual({
+        id: 'g-1',
+        ...FIELDS,
+        renterName: 'Ana',
+        cancelledFrom: null,
+        cancelReason: null,
+      });
+      expect(result.data[1].monthlyRent).toBeNull();
+      expect(statements[0].table).toBe('recurring_rentals');
+      expect(callOf(statements[0], 'select')[1]).toContain('renters(name)');
     });
 
-    it('stores no reason row when none is given', async () => {
-      const { adapter, statements } = adapterWith([{ data: { id: 'k-9' }, error: null }]);
-      await adapter.cancelClassDate({ ...CANCEL, reason: null });
-      await adapter.cancelClassDate({ ...CANCEL, reason: '' });
-      expect(statements.map((s) => s.table)).toEqual(['class_cancellations', 'class_cancellations']);
+    it('creates one in snake_case and returns its id; OVERLAP when the room is taken', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'g-9' }, error: null }, withCode('23P01')]);
+      expect(await adapter.createRecurringRental(FIELDS)).toEqual({ ok: true, data: { id: 'g-9' } });
+      expect(callOf(statements[0], 'insert')[1]).toEqual(FIELDS_ROW);
+      expect(await adapter.createRecurringRental(FIELDS)).toEqual({ ok: false, code: 'OVERLAP' });
     });
 
-    it('removes the cancellation when its reason cannot be stored, and returns the failure', async () => {
-      const { adapter, statements } = adapterWith([{ data: { id: 'k-9' }, error: null }, FAILED]);
-      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: false, code: 'FORBIDDEN' });
-      expect(statements[2].table).toBe('class_cancellations');
-      expect(callOf(statements[2], 'delete')).toBeDefined();
-      expect(callOf(statements[2], 'eq')).toEqual(['eq', 'id', 'k-9']);
+    it('updates only the fields given, removes by id, NOT_FOUND for a stale one', async () => {
+      const { adapter, statements } = adapterWith([ROWS, NONE, ROWS, NONE]);
+      expect(await adapter.updateRecurringRental('g-1', { monthlyRent: null })).toEqual({ ok: true, data: null });
+      expect(callOf(statements[0], 'update')[1]).toEqual({ monthly_rent: null });
+      expect(await adapter.updateRecurringRental('gone', { note: 'x' })).toEqual({ ok: false, code: 'NOT_FOUND' });
+      expect(await adapter.removeRecurringRental('g-1')).toEqual({ ok: true, data: null });
+      expect(statements[2].table).toBe('recurring_rentals');
+      expect(await adapter.removeRecurringRental('gone')).toEqual({ ok: false, code: 'NOT_FOUND' });
     });
 
-    it('answers DUPLICATE for a second cancellation of one class and INVALID for a date with no class', async () => {
-      const { adapter, statements } = adapterWith([withCode('23505'), withCode('23514')]);
-      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: false, code: 'DUPLICATE' });
-      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: false, code: 'INVALID' });
-      expect(statements).toHaveLength(2);
-    });
-
-    it('restores a date by deleting its cancellation; OVERLAP when a rental took the slot', async () => {
-      const { adapter, statements } = adapterWith([ROWS, NONE, withCode('23P01')]);
-      expect(await adapter.restoreClassDate('k-1')).toEqual({ ok: true, data: null });
-      expect(statements[0].table).toBe('class_cancellations');
-      expect(await adapter.restoreClassDate('gone')).toEqual({ ok: false, code: 'NOT_FOUND' });
-      expect(await adapter.restoreClassDate('k-2')).toEqual({ ok: false, code: 'OVERLAP' });
+    it('cancels from a date with an optional reason and restores by clearing both', async () => {
+      const { adapter, statements } = adapterWith([ROWS, ROWS, ROWS, withCode('23P01')]);
+      expect(await adapter.cancelRecurringRental('g-1', { from: '2026-12-15', reason: 'Broke the rules' }))
+        .toEqual({ ok: true, data: null });
+      expect(callOf(statements[0], 'update')[1]).toEqual({ cancelled_from: '2026-12-15', cancel_reason: 'Broke the rules' });
+      await adapter.cancelRecurringRental('g-1', { from: '2026-12-15' });
+      expect(callOf(statements[1], 'update')[1].cancel_reason).toBeNull();
+      expect(await adapter.restoreRecurringRental('g-1')).toEqual({ ok: true, data: null });
+      expect(callOf(statements[2], 'update')[1]).toEqual({ cancelled_from: null, cancel_reason: null });
+      expect(await adapter.restoreRecurringRental('g-1')).toEqual({ ok: false, code: 'OVERLAP' });
     });
   });
 
-  describe('rent terms', () => {
-    it('lists the agreed monthly rents', async () => {
-      const { adapter, statements } = adapterWith([{ data: [{ course_id: 'c-1', monthly_rent: '300.00' }], error: null }]);
-      expect(await adapter.listRentTerms()).toEqual({ ok: true, data: [{ courseId: 'c-1', monthlyRent: 300 }] });
-      expect(statements[0].table).toBe('course_rent_terms');
+  describe('cancelled dates of a repeating rental', () => {
+    it('lists them mapped to camelCase', async () => {
+      const { adapter, statements } = adapterWith([{
+        data: [{
+          id: 'k-1', recurring_rental_id: 'g-1', date: '2026-12-15', reason: 'Holiday',
+        }],
+        error: null,
+      }]);
+      expect(await adapter.listRecurringCancellations()).toEqual({
+        ok: true,
+        data: [{
+          id: 'k-1', recurringRentalId: 'g-1', date: '2026-12-15', reason: 'Holiday',
+        }],
+      });
+      expect(statements[0].table).toBe('recurring_rental_cancellations');
     });
 
-    it('saves one row per course, replacing it when it exists', async () => {
-      const { adapter, statements } = adapterWith([]);
-      expect(await adapter.saveRentTerms('c-1', 300)).toEqual({ ok: true, data: null });
-      expect(callOf(statements[0], 'upsert')).toEqual([
-        'upsert', { course_id: 'c-1', monthly_rent: 300 }, { onConflict: 'course_id' },
-      ]);
+    it('cancels a date in snake_case; DUPLICATE for a second cancellation of that date', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'k-9' }, error: null }, withCode('23505')]);
+      const cancel = { recurringRentalId: 'g-1', date: '2026-12-15', reason: 'Holiday' };
+      expect(await adapter.cancelRecurringDate(cancel)).toEqual({ ok: true, data: { id: 'k-9' } });
+      expect(callOf(statements[0], 'insert')[1]).toEqual({
+        recurring_rental_id: 'g-1', date: '2026-12-15', reason: 'Holiday',
+      });
+      expect(await adapter.cancelRecurringDate(cancel)).toEqual({ ok: false, code: 'DUPLICATE' });
     });
 
-    it('removes the row for a null amount (hours x rate), even when there was none', async () => {
-      const { adapter, statements } = adapterWith([NONE]);
-      expect(await adapter.saveRentTerms('c-1', null)).toEqual({ ok: true, data: null });
-      expect(callOf(statements[0], 'delete')).toBeDefined();
-      expect(callOf(statements[0], 'eq')).toEqual(['eq', 'course_id', 'c-1']);
+    it('restores a date by deleting its row; OVERLAP when something took it, NOT_FOUND for a stale id', async () => {
+      const { adapter, statements } = adapterWith([ROWS, withCode('23P01'), NONE]);
+      expect(await adapter.restoreRecurringDate('k-1')).toEqual({ ok: true, data: null });
+      expect(statements[0].table).toBe('recurring_rental_cancellations');
+      expect(await adapter.restoreRecurringDate('k-2')).toEqual({ ok: false, code: 'OVERLAP' });
+      expect(await adapter.restoreRecurringDate('gone')).toEqual({ ok: false, code: 'NOT_FOUND' });
     });
+  });
 
-    it('returns the code of a refused write', async () => {
-      const { adapter } = adapterWith([FAILED, withCode('23514')]);
-      expect(await adapter.saveRentTerms('c-1', 300)).toEqual({ ok: false, code: 'FORBIDDEN' });
-      expect(await adapter.saveRentTerms('c-1', -1)).toEqual({ ok: false, code: 'INVALID' });
+  describe('no longer here', () => {
+    it('leaves the academy and rent-terms methods to the courses adapter or nowhere', () => {
+      const { adapter } = adapterWith([]);
+      ['listCancellations', 'cancelClassDate', 'restoreClassDate', 'listRentTerms', 'saveRentTerms']
+        .forEach((name) => expect(adapter[name]).toBeUndefined());
     });
   });
 });

@@ -64,7 +64,6 @@ export function sessionsOnDates(rows, { dates, days }) {
     level: course.level,
     room: roomNames.get(course.room_id) ?? null,
     note: course.note,
-    isRented: course.is_rented === true,
   }));
 
   const slots = new Map();
@@ -87,7 +86,8 @@ export function sessionsOnDates(rows, { dates, days }) {
  * (odd/tasks/course-cycles D1) and carrying its ISO `date`.
  *
  * @param {object} rows `{genres, teachers, teacherGenres, holidays, rooms,
- *   courses, courseCycles, cycleSlots, classCancellations?}` as the catalog adapter reads them
+ *   courses, courseCycles, cycleSlots, classCancellations?,
+ *   rentalBlocks?}` as the catalog adapter reads them
  * @param {{today: string, days: object[]}} context today's Lima date (ISO) and
  *   the static days, which name the weekdays
  */
@@ -129,7 +129,23 @@ export default function rowsToAcademy(rows, { today, days }) {
 
   const holidays = rows.holidays.map((holiday) => ({ day: holiday.day, name: holiday.name }));
 
+  const dates = new Set(Array.from({ length: WEEK_DATES }, (_, offset) => addDays(today, offset)));
+  const dayIds = new Map(days.map((day) => [day.weekday, day.id]));
+  const roomNames = new Map(rows.rooms.map((room) => [room.id, room.name]));
+  // Public rentals (S9): never sessions, so nothing confirms attendance on them.
+  const rentalBlocks = (rows.rentalBlocks ?? [])
+    .filter((block) => dates.has(block.date))
+    .map((block) => ({
+      id: `${block.room_id}:${block.date}:${toMinute(block.starts_at)}`,
+      date: block.date,
+      dayId: dayIds.get(weekdayOf(block.date)),
+      start: toMinute(block.starts_at),
+      end: toMinute(block.ends_at),
+      room: roomNames.get(block.room_id) ?? null,
+      title: block.title ?? null,
+    }));
+
   return {
-    genres, teachers, sessions, timeSlots, holidays,
+    genres, teachers, sessions, timeSlots, holidays, rentalBlocks,
   };
 }

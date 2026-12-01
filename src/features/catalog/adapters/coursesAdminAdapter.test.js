@@ -60,28 +60,19 @@ const CYCLE = {
 };
 const CYCLE_ROW = { starts_on: '2026-11-30', ends_on: '2026-12-31', monthly_price: 120 };
 const FAILED = { data: null, error: { code: '42501', message: 'x' } };
+const withCode = (code) => ({ data: null, error: { code, message: 'x' } });
+const callOf = (statement, method) => statement.calls.find(([name]) => name === method);
 
 describe('createCoursesAdminAdapter', () => {
-  it('lists a course\'s renter as renterId (null for an academy course) and asks for the column', async () => {
-    const { adapter, statements } = adapterWith([{
-      data: [
-        { id: 'c-1', ...COURSE_ROW, renter_id: 'r-1' },
-        { id: 'c-2', ...COURSE_ROW, renter_id: null },
-      ],
-      error: null,
-    }]);
+  it('carries no renter: no renterId in a course, no renter_id asked or written', async () => {
+    const { adapter, statements } = adapterWith([
+      { data: [{ id: 'c-1', ...COURSE_ROW, renter_id: 'r-1' }], error: null }, ROWS,
+    ]);
     const result = await adapter.listCourses();
-    expect(result.data.map((c) => c.renterId)).toEqual(['r-1', null]);
-    expect(statements[0].calls[0][1]).toContain('renter_id');
-  });
-
-  it('writes renterId as renter_id, null included, and leaves it out when not given', async () => {
-    const { adapter, statements } = adapterWith([ROWS, ROWS]);
+    expect(result.data[0]).not.toHaveProperty('renterId');
+    expect(statements[0].calls[0][1]).not.toContain('renter_id');
     await adapter.updateCourse('c-1', { ...FIELDS, renterId: 'r-1' });
-    await adapter.updateCourse('c-1', { ...FIELDS, renterId: null });
-    expect(statements[0].calls[0]).toEqual(['update', { ...COURSE_ROW, renter_id: 'r-1' }]);
-    expect(statements[1].calls[0]).toEqual(['update', { ...COURSE_ROW, renter_id: null }]);
-    expect(Object.keys(statements[0].calls[0][1])).toContain('renter_id');
+    expect(statements[1].calls[0]).toEqual(['update', COURSE_ROW]);
   });
 
   it('lists courses with their full-course price, mapped to camelCase', async () => {
@@ -284,5 +275,76 @@ describe('createCoursesAdminAdapter', () => {
     const removal = adapterWith([stored, ROWS, ROWS, NONE]);
     expect(await removal.adapter.saveSlots('y-1', [{ id: 's-2', ...slot }, other])).toEqual({ ok: false, code: 'NOT_FOUND' });
     expect(removal.statements).toHaveLength(4);
+  });
+
+  describe('class cancellations (cancelling one date of a course)', () => {
+    it('lists cancellations with the reason embedded, whether it comes as an object, a list or nothing', async () => {
+      const base = { course_id: 'c-1', date: '2026-12-07', starts_at: '19:00:00' };
+      const { adapter, statements } = adapterWith([{
+        data: [
+          { id: 'k-1', ...base, class_cancellation_reasons: { reason: 'Teacher ill' } },
+          { id: 'k-2', ...base, class_cancellation_reasons: [{ reason: 'Holiday' }] },
+          { id: 'k-3', ...base, class_cancellation_reasons: null },
+        ],
+        error: null,
+      }]);
+      expect(await adapter.listCancellations()).toEqual({
+        ok: true,
+        data: [
+          {
+            id: 'k-1', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Teacher ill',
+          },
+          {
+            id: 'k-2', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Holiday',
+          },
+          {
+            id: 'k-3', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: null,
+          },
+        ],
+      });
+      expect(callOf(statements[0], 'select')[1]).toContain('class_cancellation_reasons(reason)');
+    });
+
+    const CANCEL = {
+      courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Teacher ill',
+    };
+
+    it('cancels a date, then stores the reason', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'k-9' }, error: null }]);
+      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: true, data: { id: 'k-9' } });
+      expect(statements.map((s) => s.table)).toEqual(['class_cancellations', 'class_cancellation_reasons']);
+      expect(callOf(statements[0], 'insert')[1]).toEqual({ course_id: 'c-1', date: '2026-12-07', starts_at: '19:00' });
+      expect(callOf(statements[1], 'insert')[1]).toEqual({ cancellation_id: 'k-9', reason: 'Teacher ill' });
+    });
+
+    it('stores no reason row when none is given', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'k-9' }, error: null }]);
+      await adapter.cancelClassDate({ ...CANCEL, reason: null });
+      await adapter.cancelClassDate({ ...CANCEL, reason: '' });
+      expect(statements.map((s) => s.table)).toEqual(['class_cancellations', 'class_cancellations']);
+    });
+
+    it('removes the cancellation when its reason cannot be stored, and returns the failure', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'k-9' }, error: null }, FAILED]);
+      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: false, code: 'FORBIDDEN' });
+      expect(statements[2].table).toBe('class_cancellations');
+      expect(callOf(statements[2], 'delete')).toBeDefined();
+      expect(callOf(statements[2], 'eq')).toEqual(['eq', 'id', 'k-9']);
+    });
+
+    it('answers DUPLICATE for a second cancellation of one class and INVALID for a date with no class', async () => {
+      const { adapter, statements } = adapterWith([withCode('23505'), withCode('23514')]);
+      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: false, code: 'DUPLICATE' });
+      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: false, code: 'INVALID' });
+      expect(statements).toHaveLength(2);
+    });
+
+    it('restores a date by deleting its cancellation; OVERLAP when a rental took the slot', async () => {
+      const { adapter, statements } = adapterWith([ROWS, NONE, withCode('23P01')]);
+      expect(await adapter.restoreClassDate('k-1')).toEqual({ ok: true, data: null });
+      expect(statements[0].table).toBe('class_cancellations');
+      expect(await adapter.restoreClassDate('gone')).toEqual({ ok: false, code: 'NOT_FOUND' });
+      expect(await adapter.restoreClassDate('k-2')).toEqual({ ok: false, code: 'OVERLAP' });
+    });
   });
 });

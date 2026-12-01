@@ -28,7 +28,7 @@ describe('createServices', () => {
     expect(typeof services.holidaysAdmin.add).toBe('function');
     expect(typeof services.teachersAdmin.replaceGenres).toBe('function');
     expect(typeof services.coursesAdmin.saveSlots).toBe('function');
-    expect(typeof services.rentalsAdmin.cancelClassDate).toBe('function');
+    expect(typeof services.coursesAdmin.cancelClassDate).toBe('function');
     expect(typeof services.auth.getSession).toBe('function');
     expect(typeof services.auth.signOut).toBe('function');
     expect(typeof services.membership.searchMembers).toBe('function');
