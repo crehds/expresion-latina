@@ -14,7 +14,7 @@ import { cycleOn } from '../domain/monthRows';
 import { rowsOf } from './CourseCycles';
 import {
   CURRENT_CYCLE, HOLIDAYS_IN_MONTH, NEXT_CLASS, NO_CURRENT_CYCLE, NO_NEXT_CLASS, SUMMARY_TITLE,
-  classCount, cycleDates, holidaysText, monthLabel, rentedBy,
+  classCount, cycleDates, holidaysText, monthLabel,
 } from './coursesAdminCopy';
 
 import './css/course-detail.css';
@@ -34,7 +34,7 @@ function nextClassOf(cycles, holidays, now, today, cancelled) {
 }
 
 export default function CourseDetailSummary({
-  cycles, holidays, now, rented = false, renterName = null, cancellations = [],
+  cycles, holidays, now, cancellations = [],
 }) {
   const today = todayInLima(now);
   const current = cycleOn(cycles, today);
@@ -45,7 +45,6 @@ export default function CourseDetailSummary({
 
   return (
     <Card title={SUMMARY_TITLE}>
-      {rented && <p><strong>{rentedBy(renterName)}</strong></p>}
       {current ? (
         <>
           <p>
@@ -71,8 +70,6 @@ CourseDetailSummary.propTypes = {
   cycles: PropTypes.arrayOf(PropTypes.shape({ startsOn: PropTypes.string })).isRequired,
   holidays: PropTypes.arrayOf(PropTypes.shape({ day: PropTypes.string })).isRequired,
   now: PropTypes.instanceOf(Date).isRequired,
-  rented: PropTypes.bool,
-  renterName: PropTypes.string,
   /** The course's cancelled class dates, `{ date, startsAt }`. */
   cancellations: PropTypes.arrayOf(PropTypes.shape({ date: PropTypes.string })),
 };

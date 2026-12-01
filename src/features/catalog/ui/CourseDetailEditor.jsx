@@ -9,32 +9,19 @@
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 
-import { Button, Card, Field } from '../../../components';
+import { Button, Card } from '../../../components';
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
 import CourseForm, { initialValues, toFields, validateCourse } from './CourseForm';
 import {
-  COURSE_START, COURSE_START_HINT, DATA_TITLE, ERRORS, FIELD_RENT, FIELD_RENTER, NO_RENTER,
-  RENT_HINT, RENT_NOT_SAVED, SAVE_CHANGES, SAVED, SAVING, errorMessage,
+  COURSE_START, COURSE_START_HINT, DATA_TITLE, SAVE_CHANGES, SAVED, SAVING, errorMessage,
 } from './coursesAdminCopy';
 
 import './css/course-detail.css';
 
-const toRent = (value) => (value === '' ? null : Number(value));
-
-/**
- * `renters` (null when they could not be read, which hides the renter fields so
- * a save never clears the renter), `rentTerm` (the agreed monthly rent or null)
- * and `rentalsAdmin` (null without the rentals service) are the rented-course
- * part (odd/tasks/business-model-d2-rentals S4, A4).
- */
 export default function CourseDetailEditor({
   course, genres, teachers, rooms, coursesAdmin, onSaved,
-  renters = null, rentTerm = null, rentalsAdmin = null,
 }) {
-  const withRent = Boolean(rentalsAdmin && renters);
-  const [renterId, setRenterId] = useState(course.renterId ?? '');
-  const [rent, setRent] = useState(rentTerm === null ? '' : String(rentTerm));
   const [values, setValues] = useState(() => initialValues(course, rooms));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -45,26 +32,16 @@ export default function CourseDetailEditor({
     event.preventDefault();
     if (saving) return;
     const found = validateCourse(values);
-    if (withRent && renterId && rent !== '' && !(Number(rent) >= 0)) found.rent = true;
     setErrors(found);
     setFailure(null);
     setSaved(false);
     if (Object.keys(found).length > 0) return;
     setSaving(true);
     try {
-      const fields = toFields(values);
-      if (withRent) fields.renterId = renterId || null;
-      const result = await coursesAdmin.updateCourse(course.id, fields);
+      const result = await coursesAdmin.updateCourse(course.id, toFields(values));
       if (result.ok) {
-        // The agreed amount exists only for a rented course; write or remove it when it changes.
-        const amount = renterId ? toRent(rent) : null;
-        const rentResult = withRent && amount !== rentTerm
-          ? await rentalsAdmin.saveRentTerms(course.id, amount)
-          : { ok: true };
-        // The course is stored either way: show what is stored.
         await onSaved();
-        if (rentResult.ok) setSaved(true);
-        else setFailure(`${RENT_NOT_SAVED} ${errorMessage(rentResult.code || RESULT_CODES.UNKNOWN)}`);
+        setSaved(true);
       } else {
         setFailure(errorMessage(result.code || RESULT_CODES.UNKNOWN));
       }
@@ -105,40 +82,6 @@ export default function CourseDetailEditor({
           teachers={teachers}
           rooms={rooms}
         />
-        {withRent && (
-          <div className="course-form">
-            <Field label={FIELD_RENTER}>
-              {({ id, describedBy }) => (
-                <select
-                  id={id}
-                  className="field__control"
-                  aria-describedby={describedBy}
-                  value={renterId}
-                  onChange={(event) => setRenterId(event.target.value)}
-                >
-                  <option value="">{NO_RENTER}</option>
-                  {renters.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                </select>
-              )}
-            </Field>
-            {renterId && (
-              <Field label={FIELD_RENT} hint={RENT_HINT} error={errors.rent && ERRORS.rent}>
-                {({ id, describedBy, invalid }) => (
-                  <input
-                    id={id}
-                    className="field__control"
-                    aria-describedby={describedBy}
-                    aria-invalid={invalid || undefined}
-                    type="number"
-                    step="0.01"
-                    value={rent}
-                    onChange={(event) => setRent(event.target.value)}
-                  />
-                )}
-              </Field>
-            )}
-          </div>
-        )}
         {failure && <p className="courses-admin__alert" role="alert">{failure}</p>}
       </Card>
     </form>
@@ -152,7 +95,6 @@ const namedList = PropTypes.arrayOf(
 CourseDetailEditor.propTypes = {
   course: PropTypes.shape({
     id: PropTypes.string,
-    renterId: PropTypes.string,
     startsOn: PropTypes.string,
     cycles: PropTypes.arrayOf(PropTypes.shape({ startsOn: PropTypes.string })),
   }).isRequired,
@@ -161,7 +103,4 @@ CourseDetailEditor.propTypes = {
   rooms: namedList.isRequired,
   coursesAdmin: PropTypes.shape({ updateCourse: PropTypes.func }).isRequired,
   onSaved: PropTypes.func.isRequired,
-  renters: namedList,
-  rentTerm: PropTypes.number,
-  rentalsAdmin: PropTypes.shape({ saveRentTerms: PropTypes.func }),
 };

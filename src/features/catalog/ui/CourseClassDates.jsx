@@ -83,7 +83,7 @@ CancelForm.propTypes = {
 };
 
 export default function CourseClassDates({
-  course, today, rentalsAdmin, onChanged,
+  course, today, coursesAdmin, onChanged,
 }) {
   const [cancellations, setCancellations] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -91,10 +91,10 @@ export default function CourseClassDates({
   const [code, setCode] = useState(null);
 
   const reload = useCallback(async () => {
-    const result = await rentalsAdmin.listCancellations();
+    const result = await coursesAdmin.listCancellations();
     setFailed(!result.ok);
     if (result.ok) setCancellations(result.data.filter((c) => c.courseId === course.id));
-  }, [rentalsAdmin, course.id]);
+  }, [coursesAdmin, course.id]);
 
   useEffect(() => { reload(); }, [reload]);
 
@@ -105,7 +105,7 @@ export default function CourseClassDates({
   };
 
   const cancel = async (reason) => {
-    const result = await rentalsAdmin.cancelClassDate({
+    const result = await coursesAdmin.cancelClassDate({
       courseId: course.id, date: target.date, startsAt: target.startsAt, reason,
     });
     // A second cancellation of the same class: it is already cancelled, just show it.
@@ -118,7 +118,7 @@ export default function CourseClassDates({
   };
 
   const restore = async (cancellation) => {
-    const result = await rentalsAdmin.restoreClassDate(cancellation.id);
+    const result = await coursesAdmin.restoreClassDate(cancellation.id);
     if (result.ok) setCode(null);
     else setCode(result.code);
     await refresh();
@@ -199,7 +199,7 @@ CourseClassDates.propTypes = {
   }).isRequired,
   /** Today's Lima date (ISO). */
   today: PropTypes.string.isRequired,
-  rentalsAdmin: PropTypes.shape({
+  coursesAdmin: PropTypes.shape({
     listCancellations: PropTypes.func,
     cancelClassDate: PropTypes.func,
     restoreClassDate: PropTypes.func,

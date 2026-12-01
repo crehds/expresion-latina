@@ -62,7 +62,6 @@ export const ERRORS = {
   price: 'La mensualidad no puede ser negativa.',
   coursePrice: 'El precio del curso no puede ser negativo.',
   slots: 'Agrega al menos un rango de horario.',
-  rent: 'El alquiler no puede ser negativo.',
   reason: 'El motivo admite hasta 500 caracteres.',
 };
 
@@ -178,13 +177,6 @@ export const PAGE_SIZE = 20;
 /** The numbers of a tile of the overview: "4 cursos · 3 vigentes". */
 export const groupNumbers = (total, current) => `${total} ${
   total === 1 ? 'curso' : 'cursos'} · ${current} ${current === 1 ? 'vigente' : 'vigentes'}`;
-
-export const FIELD_RENTER = 'Arrendatario';
-export const NO_RENTER = 'Ninguno (curso de la academia)';
-export const FIELD_RENT = 'Alquiler mensual acordado (opcional)';
-export const RENT_HINT = 'Si lo dejas vacío, se cobra las horas de las clases por la tarifa por hora.';
-export const RENT_NOT_SAVED = 'Guardamos los datos del curso, pero no el alquiler mensual.';
-export const rentedBy = (name) => (name ? `Curso alquilado · ${name}` : 'Curso alquilado');
 
 export const CLASSES_TITLE = 'Próximas clases';
 export const NO_CLASSES = 'No hay clases en las próximas 8 semanas.';

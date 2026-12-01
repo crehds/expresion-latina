@@ -14,7 +14,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AdminPage, Button } from '../../../components';
 import BackendContext from '../../../shared/backend/BackendContext';
 import { todayInLima } from '../../../shared/limaCalendar';
-import useRentalsAdmin from '../../rentals/composition/useRentalsAdmin';
 import useCoursesAdmin from '../composition/useCoursesAdmin';
 import CourseClassDates from './CourseClassDates';
 import CourseCycles from './CourseCycles';
@@ -36,13 +35,10 @@ function BackLink() {
 
 export default function CourseDetail({ courseId }) {
   const coursesAdmin = useCoursesAdmin();
-  const rentalsAdmin = useRentalsAdmin();
   const { services } = useContext(BackendContext);
   const catalog = services?.catalog ?? null;
   const navigate = useNavigate();
   const [data, setData] = useState(null);
-  // The renters and the agreed rents; null when unread, which hides the rent fields.
-  const [rentData, setRentData] = useState(null);
   // The course's cancelled class dates, for the summary's next class; empty when unread.
   const [cancellations, setCancellations] = useState([]);
   const [failed, setFailed] = useState(false);
@@ -50,18 +46,14 @@ export default function CourseDetail({ courseId }) {
   const [deleteCode, setDeleteCode] = useState(null);
 
   const load = useCallback(async () => {
-    const [result, renters, terms, cancelled] = await Promise.all([
+    const [result, cancelled] = await Promise.all([
       loadCoursesData(catalog, coursesAdmin),
-      rentalsAdmin?.listRenters(),
-      rentalsAdmin?.listRentTerms(),
-      rentalsAdmin?.listCancellations(),
+      coursesAdmin.listCancellations(),
     ]);
-    setCancellations(cancelled?.ok ? cancelled.data.filter((c) => c.courseId === courseId) : []);
-    // Set together, so the editor never starts without the rent it shows.
-    setRentData(renters?.ok && terms?.ok ? { renters: renters.data, terms: terms.data } : null);
+    setCancellations(cancelled.ok ? cancelled.data.filter((c) => c.courseId === courseId) : []);
     setFailed(!result.ok);
     if (result.ok) setData(result.data);
-  }, [catalog, coursesAdmin, rentalsAdmin, courseId]);
+  }, [catalog, coursesAdmin, courseId]);
 
   useEffect(() => {
     if (catalog && coursesAdmin) load();
@@ -83,8 +75,6 @@ export default function CourseDetail({ courseId }) {
     );
   }
 
-  const renters = rentData?.renters ?? null;
-  const rentTerm = rentData?.terms.find((t) => t.courseId === course.id)?.monthlyRent ?? null;
   const holidays = data.holidays.map((h) => ({ day: h.day, name: h.name }));
   const now = new Date();
   const remove = async () => {
@@ -119,26 +109,19 @@ export default function CourseDetail({ courseId }) {
           rooms={data.rooms}
           coursesAdmin={coursesAdmin}
           onSaved={load}
-          renters={renters}
-          rentTerm={rentTerm}
-          rentalsAdmin={rentalsAdmin}
         />
         <CourseDetailSummary
           cycles={course.cycles}
           holidays={holidays}
           now={now}
           cancellations={cancellations}
-          rented={Boolean(course.renterId)}
-          renterName={renters?.find((r) => r.id === course.renterId)?.name}
         />
-        {rentalsAdmin && (
-          <CourseClassDates
-            course={course}
-            today={todayInLima(now)}
-            rentalsAdmin={rentalsAdmin}
-            onChanged={load}
-          />
-        )}
+        <CourseClassDates
+          course={course}
+          today={todayInLima(now)}
+          coursesAdmin={coursesAdmin}
+          onChanged={load}
+        />
         <CourseCycles
           course={course}
           courses={courses}

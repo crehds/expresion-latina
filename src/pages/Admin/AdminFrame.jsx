@@ -5,17 +5,30 @@ import KeepaliveBanner from '../../features/membership/ui/KeepaliveBanner';
 
 import './css/admin-frame.css';
 
-// The admin pages that exist, in the order the sub-navigation lists them. A page
-// joins the list by being added here, next to the route that shows it.
-const ADMIN_PAGES = [
-  { to: '/admin/members', label: 'Miembros' },
-  { to: '/admin/attendance', label: 'Asistencia' },
-  { to: '/admin/courses', label: 'Cursos' },
-  { to: '/admin/rentals', label: 'Alquileres' },
-  { to: '/admin/renters', label: 'Arrendatarios' },
-  { to: '/admin/teachers', label: 'Profesores' },
-  { to: '/admin/genres', label: 'Géneros' },
-  { to: '/admin/holidays', label: 'Feriados' },
+// The admin pages that exist, in two groups (odd/tasks/business-model-d2-rentals
+// S8): what the academy runs, and the rentals of its room. A page joins by being
+// added here, next to the route that shows it.
+const ADMIN_GROUPS = [
+  {
+    id: 'academy',
+    label: 'Academia',
+    pages: [
+      { to: '/admin/members', label: 'Miembros' },
+      { to: '/admin/attendance', label: 'Asistencia' },
+      { to: '/admin/courses', label: 'Cursos' },
+      { to: '/admin/teachers', label: 'Profesores' },
+      { to: '/admin/genres', label: 'Géneros' },
+      { to: '/admin/holidays', label: 'Feriados' },
+    ],
+  },
+  {
+    id: 'rentals',
+    label: 'Alquileres',
+    pages: [
+      { to: '/admin/rentals', label: 'Alquileres' },
+      { to: '/admin/renters', label: 'Arrendatarios' },
+    ],
+  },
 ];
 
 const linkClass = ({ isActive }) => (
@@ -41,13 +54,18 @@ export default function AdminFrame() {
   return (
     <Page title="Administración" className="admin-frame">
       <nav className="admin-frame__nav" aria-label="Secciones de administración">
-        <ul className="admin-frame__links">
-          {ADMIN_PAGES.map(({ to, label }) => (
-            <li key={to}>
-              <NavLink className={linkClass} to={to}>{label}</NavLink>
-            </li>
-          ))}
-        </ul>
+        {ADMIN_GROUPS.map(({ id, label, pages }) => (
+          <div key={id} role="group" aria-labelledby={`admin-nav-${id}`} className="admin-frame__group">
+            <p id={`admin-nav-${id}`} className="admin-frame__group-title text-sm">{label}</p>
+            <ul className="admin-frame__links">
+              {pages.map(({ to, label: pageLabel }) => (
+                <li key={to}>
+                  <NavLink className={linkClass} to={to}>{pageLabel}</NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
       <KeepaliveBanner />
       <Outlet />
