@@ -202,6 +202,13 @@ describe('createRentalsAdminAdapter', () => {
       expect(await adapter.removeRental('l-1')).toEqual({ ok: true, data: null });
       expect(await adapter.removeRental('gone')).toEqual({ ok: false, code: 'NOT_FOUND' });
     });
+
+    // The database refuses deleting a rental that has payments (rentals-open-decisions S1).
+    it('says IN_USE when a rental or a repeating rental still has payments', async () => {
+      const { adapter } = adapterWith([withCode('23503'), withCode('23503')]);
+      expect(await adapter.removeRental('paid')).toEqual({ ok: false, code: 'IN_USE' });
+      expect(await adapter.removeRecurringRental('paid')).toEqual({ ok: false, code: 'IN_USE' });
+    });
   });
 
   describe('rent payments', () => {

@@ -10,9 +10,10 @@ export default function DataTable({
   rows,
   rowKey,
   emptyMessage,
+  stacked = false,
 }) {
   return (
-    <div className="data-table">
+    <div className={stacked ? 'data-table data-table--stacked' : 'data-table'}>
       <table className="data-table__table">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -30,8 +31,14 @@ export default function DataTable({
           )}
           {rows.map((row) => (
             <tr key={rowKey(row)}>
-              {columns.map(({ key, render, align }) => (
-                <td key={key} className={cellClass('data-table__cell', align)}>
+              {columns.map(({
+                key, header, render, align,
+              }) => (
+                <td
+                  key={key}
+                  className={cellClass('data-table__cell', align)}
+                  data-label={stacked && typeof header === 'string' ? header : undefined}
+                >
                   {render ? render(row) : row[key]}
                 </td>
               ))}
@@ -55,4 +62,6 @@ DataTable.propTypes = {
   rows: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   rowKey: PropTypes.func.isRequired,
   emptyMessage: PropTypes.string.isRequired,
+  /** Below 900px each row is a card (its header on each cell), not a sideways scroll. */
+  stacked: PropTypes.bool,
 };

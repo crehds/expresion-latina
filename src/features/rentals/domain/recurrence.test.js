@@ -1,4 +1,6 @@
-import { occurrencesOf, recurringMonthRentCents, recurringMonthRows } from './recurrence';
+import {
+  isProrated, occurrencesOf, recurringMonthRentCents, recurringMonthRows,
+} from './recurrence';
 
 // Tuesdays 19:00-21:00 from 2026-12-01 (a Tuesday), no end. Times as the database prints them.
 const TUESDAYS = {
@@ -96,7 +98,8 @@ describe('recurringMonthRentCents', () => {
     const cancellations = [{ recurringRentalId: 'g1', date: '2026-12-08' }];
     const [december] = recurringMonthRows(TUESDAYS, cancellations, { until: '2026-12-31' });
     expect(recurringMonthRentCents(TUESDAYS, december, rates)).toBe(32000);
-    expect(recurringMonthRentCents({ ...TUESDAYS, monthlyRent: 250 }, december, rates)).toBe(25000);
+    // Dec 2026 has 5 Tuesdays and keeps 4: the agreed 250 is charged for 4 of 5.
+    expect(recurringMonthRentCents({ ...TUESDAYS, monthlyRent: 250 }, december, rates)).toBe(20000);
   });
 
   it('owes nothing for a month with no dates left, even with an agreed monthly rent', () => {
@@ -105,5 +108,64 @@ describe('recurringMonthRentCents', () => {
     const [december] = recurringMonthRows(TUESDAYS, cancellations, { until: '2026-12-31' });
     expect(december.dates).toEqual([]);
     expect(recurringMonthRentCents({ ...TUESDAYS, monthlyRent: 250 }, december, rates)).toBe(0);
+  });
+});
+
+describe('an agreed monthly rent is charged for the dates the month keeps (S2)', () => {
+  const FRIDAYS = {
+    ...TUESDAYS, weekdays: [5], startsOn: '2026-11-17', monthlyRent: 300,
+  };
+  const monthOf = (recurring, cancellations, month) => recurringMonthRows(
+    recurring,
+    cancellations,
+    { until: `${month}-28` },
+  ).find((row) => row.month === month);
+
+  it('counts the dates its weekdays have in the whole calendar month', () => {
+    expect(monthOf(FRIDAYS, [], '2026-11').dates).toHaveLength(2);
+    expect(monthOf(FRIDAYS, [], '2026-11').monthDateCount).toBe(4);
+  });
+
+  it('starting on 17 November: 2 of 4 Fridays = S/ 150.00', () => {
+    const row = monthOf(FRIDAYS, [], '2026-11');
+    expect(recurringMonthRentCents(FRIDAYS, row, [])).toBe(15000);
+    expect(isProrated(FRIDAYS, row)).toBe(true);
+  });
+
+  it('December with one Friday cancelled: 3 of 4 = S/ 225.00', () => {
+    const cancellations = [{ recurringRentalId: 'g1', date: '2026-12-11' }];
+    const row = monthOf(FRIDAYS, cancellations, '2026-12');
+    expect(recurringMonthRentCents(FRIDAYS, row, [])).toBe(22500);
+    expect(isProrated(FRIDAYS, row)).toBe(true);
+  });
+
+  it('is rounded to the cent and takes several weekdays', () => {
+    const twoDays = { ...FRIDAYS, weekdays: [2, 5], monthlyRent: 100 };
+    // Nov 2026 has 4 Tuesdays and 4 Fridays = 8; from the 17th it keeps Tue 17, 24 and Fri 20, 27.
+    const row = monthOf(twoDays, [], '2026-11');
+    expect(row.monthDateCount).toBe(8);
+    expect(recurringMonthRentCents(twoDays, row, [])).toBe(5000);
+    expect(recurringMonthRentCents({ ...twoDays, monthlyRent: 100.01 }, row, [])).toBe(5001);
+  });
+
+  it('a month that keeps every date charges the agreed rent, and is not prorated', () => {
+    const row = monthOf(FRIDAYS, [], '2026-12');
+    expect(recurringMonthRentCents(FRIDAYS, row, [])).toBe(30000);
+    expect(isProrated(FRIDAYS, row)).toBe(false);
+  });
+
+  it('a month that keeps none charges nothing, and is not prorated', () => {
+    const cancellations = ['04', '11', '18', '25']
+      .map((day) => ({ recurringRentalId: 'g1', date: `2026-12-${day}` }));
+    const row = monthOf(FRIDAYS, cancellations, '2026-12');
+    expect(recurringMonthRentCents(FRIDAYS, row, [])).toBe(0);
+    expect(isProrated(FRIDAYS, row)).toBe(false);
+  });
+
+  it('a rental priced by the hourly rate is charged per date, never prorated', () => {
+    const hourly = { ...FRIDAYS, monthlyRent: null };
+    const row = monthOf(hourly, [], '2026-11');
+    expect(recurringMonthRentCents(hourly, row, [{ startsAt: '08:00', endsAt: '22:30', hourlyPrice: 40 }])).toBe(16000);
+    expect(isProrated(hourly, row)).toBe(false);
   });
 });

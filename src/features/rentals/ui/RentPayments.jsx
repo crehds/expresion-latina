@@ -91,8 +91,13 @@ AddPayment.propTypes = {
 export default function RentPayments({
   rentCents = undefined, payments, today, onAdd, onRemove,
 }) {
-  const { paidCents, remainingCents, status } = paymentStatus({ rentCents, payments });
+  const {
+    paidCents, remainingCents, extraCents, status,
+  } = paymentStatus({ rentCents, payments });
   const [message, setMessage] = useState(null);
+  const stateWord = {
+    paid: copy.PAID, overpaid: copy.overpaid(money(extraCents)), pending: copy.PENDING,
+  }[status];
 
   const remove = async (payment) => {
     // eslint-disable-next-line no-alert -- one irreversible delete, one native confirmation
@@ -126,7 +131,7 @@ export default function RentPayments({
         <p>{`${copy.SUMMARY_RENT}: ${money(rentCents)}`}</p>
         <p>{`${copy.SUMMARY_PAID}: ${money(paidCents)}`}</p>
         {remainingCents !== null && <p>{`${copy.SUMMARY_MISSING}: ${money(remainingCents)}`}</p>}
-        <p>{`${copy.SUMMARY_STATUS}: ${status === 'paid' ? copy.PAID : copy.PENDING}`}</p>
+        <p>{`${copy.SUMMARY_STATUS}: ${stateWord}`}</p>
       </div>
       {message && <p className="text-md" role="alert">{message}</p>}
       <DataTable

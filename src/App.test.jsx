@@ -8,6 +8,13 @@ import { ContentTestProvider } from './features/catalog/composition/contentTestU
 import SessionContext from './features/accounts/composition/SessionProvider';
 import BackendContext, { BackendProvider } from './shared/backend/BackendContext';
 
+// The genres page stays pending until a test lets its chunk through.
+const genresChunk = vi.hoisted(() => ({ release: () => {}, gate: null }));
+vi.mock('./pages/Admin/AdminGenres', async () => {
+  await genresChunk.gate;
+  return { default: () => <h2>genres page</h2> };
+});
+
 // Every page is behind React.lazy, so rendering is not finished until the
 // route's chunk has resolved. Waiting here keeps that resolution inside the
 // test rather than letting it land after the assertions.
@@ -24,6 +31,10 @@ async function renderAt(path) {
 
   return result;
 }
+
+// The logo link is the public header's; no role tells the footer from a page's.
+const publicHeader = () => screen.queryByRole('link', { name: 'Expresión Latina, inicio' });
+const publicFooter = () => document.querySelector('footer.footer');
 
 // Everything else here uses MemoryRouter, which cannot catch a wrong base
 // path. This renders the production configuration: a real BrowserRouter
@@ -60,6 +71,13 @@ describe('App', () => {
     // Opinions are a section of the landing page, not somewhere to navigate
     // to, so the menu must not offer them.
     expect(screen.queryByText('Reseñas')).not.toBeInTheDocument();
+  });
+
+  it('shows the public header and footer on a public route', async () => {
+    await renderAt('/contact');
+
+    expect(publicHeader()).toBeInTheDocument();
+    expect(publicFooter()).toBeInTheDocument();
   });
 
   it('marks the entry for the current route as active', async () => {
@@ -346,7 +364,7 @@ describe('App admin routes', () => {
     isActive: true,
   };
 
-  function renderAdmin(path, session) {
+  function renderAdmin(path, session, { useTransitions } = {}) {
     const searchMembers = vi.fn(async () => ({ ok: true, data: [member] }));
     const getMember = vi.fn(async () => ({ ok: true, data: member }));
     const listPeriods = vi.fn(async () => ({ ok: true, data: [] }));
@@ -358,7 +376,7 @@ describe('App admin routes', () => {
       rentalsAdmin: { listRenters: vi.fn(async () => ({ ok: true, data: [] })) },
     };
     render(
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[path]} useTransitions={useTransitions}>
         <BackendContext.Provider value={{ enabled: true, services }}>
           <SessionContext.Provider value={session}>
             <ContentTestProvider><App /></ContentTestProvider>
@@ -385,6 +403,9 @@ describe('App admin routes', () => {
     const { searchMembers } = renderAdmin('/admin/members', sessionOf({ profile: profile(false) }));
 
     expect(await heading(1, /no encontramos/i)).toBeInTheDocument();
+    // What the guard turns away still sits in the public layout.
+    expect(publicHeader()).toBeInTheDocument();
+    expect(publicFooter()).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Miembros' })).not.toBeInTheDocument();
     expect(searchMembers).not.toHaveBeenCalled();
@@ -494,8 +515,47 @@ describe('App admin routes', () => {
         .toHaveAttribute('aria-current', 'page');
       expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
         .not.toHaveAttribute('aria-current');
-      // The Admin entry of the menu stays lit on every admin page.
-      expect(screen.getByText('Admin')).toHaveAttribute('aria-current', 'page');
+      // The admin layout has no public menu: its own menu is the one that marks the page.
+      expect(screen.queryByText('Admin')).not.toBeInTheDocument();
+    });
+
+    it('renders the admin layout without the public header and footer', async () => {
+      renderAdmin('/admin/members', sessionOf());
+
+      await heading(1, 'Administración');
+
+      expect(publicHeader()).not.toBeInTheDocument();
+      expect(publicFooter()).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Volver al sitio' })).toHaveAttribute('href', '/');
+    });
+
+    it('brings the public header and footer back when the administrator leaves for the site', async () => {
+      renderAdmin('/admin/members', sessionOf());
+      await heading(1, 'Administración');
+
+      fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio' }));
+
+      expect(await screen.findByRole('link', { name: 'Expresión Latina, inicio' })).toBeInTheDocument();
+      expect(publicFooter()).toBeInTheDocument();
+      expect(screen.queryByRole('navigation', { name: 'Secciones de administración' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the admin menu, and not the public header, while a lazy admin page loads', async () => {
+      genresChunk.gate = new Promise((resolve) => { genresChunk.release = resolve; });
+      // The router wraps navigations in a transition, which keeps the old page; turned off
+      // here, the boundary suspends again and the frame's layout effects are cleaned up.
+      renderAdmin('/admin/members', sessionOf(), { useTransitions: false });
+      await heading(1, 'Administración');
+
+      fireEvent.click(screen.getByRole('link', { name: 'Géneros' }));
+
+      // The chunk has not arrived: the frame must not hand the page back to the public layout.
+      expect(screen.getByRole('navigation', { name: 'Secciones de administración' })).toBeInTheDocument();
+      expect(publicHeader()).not.toBeInTheDocument();
+      expect(publicFooter()).not.toBeInTheDocument();
+      genresChunk.release();
+      expect(await heading(2, 'genres page')).toBeInTheDocument();
+      expect(publicHeader()).not.toBeInTheDocument();
     });
 
     it('renders the renters page inside the admin frame, with its entry marked', async () => {
@@ -505,8 +565,22 @@ describe('App admin routes', () => {
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
       expect(within(subNavigation).getByRole('link', { name: 'Arrendatarios' }))
         .toHaveAttribute('aria-current', 'page');
-      expect(within(subNavigation).getByRole('link', { name: 'Alquileres' }))
+      expect(within(subNavigation).getByRole('link', { name: 'Calendario' }))
         .toHaveAttribute('href', '/admin/rentals');
+    });
+
+    it.each([
+      ['/admin/rentals', 'Calendario'],
+      ['/admin/rentals/list', 'Lista'],
+      ['/admin/rentals/rates', 'Tarifas'],
+    ])('answers %s inside the admin frame, with its entry marked', async (path, entry) => {
+      renderAdmin(path, sessionOf());
+
+      expect(await heading(1, 'Administración')).toBeInTheDocument();
+      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
+      expect(within(subNavigation).getByRole('link', { name: entry }))
+        .toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
     });
 
     it('moves from the members page to the attendance page through the sub-navigation', async () => {
@@ -561,7 +635,7 @@ describe('App admin routes', () => {
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
       expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
         .toHaveAttribute('aria-current', 'page');
-      expect(screen.getByText('Admin')).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByText('Admin')).not.toBeInTheDocument();
       expect(getMember).toHaveBeenCalledTimes(1);
     });
 
@@ -603,7 +677,7 @@ describe('App admin routes', () => {
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
       expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
         .toHaveAttribute('aria-current', 'page');
-      expect(screen.getByText('Admin')).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByText('Admin')).not.toBeInTheDocument();
       await screen.findByText('Beto Ruiz');
     });
 

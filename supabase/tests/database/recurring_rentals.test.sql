@@ -9,7 +9,7 @@
 -- yesterday to eight days ahead. Roles are switched with `set local role`.
 begin;
 
-select plan(111);
+select plan(113);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -568,13 +568,26 @@ insert into public.rent_payments (recurring_rental_id, month, amount, method, pa
 values ('d4300000-0000-0000-0000-0000000000d1', '2032-03-01', 10, 'qr', '2032-03-01');
 insert into public.recurring_rental_cancellations (recurring_rental_id, date)
 values ('d4300000-0000-0000-0000-0000000000d1', '2032-03-07');
+select throws_ok(
+  $$delete from public.recurring_rentals where id = 'd4300000-0000-0000-0000-0000000000d1'$$,
+  '23503', null, 'a repeating rental with payments cannot be deleted'
+);
+select is(
+  (select count(*)::int from public.recurring_rentals where id = 'd4300000-0000-0000-0000-0000000000d1')
+    + (select count(*)::int from public.rent_payments where recurring_rental_id = 'd4300000-0000-0000-0000-0000000000d1')
+    + (select count(*)::int from public.recurring_rental_cancellations
+       where recurring_rental_id = 'd4300000-0000-0000-0000-0000000000d1'),
+  3,
+  'the refused delete keeps the repeating rental, its payment and its cancelled date'
+);
+delete from public.rent_payments where recurring_rental_id = 'd4300000-0000-0000-0000-0000000000d1';
 delete from public.recurring_rentals where id = 'd4300000-0000-0000-0000-0000000000d1';
 select is(
-  (select count(*)::int from public.rent_payments where recurring_rental_id = 'd4300000-0000-0000-0000-0000000000d1')
+  (select count(*)::int from public.recurring_rentals where id = 'd4300000-0000-0000-0000-0000000000d1')
     + (select count(*)::int from public.recurring_rental_cancellations
        where recurring_rental_id = 'd4300000-0000-0000-0000-0000000000d1'),
   0,
-  'deleting a repeating rental deletes its payments and cancelled dates'
+  'a repeating rental without payments is deleted with its cancelled dates'
 );
 select throws_ok(
   $$delete from public.renters where id = 'd4200000-0000-0000-0000-0000000000a1'$$,

@@ -8,8 +8,10 @@ import { useState } from 'react';
 
 import { Button, Field, SlideOverActions } from '../../../components';
 import * as copy from './rentalsAdminCopy';
+import * as renters from './rentersCopy';
 
 import './css/rentals-admin.css';
+import './css/renters.css';
 
 const text = (value) => value ?? '';
 
@@ -24,7 +26,9 @@ function validate(values) {
   return null;
 }
 
-export default function RenterForm({ renter = undefined, onSave, onCancel }) {
+export default function RenterForm({
+  renter = undefined, onSave, onCancel, onRemove = undefined,
+}) {
   const [values, setValues] = useState(() => ({
     name: text(renter?.name),
     phone: text(renter?.phone),
@@ -56,31 +60,41 @@ export default function RenterForm({ renter = undefined, onSave, onCancel }) {
   return (
     <form className="rentals-form" noValidate onSubmit={submit}>
       {message && <p className="text-md" role="alert">{message}</p>}
-      <Field label={copy.NAME_LABEL} required>
-        {({ id, describedBy }) => (
-          <input className="field__control" id={id} aria-describedby={describedBy} value={values.name} onChange={setField('name')} />
-        )}
-      </Field>
-      <Field label={copy.PHONE_LABEL}>
-        {({ id, describedBy }) => (
-          <input className="field__control" id={id} aria-describedby={describedBy} type="tel" value={values.phone} onChange={setField('phone')} />
-        )}
-      </Field>
-      <Field label={copy.EMAIL_LABEL}>
-        {({ id, describedBy }) => (
-          <input className="field__control" id={id} aria-describedby={describedBy} type="email" value={values.email} onChange={setField('email')} />
-        )}
-      </Field>
-      <Field label={copy.NOTE_LABEL}>
-        {({ id, describedBy }) => (
-          <textarea className="field__control" id={id} aria-describedby={describedBy} value={values.note} onChange={setField('note')} />
-        )}
-      </Field>
+      <fieldset className="rentals-form__group">
+        <legend className="rentals-form__legend">{renters.WHO_GROUP}</legend>
+        <Field label={copy.NAME_LABEL} required>
+          {({ id, describedBy }) => (
+            <input className="field__control" id={id} aria-describedby={describedBy} value={values.name} onChange={setField('name')} />
+          )}
+        </Field>
+      </fieldset>
+      <fieldset className="rentals-form__group">
+        <legend className="rentals-form__legend">{renters.CONTACT_GROUP}</legend>
+        <Field label={copy.PHONE_LABEL}>
+          {({ id, describedBy }) => (
+            <input className="field__control" id={id} aria-describedby={describedBy} type="tel" value={values.phone} onChange={setField('phone')} />
+          )}
+        </Field>
+        <Field label={copy.EMAIL_LABEL}>
+          {({ id, describedBy }) => (
+            <input className="field__control" id={id} aria-describedby={describedBy} type="email" value={values.email} onChange={setField('email')} />
+          )}
+        </Field>
+      </fieldset>
+      <fieldset className="rentals-form__group">
+        <legend className="rentals-form__legend">{renters.REMEMBER_GROUP}</legend>
+        <Field label={copy.NOTE_LABEL}>
+          {({ id, describedBy }) => (
+            <textarea className="field__control" id={id} aria-describedby={describedBy} value={values.note} onChange={setField('note')} />
+          )}
+        </Field>
+      </fieldset>
       <SlideOverActions>
         <Button type="submit" variant="primary" disabled={saving}>
           {renter ? copy.SAVE : copy.CREATE_RENTER}
         </Button>
         <Button disabled={saving} onClick={onCancel}>{copy.CANCEL}</Button>
+        {onRemove && <Button variant="danger" disabled={saving} onClick={onRemove}>{copy.DELETE}</Button>}
       </SlideOverActions>
     </form>
   );
@@ -95,4 +109,6 @@ RenterForm.propTypes = {
   }),
   onSave: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
+  /** Only when editing: deletes the renter. */
+  onRemove: PropTypes.func,
 };

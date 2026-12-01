@@ -1,0 +1,85 @@
+.rentals-week__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  align-items: flex-end;
+  margin-block-end: var(--space-sm);
+}
+
+.rentals-week__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+}
+
+.rentals-week__legend-item {
+  display: flex;
+  gap: var(--space-2xs);
+  align-items: center;
+}
+
+.rentals-week__hint {
+  margin: 0 0 0 auto;
+  color: var(--text-secondary);
+}
+
+.rentals-week__swatch {
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+/* A rental is the filled accent; a class is a plain light-edged block; a cancelled class is dashed and empty. */
+.rentals-week__swatch--rental,
+.week-calendar .ec-event.rentals-week__event--rental,
+.week-calendar .ec-event.rentals-week__event--recurring {
+  border-color: var(--accent);
+  background: var(--accent-strong);
+  color: var(--text-on-accent);
+}
+
+.rentals-week__swatch--recurring,
+.week-calendar .ec-event.rentals-week__event--recurring {
+  border-color: var(--accent);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--accent-strong) 0 0.4rem,
+    var(--accent) 0.4rem 0.8rem
+  );
+}
+
+.rentals-week__swatch--class,
+.week-calendar .ec-event.rentals-week__event--class {
+  border: 1px solid var(--surface-border-strong);
+  background: var(--surface-overlay);
+  color: var(--text-primary);
+}
+
+.rentals-week__swatch--cancelled,
+.week-calendar .ec-event.rentals-week__event--cancelled {
+  border: 1px dashed var(--text-secondary);
+  background: transparent;
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+.rentals-calendar__loading {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2xs);
+  min-height: 24rem;
+  padding: var(--space-sm);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.rentals-calendar__loading-day {
+  border-radius: var(--radius-sm);
+  background: var(--surface-overlay);
+}

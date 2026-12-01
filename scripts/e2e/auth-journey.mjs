@@ -664,13 +664,14 @@ async function adminAccess(page) {
   // The profile loads once per session, so the page learns of it on a reload.
   await page.reload();
   await page.getByRole('heading', { level: 1, name: 'Administración' }).waitFor();
-  await mainMenu(page).getByRole('link', { name: 'Admin', exact: true }).waitFor();
+  // The admin layout has no public menu: its own menu leads back to the site.
+  await page.getByRole('link', { name: 'Volver al sitio' }).waitFor();
 }
 
 // From the menu to the page of the member.
 async function adminMemberPage(page, userId) {
   console.log('Abriendo el directorio desde el menú, buscando a la cuenta y abriendo su página...');
-  await mainMenu(page).getByRole('link', { name: 'Inicio', exact: true }).click();
+  await page.getByRole('link', { name: 'Volver al sitio' }).click();
   await expectHome(page, 'la vuelta al inicio con el menú de administrador');
   await mainMenu(page).getByRole('link', { name: 'Admin', exact: true }).click();
   await page.waitForURL(`${SITE}/admin/members`);

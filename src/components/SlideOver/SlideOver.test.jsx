@@ -94,6 +94,15 @@ describe('SlideOver styles', () => {
     expect(css).toMatch(/\.slide-over:not\(\[open\]\)\s*\{\s*display:\s*none;\s*\}/);
   });
 
+  // The panel belongs to the right edge: the page it edits stays readable on the
+  // left, and on a narrow screen the same rules make it cover the whole width.
+  it('anchors the panel to the right edge and slides it in from there', () => {
+    const css = readFileSync('src/components/SlideOver/css/slide-over.css', 'utf8');
+    expect(css).toMatch(/\.slide-over\s*\{[^}]*width:\s*min\(56rem,\s*100%\);[^}]*margin:\s*0 0 0 auto;/);
+    expect(css).toMatch(/@keyframes slide-over-in\s*\{\s*from\s*\{\s*transform:\s*translateX\(100%\);/);
+    expect(css).toMatch(/@keyframes slide-over-out\s*\{[^@]*to\s*\{\s*transform:\s*translateX\(100%\);/);
+  });
+
   // A long form scrolls inside the panel; its actions stick to the panel's bottom
   // edge, and the body leaves no padding under them to scroll through.
   it('keeps the form actions in view at the bottom of the panel', () => {

@@ -1,0 +1,9 @@
+.rentals-list__pill {
+  display: inline-block;
+  margin-inline-start: var(--space-xs);
+  padding: var(--space-3xs) var(--space-xs);
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  font-size: 1.3rem;
+  font-weight: 400;
+}

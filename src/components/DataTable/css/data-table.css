@@ -48,3 +48,60 @@ tr:last-child > .data-table__cell {
   color: var(--text-secondary);
   text-align: center;
 }
+
+/* Opt-in rows as cards: below the admin layout's 900px each row is a card. */
+@media (max-width: 899.98px) {
+  .data-table--stacked {
+    overflow-x: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .data-table--stacked .data-table__table,
+  .data-table--stacked tbody,
+  .data-table--stacked tr {
+    display: block;
+  }
+
+  .data-table--stacked thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .data-table--stacked tr {
+    margin-block-end: var(--space-xs);
+    padding: var(--space-2xs) var(--space-sm);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+  }
+
+  .data-table--stacked .data-table__cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2xs);
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-3xs) 0;
+    border-bottom: 0;
+    text-align: end;
+  }
+
+  .data-table--stacked .data-table__cell:empty {
+    display: none;
+  }
+
+  .data-table--stacked .data-table__cell::before {
+    content: attr(data-label);
+    color: var(--text-secondary);
+    font-size: 1.4rem;
+    text-align: start;
+  }
+
+  .data-table--stacked .button {
+    min-height: 4.4rem;
+  }
+}

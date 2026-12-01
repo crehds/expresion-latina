@@ -1,13 +1,104 @@
 /*
- * The sub-navigation between the admin pages. The frame comes from .page. The
- * links are pills that wrap on a phone, and the current page takes the accent
- * colour the way the entry of the menu does. The pages come in two labelled
- * groups, stacked on a phone and side by side when there is room.
+ * The layout of the admin area. A phone gets a top bar and the menu as a drawer
+ * from the left; from 900px up the menu stands beside the page. It is one
+ * navigation either way: below 900px it is moved off the screen and hidden (so
+ * the keyboard cannot reach it), and the open state slides it in.
  */
+.admin-frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* The bar keeps its own height; the page takes the rest. */
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  background: var(--surface-page);
+  color: var(--text-primary);
+}
+
+.admin-frame__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-2xs) var(--page-gutter);
+  border-bottom: 1px solid var(--surface-border);
+  background: var(--surface-raised);
+}
+
+.admin-frame__title {
+  margin: 0;
+}
+
+.admin-frame__opener {
+  min-height: 4.4rem;
+}
+
+.admin-frame__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s,
+    visibility 0.2s;
+}
+
+.admin-frame--open .admin-frame__scrim {
+  opacity: 1;
+  visibility: visible;
+}
+
+.admin-frame__side {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  box-sizing: border-box;
+  width: min(32rem, 85vw);
+  padding: var(--space-sm);
+  border-inline-end: 1px solid var(--surface-border-strong);
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-overlay);
+  overflow-y: auto;
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition:
+    transform 0.25s ease-out,
+    visibility 0s linear 0.25s;
+}
+
+.admin-frame--open .admin-frame__side {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.25s ease-out;
+}
+
+.admin-frame__side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.admin-frame__brand {
+  margin: 0;
+}
+
+/* An icon button: one 4.4rem square that keeps its size beside the brand line. */
+.admin-frame__closer {
+  flex-shrink: 0;
+  min-width: 4.4rem;
+  min-height: 4.4rem;
+  padding: 0;
+  font-size: 2rem;
+}
+
 .admin-frame__nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm) var(--space-lg);
+  flex-direction: column;
+  gap: var(--space-sm);
 }
 
 .admin-frame__group {
@@ -22,8 +113,8 @@
 
 .admin-frame__links {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
+  flex-direction: column;
+  gap: var(--space-3xs);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -34,15 +125,13 @@
   align-items: center;
   min-height: 4.4rem;
   padding: 0 var(--space-sm);
-  border: 1px solid var(--surface-border-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   color: var(--text-primary);
   font-size: 1.6rem;
   line-height: 2.4rem;
 }
 
 .admin-frame__link:hover {
-  border-color: var(--accent);
   color: var(--accent);
 }
 
@@ -53,12 +142,91 @@
 
 .admin-frame__link--active,
 .admin-frame__link--active:hover {
-  border-color: var(--accent);
   background: var(--accent);
   color: var(--text-on-accent);
 }
 
-/* The admin screens are work surfaces: they use the full width on desktop instead of the reading measure of .page. */
-.page.admin-frame {
-  max-width: none;
+.admin-frame__back {
+  border-top: 1px solid var(--surface-border);
+  border-radius: 0;
+  color: var(--text-secondary);
+}
+
+/* The admin screens are work surfaces: they use the full width, and may be narrower than their content. */
+.admin-frame__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+  padding: var(--page-block-start) var(--page-gutter) var(--page-block-end);
+}
+
+/* S3: every control is 4.4rem tall on a phone, the side panels (dialogs inside the layout) included. */
+@media (max-width: 899px) {
+  .admin-frame button,
+  .admin-frame .button {
+    min-height: 4.4rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .admin-frame {
+    grid-template-columns: 26rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  /*
+   * The menu column's background and border, the frame's full height (at least the
+   * viewport): the sticky menu inside it is only as tall as its links.
+   */
+  .admin-frame::before {
+    content: "";
+    grid-column: 1;
+    grid-row: 1 / -1;
+    background: var(--surface-raised);
+    border-inline-end: 1px solid var(--surface-border-strong);
+  }
+
+  /* The column above holds the first cell, so auto-placement would push the bar out of it. */
+  .admin-frame__bar {
+    grid-column: 1;
+    grid-row: 1;
+    padding: var(--space-md) var(--space-sm) var(--space-2xs);
+    border-bottom: 0;
+    background: var(--surface-raised);
+  }
+
+  .admin-frame__opener,
+  .admin-frame__side-head,
+  .admin-frame__scrim {
+    display: none;
+  }
+
+  .admin-frame__side {
+    position: sticky;
+    top: 0;
+    z-index: auto;
+    bottom: auto;
+    align-self: start;
+    grid-column: 1;
+    grid-row: 2;
+    width: auto;
+    max-height: 100dvh;
+    padding-top: var(--space-xs);
+    box-shadow: none;
+    background: var(--surface-raised);
+    transform: none;
+    visibility: visible;
+    transition: none;
+  }
+
+  .admin-frame__main {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* Focused by script only, when the drawer closes with its opener out of view. */
+.admin-frame__main:focus {
+  outline: none;
 }

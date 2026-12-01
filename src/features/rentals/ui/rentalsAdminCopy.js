@@ -42,8 +42,10 @@ export const NOTE_TOO_LONG = 'La nota admite hasta 500 caracteres.';
 export const RENTER_ERRORS = { IN_USE: 'No se puede eliminar: este arrendatario tiene alquileres.' };
 export const confirmDeleteRenter = (name) => `¿Eliminar al arrendatario ${name}?`;
 
-// Rentals
-export const RENTALS_TITLE = 'Alquileres';
+// Rentals: the titles of its pages are the entries of the admin menu.
+export const CALENDAR_TITLE = 'Calendario';
+export const LIST_TITLE = 'Lista';
+export const RATES_PAGE_TITLE = 'Tarifas';
 export const RENTALS_LOAD_ERROR = 'No pudimos cargar los alquileres. Inténtalo de nuevo.';
 export const RENTALS_CAPTION = 'Lista de alquileres';
 export const NO_RENTALS = 'No hay alquileres en esta lista.';
@@ -60,6 +62,7 @@ export const RENT_HEADER = 'Alquiler';
 export const STATUS_HEADER = 'Estado';
 export const PAID = 'Pagado';
 export const PENDING = 'Pendiente';
+export const overpaid = (extra) => `Pagado de más: ${extra}`;
 export const pendingStatus = (missing) => `${PENDING} · falta ${missing}`;
 export const timeRange = (startsAt, endsAt) => `${startsAt} - ${endsAt}`;
 export const confirmDeleteRental = (date) => `¿Eliminar el alquiler del ${date}?`;
@@ -95,6 +98,7 @@ export const clashWithRental = (renter, startsAt, endsAt) => `Choca con el alqui
 export const CANCEL_CLASS = 'Anular esa clase';
 export const confirmCancelClass = (name, date, startsAt, endsAt) => `¿Anular la clase de ${name} del ${date}, de ${startsAt} a ${endsAt}?`;
 export const RENTAL_ERRORS = {
+  IN_USE: 'No se puede eliminar: tiene pagos registrados. Cancélalo para liberar el horario y conservar sus pagos.',
   OVERLAP: 'Ese horario ya está ocupado por una clase o por otro alquiler.',
   INVALID: 'El alquiler debe estar dentro del horario de la academia (08:00 a 22:30).',
 };
