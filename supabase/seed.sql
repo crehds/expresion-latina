@@ -725,3 +725,23 @@ insert into
 select id, 40.00, 'cash', date, null
 from public.rentals
 where id = 'e2000000-0000-0000-0000-000000000009';
+
+-- (1) The month the rental started in: its dates from the start, paid in full,
+-- so the rows read first month paid, last month paid, this month half paid.
+-- Nothing is inserted when that month is last month (already paid above).
+insert into
+  public.rent_payments (recurring_rental_id, month, amount, method, paid_on, note)
+select
+  rr.id, date_trunc('month', rr.starts_on)::date, 80.00 * count(*), 'cash', rr.starts_on, null
+from
+  public.recurring_rentals rr
+  cross join lateral (select rr.starts_on + n as day from generate_series(0, 30) as n) as d
+where
+  rr.id = 'e4000000-0000-0000-0000-000000000001'
+  and d.day < (date_trunc('month', rr.starts_on) + interval '1 month')::date
+  and extract(dow from d.day) = 4
+  and date_trunc('month', rr.starts_on) < date_trunc('month', private.lima_today()) - interval '1 month'
+group by
+  rr.id, rr.starts_on
+having
+  count(*) > 0;

@@ -5,7 +5,7 @@
 -- Fixtures in two rooms of their own, March 2034 (2034-03-06 is a Monday).
 begin;
 
-select plan(9);
+select plan(11);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -85,6 +85,16 @@ select lives_ok(
   $$update public.courses set room_id = room_id, note = 'edited'
     where id in ('d3100000-0000-0000-0000-0000000000a1', 'd3100000-0000-0000-0000-0000000000c1')$$,
   'saving a course without moving it still works next to a rental (admin editing)'
+);
+
+select lives_ok(
+  $$insert into public.rentals (room_id, renter_id, date, starts_at, ends_at, rent)
+    values ('edge-room', 'd3200000-0000-0000-0000-0000000000a1', '2034-04-03', '19:00', '20:00', 0)$$,
+  'a rental on the class weekday after the cycle ends is allowed'
+);
+select throws_ok(
+  $$update public.course_cycles set ends_on = null where id = 'd3110000-0000-0000-0000-0000000000a1'$$,
+  '23P01', null, 'making a cycle open-ended over a booked rental is refused (A2)'
 );
 
 select * from finish();

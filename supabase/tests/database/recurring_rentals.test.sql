@@ -9,7 +9,7 @@
 -- yesterday to eight days ahead. Roles are switched with `set local role`.
 begin;
 
-select plan(107);
+select plan(111);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -500,6 +500,28 @@ select throws_ok(
   'restoring it brings its dates back and clashes'
 );
 
+-- Several weekdays: changing the weekdays onto another rental's day, and restoring.
+select throws_ok(
+  $$update public.recurring_rentals set weekdays = '{2,3}' where room_id = 'rr-room-2' and weekdays = '{2,4}'$$,
+  '23P01', 'room rr-room-2 is taken on weekday 3: two repeating rentals overlap',
+  'adding a weekday to a repeating rental over another one is refused'
+);
+select lives_ok(
+  $$insert into public.recurring_rentals (id, room_id, renter_id, weekdays, starts_at, ends_at, starts_on, cancelled_from)
+    values ('d4300000-0000-0000-0000-000000000030', 'rr-room-2', 'd4200000-0000-0000-0000-0000000000a1', '{1,3,5}', '21:00', '22:00', '2032-03-01', '2032-03-02')$$,
+  'a repeating rental on several weekdays can be cancelled from a date'
+);
+select lives_ok(
+  $$insert into public.recurring_rentals (room_id, renter_id, weekdays, starts_at, ends_at, starts_on)
+    values ('rr-room-2', 'd4200000-0000-0000-0000-0000000000a1', '{1}', '21:00', '22:00', '2032-03-08')$$,
+  'a repeating rental can take one weekday of a cancelled several-weekday rental'
+);
+select throws_ok(
+  $$update public.recurring_rentals set cancelled_from = null where id = 'd4300000-0000-0000-0000-000000000030'$$,
+  '23P01', 'room rr-room-2 is taken on weekday 1: two repeating rentals overlap',
+  'restoring a several-weekday repeating rental over another is refused'
+);
+
 -- ---- rent_payments of a repeating rental (A5) ----
 select lives_ok(
   $$insert into public.rent_payments (id, recurring_rental_id, month, amount, method, paid_on)
@@ -562,7 +584,7 @@ select is(
   (select count(*)::int from public.recurring_rentals where id::text like 'd4300000-%')
     + (select count(*)::int from public.recurring_rental_cancellations where recurring_rental_id::text like 'd4300000-%')
     + (select count(*)::int from public.rent_payments where recurring_rental_id::text like 'd4300000-%'),
-  21 + 3 + 1,
+  22 + 3 + 1,
   'an admin reads repeating rentals, their cancelled dates and payments'
 );
 
@@ -684,7 +706,7 @@ reset role;
 
 select ok(
   (select count(*) from public.recurring_rentals where id::text like 'd4300000-%' and public_title is distinct from 'Changed'
-     and monthly_rent is null) = 21
+     and monthly_rent is null) = 22
   and (select count(*) from public.recurring_rental_cancellations where recurring_rental_id = 'd4300000-0000-0000-0000-000000000001') = 1
   and (select count(*) from public.rentals where room_id = 'rb-room' and public_title = 'Uno' and cancelled_at is null) = 1,
   'a member''s updates and deletes change nothing'
