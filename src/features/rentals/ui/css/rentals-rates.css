@@ -1,0 +1,88 @@
+.rates-coverage,
+.rates-calc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.rates-coverage {
+  padding: var(--space-sm);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.rates-coverage__title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.rates-coverage__room {
+  margin: 0 0 var(--space-3xs);
+  color: var(--text-secondary);
+}
+
+.rates-coverage__track {
+  position: relative;
+  height: 4.4rem;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-overlay);
+  list-style: none;
+}
+
+.rates-coverage__segment {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-xs);
+  overflow: hidden;
+  border: 1px solid var(--accent-violet);
+  border-radius: var(--radius-sm);
+  background: var(--violet-700);
+  color: var(--neutral-200);
+  font-size: 1.4rem;
+  white-space: nowrap;
+}
+
+.rates-coverage__ticks {
+  position: relative;
+  height: 2rem;
+  color: var(--text-secondary);
+  font-size: 1.2rem;
+}
+
+.rates-coverage__ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.rates-coverage__ticks span:first-child {
+  transform: none;
+}
+
+.rates-coverage__ticks span:last-child {
+  transform: translateX(-100%);
+}
+
+.rates-coverage__note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+.rates-calc__who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+}
+
+.rates-calc__detail {
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}

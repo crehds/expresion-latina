@@ -1,0 +1,37 @@
+.renter-name {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  font-weight: 600;
+}
+
+.renter-name__avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 50%;
+  background: var(--neutral-700);
+  color: var(--neutral-200);
+  font-size: 1.3rem;
+}
+
+.rentals-form__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rentals-form__legend {
+  padding: 0;
+  margin-block-end: var(--space-2xs);
+  color: var(--text-secondary);
+  font-size: 1.4rem;
+  font-weight: 600;
+}

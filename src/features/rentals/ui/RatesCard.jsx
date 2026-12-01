@@ -1,5 +1,5 @@
 /**
- * The hourly rate (S1): a card with the price ranges of the room, so a price can
+ * The hourly rate (S1): the page body with the price ranges of the room, so a price can
  * differ by time of day later, and a panel to add or edit one. A range that
  * overlaps another is refused by the database (OVERLAP). A rate belongs to a
  * room: with more than one room the form asks which and the table names it.
@@ -8,10 +8,12 @@ import PropTypes from 'prop-types';
 import { useState } from 'react';
 
 import {
-  Button, Card, DataTable, Field, RowActions, SlideOver, SlideOverActions,
+  AdminPage, Button, DataTable, Field, RowActions, SlideOver, SlideOverActions,
 } from '../../../components';
 import { toMinutes } from '../domain/openingHours';
+import PageState from './PageState';
 import * as copy from './rentalsAdminCopy';
+import * as ratesCopy from './rentalsRatesCopy';
 
 import './css/rentals-admin.css';
 
@@ -108,9 +110,12 @@ RateForm.propTypes = {
   onCancel: PropTypes.func.isRequired,
 };
 
-/** `onSave(rateOrNull, fields)` (fields name the room) and `onRemove(rate)` resolve to results. */
+/**
+ * `onSave(rateOrNull, fields)` (fields name the room) and `onRemove(rate)` resolve to results.
+ * `coverage` is drawn above the table and `children` below it, once there is a rate.
+ */
 export default function RatesCard({
-  rates, rooms = [], onSave, onRemove,
+  rates, rooms = [], onSave, onRemove, coverage = undefined, children = undefined,
 }) {
   const [panel, setPanel] = useState({ open: false, target: 'new' });
   const [message, setMessage] = useState(null);
@@ -156,19 +161,32 @@ export default function RatesCard({
   ];
 
   return (
-    <Card title={copy.RATES_TITLE} footer={<Button onClick={() => open('new')}>{copy.ADD_RATE}</Button>}>
+    <AdminPage
+      title={copy.RATES_PAGE_TITLE}
+      description={ratesCopy.RATES_CONTEXT}
+      actions={<Button variant="primary" onClick={() => open('new')}>{copy.ADD_RATE}</Button>}
+    >
       {message && <p className="text-md" role="alert">{message}</p>}
-      <DataTable
-        caption={copy.RATES_CAPTION}
-        columns={columns}
-        rows={rates}
-        rowKey={(rate) => rate.id}
-        emptyMessage={copy.NO_RATES}
-      />
+      {rates.length === 0 ? (
+        <PageState kind="empty" message={copy.NO_RATES} action={<Button onClick={() => open('new')}>{copy.ADD_RATE}</Button>} />
+      ) : (
+        <>
+          {coverage}
+          <DataTable
+            stacked
+            caption={copy.RATES_CAPTION}
+            columns={columns}
+            rows={rates}
+            rowKey={(rate) => rate.id}
+            emptyMessage={copy.NO_RATES}
+          />
+          {children}
+        </>
+      )}
       <SlideOver open={panel.open} title={editing ? copy.EDIT_RATE : copy.NEW_RATE} onClose={close}>
         <RateForm key={panel.target} rate={editing} rooms={rooms} onSave={save} onCancel={close} />
       </SlideOver>
-    </Card>
+    </AdminPage>
   );
 }
 
@@ -177,4 +195,6 @@ RatesCard.propTypes = {
   rooms: roomsShape,
   onSave: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,
+  coverage: PropTypes.node,
+  children: PropTypes.node,
 };

@@ -41,10 +41,12 @@ describe('AdminRentals, the workspace of the rentals pages', () => {
   it('renders Tarifas at /admin/rentals/rates, with the rates and nothing else', async () => {
     renderRentals('/admin/rentals/rates');
 
+    // The page keeps its name while it loads: its action shows once the data is in.
+    await screen.findAllByRole('button', { name: 'Agregar tarifa' });
     const section = await page('Tarifas');
     expect(screen.getByRole('main')).toContainElement(section);
     expect(within(section).getByRole('heading', { level: 2, name: 'Tarifas' })).toBeInTheDocument();
-    expect(within(section).getByRole('region', { name: 'Tarifa por hora' })).toBeInTheDocument();
+    expect(within(section).getByRole('table', { name: 'Tarifas por hora' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nuevo alquiler' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Agenda de la sala' })).not.toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Lista de alquileres' })).not.toBeInTheDocument();

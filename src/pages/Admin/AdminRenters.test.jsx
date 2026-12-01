@@ -142,4 +142,81 @@ describe('AdminRenters', () => {
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByText('Ana Ruiz')).toBeInTheDocument();
   });
+
+  it('shows an initials avatar hidden from assistive technology and what is missing in words', async () => {
+    renderPage();
+
+    const row = (await screen.findByText('Beto Luna')).closest('tr');
+    expect(within(row).getByText('BL')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(row).getByText('Sin teléfono')).toBeInTheDocument();
+    expect(within(row).getByText('Sin correo')).toBeInTheDocument();
+  });
+
+  it('describes the page with the count of renters and stacks the list as cards on a phone', async () => {
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: 'Arrendatarios' });
+    expect(within(section).getByText('2 arrendatarios')).toBeInTheDocument();
+    expect(within(section).getByRole('table').closest('.data-table')).toHaveClass('data-table--stacked');
+    expect(within(section).getByRole('cell', { name: '999 111 222' })).toHaveAttribute('data-label', 'Teléfono');
+  });
+
+  it('groups the form as who they are, how to contact them and what to remember', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Ana Ruiz');
+
+    await user.click(screen.getByRole('button', { name: 'Nuevo arrendatario' }));
+    const dialog = screen.getByRole('dialog', { name: 'Nuevo arrendatario' });
+    expect(within(within(dialog).getByRole('group', { name: 'Quién es' })).getByLabelText(/Nombre/)).toBeInTheDocument();
+    const contact = within(dialog).getByRole('group', { name: 'Cómo contactarlo' });
+    expect(within(contact).getByLabelText('Teléfono (opcional)')).toBeInTheDocument();
+    expect(within(contact).getByLabelText('Correo (opcional)')).toBeInTheDocument();
+    expect(within(within(dialog).getByRole('group', { name: 'Para recordar' })).getByLabelText('Nota (opcional)')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument();
+  });
+
+  it('deletes from the footer of the panel when editing, after asking, and closes it', async () => {
+    const user = userEvent.setup();
+    const admin = renderPage();
+    await screen.findByText('Beto Luna');
+
+    await user.click(screen.getByRole('button', { name: 'Editar Beto Luna' }));
+    const dialog = screen.getByRole('dialog', { name: 'Editar Beto Luna' });
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }));
+
+    expect(window.confirm).toHaveBeenCalledWith('¿Eliminar al arrendatario Beto Luna?');
+    expect(admin.removeRenter).toHaveBeenCalledWith('r2');
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar Beto Luna' })).not.toBeInTheDocument());
+  });
+
+  it('shows the refusal on the page when the panel deletes a renter with rentals', async () => {
+    const user = userEvent.setup();
+    renderPage({ removeRenter: vi.fn(async () => ({ ok: false, code: 'IN_USE' })) });
+    await screen.findByText('Ana Ruiz');
+
+    await user.click(screen.getByRole('button', { name: 'Editar Ana Ruiz' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Editar Ana Ruiz' })).getByRole('button', { name: 'Eliminar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se puede eliminar: este arrendatario tiene alquileres.');
+  });
+
+  it('says it is loading with a status line while the read runs', async () => {
+    renderPage({ listRenters: vi.fn(() => new Promise(() => {})) });
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Cargando…');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('offers the create action when there are no renters', async () => {
+    const user = userEvent.setup();
+    renderPage({ listRenters: vi.fn(async () => ({ ok: true, data: [] })) });
+
+    expect(await screen.findByText('Todavía no hay arrendatarios.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const buttons = screen.getAllByRole('button', { name: 'Nuevo arrendatario' });
+    expect(buttons).toHaveLength(2);
+    await user.click(buttons[1]);
+    expect(screen.getByRole('dialog', { name: 'Nuevo arrendatario' })).toBeInTheDocument();
+  });
 });
