@@ -62,6 +62,7 @@ export const ERRORS = {
   price: 'La mensualidad no puede ser negativa.',
   coursePrice: 'El precio del curso no puede ser negativo.',
   slots: 'Agrega al menos un rango de horario.',
+  reason: 'El motivo admite hasta 500 caracteres.',
 };
 
 export const SLOT_PROBLEMS = {
@@ -91,7 +92,7 @@ export const ADD_CYCLE = 'Agregar ciclo';
 export const CYCLE_STARTS = 'Inicio del ciclo';
 export const CYCLE_ENDS = 'Fin del ciclo (opcional)';
 export const MUST_CLOSE_CYCLE = 'Ponle un fin al ciclo abierto antes de agregar otro.';
-export const CYCLE_OVERLAP = 'Se cruza con otro ciclo de este curso';
+export const CYCLE_OVERLAP = 'Ese horario se cruza con otro ciclo de este curso o con un alquiler de la sala.';
 export const HOLIDAYS_IN_CYCLE = 'Feriados en el ciclo:';
 export const HOLIDAYS_IN_MONTH = 'Feriados del mes:';
 export const classCount = (count) => (count === 1 ? '1 clase' : `${count} clases`);
@@ -102,6 +103,8 @@ const CODE_MESSAGES = new Map([
   [RESULT_CODES.NOT_FOUND, 'No encontramos ese registro. Puede que otra persona lo haya cambiado o que tu sesión haya vencido. Recarga la página.'],
   [RESULT_CODES.OVERLAP, CYCLE_OVERLAP],
   [RESULT_CODES.INVALID, 'Revisa los datos: alguno no es válido.'],
+  [RESULT_CODES.IN_USE, 'No se puede quitar porque está en uso.'],
+  [RESULT_CODES.DUPLICATE, 'Ya existe un registro igual. Recarga la página.'],
 ]);
 
 export const errorMessage = (code) => CODE_MESSAGES.get(code) ?? 'No pudimos guardar los cambios. Inténtalo de nuevo.';
@@ -174,3 +177,17 @@ export const PAGE_SIZE = 20;
 /** The numbers of a tile of the overview: "4 cursos · 3 vigentes". */
 export const groupNumbers = (total, current) => `${total} ${
   total === 1 ? 'curso' : 'cursos'} · ${current} ${current === 1 ? 'vigente' : 'vigentes'}`;
+
+export const CLASSES_TITLE = 'Próximas clases';
+export const NO_CLASSES = 'No hay clases en las próximas 8 semanas.';
+export const COLUMN_DATE = 'Fecha';
+export const COLUMN_TIME = 'Hora';
+export const COLUMN_STATE = 'Estado';
+export const CANCELLED_CLASS = 'Anulada';
+export const CANCEL_CLASS = 'Anular';
+export const CANCEL_CLASS_FORM = 'Anular clase';
+export const RESTORE_CLASS = 'Restaurar';
+export const FIELD_REASON = 'Motivo (opcional)';
+export const RESTORE_OVERLAP = 'Un alquiler ocupa ese horario: no se puede restaurar la clase.';
+export const classLabel = (date, time) => `${formatDateOnlyOrNull(date)}, ${time}`;
+export const CLASSES_LOAD_ERROR = 'No pudimos cargar las clases anuladas. Inténtalo de nuevo.';

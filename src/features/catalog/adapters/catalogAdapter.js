@@ -1,7 +1,8 @@
 /**
  * The door between the public site and the catalog tables in Supabase (S2, S11):
- * genres, teachers, the holidays, the rooms, the courses, their cycles and the
- * weekly slots of each cycle. Anyone can read them; nothing here writes.
+ * genres, teachers, the holidays, the rooms, the courses, their cycles, the
+ * weekly slots of each cycle, the cancelled dates and the rental blocks.
+ * Anyone can read them; nothing here writes.
  *
  * `createCatalogAdapter(fetchRows)` takes the reader of one public table
  * (`fetchPublicRows`), a plain request, so the public pages never download
@@ -24,6 +25,9 @@ const TABLES = [
   ['courseCycles', 'course_cycles', 'id, course_id, starts_on, ends_on'],
   ['cycleSlots', 'cycle_slots', 'id, cycle_id, weekday, starts_at, ends_at'],
   ['rooms', 'rooms', 'id, name'],
+  ['classCancellations', 'class_cancellations', 'course_id, date, starts_at'],
+  // The public view of rentals: no renter, rent or note (odd/tasks/business-model-d2-rentals S9).
+  ['rentalBlocks', 'rental_blocks', 'room_id, date, starts_at, ends_at, title'],
 ];
 
 export function createCatalogAdapter(fetchRows) {

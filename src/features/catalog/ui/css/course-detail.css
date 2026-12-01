@@ -64,3 +64,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.course-classes {
+  grid-column: 1 / -1;
+}

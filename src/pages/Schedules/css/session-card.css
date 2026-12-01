@@ -56,3 +56,17 @@
   background: var(--accent-alt);
   color: var(--text-on-accent);
 }
+
+/* A rented course's class: an outlined badge, so it reads apart from the filled note. */
+.session-card__guest {
+  align-self: flex-start;
+  margin-top: 0.2rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 1rem;
+}
+
+/* A rented space: the same card, with a dashed strip so it reads apart from a class. */
+.session-card--rented {
+  border-left-style: dashed;
+}

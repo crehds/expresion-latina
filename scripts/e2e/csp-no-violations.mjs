@@ -68,6 +68,8 @@ const SUPABASE_JS_MARKER = 'GoTrueClient';
 // never through supabase-js (src/features/catalog/adapters/catalogAdapter.js).
 const CATALOG_TABLES = new Set([
   'genres', 'teachers', 'teacher_genres', 'holidays', 'courses', 'course_cycles', 'cycle_slots', 'rooms',
+  'class_cancellations',
+  'rental_blocks',
 ]);
 const isCatalogRead = (request, pathname) => request.method() === 'GET'
   && pathname.startsWith('/rest/v1/')

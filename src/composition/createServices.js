@@ -15,6 +15,7 @@ import { createCoursesAdminAdapter } from '../features/catalog/adapters/coursesA
 import { createGenresAdminAdapter } from '../features/catalog/adapters/genresAdminAdapter';
 import { createHolidaysAdminAdapter } from '../features/catalog/adapters/holidaysAdminAdapter';
 import { createTeachersAdminAdapter } from '../features/catalog/adapters/teachersAdminAdapter';
+import { createRentalsAdminAdapter } from '../features/rentals/adapters/rentalsAdminAdapter';
 import { createMembershipAdapter } from '../features/membership/adapters/membershipAdapter';
 import { fetchAuthSettings, fetchPublicRows } from '../shared/backend/client';
 
@@ -28,5 +29,6 @@ export default function createServices(getClient) {
     holidaysAdmin: createHolidaysAdminAdapter(getClient),
     teachersAdmin: createTeachersAdminAdapter(getClient),
     coursesAdmin: createCoursesAdminAdapter(getClient),
+    rentalsAdmin: createRentalsAdminAdapter(getClient),
   };
 }

@@ -57,9 +57,14 @@ function setup({
     createCycle: vi.fn(async () => ok({ id: 'y-9' })),
     updateCycle: vi.fn(async () => ok()),
     removeCycle: vi.fn(async () => ok()),
+    listCancellations: vi.fn(async () => ok([])),
+    cancelClassDate: vi.fn(async () => ok({ id: 'x-9' })),
+    restoreClassDate: vi.fn(async () => ok()),
     ...admin,
   };
-  const services = { catalog: { loadCatalog: vi.fn(async () => ok(catalog)) }, coursesAdmin };
+  const services = {
+    catalog: { loadCatalog: vi.fn(async () => ok(catalog)) }, coursesAdmin,
+  };
   render(
     <BackendContext.Provider value={{ enabled: true, services }}>
       <MemoryRouter initialEntries={[path]}>
@@ -165,6 +170,10 @@ describe('AdminCourseDetail identity', () => {
   });
 });
 
+const CANCELLED_NEXT = {
+  id: 'x-9', courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', reason: null,
+};
+
 describe('AdminCourseDetail summary', () => {
   it('counts the classes of the current month and says the next class', async () => {
     vi.setSystemTime(new Date('2026-12-02T15:00:00Z')); // Wed 2 Dec 10:00 in Lima
@@ -174,6 +183,17 @@ describe('AdminCourseDetail summary', () => {
     expect(summary).toHaveTextContent('Del 1 de diciembre de 2026 al 31 de diciembre de 2026');
     expect(summary).toHaveTextContent('Próxima clase');
     expect(summary).toHaveTextContent('2 de diciembre de 2026, 19:00');
+  });
+
+  it('skips a cancelled class when it says the next one', async () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00Z')); // Wed 2 Dec 07:00 in Lima, before the 19:00 class
+    setup({
+      cycles: [NOVEMBER, DECEMBER],
+      admin: { listCancellations: vi.fn(async () => ok([{ ...CANCELLED_NEXT }])) },
+    });
+    const summary = await screen.findByRole('region', { name: 'Resumen' });
+    await waitFor(() => expect(summary).toHaveTextContent('4 de diciembre de 2026, 19:00'));
+    expect(summary).not.toHaveTextContent('2 de diciembre de 2026, 19:00');
   });
 
   it('subtracts a holiday from the count and lists it', async () => {
@@ -374,7 +394,7 @@ describe('AdminCourseDetail cycles', () => {
     const { user } = setup({ admin: { createCycle: vi.fn(async () => fail('OVERLAP')) } });
     await user.click(await screen.findByRole('button', { name: 'Agregar ciclo' }));
     await save(user);
-    expect(await within(form()).findByRole('alert')).toHaveTextContent('Se cruza con otro ciclo de este curso');
+    expect(await within(form()).findByRole('alert')).toHaveTextContent('Ese horario se cruza con otro ciclo de este curso o con un alquiler de la sala.');
   });
 
   it('deletes a cycle only after a confirmation', async () => {
@@ -442,5 +462,110 @@ describe('AdminCourseDetail layout (odd/tasks/admin-polish)', () => {
     const bar = within(screen.getByRole('form', { name: 'Ciclo' })).getByRole('button', { name: 'Guardar' }).parentElement;
     expect(bar).toHaveClass('slide-over__actions');
     expect(within(bar).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+});
+
+describe('AdminCourseDetail is academy only (S8)', () => {
+  it('has no renter or rent field in the editor and no rented mark in the summary', async () => {
+    setup({ courses: [{ ...COURSE, renterId: 'r-1' }] });
+    await screen.findByLabelText('Género');
+    expect(screen.queryByLabelText('Arrendatario')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Alquiler mensual/)).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Resumen' })).not.toHaveTextContent('Curso alquilado');
+  });
+
+  it('saves the course with its own fields only', async () => {
+    const { user, coursesAdmin } = setup();
+    await screen.findByLabelText('Género');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(coursesAdmin.updateCourse).toHaveBeenCalledWith('c-1', expect.objectContaining({
+      genreId: 'salsa', coursePrice: 240,
+    })));
+    expect(coursesAdmin.updateCourse.mock.calls[0][1]).not.toHaveProperty('renterId');
+  });
+});
+
+describe('AdminCourseDetail class dates (S7, A6)', () => {
+  const CANCELLED = {
+    id: 'x-1', courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', reason: 'Teacher sick',
+  };
+  const classes = () => section('Próximas clases');
+  const rowOf = (name) => within(classes()).getByRole('row', { name });
+
+  it('lists the next eight weeks of classes and marks the cancelled one with its reason', async () => {
+    setup({
+      cycles: [NOVEMBER, DECEMBER],
+      admin: { listCancellations: vi.fn(async () => ok([CANCELLED])) },
+    });
+    const cancelled = await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    expect(cancelled).toHaveTextContent('19:00');
+    expect(cancelled).toHaveTextContent('Anulada');
+    expect(cancelled).toHaveTextContent('Teacher sick');
+    expect(rowOf(/30 de noviembre de 2026/)).not.toHaveTextContent('Anulada');
+    expect(within(classes()).getAllByRole('row')).toHaveLength(1 + 1 + 13); // header, Mon 30 Nov, Dec
+  });
+
+  it('stops after eight weeks from today', async () => {
+    setup({ cycles: [{ ...DECEMBER, endsOn: null }] });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /22 de enero de 2027/ });
+    expect(within(classes()).queryByText(/25 de enero de 2027/)).not.toBeInTheDocument();
+  });
+
+  it('cancels a class with an optional reason, then reloads the page data', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    const form = screen.getByRole('form', { name: 'Anular clase' });
+    await user.type(within(form).getByLabelText('Motivo (opcional)'), '  Teacher sick ');
+    await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
+    await waitFor(() => expect(coursesAdmin.cancelClassDate).toHaveBeenCalledWith({
+      courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', reason: 'Teacher sick',
+    }));
+    await waitFor(() => expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(2));
+  });
+
+  it('sends no reason when it is empty and refuses one over 500 characters', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    const form = screen.getByRole('form', { name: 'Anular clase' });
+    fireEvent.change(within(form).getByLabelText('Motivo (opcional)'), { target: { value: 'x'.repeat(501) } });
+    await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
+    expect(within(form).getByText('El motivo admite hasta 500 caracteres.')).toBeInTheDocument();
+    expect(coursesAdmin.cancelClassDate).not.toHaveBeenCalled();
+    fireEvent.change(within(form).getByLabelText('Motivo (opcional)'), { target: { value: '' } });
+    await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
+    await waitFor(() => expect(coursesAdmin.cancelClassDate)
+      .toHaveBeenCalledWith(expect.objectContaining({ reason: null })));
+  });
+
+  it('shows the fixed message of a failed cancel, and just reloads on DUPLICATE', async () => {
+    const cancel = vi.fn(async () => fail('INVALID'));
+    const { user, coursesAdmin } = setup({
+      cycles: [DECEMBER], admin: { cancelClassDate: cancel },
+    });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    await user.click(within(screen.getByRole('form', { name: 'Anular clase' })).getByRole('button', { name: 'Anular clase' }));
+    expect(await screen.findByText('Revisa los datos: alguno no es válido.')).toBeInTheDocument();
+    cancel.mockResolvedValueOnce(fail('DUPLICATE'));
+    await user.click(within(screen.getByRole('form', { name: 'Anular clase' })).getByRole('button', { name: 'Anular clase' }));
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Anular clase' })).not.toBeInTheDocument());
+    expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(2);
+  });
+
+  it('restores a cancelled class, and says a rental holds the time on OVERLAP', async () => {
+    const restore = vi.fn(async () => fail('OVERLAP'));
+    const { user, coursesAdmin } = setup({
+      cycles: [DECEMBER],
+      admin: { listCancellations: vi.fn(async () => ok([CANCELLED])), restoreClassDate: restore },
+    });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Restaurar/ }));
+    expect(await within(classes()).findByRole('alert')).toHaveTextContent('Un alquiler ocupa ese horario');
+    expect(restore).toHaveBeenCalledWith('x-1');
+    restore.mockResolvedValueOnce(ok());
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Restaurar/ }));
+    await waitFor(() => expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(3));
   });
 });

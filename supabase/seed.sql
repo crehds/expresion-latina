@@ -517,3 +517,231 @@ where
   and pp.ends_on >= private.lima_today()
   and abs(hashtext(pp.member_id::text || cs.id::text || d.day::date::text)) % 3 = 0
 on conflict do nothing;
+
+-- Space rentals (20261202120000_rentals.sql). One hourly rate for sala-1,
+-- three fictional renters, and rentals relative to the reset day on hours
+-- no seeded class uses: Sundays, Saturday from 19:00, Tuesday before 10:00.
+-- Their payments cover the three cases: paid, partly paid, unpaid.
+insert into public.room_rates (room_id, starts_at, ends_at, hourly_price)
+values ('sala-1', '08:00', '22:30', 40.00);
+
+insert into
+  public.renters (id, name, phone, email, note)
+values
+  (
+    'e1000000-0000-0000-0000-000000000001', 'Compañía Ritmo Andino',
+    '+51 900 000 101', 'ritmo.andino@example.test', 'Ensaya con su elenco los domingos.'
+  ),
+  (
+    'e1000000-0000-0000-0000-000000000002', 'Marco Villena',
+    '+51 900 000 102', null, 'Profesor invitado de kizomba.'
+  ),
+  (
+    'e1000000-0000-0000-0000-000000000003', 'Taller Sur',
+    null, 'taller.sur@example.test', null
+  );
+
+insert into
+  public.rentals (id, room_id, renter_id, date, starts_at, ends_at, rent, note)
+select
+  r.id, 'sala-1', r.renter_id, r.day, r.starts_at, r.ends_at, r.rent, r.note
+from (
+  values
+    -- Last Sunday and next Sunday: 4 hours at the rate.
+    (
+      'e2000000-0000-0000-0000-000000000001'::uuid, 'e1000000-0000-0000-0000-000000000001'::uuid,
+      private.lima_today() + (7 - extract(dow from private.lima_today())::int) - 7,
+      '10:00'::time, '14:00'::time, 160.00, null
+    ),
+    (
+      'e2000000-0000-0000-0000-000000000002', 'e1000000-0000-0000-0000-000000000001',
+      private.lima_today() + (7 - extract(dow from private.lima_today())::int),
+      '10:00', '14:00', 160.00, null
+    ),
+    -- Next Saturday after the last class: an agreed price below 3 x 40.
+    (
+      'e2000000-0000-0000-0000-000000000003', 'e1000000-0000-0000-0000-000000000002',
+      private.lima_today() + (6 - extract(dow from private.lima_today())::int + 7) % 7,
+      '19:00', '22:00', 100.00, 'Precio acordado por tres horas.'
+    ),
+    -- A Tuesday about two weeks ahead, before the first class.
+    (
+      'e2000000-0000-0000-0000-000000000004', 'e1000000-0000-0000-0000-000000000003',
+      private.lima_today() + 7 + (2 - extract(dow from private.lima_today())::int + 7) % 7,
+      '08:00', '10:00', 80.00, null
+    )
+) as r (id, renter_id, day, starts_at, ends_at, rent, note);
+
+insert into
+  public.rent_payments (rental_id, amount, method, paid_on, note)
+values
+  ('e2000000-0000-0000-0000-000000000001', 160.00, 'transfer', private.lima_today() - 7, null),
+  ('e2000000-0000-0000-0000-000000000002', 160.00, 'cash', private.lima_today(), 'Pagó por adelantado.'),
+  ('e2000000-0000-0000-0000-000000000003', 50.00, 'qr', private.lima_today(), 'Adelanto.');
+
+-- One cancelled class date, rented out in its freed hours: the first class of
+-- course 1 from 8 days ahead, outside the confirmations window (up to 4 days
+-- ahead) and the e2e journey's week. Nothing is inserted when no cycle of
+-- course 1 reaches that far.
+do $$
+declare
+  occurrence record;
+begin
+  select cc.course_id, d.day::date as day, cs.starts_at, cs.ends_at
+  into occurrence
+  from
+    generate_series(private.lima_today() + 8, private.lima_today() + 27, interval '1 day') as d (day)
+    join public.course_cycles cc
+      on cc.course_id = 'c2000000-0000-0000-0000-000000000001'
+      and cc.starts_on <= d.day::date and coalesce(cc.ends_on, d.day::date) >= d.day::date
+    join public.cycle_slots cs on cs.cycle_id = cc.id and cs.weekday = extract(dow from d.day)
+  order by d.day, cs.starts_at
+  limit 1;
+  if not found then
+    return;
+  end if;
+  insert into public.class_cancellations (id, course_id, date, starts_at)
+  values ('e3000000-0000-0000-0000-000000000001', occurrence.course_id, occurrence.day, occurrence.starts_at);
+  insert into public.class_cancellation_reasons (cancellation_id, reason)
+  values ('e3000000-0000-0000-0000-000000000001', 'La sala se alquila para un ensayo general.');
+  insert into public.rentals (id, room_id, renter_id, date, starts_at, ends_at, rent, note)
+  values (
+    'e2000000-0000-0000-0000-000000000005', 'sala-1', 'e1000000-0000-0000-0000-000000000001',
+    occurrence.day, occurrence.starts_at, occurrence.ends_at,
+    round(extract(epoch from occurrence.ends_at - occurrence.starts_at) / 3600 * 40, 2),
+    'Ocupa el horario de una clase anulada.'
+  );
+end;
+$$;
+
+-- Rentals that repeat, and the cases to check them by hand (S8-S11, L34),
+-- relative to the reset day. Hours no seeded class and no other rental uses:
+-- Thursdays and Fridays 15:00-17:00, Mondays 16:00-17:30, and 12:00-14:00 on
+-- Monday to Friday for the one-off rentals. The public schedule shows, whatever
+-- the reset weekday, a Thursday block with a text (1) and a Friday block
+-- without one (2).
+insert into
+  public.recurring_rentals (
+    id, room_id, renter_id, weekdays, starts_at, ends_at, starts_on, ends_on,
+    monthly_rent, public_title, note, cancelled_from, cancel_reason
+  )
+values
+  -- (1) Thursdays, no end, with a public text, started five weeks ago, default
+  -- rent (hours x rate x the month's dates). Last month paid, this month partly.
+  (
+    'e4000000-0000-0000-0000-000000000001', 'sala-1', 'e1000000-0000-0000-0000-000000000001', '{4}',
+    '15:00', '17:00', private.lima_today() - 35, null,
+    null, 'Ensayo de la Compañía Ritmo Andino', 'Ensaya con todo el elenco.', null, null
+  ),
+  -- (2) Fridays until the end of next month, no public text, an agreed monthly
+  -- rent, unpaid. One upcoming date is cancelled below.
+  (
+    'e4000000-0000-0000-0000-000000000002', 'sala-1', 'e1000000-0000-0000-0000-000000000003', '{5}',
+    '15:00', '17:00', private.lima_today() - 14,
+    (date_trunc('month', private.lima_today()) + interval '2 months')::date - 1,
+    300.00, null, 'Mensualidad acordada con el taller.', null, null
+  ),
+  -- (3) Mondays, cancelled from last week on.
+  (
+    'e4000000-0000-0000-0000-000000000003', 'sala-1', 'e1000000-0000-0000-0000-000000000002', '{1}',
+    '16:00', '17:30', private.lima_today() - 42, null,
+    null, null, null, private.lima_today() - 7, 'Incumplió las reglas de uso de la sala'
+  );
+
+-- (2) The second upcoming Friday is cancelled, so the first one still shows.
+insert into
+  public.recurring_rental_cancellations (recurring_rental_id, date, reason)
+values
+  (
+    'e4000000-0000-0000-0000-000000000002',
+    private.lima_today() + (5 - extract(dow from private.lima_today())::int + 7) % 7 + 7,
+    'El taller no usará la sala ese día.'
+  );
+
+-- (1) Payments: last month in full, this month half of what is owed (80.00 a
+-- date: 2 hours at the rate), counted from the rental's own start.
+insert into
+  public.rent_payments (recurring_rental_id, month, amount, method, paid_on, note)
+select
+  'e4000000-0000-0000-0000-000000000001', o.ms,
+  case o.k when -1 then o.owed else round(o.owed / 2, 2) end,
+  case o.k when -1 then 'transfer' else 'cash' end,
+  least(o.ms + 2, private.lima_today()),
+  case o.k when -1 then null else 'Pagó la mitad, el resto a fin de mes.' end
+from (
+  select
+    m.k, m.ms,
+    80.00 * count(*) filter (
+      where d.day >= greatest(m.ms, private.lima_today() - 35)
+        and d.day < (m.ms + interval '1 month')::date
+        and extract(dow from d.day) = 4
+    ) as owed
+  from
+    (
+      select k, (date_trunc('month', private.lima_today()) + k * interval '1 month')::date as ms
+      from generate_series(-1, 0) as k
+    ) as m
+    cross join lateral (select m.ms + n as day from generate_series(0, 30) as n) as d
+  group by m.k, m.ms
+) as o
+where o.owed > 0;
+
+-- (4) One-off rentals on a weekday: Monday to Friday, never a weekend.
+insert into
+  public.rentals (
+    id, room_id, renter_id, date, starts_at, ends_at, rent, note, public_title, cancelled_at, cancel_reason
+  )
+select
+  v.id, 'sala-1', v.renter_id,
+  b.day + case when v.fwd then (case extract(dow from b.day)::int when 6 then 2 when 0 then 1 else 0 end)
+              else (case extract(dow from b.day)::int when 6 then -1 when 0 then -2 else 0 end) end,
+  v.starts_at, v.ends_at, 40.00, v.note, v.public_title, v.cancelled_at, v.cancel_reason
+from (
+  values
+    -- In the next days: one without a public text, one with.
+    (
+      'e2000000-0000-0000-0000-000000000006'::uuid, 'e1000000-0000-0000-0000-000000000003'::uuid, 1, true,
+      '12:00'::time, '13:00'::time, null, null, null::timestamptz, null
+    ),
+    (
+      'e2000000-0000-0000-0000-000000000007', 'e1000000-0000-0000-0000-000000000002', 3, true,
+      '13:00', '14:00', 'Acordado con la academia.', 'Clase abierta de kizomba', null, null
+    ),
+    -- Cancelled by the academy, with a reason.
+    (
+      'e2000000-0000-0000-0000-000000000008', 'e1000000-0000-0000-0000-000000000001', 5, true,
+      '12:00', '13:00', null, null, now(), 'Incumplió las reglas de uso de la sala'
+    ),
+    -- Past and paid.
+    (
+      'e2000000-0000-0000-0000-000000000009', 'e1000000-0000-0000-0000-000000000001', -10, false,
+      '13:00', '14:00', null, null, null, null
+    )
+) as v (id, renter_id, k, fwd, starts_at, ends_at, note, public_title, cancelled_at, cancel_reason)
+cross join lateral (select private.lima_today() + v.k as day) as b;
+
+insert into
+  public.rent_payments (rental_id, amount, method, paid_on, note)
+select id, 40.00, 'cash', date, null
+from public.rentals
+where id = 'e2000000-0000-0000-0000-000000000009';
+
+-- (1) The month the rental started in: its dates from the start, paid in full,
+-- so the rows read first month paid, last month paid, this month half paid.
+-- Nothing is inserted when that month is last month (already paid above).
+insert into
+  public.rent_payments (recurring_rental_id, month, amount, method, paid_on, note)
+select
+  rr.id, date_trunc('month', rr.starts_on)::date, 80.00 * count(*), 'cash', rr.starts_on, null
+from
+  public.recurring_rentals rr
+  cross join lateral (select rr.starts_on + n as day from generate_series(0, 30) as n) as d
+where
+  rr.id = 'e4000000-0000-0000-0000-000000000001'
+  and d.day < (date_trunc('month', rr.starts_on) + interval '1 month')::date
+  and extract(dow from d.day) = 4
+  and date_trunc('month', rr.starts_on) < date_trunc('month', private.lima_today()) - interval '1 month'
+group by
+  rr.id, rr.starts_on
+having
+  count(*) > 0;

@@ -1,8 +1,25 @@
 /*
  * The sub-navigation between the admin pages. The frame comes from .page. The
  * links are pills that wrap on a phone, and the current page takes the accent
- * colour the way the entry of the menu does.
+ * colour the way the entry of the menu does. The pages come in two labelled
+ * groups, stacked on a phone and side by side when there is room.
  */
+.admin-frame__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-lg);
+}
+
+.admin-frame__group {
+  min-width: 0;
+}
+
+.admin-frame__group-title {
+  margin: 0 0 var(--space-2xs);
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
 .admin-frame__links {
   display: flex;
   flex-wrap: wrap;

@@ -3,6 +3,9 @@
  * cycle slots) together with the courses and every cycle with its price, and
  * the course view the screens share (name, and cycles with slots as `HH:MM`).
  */
+import { days } from '../../../data';
+import { addDays } from '../../../shared/limaCalendar';
+import { sessionsOnDates } from '../domain/academyRows';
 import { courseName } from '../domain/courseEvents';
 import { cycleOn } from '../domain/monthRows';
 
@@ -46,4 +49,31 @@ export function summaryCycle(cycles, today) {
     ?? cycles.find((cycle) => cycle.startsOn > today)
     ?? cycles[cycles.length - 1]
     ?? null;
+}
+
+const CLASS_WEEKS = 8;
+
+/**
+ * The class dates of a course (from `namedCourses`) from `today` for eight weeks:
+ * `[{ date, startsAt }]`, cancelled ones included, as the schedule would give them
+ * if nothing were cancelled.
+ */
+export function upcomingClassDates(course, today) {
+  const rows = {
+    rooms: [],
+    courses: [{ id: course.id }],
+    courseCycles: course.cycles.map((c) => ({
+      id: c.id, course_id: course.id, starts_on: c.startsOn, ends_on: c.endsOn,
+    })),
+    cycleSlots: course.cycles.flatMap((c) => c.slots.map((s) => ({
+      id: s.id, cycle_id: c.id, weekday: s.weekday, starts_at: s.startsAt, ends_at: s.endsAt,
+    }))),
+    classCancellations: [],
+  };
+  const dates = Array.from({ length: CLASS_WEEKS * 7 }, (_, offset) => addDays(today, offset));
+  const { sessions, timeSlots } = sessionsOnDates(rows, { dates, days });
+  const starts = new Map(timeSlots.map((t) => [t.id, t.start]));
+  return sessions
+    .map((s) => ({ date: s.date, startsAt: starts.get(s.slotId) }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt));
 }

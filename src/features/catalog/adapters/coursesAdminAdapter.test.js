@@ -60,8 +60,21 @@ const CYCLE = {
 };
 const CYCLE_ROW = { starts_on: '2026-11-30', ends_on: '2026-12-31', monthly_price: 120 };
 const FAILED = { data: null, error: { code: '42501', message: 'x' } };
+const withCode = (code) => ({ data: null, error: { code, message: 'x' } });
+const callOf = (statement, method) => statement.calls.find(([name]) => name === method);
 
 describe('createCoursesAdminAdapter', () => {
+  it('carries no renter: no renterId in a course, no renter_id asked or written', async () => {
+    const { adapter, statements } = adapterWith([
+      { data: [{ id: 'c-1', ...COURSE_ROW, renter_id: 'r-1' }], error: null }, ROWS,
+    ]);
+    const result = await adapter.listCourses();
+    expect(result.data[0]).not.toHaveProperty('renterId');
+    expect(statements[0].calls[0][1]).not.toContain('renter_id');
+    await adapter.updateCourse('c-1', { ...FIELDS, renterId: 'r-1' });
+    expect(statements[1].calls[0]).toEqual(['update', COURSE_ROW]);
+  });
+
   it('lists courses with their full-course price, mapped to camelCase', async () => {
     const { adapter, statements } = adapterWith([{ data: [{ id: 'c-1', ...COURSE_ROW, course_price: '240.00' }], error: null }]);
     const result = await adapter.listCourses();
@@ -121,9 +134,10 @@ describe('createCoursesAdminAdapter', () => {
     expect(statements[1].calls).toEqual([['delete'], ['eq', 'id', 'c-1'], ['select', 'id']]);
   });
 
-  it('saves the slots of a cycle: deletes the removed, updates the changed, inserts the new', async () => {
+  it('saves the slots of a cycle: updates the changed, inserts the new, deletes the removed', async () => {
     const { adapter, statements } = adapterWith([
       { data: [{ id: 's-1' }, { id: 's-2' }], error: null },
+      ROWS,
       ROWS,
       ROWS,
     ]);
@@ -134,19 +148,42 @@ describe('createCoursesAdminAdapter', () => {
       { weekday: 5, startsAt: '19:00', endsAt: '20:30' },
     ]);
     expect(result.ok).toBe(true);
-    expect(statements[0]).toEqual({ table: 'cycle_slots', calls: [['select', 'id'], ['eq', 'cycle_id', 'y-1']] });
-    expect(statements[1].calls).toEqual([['delete'], ['in', 'id', ['s-1']], ['select', 'id']]);
-    expect(statements[2].calls).toEqual([
+    expect(statements[0]).toEqual({ table: 'cycle_slots', calls: [['select', 'id, weekday, starts_at'], ['eq', 'cycle_id', 'y-1']] });
+    expect(statements[1].calls).toEqual([
       ['update', { weekday: 3, starts_at: '19:00', ends_at: '20:30' }],
       ['eq', 'id', 's-2'],
       ['select', 'id'],
     ]);
-    expect(statements[3]).toEqual({
+    expect(statements[2]).toEqual({
       table: 'cycle_slots',
       calls: [['insert', [{
         cycle_id: 'y-1', weekday: 5, starts_at: '19:00', ends_at: '20:30',
       }]]],
     });
+    expect(statements[3].calls).toEqual([['delete'], ['in', 'id', ['s-1']], ['select', 'id']]);
+  });
+
+  it('leaves the cycle as it was when the room is rented over a new slot (nothing deleted)', async () => {
+    const { adapter, statements } = adapterWith([
+      { data: [{ id: 's-1', weekday: 3, starts_at: '14:00:00' }], error: null },
+      { data: null, error: { code: '23P01', message: 'x' } },
+    ]);
+    const result = await adapter.saveSlots('y-1', [{ weekday: 0, startsAt: '10:00', endsAt: '12:00' }]);
+    expect(result).toEqual({ ok: false, code: 'OVERLAP' });
+    expect(statements.some((s) => s.calls.some(([m]) => m === 'delete'))).toBe(false);
+  });
+
+  it('turns a new slot that keeps a removed slot\'s weekday and start into an update of that row', async () => {
+    const { adapter, statements } = adapterWith([
+      { data: [{ id: 's-1', weekday: 3, starts_at: '14:00:00' }], error: null },
+      ROWS,
+    ]);
+    const result = await adapter.saveSlots('y-1', [{ weekday: 3, startsAt: '14:00', endsAt: '15:00' }]);
+    expect(result.ok).toBe(true);
+    expect(statements).toHaveLength(2);
+    expect(statements[1].calls).toEqual([
+      ['update', { weekday: 3, starts_at: '14:00', ends_at: '15:00' }], ['eq', 'id', 's-1'], ['select', 'id'],
+    ]);
   });
 
   it('stops at the first failing statement of a slot save', async () => {
@@ -232,11 +269,82 @@ describe('createCoursesAdminAdapter', () => {
     const stored = { data: [{ id: 's-1' }, { id: 's-2' }], error: null };
     const slot = { weekday: 5, startsAt: '19:00', endsAt: '20:00' };
     const other = { ...slot, weekday: 6 };
-    const removal = adapterWith([stored, NONE]);
-    expect(await removal.adapter.saveSlots('y-1', [{ id: 's-2', ...slot }, other])).toEqual({ ok: false, code: 'NOT_FOUND' });
-    expect(removal.statements).toHaveLength(2);
-    const update = adapterWith([stored, ROWS, NONE]);
+    const update = adapterWith([stored, NONE]);
     expect(await update.adapter.saveSlots('y-1', [{ id: 's-2', ...slot }, other])).toEqual({ ok: false, code: 'NOT_FOUND' });
-    expect(update.statements).toHaveLength(3);
+    expect(update.statements).toHaveLength(2);
+    const removal = adapterWith([stored, ROWS, ROWS, NONE]);
+    expect(await removal.adapter.saveSlots('y-1', [{ id: 's-2', ...slot }, other])).toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect(removal.statements).toHaveLength(4);
+  });
+
+  describe('class cancellations (cancelling one date of a course)', () => {
+    it('lists cancellations with the reason embedded, whether it comes as an object, a list or nothing', async () => {
+      const base = { course_id: 'c-1', date: '2026-12-07', starts_at: '19:00:00' };
+      const { adapter, statements } = adapterWith([{
+        data: [
+          { id: 'k-1', ...base, class_cancellation_reasons: { reason: 'Teacher ill' } },
+          { id: 'k-2', ...base, class_cancellation_reasons: [{ reason: 'Holiday' }] },
+          { id: 'k-3', ...base, class_cancellation_reasons: null },
+        ],
+        error: null,
+      }]);
+      expect(await adapter.listCancellations()).toEqual({
+        ok: true,
+        data: [
+          {
+            id: 'k-1', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Teacher ill',
+          },
+          {
+            id: 'k-2', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Holiday',
+          },
+          {
+            id: 'k-3', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: null,
+          },
+        ],
+      });
+      expect(callOf(statements[0], 'select')[1]).toContain('class_cancellation_reasons(reason)');
+    });
+
+    const CANCEL = {
+      courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Teacher ill',
+    };
+
+    it('cancels a date, then stores the reason', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'k-9' }, error: null }]);
+      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: true, data: { id: 'k-9' } });
+      expect(statements.map((s) => s.table)).toEqual(['class_cancellations', 'class_cancellation_reasons']);
+      expect(callOf(statements[0], 'insert')[1]).toEqual({ course_id: 'c-1', date: '2026-12-07', starts_at: '19:00' });
+      expect(callOf(statements[1], 'insert')[1]).toEqual({ cancellation_id: 'k-9', reason: 'Teacher ill' });
+    });
+
+    it('stores no reason row when none is given', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'k-9' }, error: null }]);
+      await adapter.cancelClassDate({ ...CANCEL, reason: null });
+      await adapter.cancelClassDate({ ...CANCEL, reason: '' });
+      expect(statements.map((s) => s.table)).toEqual(['class_cancellations', 'class_cancellations']);
+    });
+
+    it('removes the cancellation when its reason cannot be stored, and returns the failure', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'k-9' }, error: null }, FAILED]);
+      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: false, code: 'FORBIDDEN' });
+      expect(statements[2].table).toBe('class_cancellations');
+      expect(callOf(statements[2], 'delete')).toBeDefined();
+      expect(callOf(statements[2], 'eq')).toEqual(['eq', 'id', 'k-9']);
+    });
+
+    it('answers DUPLICATE for a second cancellation of one class and INVALID for a date with no class', async () => {
+      const { adapter, statements } = adapterWith([withCode('23505'), withCode('23514')]);
+      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: false, code: 'DUPLICATE' });
+      expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: false, code: 'INVALID' });
+      expect(statements).toHaveLength(2);
+    });
+
+    it('restores a date by deleting its cancellation; OVERLAP when a rental took the slot', async () => {
+      const { adapter, statements } = adapterWith([ROWS, NONE, withCode('23P01')]);
+      expect(await adapter.restoreClassDate('k-1')).toEqual({ ok: true, data: null });
+      expect(statements[0].table).toBe('class_cancellations');
+      expect(await adapter.restoreClassDate('gone')).toEqual({ ok: false, code: 'NOT_FOUND' });
+      expect(await adapter.restoreClassDate('k-2')).toEqual({ ok: false, code: 'OVERLAP' });
+    });
   });
 });

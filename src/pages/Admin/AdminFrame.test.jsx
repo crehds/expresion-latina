@@ -51,13 +51,14 @@ describe('AdminFrame', () => {
     expect(screen.queryByText('members page')).not.toBeInTheDocument();
   });
 
-  it('lists the admin pages that exist, and only those', () => {
+  it('lists the admin pages that exist, and only those, in two groups', () => {
     renderFrame();
 
     const links = within(subNavigation()).getAllByRole('link');
 
-    expect(links.map((link) => link.textContent))
-      .toEqual(['Miembros', 'Asistencia', 'Cursos', 'Profesores', 'Géneros', 'Feriados']);
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Miembros', 'Asistencia', 'Cursos', 'Profesores', 'Géneros', 'Feriados', 'Alquileres', 'Arrendatarios',
+    ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/admin/members',
       '/admin/attendance',
@@ -65,7 +66,26 @@ describe('AdminFrame', () => {
       '/admin/teachers',
       '/admin/genres',
       '/admin/holidays',
+      '/admin/rentals',
+      '/admin/renters',
     ]);
+  });
+
+  it('names each group, visibly and for assistive technology, inside the one navigation', () => {
+    renderFrame();
+
+    expect(screen.getAllByRole('navigation')).toHaveLength(1);
+    const groups = within(subNavigation()).getAllByRole('group');
+    expect(groups.map((group) => group.getAttribute('aria-label') ?? group.getAttribute('aria-labelledby')))
+      .not.toContain(null);
+    const academy = within(subNavigation()).getByRole('group', { name: 'Academia' });
+    const rentals = within(subNavigation()).getByRole('group', { name: 'Alquileres' });
+    expect(within(academy).getAllByRole('link').map((link) => link.textContent))
+      .toEqual(['Miembros', 'Asistencia', 'Cursos', 'Profesores', 'Géneros', 'Feriados']);
+    expect(within(rentals).getAllByRole('link').map((link) => link.textContent))
+      .toEqual(['Alquileres', 'Arrendatarios']);
+    expect(within(subNavigation()).getByText('Academia')).toBeVisible();
+    expect(within(subNavigation()).getAllByText('Alquileres')).toHaveLength(2); // the label and the link
   });
 
   it('marks the attendance page, and only it, when that page is shown', () => {

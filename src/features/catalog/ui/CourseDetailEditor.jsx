@@ -26,14 +26,14 @@ export default function CourseDetailEditor({
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [failureCode, setFailureCode] = useState(null);
+  const [failure, setFailure] = useState(null);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (saving) return;
     const found = validateCourse(values);
     setErrors(found);
-    setFailureCode(null);
+    setFailure(null);
     setSaved(false);
     if (Object.keys(found).length > 0) return;
     setSaving(true);
@@ -43,10 +43,10 @@ export default function CourseDetailEditor({
         await onSaved();
         setSaved(true);
       } else {
-        setFailureCode(result.code || RESULT_CODES.UNKNOWN);
+        setFailure(errorMessage(result.code || RESULT_CODES.UNKNOWN));
       }
     } catch {
-      setFailureCode(RESULT_CODES.UNKNOWN);
+      setFailure(errorMessage(RESULT_CODES.UNKNOWN));
     } finally {
       setSaving(false);
     }
@@ -82,7 +82,7 @@ export default function CourseDetailEditor({
           teachers={teachers}
           rooms={rooms}
         />
-        {failureCode && <p className="courses-admin__alert" role="alert">{errorMessage(failureCode)}</p>}
+        {failure && <p className="courses-admin__alert" role="alert">{failure}</p>}
       </Card>
     </form>
   );

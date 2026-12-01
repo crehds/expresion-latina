@@ -15,6 +15,7 @@ import { AdminPage, Button } from '../../../components';
 import BackendContext from '../../../shared/backend/BackendContext';
 import { todayInLima } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../composition/useCoursesAdmin';
+import CourseClassDates from './CourseClassDates';
 import CourseCycles from './CourseCycles';
 import CourseDetailEditor from './CourseDetailEditor';
 import CourseDetailSummary from './CourseDetailSummary';
@@ -38,15 +39,21 @@ export default function CourseDetail({ courseId }) {
   const catalog = services?.catalog ?? null;
   const navigate = useNavigate();
   const [data, setData] = useState(null);
+  // The course's cancelled class dates, for the summary's next class; empty when unread.
+  const [cancellations, setCancellations] = useState([]);
   const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleteCode, setDeleteCode] = useState(null);
 
   const load = useCallback(async () => {
-    const result = await loadCoursesData(catalog, coursesAdmin);
+    const [result, cancelled] = await Promise.all([
+      loadCoursesData(catalog, coursesAdmin),
+      coursesAdmin.listCancellations(),
+    ]);
+    setCancellations(cancelled.ok ? cancelled.data.filter((c) => c.courseId === courseId) : []);
     setFailed(!result.ok);
     if (result.ok) setData(result.data);
-  }, [catalog, coursesAdmin]);
+  }, [catalog, coursesAdmin, courseId]);
 
   useEffect(() => {
     if (catalog && coursesAdmin) load();
@@ -103,7 +110,18 @@ export default function CourseDetail({ courseId }) {
           coursesAdmin={coursesAdmin}
           onSaved={load}
         />
-        <CourseDetailSummary cycles={course.cycles} holidays={holidays} now={now} />
+        <CourseDetailSummary
+          cycles={course.cycles}
+          holidays={holidays}
+          now={now}
+          cancellations={cancellations}
+        />
+        <CourseClassDates
+          course={course}
+          today={todayInLima(now)}
+          coursesAdmin={coursesAdmin}
+          onChanged={load}
+        />
         <CourseCycles
           course={course}
           courses={courses}

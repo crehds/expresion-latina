@@ -14,6 +14,10 @@ export const RESULT_CODES = Object.freeze({
   INVALID: 'INVALID',
   // A paid period that overlaps another period of the same member.
   OVERLAP: 'OVERLAP',
+  // A restricted delete (23503): a renter with rentals, a course with rent payments.
+  IN_USE: 'IN_USE',
+  // A unique violation (23505): a second cancellation of one class, a second set of rent terms.
+  DUPLICATE: 'DUPLICATE',
   // A cancel that removed no row: the class already started (or the confirmation
   // was already gone), and the database does not tell which.
   STARTED: 'STARTED',
@@ -107,6 +111,12 @@ export function toResultCode(error) {
   // and the dates in `details`; only the code is read.
   if (error.code === '23P01') {
     return RESULT_CODES.OVERLAP;
+  }
+  if (error.code === '23503') {
+    return RESULT_CODES.IN_USE;
+  }
+  if (error.code === '23505') {
+    return RESULT_CODES.DUPLICATE;
   }
   if (INVALID_CODES.has(error.code)) {
     return RESULT_CODES.INVALID;

@@ -355,6 +355,7 @@ describe('App admin routes', () => {
       auth: { getProviders: vi.fn(async () => ({ ok: true, data: { google: false } })) },
       membership: { searchMembers, getMember, listPeriods },
       attendance: { listUpcomingConfirmations },
+      rentalsAdmin: { listRenters: vi.fn(async () => ({ ok: true, data: [] })) },
     };
     render(
       <MemoryRouter initialEntries={[path]}>
@@ -495,6 +496,17 @@ describe('App admin routes', () => {
         .not.toHaveAttribute('aria-current');
       // The Admin entry of the menu stays lit on every admin page.
       expect(screen.getByText('Admin')).toHaveAttribute('aria-current', 'page');
+    });
+
+    it('renders the renters page inside the admin frame, with its entry marked', async () => {
+      renderAdmin('/admin/renters', sessionOf());
+
+      expect(await heading(2, 'Arrendatarios')).toBeInTheDocument();
+      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
+      expect(within(subNavigation).getByRole('link', { name: 'Arrendatarios' }))
+        .toHaveAttribute('aria-current', 'page');
+      expect(within(subNavigation).getByRole('link', { name: 'Alquileres' }))
+        .toHaveAttribute('href', '/admin/rentals');
     });
 
     it('moves from the members page to the attendance page through the sub-navigation', async () => {

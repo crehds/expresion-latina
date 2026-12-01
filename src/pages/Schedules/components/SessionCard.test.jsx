@@ -31,6 +31,12 @@ const renderCard = ({ teacherLink = undefined, ...props } = {}) => render(
 );
 
 describe('a class card', () => {
+  it('carries no guest-teacher mark: a rented space is its own card now', () => {
+    renderCard({ isRented: true });
+
+    expect(screen.queryByText('Profesor invitado')).not.toBeInTheDocument();
+  });
+
   it('links the teacher name to that teacher profile', () => {
     renderCard();
 

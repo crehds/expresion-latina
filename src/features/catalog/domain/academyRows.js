@@ -22,11 +22,72 @@ const toMinute = (time) => time.slice(0, 5);
 const slotIdOf = (start, end) => `t${start.replace(':', '')}-${end.replace(':', '')}`;
 
 /**
+ * The sessions (and the time slots they reference) of the given ISO dates, each
+ * from the cycle covering that date, cancelled dates already left out. Works
+ * for any date, so a form can show the classes of a future day.
+ *
+ * @param {object} rows the catalog rows, as for `rowsToAcademy` (needs rooms,
+ *   courses, courseCycles, cycleSlots and, optionally, classCancellations)
+ * @param {{dates: string[], days: object[]}} context the dates and the static days
+ * @returns {{sessions: object[], timeSlots: object[]}}
+ */
+export function sessionsOnDates(rows, { dates, days }) {
+  const cycles = rows.courseCycles.map((cycle) => ({
+    id: cycle.id, courseId: cycle.course_id, startsOn: cycle.starts_on, endsOn: cycle.ends_on,
+  }));
+  const roomNames = new Map(rows.rooms.map((room) => [room.id, room.name]));
+  const dayIds = new Map(days.map((day) => [day.weekday, day.id]));
+
+  // Each date takes the cycle covering that date, so a course starting, ending or
+  // changing its hours mid-week shows on the right days (odd/tasks/admin-polish S13).
+  // A cancelled date leaves the schedule: same course, date and start (S7).
+  const cancelled = new Set((rows.classCancellations ?? [])
+    .map((c) => `${c.course_id}|${c.date}|${toMinute(c.starts_at)}`));
+
+  const dated = dates
+    .flatMap((date) => rows.courses.flatMap((course) => {
+      const current = cycleOn(cycles.filter((cycle) => cycle.courseId === course.id), date);
+      if (!current) return [];
+      return rows.cycleSlots
+        .filter((slot) => slot.cycle_id === current.id && slot.weekday === weekdayOf(date))
+        .filter((slot) => !cancelled.has(`${course.id}|${date}|${toMinute(slot.starts_at)}`))
+        .map((slot) => ({ slot, course, date }));
+    }));
+
+  const sessions = dated.map(({ slot, course, date }) => ({
+    id: `${slot.id}:${date}`,
+    date,
+    dayId: dayIds.get(slot.weekday),
+    slotId: slotIdOf(toMinute(slot.starts_at), toMinute(slot.ends_at)),
+    genreId: course.genre_id,
+    teacherId: course.teacher_id,
+    level: course.level,
+    room: roomNames.get(course.room_id) ?? null,
+    note: course.note,
+  }));
+
+  const slots = new Map();
+  dated.forEach(({ slot }) => {
+    const start = toMinute(slot.starts_at);
+    const end = toMinute(slot.ends_at);
+    slots.set(slotIdOf(start, end), {
+      id: slotIdOf(start, end), start, end, label: `${start} - ${end}`,
+    });
+  });
+  const timeSlots = [...slots.values()].sort(
+    (a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end),
+  );
+
+  return { sessions, timeSlots };
+}
+
+/**
  * The sessions of the next eight dates, each from the cycle covering that date
  * (odd/tasks/course-cycles D1) and carrying its ISO `date`.
  *
  * @param {object} rows `{genres, teachers, teacherGenres, holidays, rooms,
- *   courses, courseCycles, cycleSlots}` as the catalog adapter reads them
+ *   courses, courseCycles, cycleSlots, classCancellations?,
+ *   rentalBlocks?}` as the catalog adapter reads them
  * @param {{today: string, days: object[]}} context today's Lima date (ISO) and
  *   the static days, which name the weekdays
  */
@@ -61,50 +122,30 @@ export default function rowsToAcademy(rows, { today, days }) {
     videoIds: teacher.video_ids,
   }));
 
-  const cycles = rows.courseCycles.map((cycle) => ({
-    id: cycle.id, courseId: cycle.course_id, startsOn: cycle.starts_on, endsOn: cycle.ends_on,
-  }));
-  const roomNames = new Map(rows.rooms.map((room) => [room.id, room.name]));
-  const dayIds = new Map(days.map((day) => [day.weekday, day.id]));
-
-  // Each date takes the cycle covering that date, so a course starting, ending or
-  // changing its hours mid-week shows on the right days (odd/tasks/admin-polish S13).
-  const dated = Array.from({ length: WEEK_DATES }, (_, offset) => addDays(today, offset))
-    .flatMap((date) => rows.courses.flatMap((course) => {
-      const current = cycleOn(cycles.filter((cycle) => cycle.courseId === course.id), date);
-      if (!current) return [];
-      return rows.cycleSlots
-        .filter((slot) => slot.cycle_id === current.id && slot.weekday === weekdayOf(date))
-        .map((slot) => ({ slot, course, date }));
-    }));
-
-  const sessions = dated.map(({ slot, course, date }) => ({
-    id: `${slot.id}:${date}`,
-    date,
-    dayId: dayIds.get(slot.weekday),
-    slotId: slotIdOf(toMinute(slot.starts_at), toMinute(slot.ends_at)),
-    genreId: course.genre_id,
-    teacherId: course.teacher_id,
-    level: course.level,
-    room: roomNames.get(course.room_id) ?? null,
-    note: course.note,
-  }));
-
-  const slots = new Map();
-  dated.forEach(({ slot }) => {
-    const start = toMinute(slot.starts_at);
-    const end = toMinute(slot.ends_at);
-    slots.set(slotIdOf(start, end), {
-      id: slotIdOf(start, end), start, end, label: `${start} - ${end}`,
-    });
+  const { sessions, timeSlots } = sessionsOnDates(rows, {
+    dates: Array.from({ length: WEEK_DATES }, (_, offset) => addDays(today, offset)),
+    days,
   });
-  const timeSlots = [...slots.values()].sort(
-    (a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end),
-  );
 
   const holidays = rows.holidays.map((holiday) => ({ day: holiday.day, name: holiday.name }));
 
+  const dates = new Set(Array.from({ length: WEEK_DATES }, (_, offset) => addDays(today, offset)));
+  const dayIds = new Map(days.map((day) => [day.weekday, day.id]));
+  const roomNames = new Map(rows.rooms.map((room) => [room.id, room.name]));
+  // Public rentals (S9): never sessions, so nothing confirms attendance on them.
+  const rentalBlocks = (rows.rentalBlocks ?? [])
+    .filter((block) => dates.has(block.date))
+    .map((block) => ({
+      id: `${block.room_id}:${block.date}:${toMinute(block.starts_at)}`,
+      date: block.date,
+      dayId: dayIds.get(weekdayOf(block.date)),
+      start: toMinute(block.starts_at),
+      end: toMinute(block.ends_at),
+      room: roomNames.get(block.room_id) ?? null,
+      title: block.title ?? null,
+    }));
+
   return {
-    genres, teachers, sessions, timeSlots, holidays,
+    genres, teachers, sessions, timeSlots, holidays, rentalBlocks,
   };
 }
