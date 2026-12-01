@@ -27,7 +27,21 @@ function endOfNextMonth(today) {
 export function monthRowsOf({
   recurring, own, rates, payments, today,
 }) {
-  return recurringMonthRows(recurring, own, { until: endOfNextMonth(today) }).map((row) => {
+  const rows = recurringMonthRows(recurring, own, { until: endOfNextMonth(today) });
+  // A payment for a month the rental no longer reaches (it was cancelled from an earlier date)
+  // keeps its month in sight: cancelling keeps the payments, and they block deleting it.
+  const listed = new Set(rows.map((row) => row.month));
+  const paidMonths = [...new Set(payments
+    .filter((payment) => payment.recurringRentalId === recurring.id && payment.month)
+    .map((payment) => payment.month.slice(0, 7)))]
+    .filter((month) => !listed.has(month));
+  const allRows = [
+    ...rows,
+    ...paidMonths.map((month) => ({
+      month, dates: [], classCount: 0, monthDateCount: 0,
+    })),
+  ].sort((a, b) => a.month.localeCompare(b.month));
+  return allRows.map((row) => {
     const rentCents = recurringMonthRentCents(
       recurring,
       row,
