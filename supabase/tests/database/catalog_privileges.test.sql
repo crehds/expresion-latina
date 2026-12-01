@@ -256,7 +256,39 @@ select is(
         ('public', 'course_cycles', 'authenticated', 'DELETE'),
         ('public', 'teacher_accounts', 'authenticated', 'SELECT'),
         ('public', 'teacher_accounts', 'authenticated', 'INSERT'),
-        ('public', 'teacher_accounts', 'authenticated', 'DELETE')
+        ('public', 'teacher_accounts', 'authenticated', 'DELETE'),
+        -- Rentals (20261202120000_rentals.sql): rates and cancelled dates are
+        -- public; every other new table is admin only through its policies.
+        ('public', 'room_rates', 'anon', 'SELECT'),
+        ('public', 'room_rates', 'authenticated', 'SELECT'),
+        ('public', 'room_rates', 'authenticated', 'INSERT'),
+        ('public', 'room_rates', 'authenticated', 'UPDATE'),
+        ('public', 'room_rates', 'authenticated', 'DELETE'),
+        ('public', 'renters', 'authenticated', 'SELECT'),
+        ('public', 'renters', 'authenticated', 'INSERT'),
+        ('public', 'renters', 'authenticated', 'UPDATE'),
+        ('public', 'renters', 'authenticated', 'DELETE'),
+        ('public', 'rentals', 'authenticated', 'SELECT'),
+        ('public', 'rentals', 'authenticated', 'INSERT'),
+        ('public', 'rentals', 'authenticated', 'UPDATE'),
+        ('public', 'rentals', 'authenticated', 'DELETE'),
+        ('public', 'rent_payments', 'authenticated', 'SELECT'),
+        ('public', 'rent_payments', 'authenticated', 'INSERT'),
+        ('public', 'rent_payments', 'authenticated', 'UPDATE'),
+        ('public', 'rent_payments', 'authenticated', 'DELETE'),
+        ('public', 'class_cancellations', 'anon', 'SELECT'),
+        ('public', 'class_cancellations', 'authenticated', 'SELECT'),
+        ('public', 'class_cancellations', 'authenticated', 'INSERT'),
+        ('public', 'class_cancellations', 'authenticated', 'UPDATE'),
+        ('public', 'class_cancellations', 'authenticated', 'DELETE'),
+        ('public', 'course_rent_terms', 'authenticated', 'SELECT'),
+        ('public', 'course_rent_terms', 'authenticated', 'INSERT'),
+        ('public', 'course_rent_terms', 'authenticated', 'UPDATE'),
+        ('public', 'course_rent_terms', 'authenticated', 'DELETE'),
+        ('public', 'class_cancellation_reasons', 'authenticated', 'SELECT'),
+        ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
+        ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),
+        ('public', 'class_cancellation_reasons', 'authenticated', 'DELETE')
     )
     select count(*)::int
     from pg_temp.__catalog_table_grants() g
