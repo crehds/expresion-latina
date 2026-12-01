@@ -93,7 +93,7 @@ export const ADD_CYCLE = 'Agregar ciclo';
 export const CYCLE_STARTS = 'Inicio del ciclo';
 export const CYCLE_ENDS = 'Fin del ciclo (opcional)';
 export const MUST_CLOSE_CYCLE = 'Ponle un fin al ciclo abierto antes de agregar otro.';
-export const CYCLE_OVERLAP = 'Se cruza con otro ciclo de este curso';
+export const CYCLE_OVERLAP = 'Ese horario se cruza con otro ciclo de este curso o con un alquiler de la sala.';
 export const HOLIDAYS_IN_CYCLE = 'Feriados en el ciclo:';
 export const HOLIDAYS_IN_MONTH = 'Feriados del mes:';
 export const classCount = (count) => (count === 1 ? '1 clase' : `${count} clases`);

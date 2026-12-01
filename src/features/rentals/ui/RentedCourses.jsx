@@ -28,10 +28,23 @@ export default function RentedCourses({
 
   const tableOf = (course) => {
     const monthlyRent = terms.find((term) => term.courseId === course.id)?.monthlyRent ?? null;
-    const rows = course.cycles
+    // A month split across two cycles is one row: its classes together, its rent and payments once.
+    const byMonth = new Map();
+    course.cycles
       .flatMap((cycle) => monthRows(cycle, holidays, {
         until: cycle.startsOn > today ? cycle.startsOn : today,
       }))
+      .forEach((row) => {
+        const seen = byMonth.get(row.month);
+        byMonth.set(row.month, seen
+          ? {
+            ...seen,
+            classes: [...seen.classes, ...row.classes],
+            classCount: seen.classCount + row.classCount,
+          }
+          : row);
+      });
+    const rows = [...byMonth.values()]
       .map((row) => {
         const rentCents = monthRentCents({ monthlyRent, classes: row.classes }, rates);
         const monthPayments = payments.filter(

@@ -43,21 +43,25 @@ export default function CourseDetail({ courseId }) {
   const [data, setData] = useState(null);
   // The renters and the agreed rents; null when unread, which hides the rent fields.
   const [rentData, setRentData] = useState(null);
+  // The course's cancelled class dates, for the summary's next class; empty when unread.
+  const [cancellations, setCancellations] = useState([]);
   const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleteCode, setDeleteCode] = useState(null);
 
   const load = useCallback(async () => {
-    const [result, renters, terms] = await Promise.all([
+    const [result, renters, terms, cancelled] = await Promise.all([
       loadCoursesData(catalog, coursesAdmin),
       rentalsAdmin?.listRenters(),
       rentalsAdmin?.listRentTerms(),
+      rentalsAdmin?.listCancellations(),
     ]);
+    setCancellations(cancelled?.ok ? cancelled.data.filter((c) => c.courseId === courseId) : []);
     // Set together, so the editor never starts without the rent it shows.
     setRentData(renters?.ok && terms?.ok ? { renters: renters.data, terms: terms.data } : null);
     setFailed(!result.ok);
     if (result.ok) setData(result.data);
-  }, [catalog, coursesAdmin, rentalsAdmin]);
+  }, [catalog, coursesAdmin, rentalsAdmin, courseId]);
 
   useEffect(() => {
     if (catalog && coursesAdmin) load();
@@ -123,6 +127,7 @@ export default function CourseDetail({ courseId }) {
           cycles={course.cycles}
           holidays={holidays}
           now={now}
+          cancellations={cancellations}
           rented={Boolean(course.renterId)}
           renterName={renters?.find((r) => r.id === course.renterId)?.name}
         />

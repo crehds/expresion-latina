@@ -19,8 +19,8 @@ import {
 
 import './css/course-detail.css';
 
-/** The first class after `now` in any cycle, or `undefined`. */
-function nextClassOf(cycles, holidays, now, today) {
+/** The first class after `now` in any cycle that is not cancelled, or `undefined`. */
+function nextClassOf(cycles, holidays, now, today, cancelled) {
   return cycles
     .flatMap((cycle) => {
       const from = cycle.startsOn > today ? cycle.startsOn : today;
@@ -29,18 +29,19 @@ function nextClassOf(cycles, holidays, now, today) {
       return cycleSessions({ cycle: { startsOn: from, endsOn: to }, slots: cycle.slots, holidays });
     })
     .filter((s) => limaInstant(s.date, s.startsAt) > now)
+    .filter((s) => !cancelled.some((c) => c.date === s.date && c.startsAt === s.startsAt))
     .sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt))[0];
 }
 
 export default function CourseDetailSummary({
-  cycles, holidays, now, rented = false, renterName = null,
+  cycles, holidays, now, rented = false, renterName = null, cancellations = [],
 }) {
   const today = todayInLima(now);
   const current = cycleOn(cycles, today);
   const month = current && rowsOf(current, holidays, today)
     .find((row) => row.from <= today && today <= row.to);
   const inside = month ? holidaysInCycle({ startsOn: month.from, endsOn: month.to }, holidays) : [];
-  const next = nextClassOf(cycles, holidays, now, today);
+  const next = nextClassOf(cycles, holidays, now, today, cancellations);
 
   return (
     <Card title={SUMMARY_TITLE}>
@@ -72,4 +73,6 @@ CourseDetailSummary.propTypes = {
   now: PropTypes.instanceOf(Date).isRequired,
   rented: PropTypes.bool,
   renterName: PropTypes.string,
+  /** The course's cancelled class dates, `{ date, startsAt }`. */
+  cancellations: PropTypes.arrayOf(PropTypes.shape({ date: PropTypes.string })),
 };

@@ -143,9 +143,10 @@ describe('createCoursesAdminAdapter', () => {
     expect(statements[1].calls).toEqual([['delete'], ['eq', 'id', 'c-1'], ['select', 'id']]);
   });
 
-  it('saves the slots of a cycle: deletes the removed, updates the changed, inserts the new', async () => {
+  it('saves the slots of a cycle: updates the changed, inserts the new, deletes the removed', async () => {
     const { adapter, statements } = adapterWith([
       { data: [{ id: 's-1' }, { id: 's-2' }], error: null },
+      ROWS,
       ROWS,
       ROWS,
     ]);
@@ -156,19 +157,42 @@ describe('createCoursesAdminAdapter', () => {
       { weekday: 5, startsAt: '19:00', endsAt: '20:30' },
     ]);
     expect(result.ok).toBe(true);
-    expect(statements[0]).toEqual({ table: 'cycle_slots', calls: [['select', 'id'], ['eq', 'cycle_id', 'y-1']] });
-    expect(statements[1].calls).toEqual([['delete'], ['in', 'id', ['s-1']], ['select', 'id']]);
-    expect(statements[2].calls).toEqual([
+    expect(statements[0]).toEqual({ table: 'cycle_slots', calls: [['select', 'id, weekday, starts_at'], ['eq', 'cycle_id', 'y-1']] });
+    expect(statements[1].calls).toEqual([
       ['update', { weekday: 3, starts_at: '19:00', ends_at: '20:30' }],
       ['eq', 'id', 's-2'],
       ['select', 'id'],
     ]);
-    expect(statements[3]).toEqual({
+    expect(statements[2]).toEqual({
       table: 'cycle_slots',
       calls: [['insert', [{
         cycle_id: 'y-1', weekday: 5, starts_at: '19:00', ends_at: '20:30',
       }]]],
     });
+    expect(statements[3].calls).toEqual([['delete'], ['in', 'id', ['s-1']], ['select', 'id']]);
+  });
+
+  it('leaves the cycle as it was when the room is rented over a new slot (nothing deleted)', async () => {
+    const { adapter, statements } = adapterWith([
+      { data: [{ id: 's-1', weekday: 3, starts_at: '14:00' }], error: null },
+      { data: null, error: { code: '23P01', message: 'x' } },
+    ]);
+    const result = await adapter.saveSlots('y-1', [{ weekday: 0, startsAt: '10:00', endsAt: '12:00' }]);
+    expect(result).toEqual({ ok: false, code: 'OVERLAP' });
+    expect(statements.some((s) => s.calls.some(([m]) => m === 'delete'))).toBe(false);
+  });
+
+  it('turns a new slot that keeps a removed slot\'s weekday and start into an update of that row', async () => {
+    const { adapter, statements } = adapterWith([
+      { data: [{ id: 's-1', weekday: 3, starts_at: '14:00' }], error: null },
+      ROWS,
+    ]);
+    const result = await adapter.saveSlots('y-1', [{ weekday: 3, startsAt: '14:00', endsAt: '15:00' }]);
+    expect(result.ok).toBe(true);
+    expect(statements).toHaveLength(2);
+    expect(statements[1].calls).toEqual([
+      ['update', { weekday: 3, starts_at: '14:00', ends_at: '15:00' }], ['eq', 'id', 's-1'], ['select', 'id'],
+    ]);
   });
 
   it('stops at the first failing statement of a slot save', async () => {
@@ -254,11 +278,11 @@ describe('createCoursesAdminAdapter', () => {
     const stored = { data: [{ id: 's-1' }, { id: 's-2' }], error: null };
     const slot = { weekday: 5, startsAt: '19:00', endsAt: '20:00' };
     const other = { ...slot, weekday: 6 };
-    const removal = adapterWith([stored, NONE]);
-    expect(await removal.adapter.saveSlots('y-1', [{ id: 's-2', ...slot }, other])).toEqual({ ok: false, code: 'NOT_FOUND' });
-    expect(removal.statements).toHaveLength(2);
-    const update = adapterWith([stored, ROWS, NONE]);
+    const update = adapterWith([stored, NONE]);
     expect(await update.adapter.saveSlots('y-1', [{ id: 's-2', ...slot }, other])).toEqual({ ok: false, code: 'NOT_FOUND' });
-    expect(update.statements).toHaveLength(3);
+    expect(update.statements).toHaveLength(2);
+    const removal = adapterWith([stored, ROWS, ROWS, NONE]);
+    expect(await removal.adapter.saveSlots('y-1', [{ id: 's-2', ...slot }, other])).toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect(removal.statements).toHaveLength(4);
   });
 });
