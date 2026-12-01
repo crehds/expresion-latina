@@ -97,9 +97,14 @@ it never resets). It holds:
   have none.
 - space rentals: one hourly rate for `sala-1` (40.00 from 08:00 to 22:30),
   three fictional renters, and rentals relative to the reset day on hours
-  no seeded class uses, paid, partly paid and unpaid. One class date of
-  course 1, at least 8 days ahead, is cancelled with a reason and rented
-  out in its freed hours.
+  no seeded class uses: one-off rentals (paid, partly paid, unpaid, one in the
+  hours of a cancelled class date of course 1, one cancelled with a reason,
+  one past and paid, one in the next days with a public text and one
+  without) and three repeating rentals (Thursdays with no end and a public
+  text, last month paid and this month half paid; Fridays until the end of
+  next month with an agreed monthly rent, unpaid, one upcoming date
+  cancelled; Mondays cancelled from last week). Whatever the reset weekday,
+  the public week shows a block with a text and one without.
 
 The catalog schema (rooms, genres, teachers, teacher_genres, teacher_accounts,
 holidays, courses, course_cycles) is created by
@@ -108,17 +113,34 @@ holidays, courses, course_cycles) is created by
 from the course to its cycles: each cycle has its own slots
 (`cycle_slots`), an optional end and a monthly price, and the course keeps
 an optional full-course price. `20261202120000_rentals.sql` adds space
-rentals: renters, hourly room rates, rentals within 08:00-22:30, rent
-payments, cancelled class dates, and rented courses (`courses.renter_id`,
-`courses.is_rented`, `course_rent_terms`). The database refuses any write
-that would make a rental overlap another rental or a class in the same room
-(SQLSTATE 23P01). Renters, rentals, payments, rent terms and cancellation
-reasons are admin only; rates, cancelled dates and `is_rented` are public.
-Apply it in production before deploying the code that reads it: the public
-catalog requests `class_cancellations` and `courses.is_rented`, so the
-public pages fail to load against an older database. Renters' phone and
-email are personal data of people without an account: the privacy notice
-must cover them before rentals are used in production (pending). No migration loads catalog content: production starts with an
+rentals, kept apart from the academy's courses (a course has no renter and no
+rent): renters, hourly room rates, one-off rentals within 08:00-22:30 (with an
+optional public text and a cancellation that frees the room), rentals that
+repeat every week (`recurring_rentals`, with an optional end, a cancellation
+from a date on and cancelled single dates in
+`recurring_rental_cancellations`), rent payments (of a rental, or of one month
+of a repeating rental) and cancelled class dates. The database refuses any
+write that would make two things occupy the same room at the same time (a
+class, a rental, a repeating rental; SQLSTATE 23P01): whichever write
+arrives second is the one refused, whether it adds, moves, extends or
+restores something (un-cancelling a rental, a date or a class). A cancelled
+date makes room for a one-off rental, never for something that repeats.
+Renters, rentals, repeating rentals, their cancelled dates, payments and
+cancellation reasons are admin only; rates and cancelled class dates are
+public. The public schedule reads rentals only through the view
+`public.rental_blocks` (room, date, start, end and the agreed text, for the
+rentals that occupy the room from yesterday to eight days ahead). It is a
+view on purpose: the tables behind it hold the renter, the rent and the notes
+and are admin only, and a column or row grant cannot tell the admin from a
+member (both are `authenticated`), so the view, owned by the migration role,
+is what picks the five columns and the rows; it runs with a security barrier
+and computes the Lima date inline, because a function called inside a view is
+checked against the caller. Deploy order: apply this migration in production
+before deploying the code that reads it (the public pages request
+`class_cancellations` and `rental_blocks`, so they fail to load against an
+older database). Pending: renters' phone and email are personal data of
+people without an account, so the privacy notice must cover them before
+rentals are used in production. No migration loads catalog content: production starts with an
 empty catalog that the admin fills in from the admin panel. The public
 pages read the catalog with no session (anon), so the public site depends
 on the project being up.

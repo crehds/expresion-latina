@@ -1,19 +1,21 @@
 -- Space rentals (20261202120000_rentals.sql; odd/tasks/business-model-d2-rentals
--- S1 S2 S4 S5 S6 S7, A2 A6, contract L8): renters, room rates, rentals, rent
--- payments, cancelled class dates, rented courses, and the clash rule the
--- database enforces both ways.
+-- S1 S2 S5 S6 S7, A2 A6, contracts L8 and L33): renters, room rates, rentals,
+-- rent payments, cancelled class dates, and the clash rule between rentals and
+-- classes the database enforces both ways. Repeating rentals are in
+-- recurring_rentals.test.sql.
 -- Fixtures are inserted as postgres in two rooms of their own, far from the
 -- seed's dates; roles are switched with `set local role`. No SAVEPOINT: the
 -- outer rollback undoes everything.
 begin;
 
-select plan(102);
+select plan(89);
 
 select ok(
   (select bool_and(relrowsecurity) from pg_class where oid in (
     'public.renters'::regclass, 'public.room_rates'::regclass, 'public.rentals'::regclass,
     'public.rent_payments'::regclass, 'public.class_cancellations'::regclass,
-    'public.course_rent_terms'::regclass, 'public.class_cancellation_reasons'::regclass
+    'public.recurring_rentals'::regclass, 'public.recurring_rental_cancellations'::regclass,
+    'public.class_cancellation_reasons'::regclass
   )),
   'RLS is enabled on every rentals table'
 );
@@ -339,41 +341,44 @@ select lives_ok(
   'a payment can be recorded for a rental'
 );
 
+insert into public.recurring_rentals (id, room_id, renter_id, weekdays, starts_at, ends_at, starts_on)
+values ('d2600000-0000-0000-0000-0000000000a1', 'rent-room-2', 'd2200000-0000-0000-0000-0000000000a1', '{4}', '14:00', '16:00', '2031-03-01');
+
 select lives_ok(
-  $$insert into public.rent_payments (course_id, month, amount, method, paid_on)
-    values ('d2100000-0000-0000-0000-0000000000a1', '2031-03-01', 300, 'cash', '2031-03-02')$$,
-  'a payment can be recorded for one month of a course'
+  $$insert into public.rent_payments (recurring_rental_id, month, amount, method, paid_on)
+    values ('d2600000-0000-0000-0000-0000000000a1', '2031-03-01', 300, 'cash', '2031-03-02')$$,
+  'a payment can be recorded for one month of a repeating rental'
 );
 
 select throws_ok(
-  $$insert into public.rent_payments (rental_id, course_id, month, amount, method, paid_on)
-    values ('d2300000-0000-0000-0000-000000000001', 'd2100000-0000-0000-0000-0000000000a1', '2031-03-01', 10, 'cash', '2031-03-01')$$,
+  $$insert into public.rent_payments (rental_id, recurring_rental_id, month, amount, method, paid_on)
+    values ('d2300000-0000-0000-0000-000000000001', 'd2600000-0000-0000-0000-0000000000a1', '2031-03-01', 10, 'cash', '2031-03-01')$$,
   '23514',
   'new row for relation "rent_payments" violates check constraint "rent_payments_one_target"',
-  'a payment cannot name a rental and a course'
+  'a payment cannot name a rental and a repeating rental'
 );
 
 select throws_ok(
   $$insert into public.rent_payments (amount, method, paid_on) values (10, 'cash', '2031-03-01')$$,
   '23514',
   'new row for relation "rent_payments" violates check constraint "rent_payments_one_target"',
-  'a payment must name a rental or a course'
+  'a payment must name a rental or a repeating rental'
 );
 
 select throws_ok(
-  $$insert into public.rent_payments (course_id, amount, method, paid_on)
-    values ('d2100000-0000-0000-0000-0000000000a1', 10, 'cash', '2031-03-01')$$,
+  $$insert into public.rent_payments (recurring_rental_id, amount, method, paid_on)
+    values ('d2600000-0000-0000-0000-0000000000a1', 10, 'cash', '2031-03-01')$$,
   '23514',
   'new row for relation "rent_payments" violates check constraint "rent_payments_one_target"',
-  'a course payment must name its month'
+  'a repeating rental payment must name its month'
 );
 
 select throws_ok(
-  $$insert into public.rent_payments (course_id, month, amount, method, paid_on)
-    values ('d2100000-0000-0000-0000-0000000000a1', '2031-03-15', 10, 'cash', '2031-03-01')$$,
+  $$insert into public.rent_payments (recurring_rental_id, month, amount, method, paid_on)
+    values ('d2600000-0000-0000-0000-0000000000a1', '2031-03-15', 10, 'cash', '2031-03-01')$$,
   '23514',
   'new row for relation "rent_payments" violates check constraint "rent_payments_month_start"',
-  'a course payment month is the first day of the month'
+  'a repeating rental payment month is the first day of the month'
 );
 
 select throws_ok(
@@ -444,47 +449,6 @@ select throws_ok(
   'a rate range must end after it starts'
 );
 
--- ---- rented courses (S4) ----
-update public.courses set renter_id = 'd2200000-0000-0000-0000-0000000000a1'
-where id = 'd2100000-0000-0000-0000-0000000000a1';
-
-select results_eq(
-  $$select is_rented from public.courses
-    where id in ('d2100000-0000-0000-0000-0000000000a1', 'd2100000-0000-0000-0000-0000000000b1') order by id$$,
-  $$values (true), (false)$$,
-  'a course is rented exactly when it names a renter'
-);
-
-select lives_ok(
-  $$insert into public.course_rent_terms (course_id, monthly_rent) values ('d2100000-0000-0000-0000-0000000000a1', 300)$$,
-  'a rented course can carry an agreed monthly rent'
-);
-
-select throws_ok(
-  $$insert into public.course_rent_terms (course_id, monthly_rent) values ('d2100000-0000-0000-0000-0000000000b1', -1)$$,
-  '23514',
-  null,
-  'a monthly rent cannot be negative'
-);
-
-select throws_ok(
-  $$insert into public.course_rent_terms (course_id, monthly_rent) values ('d2100000-0000-0000-0000-0000000000a1', 250)$$,
-  '23505',
-  null,
-  'a course has one set of rent terms'
-);
-
-insert into public.courses (id, genre_id, room_id, starts_on)
-values ('d2100000-0000-0000-0000-0000000000c1', 'rent-genre', 'rent-room-2', '2031-06-01');
-insert into public.course_rent_terms (course_id, monthly_rent) values ('d2100000-0000-0000-0000-0000000000c1', 100);
-delete from public.courses where id = 'd2100000-0000-0000-0000-0000000000c1';
-
-select is(
-  (select count(*)::int from public.course_rent_terms where course_id = 'd2100000-0000-0000-0000-0000000000c1'),
-  0,
-  'deleting a course deletes its rent terms'
-);
-
 -- ---- anon ----
 set local role anon;
 set local request.jwt.claims to '{"role":"anon"}';
@@ -492,7 +456,6 @@ set local request.jwt.claims to '{"role":"anon"}';
 select throws_ok($$select 1 from public.renters$$, '42501', null, 'anon cannot read renters');
 select throws_ok($$select 1 from public.rentals$$, '42501', null, 'anon cannot read rentals');
 select throws_ok($$select 1 from public.rent_payments$$, '42501', null, 'anon cannot read rent payments');
-select throws_ok($$select 1 from public.course_rent_terms$$, '42501', null, 'anon cannot read course rent terms');
 select throws_ok($$select 1 from public.class_cancellation_reasons$$, '42501', null, 'anon cannot read cancellation reasons');
 
 select is(
@@ -510,12 +473,6 @@ select results_eq(
 
 select lives_ok($$select * from public.class_cancellations$$, 'anon reads every class_cancellations column');
 
-select results_eq(
-  $$select renter_id, is_rented from public.courses where id = 'd2100000-0000-0000-0000-0000000000a1'$$,
-  $$values ('d2200000-0000-0000-0000-0000000000a1'::uuid, true)$$,
-  'anon reads whether a course is rented, and the opaque renter id'
-);
-
 select lives_ok($$select * from public.courses$$, 'anon reads every courses column');
 
 select ok(
@@ -523,7 +480,8 @@ select ok(
     select bool_or(has_table_privilege('anon', t, 'INSERT, UPDATE, DELETE, TRUNCATE'))
     from unnest(array[
       'public.renters', 'public.room_rates', 'public.rentals', 'public.rent_payments',
-      'public.class_cancellations', 'public.course_rent_terms', 'public.class_cancellation_reasons'
+      'public.class_cancellations', 'public.recurring_rentals', 'public.recurring_rental_cancellations',
+      'public.class_cancellation_reasons'
     ]) as t
   ),
   'anon holds no write privilege on any rentals table'
@@ -554,10 +512,11 @@ select is(
   (select count(*)::int from public.renters)
     + (select count(*)::int from public.rentals)
     + (select count(*)::int from public.rent_payments)
-    + (select count(*)::int from public.course_rent_terms)
+    + (select count(*)::int from public.recurring_rentals)
+    + (select count(*)::int from public.recurring_rental_cancellations)
     + (select count(*)::int from public.class_cancellation_reasons),
   0,
-  'a member reads no renter, rental, rent payment, rent terms or cancellation reason'
+  'a member reads no renter, rental, rent payment, repeating rental or cancellation reason'
 );
 
 select throws_ok(
@@ -599,13 +558,6 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$insert into public.course_rent_terms (course_id, monthly_rent) values ('d2100000-0000-0000-0000-0000000000b1', 1)$$,
-  '42501',
-  null,
-  'a member cannot add rent terms'
-);
-
-select throws_ok(
   $$insert into public.class_cancellation_reasons (cancellation_id, reason)
     values ('d2400000-0000-0000-0000-000000000001', 'Intruder')$$,
   '42501',
@@ -617,11 +569,11 @@ update public.room_rates set hourly_price = 0;
 update public.renters set name = 'Changed';
 update public.rentals set rent = 0;
 update public.rent_payments set amount = 1;
-update public.courses set renter_id = null;
-update public.course_rent_terms set monthly_rent = 0;
+update public.recurring_rentals set monthly_rent = 1;
 update public.class_cancellation_reasons set reason = 'Changed';
 delete from public.class_cancellation_reasons;
-delete from public.course_rent_terms;
+delete from public.recurring_rental_cancellations;
+delete from public.recurring_rentals;
 delete from public.class_cancellations;
 delete from public.rent_payments;
 delete from public.rentals;
@@ -634,10 +586,8 @@ select ok(
   (select count(*) from public.room_rates where room_id like 'rent-room%' and hourly_price > 0) = 3
   and (select name from public.renters where id = 'd2200000-0000-0000-0000-0000000000a1') = 'Renter Uno'
   and (select count(*) from public.rentals where room_id like 'rent-room%' and rent > 0) = 8
-  and (select count(*) from public.rent_payments where course_id = 'd2100000-0000-0000-0000-0000000000a1') = 1
-  and (select renter_id from public.courses where id = 'd2100000-0000-0000-0000-0000000000a1')
-    = 'd2200000-0000-0000-0000-0000000000a1'
-  and (select monthly_rent from public.course_rent_terms where course_id = 'd2100000-0000-0000-0000-0000000000a1') = 300
+  and (select count(*) from public.rent_payments where recurring_rental_id = 'd2600000-0000-0000-0000-0000000000a1') = 1
+  and (select count(*) from public.recurring_rentals where id = 'd2600000-0000-0000-0000-0000000000a1' and monthly_rent is null) = 1
   and (select reason from public.class_cancellation_reasons
        where cancellation_id = 'd2400000-0000-0000-0000-000000000001') = 'Teacher away'
   and (select count(*) from public.class_cancellations where course_id = 'd2100000-0000-0000-0000-0000000000a1') = 1,
@@ -723,35 +673,14 @@ select lives_ok(
   'an admin restores a free class date'
 );
 
-select lives_ok(
-  $$update public.courses set renter_id = 'd2200000-0000-0000-0000-0000000000a2'
-    where id = 'd2100000-0000-0000-0000-0000000000b1'$$,
-  'an admin marks a course as rented'
-);
-
-select lives_ok(
-  $$insert into public.course_rent_terms (course_id, monthly_rent) values ('d2100000-0000-0000-0000-0000000000b1', 250)$$,
-  'an admin agrees a monthly rent'
-);
-
-select lives_ok(
-  $$update public.course_rent_terms set monthly_rent = 260 where course_id = 'd2100000-0000-0000-0000-0000000000b1'$$,
-  'an admin edits a monthly rent'
-);
-
-select lives_ok(
-  $$delete from public.course_rent_terms where course_id = 'd2100000-0000-0000-0000-0000000000a1'$$,
-  'an admin drops an agreed rent back to hours x rate'
-);
-
 select is(
   (select count(*)::int from public.renters where id::text like 'd22%')
     + (select count(*)::int from public.rentals where id::text like 'd23%')
     + (select count(*)::int from public.rent_payments
-       where course_id = 'd2100000-0000-0000-0000-0000000000a1' or rental_id = 'd2300000-0000-0000-0000-000000000010')
-    + (select count(*)::int from public.course_rent_terms where course_id::text like 'd21%'),
+       where recurring_rental_id = 'd2600000-0000-0000-0000-0000000000a1' or rental_id = 'd2300000-0000-0000-0000-000000000010')
+    + (select count(*)::int from public.recurring_rentals where id::text like 'd26%'),
   2 + 9 + 2 + 1,
-  'an admin reads renters, rentals, rent payments and rent terms'
+  'an admin reads renters, rentals, rent payments and repeating rentals'
 );
 
 select lives_ok(
@@ -760,14 +689,6 @@ select lives_ok(
 );
 
 reset role;
-
-select results_eq(
-  $$select c.renter_id, t.monthly_rent, c.is_rented
-    from public.courses c join public.course_rent_terms t on t.course_id = c.id
-    where c.id = 'd2100000-0000-0000-0000-0000000000b1'$$,
-  $$values ('d2200000-0000-0000-0000-0000000000a2'::uuid, 260.00::numeric, true)$$,
-  'the admin''s renter and agreed rent are stored for the course'
-);
 
 select is(
   (select count(*)::int from public.rent_payments where rental_id = 'd2300000-0000-0000-0000-000000000010'),

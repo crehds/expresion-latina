@@ -613,3 +613,115 @@ begin
   );
 end;
 $$;
+
+-- Rentals that repeat, and the cases to check them by hand (S8-S11, L34),
+-- relative to the reset day. Hours no seeded class and no other rental uses:
+-- Thursdays and Fridays 15:00-17:00, Mondays 16:00-17:30, and 12:00-14:00 on
+-- Monday to Friday for the one-off rentals. The public schedule shows, whatever
+-- the reset weekday, a Thursday block with a text (1) and a Friday block
+-- without one (2).
+insert into
+  public.recurring_rentals (
+    id, room_id, renter_id, weekdays, starts_at, ends_at, starts_on, ends_on,
+    monthly_rent, public_title, note, cancelled_from, cancel_reason
+  )
+values
+  -- (1) Thursdays, no end, with a public text, started five weeks ago, default
+  -- rent (hours x rate x the month's dates). Last month paid, this month partly.
+  (
+    'e4000000-0000-0000-0000-000000000001', 'sala-1', 'e1000000-0000-0000-0000-000000000001', '{4}',
+    '15:00', '17:00', private.lima_today() - 35, null,
+    null, 'Ensayo de la Compañía Ritmo Andino', 'Ensaya con todo el elenco.', null, null
+  ),
+  -- (2) Fridays until the end of next month, no public text, an agreed monthly
+  -- rent, unpaid. One upcoming date is cancelled below.
+  (
+    'e4000000-0000-0000-0000-000000000002', 'sala-1', 'e1000000-0000-0000-0000-000000000003', '{5}',
+    '15:00', '17:00', private.lima_today() - 14,
+    (date_trunc('month', private.lima_today()) + interval '2 months')::date - 1,
+    300.00, null, 'Mensualidad acordada con el taller.', null, null
+  ),
+  -- (3) Mondays, cancelled from last week on.
+  (
+    'e4000000-0000-0000-0000-000000000003', 'sala-1', 'e1000000-0000-0000-0000-000000000002', '{1}',
+    '16:00', '17:30', private.lima_today() - 42, null,
+    null, null, null, private.lima_today() - 7, 'Incumplió las reglas de uso de la sala'
+  );
+
+-- (2) The second upcoming Friday is cancelled, so the first one still shows.
+insert into
+  public.recurring_rental_cancellations (recurring_rental_id, date, reason)
+values
+  (
+    'e4000000-0000-0000-0000-000000000002',
+    private.lima_today() + (5 - extract(dow from private.lima_today())::int + 7) % 7 + 7,
+    'El taller no usará la sala ese día.'
+  );
+
+-- (1) Payments: last month in full, this month half of what is owed (80.00 a
+-- date: 2 hours at the rate), counted from the rental's own start.
+insert into
+  public.rent_payments (recurring_rental_id, month, amount, method, paid_on, note)
+select
+  'e4000000-0000-0000-0000-000000000001', o.ms,
+  case o.k when -1 then o.owed else round(o.owed / 2, 2) end,
+  case o.k when -1 then 'transfer' else 'cash' end,
+  least(o.ms + 2, private.lima_today()),
+  case o.k when -1 then null else 'Pagó la mitad, el resto a fin de mes.' end
+from (
+  select
+    m.k, m.ms,
+    80.00 * count(*) filter (
+      where d.day >= greatest(m.ms, private.lima_today() - 35)
+        and d.day < (m.ms + interval '1 month')::date
+        and extract(dow from d.day) = 4
+    ) as owed
+  from
+    (
+      select k, (date_trunc('month', private.lima_today()) + k * interval '1 month')::date as ms
+      from generate_series(-1, 0) as k
+    ) as m
+    cross join lateral (select m.ms + n as day from generate_series(0, 30) as n) as d
+  group by m.k, m.ms
+) as o
+where o.owed > 0;
+
+-- (4) One-off rentals on a weekday: Monday to Friday, never a weekend.
+insert into
+  public.rentals (
+    id, room_id, renter_id, date, starts_at, ends_at, rent, note, public_title, cancelled_at, cancel_reason
+  )
+select
+  v.id, 'sala-1', v.renter_id,
+  b.day + case when v.fwd then (case extract(dow from b.day)::int when 6 then 2 when 0 then 1 else 0 end)
+              else (case extract(dow from b.day)::int when 6 then -1 when 0 then -2 else 0 end) end,
+  v.starts_at, v.ends_at, 40.00, v.note, v.public_title, v.cancelled_at, v.cancel_reason
+from (
+  values
+    -- In the next days: one without a public text, one with.
+    (
+      'e2000000-0000-0000-0000-000000000006'::uuid, 'e1000000-0000-0000-0000-000000000003'::uuid, 1, true,
+      '12:00'::time, '13:00'::time, null, null, null::timestamptz, null
+    ),
+    (
+      'e2000000-0000-0000-0000-000000000007', 'e1000000-0000-0000-0000-000000000002', 3, true,
+      '13:00', '14:00', 'Acordado con la academia.', 'Clase abierta de kizomba', null, null
+    ),
+    -- Cancelled by the academy, with a reason.
+    (
+      'e2000000-0000-0000-0000-000000000008', 'e1000000-0000-0000-0000-000000000001', 5, true,
+      '12:00', '13:00', null, null, now(), 'Incumplió las reglas de uso de la sala'
+    ),
+    -- Past and paid.
+    (
+      'e2000000-0000-0000-0000-000000000009', 'e1000000-0000-0000-0000-000000000001', -10, false,
+      '13:00', '14:00', null, null, null, null
+    )
+) as v (id, renter_id, k, fwd, starts_at, ends_at, note, public_title, cancelled_at, cancel_reason)
+cross join lateral (select private.lima_today() + v.k as day) as b;
+
+insert into
+  public.rent_payments (rental_id, amount, method, paid_on, note)
+select id, 40.00, 'cash', date, null
+from public.rentals
+where id = 'e2000000-0000-0000-0000-000000000009';

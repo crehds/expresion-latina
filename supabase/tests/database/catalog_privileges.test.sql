@@ -257,7 +257,7 @@ select is(
         ('public', 'teacher_accounts', 'authenticated', 'SELECT'),
         ('public', 'teacher_accounts', 'authenticated', 'INSERT'),
         ('public', 'teacher_accounts', 'authenticated', 'DELETE'),
-        -- Rentals (20261202120000_rentals.sql): rates and cancelled dates are
+        -- Rentals (20261202120000_rentals.sql): rates and cancelled class dates are
         -- public; every other new table is admin only through its policies.
         ('public', 'room_rates', 'anon', 'SELECT'),
         ('public', 'room_rates', 'authenticated', 'SELECT'),
@@ -281,10 +281,18 @@ select is(
         ('public', 'class_cancellations', 'authenticated', 'INSERT'),
         ('public', 'class_cancellations', 'authenticated', 'UPDATE'),
         ('public', 'class_cancellations', 'authenticated', 'DELETE'),
-        ('public', 'course_rent_terms', 'authenticated', 'SELECT'),
-        ('public', 'course_rent_terms', 'authenticated', 'INSERT'),
-        ('public', 'course_rent_terms', 'authenticated', 'UPDATE'),
-        ('public', 'course_rent_terms', 'authenticated', 'DELETE'),
+        ('public', 'recurring_rentals', 'authenticated', 'SELECT'),
+        ('public', 'recurring_rentals', 'authenticated', 'INSERT'),
+        ('public', 'recurring_rentals', 'authenticated', 'UPDATE'),
+        ('public', 'recurring_rentals', 'authenticated', 'DELETE'),
+        ('public', 'recurring_rental_cancellations', 'authenticated', 'SELECT'),
+        ('public', 'recurring_rental_cancellations', 'authenticated', 'INSERT'),
+        ('public', 'recurring_rental_cancellations', 'authenticated', 'UPDATE'),
+        ('public', 'recurring_rental_cancellations', 'authenticated', 'DELETE'),
+        -- The only public door to rentals: five columns, no row of a cancelled
+        -- rental or date, a window of days (see the view's comment).
+        ('public', 'rental_blocks', 'anon', 'SELECT'),
+        ('public', 'rental_blocks', 'authenticated', 'SELECT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'SELECT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),
