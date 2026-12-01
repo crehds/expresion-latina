@@ -31,6 +31,18 @@ const renderCard = ({ teacherLink = undefined, ...props } = {}) => render(
 );
 
 describe('a class card', () => {
+  it('marks the class of a rented course as a guest teacher\'s (odd/tasks/business-model-d2-rentals A1)', () => {
+    renderCard({ isRented: true });
+
+    expect(screen.getByText('Profesor invitado')).toHaveClass('text-sm');
+  });
+
+  it('says nothing about a guest teacher for an academy class', () => {
+    renderCard({ isRented: false });
+
+    expect(screen.queryByText('Profesor invitado')).not.toBeInTheDocument();
+  });
+
   it('links the teacher name to that teacher profile', () => {
     renderCard();
 

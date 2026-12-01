@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 
 import '../css/session-card.css';
 
+// A rented course is taught by someone from outside the academy (A1).
+const GUEST_TEACHER = 'Profesor invitado';
+
 /**
  * One class. Used both in the day agenda and in the week columns, so it
  * carries no layout of its own beyond its internal stacking.
@@ -26,7 +29,7 @@ import '../css/session-card.css';
  */
 function SessionCard({ session, action = undefined, teacherLink = undefined }) {
   const {
-    genre, slot, teacher, level, note,
+    genre, slot, teacher, level, note, isRented,
   } = session;
   const link = teacher && (teacherLink?.(teacher) ?? { to: `/teachers/${teacher.id}` });
 
@@ -52,6 +55,8 @@ function SessionCard({ session, action = undefined, teacherLink = undefined }) {
         </p>
       )}
 
+      {isRented && <p className="text-sm session-card__guest">{GUEST_TEACHER}</p>}
+
       {note && <p className="text-sm session-card__note">{note}</p>}
 
       {action}
@@ -72,6 +77,7 @@ SessionCard.propTypes = {
     }),
     level: PropTypes.string,
     note: PropTypes.string,
+    isRented: PropTypes.bool,
   }).isRequired,
   action: PropTypes.node,
   teacherLink: PropTypes.func,
