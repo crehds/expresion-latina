@@ -12,7 +12,14 @@ describe('Lista (/admin/rentals/list)', () => {
   beforeEach(() => { vi.spyOn(window, 'confirm').mockReturnValue(true); });
   afterEach(() => { window.confirm.mockRestore(); });
 
-  it('is a section with a level 2 heading, listing upcoming rentals first and past ones on request', async () => {
+  // The row's one action opens the detail; its buttons reach the shared panels.
+  const inDetail = async (user, row, button) => {
+    await user.click(await screen.findByRole('button', { name: `Ver ${row}` }));
+    const detail = await screen.findByRole('dialog');
+    await user.click(within(detail).getByRole('button', { name: button }));
+  };
+
+  it('is a section with a level 2 heading, one row per rental, upcoming first and past ones on request', async () => {
     const user = userEvent.setup();
     setup();
 
@@ -20,10 +27,12 @@ describe('Lista (/admin/rentals/list)', () => {
     expect(within(section).getByRole('heading', { level: 2, name: 'Lista' })).toBeInTheDocument();
     const table = within(section).getByRole('table', { name: 'Lista de alquileres' });
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent))
-      .toEqual(['Fecha', 'Horario', 'Arrendatario', 'Alquiler', 'Estado', 'Acciones']);
+      .toEqual(['Arrendatario', 'Cuándo', 'Alquiler', 'Estado', 'Acciones']);
     const row = within(table).getByText('Ana Ruiz').closest('tr');
+    expect(row).toHaveTextContent('3 de febrero de 2099');
     expect(row).toHaveTextContent('10:00 - 12:00');
     expect(row).toHaveTextContent('S/ 80.00');
+    expect(row).toHaveTextContent('Debe S/ 80.00');
     expect(within(table).queryByText('Beto Luna')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: 'Pasados' }));
@@ -31,32 +40,52 @@ describe('Lista (/admin/rentals/list)', () => {
     expect(within(table).queryByText('Ana Ruiz')).not.toBeInTheDocument();
   });
 
-  it('says what is missing for a pending rental and "Pagado" once the payments cover it', async () => {
+  it('says what a rental owes and "Pagado" once the payments cover it', async () => {
     setup({ payments: [payment('p1', 30)] });
-    const row = (await screen.findByText('Ana Ruiz')).closest('tr');
-    expect(row).toHaveTextContent('Pendiente · falta S/ 50.00');
+    expect((await screen.findByText('Ana Ruiz')).closest('tr')).toHaveTextContent('Debe S/ 50.00');
   });
 
   it('shows a covered rental as paid', async () => {
     setup({ payments: [payment('p1', 50), payment('p2', 30)] });
     const row = (await screen.findByText('Ana Ruiz')).closest('tr');
     expect(row).toHaveTextContent('Pagado');
-    expect(row).not.toHaveTextContent('falta');
+    expect(row).not.toHaveTextContent('Debe');
   });
 
-  it('groups the row actions named after the row', async () => {
+  it('gives each row one action, "Ver", named after its row', async () => {
     setup();
     const row = (await screen.findByText('Ana Ruiz')).closest('tr');
-    expect(within(within(row).getByRole('group')).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
-      .toEqual(['Pagos Ana Ruiz', 'Editar Ana Ruiz', 'Cancelar alquiler Ana Ruiz', 'Eliminar Ana Ruiz']);
+    expect(within(row).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Ver Ana Ruiz']);
   });
 
-  it('lets touching ends through and edits a rental without clashing with itself', async () => {
+  it('opens the detail of a single rental from its row', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(await screen.findByRole('button', { name: 'Ver Ana Ruiz' }));
+    const detail = await screen.findByRole('dialog');
+    expect(within(detail).getByRole('button', { name: 'Pagos Ana Ruiz' })).toBeInTheDocument();
+  });
+
+  it('is not the old page: no section for the repeating rentals', async () => {
+    setup({ recurring: [repeating('rr1')] });
+    await screen.findByText('Beto Luna');
+    expect(screen.queryByRole('region', { name: 'Alquileres que se repiten' })).not.toBeInTheDocument();
+  });
+
+  it('shows the "Mostrar alquileres" switch and "Nuevo alquiler" opens the empty form', async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText('Ana Ruiz');
+    expect(screen.getByRole('radio', { name: 'Próximos' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Nuevo alquiler' }));
+    expect(screen.getByRole('dialog', { name: 'Nuevo alquiler' })).toBeInTheDocument();
+  });
+
+  it('lets touching ends through and edits a rental, from its detail, without clashing with itself', async () => {
     const user = userEvent.setup();
     const services = setup();
-    await screen.findByText('Ana Ruiz');
+    await inDetail(user, 'Ana Ruiz', 'Editar');
 
-    await user.click(screen.getByRole('button', { name: 'Editar Ana Ruiz' }));
     const dialog = screen.getByRole('dialog', { name: 'Editar Ana Ruiz' });
     expect(within(dialog).getByLabelText('Hasta')).toHaveValue('12:00');
     expect(within(dialog).queryByText(/Choca con/)).not.toBeInTheDocument();
@@ -70,25 +99,11 @@ describe('Lista (/admin/rentals/list)', () => {
     });
   });
 
-  it('asks before deleting a rental', async () => {
-    window.confirm.mockReturnValueOnce(false);
-    const user = userEvent.setup();
-    const services = setup();
-    await screen.findByText('Ana Ruiz');
-
-    await user.click(screen.getByRole('button', { name: 'Eliminar Ana Ruiz' }));
-    expect(services.rentalsAdmin.removeRental).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Eliminar Ana Ruiz' }));
-
-    expect(services.rentalsAdmin.removeRental).toHaveBeenCalledWith('rent-future');
-  });
-
   it('shows what a rental owes in the payments panel and records a payment defaulting to what is missing', async () => {
     const user = userEvent.setup();
     const services = setup({ payments: [payment('p1', 30, { note: 'Adelanto' })] });
-    await screen.findByText('Ana Ruiz');
+    await inDetail(user, 'Ana Ruiz', 'Pagos Ana Ruiz');
 
-    await user.click(screen.getByRole('button', { name: 'Pagos Ana Ruiz' }));
     const dialog = screen.getByRole('dialog', { name: 'Pagos Ana Ruiz' });
     expect(within(dialog).getByText('Alquiler: S/ 80.00')).toBeInTheDocument();
     expect(within(dialog).getByText('Pagado: S/ 30.00')).toBeInTheDocument();
@@ -110,9 +125,8 @@ describe('Lista (/admin/rentals/list)', () => {
   it('offers the four methods and refuses an amount that is not positive', async () => {
     const user = userEvent.setup();
     const services = setup();
-    await screen.findByText('Ana Ruiz');
+    await inDetail(user, 'Ana Ruiz', 'Pagos Ana Ruiz');
 
-    await user.click(screen.getByRole('button', { name: 'Pagos Ana Ruiz' }));
     const dialog = screen.getByRole('dialog', { name: 'Pagos Ana Ruiz' });
     expect(within(within(dialog).getByLabelText('Medio')).getAllByRole('option').map((o) => o.textContent))
       .toEqual(['Efectivo', 'QR', 'Transferencia', 'Tarjeta']);
@@ -126,9 +140,8 @@ describe('Lista (/admin/rentals/list)', () => {
   it('removes a payment after asking', async () => {
     const user = userEvent.setup();
     const services = setup({ payments: [payment('p1', 30, { note: 'Adelanto' })] });
-    await screen.findByText('Ana Ruiz');
+    await inDetail(user, 'Ana Ruiz', 'Pagos Ana Ruiz');
 
-    await user.click(screen.getByRole('button', { name: 'Pagos Ana Ruiz' }));
     const dialog = screen.getByRole('dialog', { name: 'Pagos Ana Ruiz' });
     await user.click(within(dialog).getByRole('button', { name: 'Eliminar pago del 1 de enero de 2099' }));
 
@@ -136,49 +149,29 @@ describe('Lista (/admin/rentals/list)', () => {
     expect(services.rentalsAdmin.removeRentPayment).toHaveBeenCalledWith('p1');
   });
 
-  describe('cancelling a one-off rental (S10)', () => {
-    it('shows a cancelled rental as "Cancelado" with its reason, owing nothing, and restores it', async () => {
-      const user = userEvent.setup();
-      const services = setup({
-        rentals: [rental('rent-future', FUTURE, '10:00', '12:00', 80, RENTERS[0], { cancelledAt: '2099-01-01T10:00:00Z', cancelReason: 'Ruido' })],
-      });
+  describe('a cancelled one-off rental', () => {
+    const cancelled = { cancelledAt: '2099-01-01T10:00:00Z', cancelReason: 'Ruido' };
+
+    it('shows "Cancelado" with its reason, owing nothing', async () => {
+      setup({ rentals: [rental('rent-future', FUTURE, '10:00', '12:00', 80, RENTERS[0], cancelled)] });
       const row = (await screen.findByText('Ana Ruiz')).closest('tr');
       expect(row).toHaveTextContent('Cancelado · Ruido');
-      expect(row).not.toHaveTextContent('Pendiente');
-      expect(within(row).queryByRole('button', { name: 'Cancelar alquiler Ana Ruiz' })).not.toBeInTheDocument();
-
-      await user.click(within(row).getByRole('button', { name: 'Restaurar Ana Ruiz' }));
-      expect(services.rentalsAdmin.restoreRental).toHaveBeenCalledWith('rent-future');
-      await waitFor(() => expect(services.rentalsAdmin.listRentals).toHaveBeenCalledTimes(2));
+      expect(row).not.toHaveTextContent('Debe');
     });
 
-    it('says the room was taken meanwhile when a restore overlaps', async () => {
+    it('says the room was taken meanwhile when a restore overlaps, on the page', async () => {
       const user = userEvent.setup();
       setup({
-        rentals: [rental('rent-future', FUTURE, '10:00', '12:00', 80, RENTERS[0], { cancelledAt: '2099-01-01T10:00:00Z', cancelReason: null })],
+        rentals: [rental('rent-future', FUTURE, '10:00', '12:00', 80, RENTERS[0], { ...cancelled, cancelReason: null })],
         admin: { restoreRental: vi.fn(async () => ({ ok: false, code: 'OVERLAP' })) },
       });
-      await user.click(await screen.findByRole('button', { name: 'Restaurar Ana Ruiz' }));
+      await inDetail(user, 'Ana Ruiz', 'Restaurar');
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Ese horario ya está ocupado por una clase o por otro alquiler.');
     });
-
-    it('asks to confirm with an optional "Motivo" before cancelling a rental', async () => {
-      const user = userEvent.setup();
-      const services = setup();
-      await user.click(await screen.findByRole('button', { name: 'Cancelar alquiler Ana Ruiz' }));
-
-      const dialog = screen.getByRole('dialog', { name: 'Cancelar alquiler' });
-      expect(within(dialog).queryByLabelText('Desde')).not.toBeInTheDocument();
-      set(dialog, 'Motivo', 'Ruido');
-      await user.click(within(dialog).getByRole('button', { name: 'Confirmar cancelación' }));
-
-      expect(services.rentalsAdmin.cancelRental).toHaveBeenCalledWith('rent-future', 'Ruido');
-      await waitFor(() => expect(services.rentalsAdmin.listRentals).toHaveBeenCalledTimes(2));
-    });
   });
 
-  describe('a rental that repeats (S11)', () => {
+  describe('a rental that repeats', () => {
     beforeEach(() => {
       // Wednesday 4 February 2099 in Lima.
       vi.useFakeTimers({ toFake: ['Date'] });
@@ -186,10 +179,55 @@ describe('Lista (/admin/rentals/list)', () => {
     });
     afterEach(() => { vi.useRealTimers(); });
 
-    it('keeps the kind of rental when editing: no switch, and the repeating fields filled', async () => {
+    const recurring = (extra) => repeating('rr1', {
+      weekdays: [4, 5], startsAt: '15:00', endsAt: '17:00', ...extra,
+    });
+
+    it('is one row: who, "Cada semana", when in words, the month rent and the month state', async () => {
+      setup({ recurring: [recurring()] });
+      const row = (await screen.findByText('Beto Luna')).closest('tr');
+
+      expect(row).toHaveTextContent('Cada semana');
+      expect(row).toHaveTextContent('Jueves y viernes, 15:00–17:00');
+      // February 2099: eight dates of two hours at S/ 40.
+      expect(row).toHaveTextContent('S/ 640.00');
+      expect(row).toHaveTextContent('Febrero debe S/ 640.00');
+      expect(screen.getAllByRole('row')).toHaveLength(1 + 1);
+    });
+
+    it('says the agreed monthly rent as agreed and the month as paid', async () => {
+      setup({
+        recurring: [recurring({ monthlyRent: 250 })],
+        payments: [payment('pf', 250, { rentalId: null, recurringRentalId: 'rr1', month: '2099-02-01' })],
+      });
+      const row = (await screen.findByText('Beto Luna')).closest('tr');
+      expect(row).toHaveTextContent('S/ 250.00 al mes, acordado');
+      expect(row).toHaveTextContent('Febrero pagado');
+    });
+
+    it('is under "Próximos" while it has dates and under "Pasados" once it has none', async () => {
+      const user = userEvent.setup();
+      setup({ recurring: [recurring(), recurring({ endsOn: '2099-01-31' })].map((r, i) => ({ ...r, id: `rr${i}`, renterName: i ? 'Ana Ruiz' : 'Beto Luna' })), rentals: [] });
+      await screen.findByText('Beto Luna');
+      expect(screen.queryByText('Ana Ruiz')).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('radio', { name: 'Pasados' }));
+      expect(screen.getByText('Ana Ruiz')).toBeInTheDocument();
+      expect(screen.queryByText('Beto Luna')).not.toBeInTheDocument();
+    });
+
+    it('opens the detail of the repeating rental from its row', async () => {
+      const user = userEvent.setup();
+      setup({ recurring: [recurring()] });
+      await user.click(await screen.findByRole('button', { name: 'Ver Beto Luna (se repite)' }));
+      const detail = await screen.findByRole('dialog');
+      expect(within(detail).getByText('Se repite cada semana')).toBeInTheDocument();
+    });
+
+    it('keeps the kind of rental when editing from its detail: no switch, and the repeating fields filled', async () => {
       const user = userEvent.setup();
       const services = setup({ recurring: [repeating('rr1', { publicTitle: 'Clase de tango', monthlyRent: 250 })] });
-      await user.click(await screen.findByRole('button', { name: 'Editar Beto Luna (se repite)' }));
+      await inDetail(user, 'Beto Luna (se repite)', 'Editar');
 
       const dialog = screen.getByRole('dialog', { name: 'Editar Beto Luna (se repite)' });
       expect(within(dialog).queryByRole('switch')).not.toBeInTheDocument();
@@ -213,156 +251,59 @@ describe('Lista (/admin/rentals/list)', () => {
       });
     });
 
-    describe('the section', () => {
-      const recurring = () => [
-        repeating('rr1', { publicTitle: 'Clase de tango' }),
-      ];
-      const cancellations = [{
-        id: 'rc1', recurringRentalId: 'rr1', date: '2099-02-12', reason: 'Feriado',
-      }];
-      const section = async () => within(await screen.findByRole('region', { name: 'Alquileres que se repiten' }));
+    it('records the payment of a month against the repeating rental, from its detail', async () => {
+      const user = userEvent.setup();
+      const services = setup({ recurring: [repeating('rr1', { monthlyRent: 250 })] });
+      await inDetail(user, 'Beto Luna (se repite)', 'Pagos Beto Luna (se repite) Marzo de 2099');
 
-      it('says who rents, the days and hours, the period and the public text', async () => {
-        setup({
-          recurring: [...recurring(), repeating('rr2', {
-            renterId: 'r1', renterName: 'Ana Ruiz', weekdays: [1, 3], endsOn: '2099-04-30',
-          })],
-        });
-        const inSection = await section();
+      const dialog = screen.getByRole('dialog', { name: 'Pagos Beto Luna (se repite) Marzo de 2099' });
+      await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
 
-        const first = inSection.getByRole('heading', { level: 4, name: 'Beto Luna (se repite)' }).closest('article');
-        expect(first).toHaveTextContent('Jueves');
-        expect(first).toHaveTextContent('18:00 - 20:00');
-        expect(first).toHaveTextContent('Desde 1 de enero de 2099 · Hasta nuevo aviso');
-        expect(first).toHaveTextContent('Clase de tango');
-        const second = inSection.getByRole('heading', { level: 4, name: 'Ana Ruiz (se repite)' }).closest('article');
-        expect(second).toHaveTextContent('Lunes, Miércoles');
-        expect(second).toHaveTextContent('Desde 1 de enero de 2099 hasta 30 de abril de 2099');
-        expect(second).toHaveTextContent('Espacio alquilado');
-      });
-
-      it('lists its months to the end of next month, priced by the dates left standing', async () => {
-        setup({
-          recurring: recurring(),
-          recurringCancellations: cancellations,
-          payments: [payment('pj', 100, { rentalId: null, recurringRentalId: 'rr1', month: '2099-01-01' })],
-        });
-        const inSection = await section();
-        const table = inSection.getByRole('table', { name: 'Meses de Beto Luna (se repite)' });
-
-        // January: 5 Thursdays x 2 h x 40; February: 4 Thursdays minus the cancelled one; March: 4.
-        expect(within(table).getByText('Enero de 2099').closest('tr'))
-          .toHaveTextContent('5S/ 400.00S/ 100.00Pendiente · falta S/ 300.00');
-        expect(within(table).getByText('Febrero de 2099').closest('tr'))
-          .toHaveTextContent('3S/ 240.00S/ 0.00Pendiente · falta S/ 240.00');
-        expect(within(table).getByText('Marzo de 2099').closest('tr')).toHaveTextContent('4S/ 320.00');
-        expect(within(table).queryByText('Abril de 2099')).not.toBeInTheDocument();
-      });
-
-      it('records the payment of a month against the repeating rental', async () => {
-        const user = userEvent.setup();
-        const services = setup({ recurring: [repeating('rr1', { monthlyRent: 250 })] });
-        const inSection = await section();
-
-        await user.click(inSection.getByRole('button', { name: 'Pagos Beto Luna (se repite) Marzo de 2099' }));
-        const dialog = screen.getByRole('dialog', { name: 'Pagos Beto Luna (se repite) Marzo de 2099' });
-        await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
-
-        expect(services.rentalsAdmin.addRentPayment).toHaveBeenCalledWith(
-          expect.objectContaining({
-            recurringRentalId: 'rr1', month: '2099-03-01', amount: 250, method: 'cash',
-          }),
-        );
-        expect(services.rentalsAdmin.addRentPayment.mock.calls[0][0]).not.toHaveProperty('courseId');
-      });
-
-      it('lists the dates of the next eight weeks and cancels one with an optional reason', async () => {
-        const user = userEvent.setup();
-        const services = setup({ recurring: recurring(), recurringCancellations: cancellations });
-        const inSection = await section();
-        const table = inSection.getByRole('table', { name: 'Próximas fechas de Beto Luna (se repite)' });
-
-        // 5 February to 26 March: eight Thursdays.
-        expect(within(table).getAllByRole('row')).toHaveLength(1 + 8);
-        await user.click(within(table).getByRole('button', { name: 'Cancelar fecha 5 de febrero de 2099' }));
-        const dialog = screen.getByRole('dialog', { name: 'Cancelar fecha' });
-        set(dialog, 'Motivo', 'Lluvia');
-        await user.click(within(dialog).getByRole('button', { name: 'Confirmar cancelación' }));
-
-        expect(services.rentalsAdmin.cancelRecurringDate).toHaveBeenCalledWith({
-          recurringRentalId: 'rr1', date: '2099-02-05', reason: 'Lluvia',
-        });
-        await waitFor(
-          () => expect(services.rentalsAdmin.listRecurringCancellations).toHaveBeenCalledTimes(2),
-        );
-      });
-
-      it('shows a cancelled date with its reason and restores it', async () => {
-        const user = userEvent.setup();
-        const services = setup({ recurring: recurring(), recurringCancellations: cancellations });
-        const inSection = await section();
-
-        const row = inSection.getByText('12 de febrero de 2099').closest('tr');
-        expect(row).toHaveTextContent('Feriado');
-        await user.click(within(row).getByRole('button', { name: 'Restaurar fecha 12 de febrero de 2099' }));
-
-        expect(services.rentalsAdmin.restoreRecurringDate).toHaveBeenCalledWith('rc1');
-      });
-
-      it('cancels the rental from a date, today by default, with an optional reason', async () => {
-        const user = userEvent.setup();
-        const services = setup({ recurring: recurring() });
-        const inSection = await section();
-
-        await user.click(inSection.getByRole('button', { name: 'Cancelar alquiler Beto Luna (se repite)' }));
-        const dialog = screen.getByRole('dialog', { name: 'Cancelar alquiler' });
-        expect(within(dialog).getByLabelText('Desde')).toHaveValue('2099-02-04');
-        set(dialog, 'Desde', '2099-03-01');
-        set(dialog, 'Motivo', 'Reglas');
-        await user.click(within(dialog).getByRole('button', { name: 'Confirmar cancelación' }));
-
-        expect(services.rentalsAdmin.cancelRecurringRental).toHaveBeenCalledWith('rr1', { from: '2099-03-01', reason: 'Reglas' });
-      });
-
-      it('shows a cancelled rental from its date with its reason, restores it, and deletes it after asking', async () => {
-        const user = userEvent.setup();
-        window.confirm.mockReturnValueOnce(false);
-        const services = setup({
-          recurring: [repeating('rr1', { cancelledFrom: '2099-02-20', cancelReason: 'Reglas' })],
-        });
-        const inSection = await section();
-
-        const article = inSection.getByRole('heading', { level: 4, name: 'Beto Luna (se repite)' }).closest('article');
-        expect(article).toHaveTextContent('Cancelado desde 20 de febrero de 2099 · Reglas');
-        expect(within(article).queryByRole('button', { name: /^Cancelar alquiler/ })).not.toBeInTheDocument();
-
-        await user.click(within(article).getByRole('button', { name: 'Eliminar Beto Luna (se repite)' }));
-        expect(services.rentalsAdmin.removeRecurringRental).not.toHaveBeenCalled();
-        await user.click(within(article).getByRole('button', { name: 'Eliminar Beto Luna (se repite)' }));
-        expect(services.rentalsAdmin.removeRecurringRental).toHaveBeenCalledWith('rr1');
-
-        await user.click(within(article).getByRole('button', { name: 'Restaurar Beto Luna (se repite)' }));
-        expect(services.rentalsAdmin.restoreRecurringRental).toHaveBeenCalledWith('rr1');
-      });
-
-      it('says so when no rental repeats', async () => {
-        setup();
-        expect(await section()).toBeDefined();
-        expect(screen.getByText('Todavía no hay alquileres que se repitan.')).toBeInTheDocument();
-        expect(screen.queryByRole('region', { name: 'Cursos alquilados' })).not.toBeInTheDocument();
-      });
+      expect(services.rentalsAdmin.addRentPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recurringRentalId: 'rr1', month: '2099-03-01', amount: 250, method: 'cash',
+        }),
+      );
+      expect(services.rentalsAdmin.addRentPayment.mock.calls[0][0]).not.toHaveProperty('courseId');
     });
   });
 
-  it('offers a retry when the data cannot load', async () => {
-    const user = userEvent.setup();
-    const listRates = vi.fn()
-      .mockResolvedValueOnce({ ok: false, code: 'NETWORK' })
-      .mockResolvedValue({ ok: true, data: [RATE] });
-    setup({ admin: { listRates } });
+  describe('on a phone and in its states', () => {
+    it('stacks the table into cards below 900 px', async () => {
+      setup();
+      const table = await screen.findByRole('table', { name: 'Lista de alquileres' });
+      expect(table.closest('.data-table')).toHaveClass('data-table--stacked');
+    });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar los alquileres.');
-    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
-    expect(await screen.findByText('Ana Ruiz')).toBeInTheDocument();
+    it('shows the loading text with placeholder rows while the first read runs', () => {
+      setup({ admin: { listRentals: vi.fn(() => new Promise(() => {})) } });
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando…');
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+
+    it('offers a retry when the data cannot load', async () => {
+      const user = userEvent.setup();
+      const listRates = vi.fn()
+        .mockResolvedValueOnce({ ok: false, code: 'NETWORK' })
+        .mockResolvedValue({ ok: true, data: [RATE] });
+      setup({ admin: { listRates } });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar los alquileres.');
+      await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+      expect(await screen.findByText('Ana Ruiz')).toBeInTheDocument();
+    });
+
+    it('says there is nothing to list and offers "Nuevo alquiler" as a secondary action', async () => {
+      const user = userEvent.setup();
+      setup({ rentals: [], recurring: [] });
+      expect(await screen.findByText('No hay alquileres en esta lista.')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+      const [header, inState] = screen.getAllByRole('button', { name: 'Nuevo alquiler' });
+      expect(header).toHaveClass('button--primary');
+      expect(inState).toHaveClass('button--secondary');
+      await user.click(inState);
+      expect(screen.getByRole('dialog', { name: 'Nuevo alquiler' })).toBeInTheDocument();
+    });
   });
 });
