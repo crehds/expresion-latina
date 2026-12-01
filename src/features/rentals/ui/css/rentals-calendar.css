@@ -43,7 +43,8 @@
   color: var(--text-on-accent);
 }
 
-.rentals-week__swatch--recurring {
+.rentals-week__swatch--recurring,
+.week-calendar .ec-event.rentals-week__event--recurring {
   border-color: var(--accent);
   background: repeating-linear-gradient(
     135deg,

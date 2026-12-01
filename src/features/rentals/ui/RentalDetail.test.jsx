@@ -126,6 +126,27 @@ describe('the rental detail panel', () => {
       expect(dialogOf('Beto Luna')).toBeInTheDocument();
     });
 
+    it('says in the detail itself why a restore was refused', async () => {
+      const user = userEvent.setup();
+      await open(user, path, {
+        recurring: recurring({ weekdays: [4], startsAt: '18:00', endsAt: '20:00' }),
+        recurringCancellations: cancellations,
+        admin: { restoreRecurringDate: vi.fn(async () => ({ ok: false, code: 'OVERLAP' })) },
+      });
+
+      const dialog = dialogOf('Beto Luna');
+      await user.click(within(dialog).getByRole('button', { name: 'Restaurar fecha 12 de febrero de 2099' }));
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('Ese horario ya está ocupado por una clase o por otro alquiler.');
+    });
+
+    it('reads at the app\'s body size, not the 10px of the root', async () => {
+      const user = userEvent.setup();
+      await open(user, path, { recurring: recurring() });
+
+      expect(dialogOf('Beto Luna').querySelector('.rental-detail')).toHaveClass('text-md');
+    });
+
     it('edits the rental, opening its form instead of the detail', async () => {
       const user = userEvent.setup();
       await open(user, path, { recurring: recurring() });
@@ -185,6 +206,13 @@ describe('the rental detail panel', () => {
     const rentals = (extra) => [
       rental('rent-future', '2099-02-10', '10:00', '12:00', 80, undefined, extra),
     ];
+
+    it('reads at the app\'s body size, not the 10px of the root', async () => {
+      const user = userEvent.setup();
+      await open(user, path, { rentals: rentals() });
+
+      expect(dialogOf('Ana Ruiz').querySelector('.rental-detail')).toHaveClass('text-md');
+    });
 
     it('says the date and hours, the rent and its payment state, the public text and the note', async () => {
       const user = userEvent.setup();

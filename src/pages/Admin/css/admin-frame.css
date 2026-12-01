@@ -7,6 +7,8 @@
 .admin-frame {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* The bar keeps its own height; the page takes the rest. */
+  grid-template-rows: auto 1fr;
   min-height: 100dvh;
   background: var(--surface-page);
   color: var(--text-primary);
@@ -157,6 +159,14 @@
   gap: var(--space-md);
   min-width: 0;
   padding: var(--page-block-start) var(--page-gutter) var(--page-block-end);
+}
+
+/* S3: every control is 4.4rem tall on a phone, the side panels (dialogs inside the layout) included. */
+@media (max-width: 899px) {
+  .admin-frame button,
+  .admin-frame .button {
+    min-height: 4.4rem;
+  }
 }
 
 @media (min-width: 900px) {

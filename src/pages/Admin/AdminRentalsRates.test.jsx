@@ -146,6 +146,28 @@ describe('Tarifas (/admin/rentals/rates)', () => {
       expect(agreed).toHaveTextContent('S/ 200.00 al mes');
     });
 
+    it('shows the rental\'s own rent, and says in words when it is not hours x rate', async () => {
+      setup({
+        rentals: [RENTAL_BASE, {
+          ...RENTAL_BASE, id: 'm1', renterName: 'Marco Villena', startsAt: '19:00', endsAt: '22:00', rent: 100,
+        }],
+      });
+      const table = await screen.findByRole('table', { name: 'Así se calcula hoy' });
+      const row = within(table).getByRole('row', { name: /Marco Villena/ });
+      expect(row).toHaveTextContent('S/ 100.00');
+      expect(row).toHaveTextContent('No usa la tarifa');
+      expect(row).not.toHaveTextContent('S/ 120.00');
+      expect(within(table).getByRole('row', { name: /Ana Ruiz/ })).not.toHaveTextContent('No usa la tarifa');
+    });
+
+    it('writes the dates as the rest of the rentals pages do', async () => {
+      setup({ rentals: [RENTAL_BASE] });
+      const table = await screen.findByRole('table', { name: 'Así se calcula hoy' });
+      const row = within(table).getByRole('row', { name: /Ana Ruiz/ });
+      expect(row).toHaveTextContent('3 de febrero de 2099, 10:00 - 12:00');
+      expect(row).not.toHaveTextContent('2099-02-03');
+    });
+
     it('prices a block over two rates without a single multiplier, and says when a part has none', async () => {
       setup({
         rates: [{ ...RATE_BASE, id: 'a', endsAt: '12:00' }, {
@@ -153,10 +175,10 @@ describe('Tarifas (/admin/rentals/rates)', () => {
         }],
         rentals: [
           {
-            ...RENTAL_BASE, id: 'x1', startsAt: '11:00', endsAt: '13:00',
+            ...RENTAL_BASE, id: 'x1', startsAt: '11:00', endsAt: '13:00', rent: 100,
           },
           {
-            ...RENTAL_BASE, id: 'x2', renterName: 'Beto Luna', startsAt: '13:00', endsAt: '15:00',
+            ...RENTAL_BASE, id: 'x2', renterName: 'Beto Luna', startsAt: '13:00', endsAt: '15:00', rent: null,
           },
         ],
       });

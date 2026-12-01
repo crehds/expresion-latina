@@ -16,7 +16,8 @@
  * - `writeThenLoad(call)`: runs `call()` (a write that resolves to `{ ok, code? }`),
  *   reads everything again when it succeeds, and resolves to its result.
  * - `act(call)`: `writeThenLoad` for a write with no panel of its own; a refusal
- *   sets `message` (a fixed sentence, `null` otherwise), which the page shows.
+ *   sets `message` (a fixed sentence, `null` otherwise), which the workspace says itself:
+ *   above the page, or inside the detail while the detail is open.
  *   Opening the rental form or the cancel form clears it.
  * - `admin`, `coursesAdmin`: the rentals and the courses admin adapters.
  * - `openRental(target, prefill?)`: the rental form. `target` is 'new', the id of
@@ -167,10 +168,14 @@ export default function RentalsWorkspace() {
   ]);
 
   if (!admin || !catalog || !coursesAdmin) return null;
-  // The page is the first child in both returns, so it keeps its state when the data arrives.
+  // A refusal is said once on the page, above it; while the detail is open (a modal, the page
+  // behind it inert) it is said inside the detail instead.
+  const refusal = message && <p className="text-md" role="alert">{message}</p>;
+  // The page is the same child in both returns, so it keeps its state when the data arrives.
   if (!shown) {
     return (
       <RentalsWorkspaceContext.Provider value={value}>
+        {refusal}
         <Outlet />
       </RentalsWorkspaceContext.Provider>
     );
@@ -246,18 +251,22 @@ export default function RentalsWorkspace() {
     ? recurringRentals.find((candidate) => candidate.id === detailTarget.id)
     : rentals.find((candidate) => candidate?.id === detailTarget?.id);
 
+  const detailShown = detailPanel.open && Boolean(detailed);
+
   const editedName = editingRecurring
     ? recurringName(editingRecurring)
     : editingRental && nameOf(editingRental);
 
   return (
     <RentalsWorkspaceContext.Provider value={value}>
+      {!detailShown && refusal}
       <Outlet />
       <SlideOver
-        open={detailPanel.open && Boolean(detailed)}
+        open={detailShown}
         title={detailed ? (detailed.renterName ?? nameOf(detailed)) : ''}
         onClose={closeDetail}
       >
+        {detailShown && refusal}
         {detailed && (detailTarget.kind === 'recurring'
           ? <RecurringDetail recurring={detailed} workspace={value} />
           : <SingleDetail rental={detailed} workspace={value} />)}

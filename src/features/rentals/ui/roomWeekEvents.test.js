@@ -78,6 +78,18 @@ describe('roomWeekEvents', () => {
     expect(hours(only)).toEqual(['5 18:00', '5 20:00']);
   });
 
+  it('leaves out the classes of another room', () => {
+    const other = { id: 'sala-2', name: 'Sala 2' };
+    const both = rows();
+    both.rooms = [ROOM, other];
+    both.courses = [...both.courses, { ...both.courses[0], id: 'c2', room_id: 'sala-2' }];
+    both.courseCycles = [...both.courseCycles, { ...both.courseCycles[0], id: 'cy2', course_id: 'c2' }];
+    both.cycleSlots = [...both.cycleSlots, { ...both.cycleSlots[0], id: 'sl2', cycle_id: 'cy2' }];
+
+    expect(build({ rows: both }).filter((e) => e.kind === 'class')).toHaveLength(1);
+    expect(build({ rows: both, room: other }).filter((e) => e.kind === 'class')).toHaveLength(1);
+  });
+
   it('leaves out a cancelled rental and the rentals of another room', () => {
     const events = build({
       rentals: [{ ...single, cancelledAt: '2099-02-01T00:00:00Z' }, { ...single, id: 'other', roomId: 'sala-2' }],

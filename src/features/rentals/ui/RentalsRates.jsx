@@ -6,8 +6,9 @@ import PropTypes from 'prop-types';
 
 import { AdminPage, DataTable } from '../../../components';
 import { days } from '../../../data';
+import { formatDateOnly } from '../../../shared/dateOnly';
 import { OPENING, toMinutes } from '../domain/openingHours';
-import { defaultRentCents } from '../domain/rent';
+import { defaultRentCents, toCents } from '../domain/rent';
 import PageState from './PageState';
 import RatesCard from './RatesCard';
 import { useRentalsWorkspace } from './RentalsWorkspace';
@@ -96,12 +97,14 @@ function calcRows({
     .slice(0, CALC_LIMIT)
     .map((rental) => {
       const { cents, hoursText } = priced(rental, rates);
+      // The rent is the rental's own, as the list and the detail say it; the rate only explains it.
+      const own = rental.rent === null || rental.rent === undefined ? null : toCents(rental.rent);
       return {
         id: rental.id,
         name: rental.renterName,
-        detail: `${rental.date}, ${copy.timeRange(rental.startsAt, rental.endsAt)}`,
-        hours: hoursText,
-        rent: sinceMoney(cents),
+        detail: `${formatDateOnly(rental.date)}, ${copy.timeRange(rental.startsAt, rental.endsAt)}`,
+        hours: own === null || own === cents ? hoursText : ratesCopy.NO_RATE_USED,
+        rent: sinceMoney(own),
       };
     });
   const repeating = recurringRentals

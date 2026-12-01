@@ -243,7 +243,7 @@ export function RecurringDetail({ recurring, workspace }) {
     .sort((a, b) => weekOrder(a.weekday) - weekOrder(b.weekday))
     .map((day) => day.name);
   return (
-    <div className="rental-detail">
+    <div className="rental-detail text-md">
       <p className="rental-detail__pill">{copy.REPEATS_LABEL}</p>
       <Facts
         facts={[
@@ -309,7 +309,7 @@ export function SingleDetail({ rental, workspace }) {
     })();
   const date = formatDateOnly(rental.date);
   return (
-    <div className="rental-detail">
+    <div className="rental-detail text-md">
       <Facts
         facts={[
           [detail.WHEN_LABEL, detail.singleWhen(date, hhmm(rental.startsAt), hhmm(rental.endsAt))],

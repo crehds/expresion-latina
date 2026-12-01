@@ -328,6 +328,16 @@ describe('AdminFrame', () => {
       expect(css).toMatch(/\.admin-frame__opener[^{]*{[^}]*min-height: 4\.4rem/);
     });
 
+    it('keeps the phone top bar at its own height however short the page is', () => {
+      const base = css.match(/\.admin-frame\s*{([^}]*)}/)[1];
+      expect(base).toMatch(/grid-template-rows:\s*auto 1fr/);
+    });
+
+    it('makes every button of the admin layout, panels included, 4.4rem tall below 900px', () => {
+      const phone = css.match(/@media \(max-width: 899px\)\s*{([\s\S]*?)\n}/)[1];
+      expect(phone).toMatch(/\.admin-frame button,\s*\.admin-frame \.button\s*{[^}]*min-height: 4\.4rem/);
+    });
+
     it('does not stretch the sidebar over the title bar', () => {
       const wide = css.slice(css.indexOf('@media (min-width: 900px)'));
       expect(wide).toMatch(/\.admin-frame__side\s*{[^}]*bottom: auto/);

@@ -153,6 +153,16 @@ describe('RoomWeek', () => {
     expect(rule('rental')).toMatch(/background: var\(--accent-strong\)/);
   });
 
+  it('stripes the events of a repeating rental like the legend swatch does', () => {
+    const css = readFileSync('src/features/rentals/ui/css/rentals-calendar.css', 'utf8');
+    const blocks = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)];
+    const striped = (selector) => blocks.some(
+      ([, selectors, body]) => selectors.includes(selector) && /repeating-linear-gradient/.test(body),
+    );
+    expect(striped('.rentals-week__swatch--recurring')).toBe(true);
+    expect(striped('.rentals-week__event--recurring')).toBe(true);
+  });
+
   it('gives the rental of the phone list a control of at least 4.4rem', () => {
     const css = readFileSync('src/features/rentals/ui/css/rentals-admin.css', 'utf8');
     expect(css.match(/\.room-agenda__open\s*\{[^}]*\}/)[0]).toMatch(/min-height: 4\.4rem/);

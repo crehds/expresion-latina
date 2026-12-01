@@ -4,7 +4,7 @@ import {
 import userEvent from '@testing-library/user-event';
 
 import {
-  fill, openNewRental, payment, renderRentals,
+  fill, openNewRental, payment, renderRentals, repeating,
 } from './AdminRentals.testUtils';
 
 // jsdom cannot lay out the time grid, so the library is replaced by a recorder.
@@ -165,6 +165,35 @@ describe('Calendario, wide and narrow', () => {
     const event = library.props.events.find((e) => e.title === 'Alquiler · Ana Ruiz');
     act(() => library.props.eventClick({ event: { id: event.id } }));
     expect(await screen.findByRole('dialog', { name: 'Ana Ruiz' })).toBeInTheDocument();
+  });
+
+  it('says a refused action inside the open detail, and on the page once the detail closes', async () => {
+    // Wednesday 4 February 2099 in Lima.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2099-02-04T15:00:00Z'));
+    const user = userEvent.setup();
+    stubWidth(true);
+    renderRentals('/admin/rentals', {
+      recurring: [repeating('rr1', { weekdays: [4, 5], startsAt: '15:00', endsAt: '17:00' })],
+      recurringCancellations: [{
+        id: 'rc1', recurringRentalId: 'rr1', date: '2099-02-05', reason: 'Feriado',
+      }],
+      admin: { restoreRecurringDate: vi.fn(async () => ({ ok: false, code: 'OVERLAP' })) },
+    });
+    await screen.findByTestId('library');
+    act(() => library.props.datesSet({ start: new Date(2099, 1, 2), end: new Date(2099, 1, 9) }));
+    const event = library.props.events.find((e) => e.kind === 'recurring');
+    act(() => library.props.eventClick({ event: { id: event.id } }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beto Luna' });
+    await user.click(within(dialog).getByRole('button', { name: 'Restaurar fecha 5 de febrero de 2099' }));
+
+    const refusal = 'Ese horario ya está ocupado por una clase o por otro alquiler.';
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(refusal);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beto Luna' })).not.toBeInTheDocument());
+    expect(within(screen.getByRole('main')).getByRole('alert')).toHaveTextContent(refusal);
   });
 
   it('opens a rental detail from the list', async () => {

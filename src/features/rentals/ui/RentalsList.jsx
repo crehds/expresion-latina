@@ -21,7 +21,7 @@ const WHEN = [{ value: 'upcoming', label: copy.UPCOMING }, { value: 'past', labe
 
 export default function RentalsList() {
   const {
-    data, today, loadFailed, retry, message, openRental, openDetail,
+    data, today, loadFailed, retry, openRental, openDetail,
   } = useRentalsWorkspace();
   const [when, setWhen] = useState('upcoming');
 
@@ -72,7 +72,6 @@ export default function RentalsList() {
 
   return (
     <AdminPage title={copy.LIST_TITLE} actions={newRental('primary')}>
-      {message && <p className="text-md" role="alert">{message}</p>}
       {nothing ? (
         <PageState kind="empty" message={copy.NO_RENTALS} action={newRental('secondary')} />
       ) : (
