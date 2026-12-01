@@ -142,7 +142,7 @@ export function createCoursesAdminAdapter(getClient) {
           const kept = new Set(slots.filter((s) => s.id).map((s) => s.id));
           const gone = (stored.data ?? []).filter((row) => !kept.has(row.id));
           const reuse = (s) => gone.find(
-            (row) => row.weekday === s.weekday && row.starts_at === s.startsAt,
+            (row) => row.weekday === s.weekday && row.starts_at.slice(0, 5) === s.startsAt,
           );
           const fresh = slots.filter((s) => !s.id);
           const reused = fresh.filter(reuse).map((s) => ({ ...s, id: reuse(s).id }));

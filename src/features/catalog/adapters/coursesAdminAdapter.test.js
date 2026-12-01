@@ -174,7 +174,7 @@ describe('createCoursesAdminAdapter', () => {
 
   it('leaves the cycle as it was when the room is rented over a new slot (nothing deleted)', async () => {
     const { adapter, statements } = adapterWith([
-      { data: [{ id: 's-1', weekday: 3, starts_at: '14:00' }], error: null },
+      { data: [{ id: 's-1', weekday: 3, starts_at: '14:00:00' }], error: null },
       { data: null, error: { code: '23P01', message: 'x' } },
     ]);
     const result = await adapter.saveSlots('y-1', [{ weekday: 0, startsAt: '10:00', endsAt: '12:00' }]);
@@ -184,7 +184,7 @@ describe('createCoursesAdminAdapter', () => {
 
   it('turns a new slot that keeps a removed slot\'s weekday and start into an update of that row', async () => {
     const { adapter, statements } = adapterWith([
-      { data: [{ id: 's-1', weekday: 3, starts_at: '14:00' }], error: null },
+      { data: [{ id: 's-1', weekday: 3, starts_at: '14:00:00' }], error: null },
       ROWS,
     ]);
     const result = await adapter.saveSlots('y-1', [{ weekday: 3, startsAt: '14:00', endsAt: '15:00' }]);
