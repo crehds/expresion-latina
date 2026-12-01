@@ -1,0 +1,139 @@
+/** The Spanish copy of the rentals and renters screens. Every message is fixed text. */
+
+export { formatPrice, monthLabel } from '../../catalog/ui/coursesAdminCopy';
+
+// Results: a code maps to a fixed message, never to the text of the error.
+export const SAVE_ERROR = 'No pudimos guardar el cambio. Inténtalo de nuevo.';
+export const NOT_FOUND = 'No encontramos ese registro. Puede que otra persona lo haya cambiado o que tu sesión haya vencido. Recarga la página.';
+const FORBIDDEN = 'No tienes permiso para hacer este cambio.';
+const NETWORK = 'No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.';
+const GENERIC = { NOT_FOUND, FORBIDDEN, NETWORK };
+/** `own` maps the codes a screen says in its own words. */
+export const errorMessage = (code, own = {}) => own[code] ?? GENERIC[code] ?? SAVE_ERROR;
+
+export const LOADING = 'Cargando…';
+export const RETRY = 'Reintentar';
+export const CANCEL = 'Cancelar';
+export const SAVE = 'Guardar cambios';
+export const EDIT = 'Editar';
+export const DELETE = 'Eliminar';
+export const ACTIONS_HEADER = 'Acciones';
+export const NOTE_LABEL = 'Nota (opcional)';
+
+// Renters
+export const RENTERS_TITLE = 'Arrendatarios';
+export const RENTERS_LOAD_ERROR = 'No pudimos cargar los arrendatarios. Inténtalo de nuevo.';
+export const RENTERS_CAPTION = 'Lista de arrendatarios';
+export const NO_RENTERS = 'Todavía no hay arrendatarios.';
+export const NEW_RENTER = 'Nuevo arrendatario';
+export const CREATE_RENTER = 'Crear arrendatario';
+export const NAME_HEADER = 'Nombre';
+export const PHONE_HEADER = 'Teléfono';
+export const EMAIL_HEADER = 'Correo';
+export const NOTE_HEADER = 'Nota';
+export const NAME_LABEL = 'Nombre';
+export const PHONE_LABEL = 'Teléfono (opcional)';
+export const EMAIL_LABEL = 'Correo (opcional)';
+export const NAME_REQUIRED = 'Escribe el nombre del arrendatario.';
+export const NAME_TOO_LONG = 'El nombre admite hasta 120 caracteres.';
+export const PHONE_TOO_LONG = 'El teléfono admite hasta 40 caracteres.';
+export const EMAIL_INVALID = 'El correo debe tener entre 3 y 254 caracteres.';
+export const NOTE_TOO_LONG = 'La nota admite hasta 500 caracteres.';
+export const RENTER_ERRORS = { IN_USE: 'No se puede eliminar: este arrendatario tiene alquileres.' };
+export const confirmDeleteRenter = (name) => `¿Eliminar al arrendatario ${name}?`;
+
+// Rentals
+export const RENTALS_TITLE = 'Alquileres';
+export const RENTALS_LOAD_ERROR = 'No pudimos cargar los alquileres. Inténtalo de nuevo.';
+export const RENTALS_CAPTION = 'Lista de alquileres';
+export const NO_RENTALS = 'No hay alquileres en esta lista.';
+export const WHEN_LEGEND = 'Mostrar alquileres';
+export const UPCOMING = 'Próximos';
+export const PAST = 'Pasados';
+export const NEW_RENTAL = 'Nuevo alquiler';
+export const CREATE_RENTAL = 'Crear alquiler';
+export const PAYMENTS = 'Pagos';
+export const DATE_HEADER = 'Fecha';
+export const HOURS_HEADER = 'Horario';
+export const RENTER_HEADER = 'Arrendatario';
+export const RENT_HEADER = 'Alquiler';
+export const STATUS_HEADER = 'Estado';
+export const PAID = 'Pagado';
+export const PENDING = 'Pendiente';
+export const pendingStatus = (missing) => `${PENDING} · falta ${missing}`;
+export const timeRange = (startsAt, endsAt) => `${startsAt} - ${endsAt}`;
+export const confirmDeleteRental = (date) => `¿Eliminar el alquiler del ${date}?`;
+
+export const RENTER_LABEL = 'Arrendatario';
+export const ROOM_LABEL = 'Salón';
+export const DATE_LABEL = 'Fecha';
+export const FROM_LABEL = 'Desde';
+export const TO_LABEL = 'Hasta';
+export const RENT_LABEL = 'Alquiler';
+export const CHOOSE = 'Elige…';
+export const NO_RENTERS_YET = 'Todavía no hay arrendatarios.';
+export const ADD_RENTER_LINK = 'Registra un arrendatario';
+export const RENTER_REQUIRED = 'Elige quién alquila.';
+export const DATE_INVALID = 'Elige una fecha válida.';
+export const TIMES_INVALID = 'Elige la hora de inicio y la de fin.';
+export const RENT_INVALID = 'Escribe el alquiler como un monto de cero en adelante.';
+export const NO_RATE = 'No hay una tarifa que cubra este horario: escribe el alquiler.';
+export const OUTSIDE_HOURS = 'El alquiler debe estar entre las 08:00 y las 22:30, y empezar antes de terminar.';
+export const clashWithClass = (name, startsAt, endsAt) => `Choca con la clase de ${name}, de ${startsAt} a ${endsAt}.`;
+export const clashWithRental = (renter, startsAt, endsAt) => `Choca con el alquiler de ${renter}, de ${startsAt} a ${endsAt}.`;
+export const CANCEL_CLASS = 'Anular esa clase';
+export const confirmCancelClass = (name, date, startsAt, endsAt) => `¿Anular la clase de ${name} del ${date}, de ${startsAt} a ${endsAt}?`;
+export const RENTAL_ERRORS = {
+  OVERLAP: 'Ese horario ya está ocupado por una clase o por otro alquiler.',
+  INVALID: 'El alquiler debe estar dentro del horario de la academia (08:00 a 22:30).',
+};
+export const CANCEL_ERRORS = {
+  DUPLICATE: 'Esa clase ya estaba anulada. Recarga la página.',
+  INVALID: 'Esa clase ya no existe en esa fecha. Recarga la página.',
+};
+export const classNameOf = (genre, level) => (level ? `${genre} · ${level}` : genre);
+
+// Payments
+export const paymentsTitle = (name) => `Pagos ${name}`;
+export const SUMMARY_RENT = 'Alquiler';
+export const SUMMARY_PAID = 'Pagado';
+export const SUMMARY_MISSING = 'Falta';
+export const SUMMARY_STATUS = 'Estado';
+export const NO_PRICE = 'Sin precio';
+export const NO_PAYMENTS = 'Todavía no hay pagos.';
+export const PAYMENTS_CAPTION = 'Pagos registrados';
+export const PAID_ON_HEADER = 'Fecha';
+export const AMOUNT_HEADER = 'Monto';
+export const METHOD_HEADER = 'Medio';
+export const AMOUNT_LABEL = 'Monto';
+export const METHOD_LABEL = 'Medio';
+export const PAID_ON_LABEL = 'Fecha';
+export const ADD_PAYMENT = 'Registrar pago';
+export const METHOD_NAMES = {
+  cash: 'Efectivo', qr: 'QR', transfer: 'Transferencia', card: 'Tarjeta',
+};
+export const AMOUNT_INVALID = 'El monto debe ser mayor que cero.';
+export const PAID_ON_INVALID = 'Elige una fecha válida para el pago.';
+export const PAYMENT_ERRORS = { INVALID: 'No pudimos registrar ese pago. Revisa el monto y la fecha.' };
+export const removePayment = (date) => `Eliminar pago del ${date}`;
+export const CONFIRM_REMOVE_PAYMENT = '¿Eliminar este pago?';
+
+// Rented courses
+export const COURSES_TITLE = 'Cursos alquilados';
+export const MONTH_HEADER = 'Mes';
+export const CLASSES_HEADER = 'Clases';
+
+// Hourly rate
+export const RATES_TITLE = 'Tarifa por hora';
+export const RATES_CAPTION = 'Tarifas por hora';
+export const NO_RATES = 'Todavía no hay una tarifa: no se puede calcular el alquiler hasta que registres una.';
+export const ADD_RATE = 'Agregar tarifa';
+export const NEW_RATE = 'Nueva tarifa';
+export const EDIT_RATE = 'Editar tarifa';
+export const SAVE_RATE = 'Guardar tarifa';
+export const PRICE_HEADER = 'Precio por hora';
+export const PRICE_LABEL = 'Precio por hora';
+export const PRICE_INVALID = 'Escribe el precio como un monto de cero en adelante.';
+export const RATE_ERRORS = { OVERLAP: 'Ese rango se cruza con otra tarifa.' };
+export const rateName = (startsAt, endsAt) => `tarifa de ${startsAt} a ${endsAt}`;
+export const CONFIRM_DELETE_RATE = '¿Eliminar esta tarifa?';

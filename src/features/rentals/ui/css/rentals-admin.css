@@ -1,0 +1,38 @@
+.rentals-form,
+.rent-payments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.rentals-form__note,
+.rentals-form__clash {
+  margin: 0;
+  padding-left: var(--space-xs);
+  border-left: 3px solid var(--accent);
+}
+
+.rentals-form__clash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  align-items: flex-start;
+}
+
+.rentals-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-block-end: var(--space-md);
+}
+
+.rentals-section__title {
+  margin: 0;
+}
+
+.rent-payments__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-xs);
+  margin: 0;
+}

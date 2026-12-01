@@ -11,6 +11,8 @@ const ADMIN_PAGES = [
   { to: '/admin/members', label: 'Miembros' },
   { to: '/admin/attendance', label: 'Asistencia' },
   { to: '/admin/courses', label: 'Cursos' },
+  { to: '/admin/rentals', label: 'Alquileres' },
+  { to: '/admin/renters', label: 'Arrendatarios' },
   { to: '/admin/teachers', label: 'Profesores' },
   { to: '/admin/genres', label: 'Géneros' },
   { to: '/admin/holidays', label: 'Feriados' },
