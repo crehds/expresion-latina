@@ -98,4 +98,12 @@ describe('recurringMonthRentCents', () => {
     expect(recurringMonthRentCents(TUESDAYS, december, rates)).toBe(32000);
     expect(recurringMonthRentCents({ ...TUESDAYS, monthlyRent: 250 }, december, rates)).toBe(25000);
   });
+
+  it('owes nothing for a month with no dates left, even with an agreed monthly rent', () => {
+    const cancellations = ['01', '08', '15', '22', '29']
+      .map((day) => ({ recurringRentalId: 'g1', date: `2026-12-${day}` }));
+    const [december] = recurringMonthRows(TUESDAYS, cancellations, { until: '2026-12-31' });
+    expect(december.dates).toEqual([]);
+    expect(recurringMonthRentCents({ ...TUESDAYS, monthlyRent: 250 }, december, rates)).toBe(0);
+  });
 });

@@ -63,8 +63,12 @@ export function recurringMonthRows(recurring, cancellations, { until }) {
   return [...months].map(([month, dates]) => ({ month, dates, classCount: dates.length }));
 }
 
-/** Rent of one month row, in cents: the agreed monthly rent, else hours x rate of its dates. */
+/**
+ * Rent of one month row, in cents: the agreed monthly rent, else hours x rate of its dates.
+ * A month with no dates left owes nothing, whatever was agreed.
+ */
 export function recurringMonthRentCents(recurring, row, rates) {
+  if (row.dates.length === 0) return 0;
   const block = { startsAt: minute(recurring.startsAt), endsAt: minute(recurring.endsAt) };
   return monthRentCents(
     { monthlyRent: recurring.monthlyRent, classes: row.dates.map(() => block) },
