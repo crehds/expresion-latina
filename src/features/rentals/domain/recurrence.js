@@ -45,10 +45,20 @@ export function occurrencesOf(recurringRentals, cancellations, dates) {
     })));
 }
 
+// How many dates the weekdays have in the whole calendar month, kept or not.
+function weekdayDatesIn(month, weekdays) {
+  let count = 0;
+  for (let date = `${month}-01`; date.startsWith(month); date = addDays(date, 1)) {
+    if (weekdays.includes(weekdayOf(date))) count += 1;
+  }
+  return count;
+}
+
 /**
- * `{ month: 'YYYY-MM', dates, classCount }` from the month it starts to the
+ * `{ month: 'YYYY-MM', dates, classCount, monthDateCount }` from the month it starts to the
  * month of the earlier of its last day and `until`; cancelled dates are left
- * out of `dates`. A month with no occurrence still has its row.
+ * out of `dates`; `monthDateCount` is what the weekdays have in the whole month. A month with
+ * no occurrence still has its row.
  */
 export function recurringMonthRows(recurring, cancellations, { until }) {
   const lastOn = lastDayOf(recurring);
@@ -60,18 +70,31 @@ export function recurringMonthRows(recurring, cancellations, { until }) {
     if (!months.has(month)) months.set(month, []);
     if (occursOn(recurring, lastOn, cancelled, date)) months.get(month).push(date);
   }
-  return [...months].map(([month, dates]) => ({ month, dates, classCount: dates.length }));
+  return [...months].map(([month, dates]) => ({
+    month,
+    dates,
+    classCount: dates.length,
+    monthDateCount: weekdayDatesIn(month, recurring.weekdays),
+  }));
 }
 
+const isAgreed = ({ monthlyRent }) => monthlyRent !== null && monthlyRent !== undefined;
+
+/** An agreed monthly rent is prorated in a month that keeps some, but not all, of its dates. */
+export const isProrated = (recurring, row) => isAgreed(recurring)
+  && row.dates.length > 0 && row.dates.length < row.monthDateCount;
+
 /**
- * Rent of one month row, in cents: the agreed monthly rent, else hours x rate of its dates.
- * A month with no dates left owes nothing, whatever was agreed.
+ * Rent of one month row, in cents: the agreed monthly rent for the share of the month's dates it
+ * keeps (S2), else hours x rate of its dates. A month with no dates left owes nothing.
  */
 export function recurringMonthRentCents(recurring, row, rates) {
   if (row.dates.length === 0) return 0;
   const block = { startsAt: minute(recurring.startsAt), endsAt: minute(recurring.endsAt) };
-  return monthRentCents(
+  const rent = monthRentCents(
     { monthlyRent: recurring.monthlyRent, classes: row.dates.map(() => block) },
     rates,
   );
+  if (!isProrated(recurring, row)) return rent;
+  return Math.round((rent * row.dates.length) / row.monthDateCount);
 }

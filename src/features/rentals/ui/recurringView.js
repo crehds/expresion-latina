@@ -6,7 +6,10 @@ import { formatDateOnly } from '../../../shared/dateOnly';
 import { addDays } from '../../../shared/limaCalendar';
 import paymentStatus from '../domain/payments';
 import { repeatingName } from './rentalsAdminCopy';
-import { occurrencesOf, recurringMonthRentCents, recurringMonthRows } from '../domain/recurrence';
+import {
+  isProrated, occurrencesOf, recurringMonthRentCents, recurringMonthRows,
+} from '../domain/recurrence';
+import { prorated } from './rentalDetailCopy';
 
 const UPCOMING_DAYS = 56;
 
@@ -18,7 +21,8 @@ function endOfNextMonth(today) {
 
 /**
  * `own` are the cancelled dates of `recurring`. Rows: month, dates, classCount, rentCents,
- * paidCents, remainingCents, status.
+ * paidCents, remainingCents, extraCents, status, and `proratedText` (null unless an agreed rent is
+ * charged for part of the month, S2).
  */
 export function monthRowsOf({
   recurring, own, rates, payments, today,
@@ -33,7 +37,13 @@ export function monthRowsOf({
       (payment) => payment.recurringRentalId === recurring.id
         && payment.month?.slice(0, 7) === row.month,
     );
-    return { ...row, rentCents, ...paymentStatus({ rentCents, payments: monthPayments }) };
+    return {
+      ...row,
+      rentCents,
+      proratedText: isProrated(recurring, row)
+        ? prorated(row.dates.length, row.monthDateCount) : null,
+      ...paymentStatus({ rentCents, payments: monthPayments }),
+    };
   });
 }
 

@@ -52,6 +52,16 @@ describe('Lista (/admin/rentals/list)', () => {
     expect(row).not.toHaveTextContent('Debe');
   });
 
+  it('says an overpaid rental with the extra, in the list and in the payments panel', async () => {
+    const user = userEvent.setup();
+    setup({ payments: [payment('p1', 130)] });
+    expect((await screen.findByText('Ana Ruiz')).closest('tr')).toHaveTextContent('Pagado de más: S/ 50.00');
+
+    await inDetail(user, 'Ana Ruiz', 'Pagos Ana Ruiz');
+    const dialog = screen.getByRole('dialog', { name: 'Pagos Ana Ruiz' });
+    expect(within(dialog).getByText('Estado: Pagado de más: S/ 50.00')).toBeInTheDocument();
+  });
+
   it('gives each row one action, "Ver", named after its row', async () => {
     setup();
     const row = (await screen.findByText('Ana Ruiz')).closest('tr');

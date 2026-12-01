@@ -28,11 +28,12 @@ function singleRow(rental, payments) {
   if (rental.cancelledAt) {
     stateText = copy.cancelledStatus(rental.cancelReason);
   } else {
-    const { remainingCents, status } = paymentStatus({
+    const { remainingCents, extraCents, status } = paymentStatus({
       rentCents: toCents(rental.rent),
       payments: payments.filter((payment) => payment.rentalId === rental.id),
     });
-    stateText = status === 'paid' ? copy.PAID : detail.owes(money(remainingCents));
+    if (status === 'overpaid') stateText = copy.overpaid(money(extraCents));
+    else stateText = status === 'paid' ? copy.PAID : detail.owes(money(remainingCents));
   }
   return {
     key: `rental-${rental.id}`,
@@ -61,9 +62,10 @@ function recurringRow(recurring, { data, today }) {
   if (recurring.cancelledFrom && recurring.cancelledFrom <= today) {
     stateText = copy.cancelledStatus(recurring.cancelReason);
   } else if (row) {
-    stateText = row.status === 'paid'
-      ? listCopy.monthPaid(month)
-      : listCopy.monthOwes(month, money(row.remainingCents));
+    if (row.status === 'overpaid') stateText = listCopy.monthOverpaid(month, money(row.extraCents));
+    else if (row.status === 'paid') stateText = listCopy.monthPaid(month);
+    else stateText = listCopy.monthOwes(month, money(row.remainingCents));
+    if (row.proratedText) stateText = `${stateText} · ${row.proratedText}`;
   }
   const agreed = recurring.monthlyRent !== null && recurring.monthlyRent !== undefined;
   let rentText = '';

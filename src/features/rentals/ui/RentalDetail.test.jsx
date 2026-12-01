@@ -73,6 +73,32 @@ describe('the rental detail panel', () => {
         .toHaveTextContent('3 fechas · S/ 240.00 · pagado S/ 0.00Debe S/ 240.00');
     });
 
+    it('says a prorated month of an agreed rent in words, and an overpaid month with its extra', async () => {
+      const user = userEvent.setup();
+      await open(user, path, {
+        // Thursdays from 15 January 2099: January keeps 3 of its 5; February keeps all 4.
+        recurring: recurring({ weekdays: [4], startsOn: '2099-01-15', monthlyRent: 300 }),
+        payments: [payment('pj', 250, { rentalId: null, recurringRentalId: 'rr1', month: '2099-02-01' })],
+      });
+
+      const months = within(dialogOf('Beto Luna')).getByRole('region', { name: 'Pagos por mes' });
+      expect(within(months).getByText('Enero de 2099').closest('li'))
+        .toHaveTextContent('3 fechas · S/ 180.00 · pagado S/ 0.00 · proporcional: 3 de 5 fechasDebe S/ 180.00');
+      expect(within(months).getByText('Febrero de 2099').closest('li'))
+        .toHaveTextContent('4 fechas · S/ 300.00 · pagado S/ 250.00Debe S/ 50.00');
+    });
+
+    it('says an overpaid month with the extra', async () => {
+      const user = userEvent.setup();
+      await open(user, path, {
+        recurring: recurring({ monthlyRent: 300 }),
+        payments: [payment('pj', 350, { rentalId: null, recurringRentalId: 'rr1', month: '2099-02-01' })],
+      });
+
+      const months = within(dialogOf('Beto Luna')).getByRole('region', { name: 'Pagos por mes' });
+      expect(within(months).getByText('Febrero de 2099').closest('li')).toHaveTextContent('Pagado de más: S/ 50.00');
+    });
+
     it('opens the payments of a month and closes the detail', async () => {
       const user = userEvent.setup();
       await open(user, path, { recurring: recurring({ monthlyRent: 250 }) });
@@ -228,6 +254,13 @@ describe('the rental detail panel', () => {
       expect(within(dialog).getByText('Clase abierta')).toBeInTheDocument();
       expect(within(dialog).getByText('Pago en efectivo')).toBeInTheDocument();
       expect(within(dialog).queryByText('Se repite cada semana')).not.toBeInTheDocument();
+    });
+
+    it('says an overpaid rental with the extra', async () => {
+      const user = userEvent.setup();
+      await open(user, path, { rentals: rentals(), payments: [payment('p1', 130)] });
+
+      expect(dialogOf('Ana Ruiz')).toHaveTextContent('S/ 80.00 · Pagado de más: S/ 50.00');
     });
 
     it('opens its payments and closes the detail', async () => {

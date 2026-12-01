@@ -23,6 +23,7 @@ export const singleWhen = (date, startsAt, endsAt) => `${date}, de ${startsAt} a
 export const since = (startsOn, endsOn) => (endsOn ? `${startsOn} hasta ${endsOn}` : `${startsOn}, sin fecha de fin`);
 export const hourlyCost = (hourly, perDate) => `${hourly} por hora, ${perDate} por fecha`;
 export const monthlyCost = (rent) => `Renta mensual acordada: ${rent}`;
-export const monthLine = (count, rent, paid) => `${count} ${count === 1 ? 'fecha' : 'fechas'} · ${rent} · pagado ${paid}`;
+export const prorated = (kept, total) => `proporcional: ${kept} de ${total} fechas`;
+export const monthLine = (count, rent, paid, proratedText = null) => `${count} ${count === 1 ? 'fecha' : 'fechas'} · ${rent} · pagado ${paid}${proratedText ? ` · ${proratedText}` : ''}`;
 export const owes = (amount) => `Debe ${amount}`;
 export const rentAndState = (rent, state) => `${rent} · ${state}`;

@@ -42,6 +42,11 @@ function Facts({ facts }) {
 
 Facts.propTypes = { facts: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.node)).isRequired };
 
+function monthState(row) {
+  if (row.status === 'overpaid') return copy.overpaid(money(row.extraCents));
+  return row.status === 'paid' ? copy.PAID : detail.owes(money(row.remainingCents));
+}
+
 function Months({
   recurring, name, own, workspace: { data, today, openPayments },
 }) {
@@ -60,10 +65,10 @@ function Months({
               <li key={row.month} className="rental-detail__item">
                 <div className="rental-detail__item-text">
                   <span className="rental-detail__item-title">{copy.monthLabel(row.month)}</span>
-                  <span className="text-sm">{detail.monthLine(row.classCount, money(row.rentCents), money(row.paidCents))}</span>
+                  <span className="text-sm">{detail.monthLine(row.classCount, money(row.rentCents), money(row.paidCents), row.proratedText)}</span>
                 </div>
                 <span className="rental-detail__state">
-                  {row.status === 'paid' ? copy.PAID : detail.owes(money(row.remainingCents))}
+                  {monthState(row)}
                 </span>
                 <Button
                   size="sm"
@@ -301,10 +306,11 @@ export function SingleDetail({ rental, workspace }) {
   const state = rental.cancelledAt
     ? copy.cancelledStatus(rental.cancelReason)
     : (() => {
-      const { remainingCents, status } = paymentStatus({
+      const { remainingCents, extraCents, status } = paymentStatus({
         rentCents: toCents(rental.rent),
         payments: data.payments.filter((payment) => payment.rentalId === rental.id),
       });
+      if (status === 'overpaid') return copy.overpaid(money(extraCents));
       return status === 'paid' ? copy.PAID : copy.pendingStatus(money(remainingCents));
     })();
   const date = formatDateOnly(rental.date);

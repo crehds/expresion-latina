@@ -7,6 +7,7 @@ export const seeLabel = (name) => `${SEE} ${name}`;
 export const agreedRent = (rent) => `${rent} al mes, acordado`;
 export const monthPaid = (month) => `${month} pagado`;
 export const monthOwes = (month, amount) => `${month} debe ${amount}`;
+export const monthOverpaid = (month, extra) => `${month} · Pagado de más: ${extra}`;
 
 const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 

@@ -128,7 +128,9 @@ date makes room for a one-off rental, never for something that repeats.
 A rental or a repeating rental that has payments cannot be deleted (SQLSTATE
 23503, `on delete restrict` on `rent_payments`): cancelling it frees the room
 and keeps the payments; without payments it is deleted with its cancelled
-dates.
+dates. An agreed monthly rent is charged for the dates the month keeps (inside
+the period and not cancelled) over the dates its weekdays have in the whole
+month, rounded to the cent; a month that keeps none charges nothing.
 Renters, rentals, repeating rentals, their cancelled dates, payments and
 cancellation reasons are admin only; rates and cancelled class dates are
 public. The public schedule reads rentals only through the view
