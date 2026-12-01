@@ -153,8 +153,8 @@ create table public.recurring_rental_cancellations (
 -- ------------------------------------------------------------
 create table public.rent_payments (
   id uuid primary key default gen_random_uuid (),
-  rental_id uuid references public.rentals (id) on delete cascade,
-  recurring_rental_id uuid references public.recurring_rentals (id) on delete cascade,
+  rental_id uuid references public.rentals (id) on delete restrict,
+  recurring_rental_id uuid references public.recurring_rentals (id) on delete restrict,
   month date,
   amount numeric(10, 2) not null check (amount > 0),
   method text not null check (method in ('cash', 'qr', 'transfer', 'card')),

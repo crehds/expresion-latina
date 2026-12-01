@@ -257,6 +257,21 @@ describe('the rental detail panel', () => {
       expect(services.rentalsAdmin.cancelRental).toHaveBeenCalledWith('rent-future', 'Ruido');
     });
 
+    it('says in the detail why a rental with payments cannot be deleted, and that cancelling keeps them', async () => {
+      const user = userEvent.setup();
+      await open(user, path, {
+        rentals: rentals(),
+        admin: { removeRental: vi.fn(async () => ({ ok: false, code: 'IN_USE' })) },
+      });
+
+      const dialog = dialogOf('Ana Ruiz');
+      await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }));
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'No se puede eliminar: tiene pagos registrados. Cancélalo para liberar el horario y conservar sus pagos.',
+      );
+    });
+
     it('says a cancelled rental is cancelled and why, restores it, and deletes it after asking', async () => {
       const user = userEvent.setup();
       window.confirm.mockReturnValueOnce(false);

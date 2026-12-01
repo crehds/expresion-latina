@@ -8,7 +8,7 @@
 -- outer rollback undoes everything.
 begin;
 
-select plan(89);
+select plan(91);
 
 select ok(
   (select bool_and(relrowsecurity) from pg_class where oid in (
@@ -397,13 +397,22 @@ select throws_ok(
   'a payment amount is positive'
 );
 
-delete from public.rentals where id = 'd2300000-0000-0000-0000-000000000001';
+select throws_ok(
+  $$delete from public.rentals where id = 'd2300000-0000-0000-0000-000000000001'$$,
+  '23503',
+  null,
+  'a rental with payments cannot be deleted'
+);
 
 select is(
-  (select count(*)::int from public.rent_payments where id = 'd2500000-0000-0000-0000-000000000001'),
-  0,
-  'deleting a rental deletes its payments'
+  (select count(*)::int from public.rent_payments where id = 'd2500000-0000-0000-0000-000000000001')
+    + (select count(*)::int from public.rentals where id = 'd2300000-0000-0000-0000-000000000001'),
+  2,
+  'the refused delete keeps the rental and its payment'
 );
+
+delete from public.rent_payments where id = 'd2500000-0000-0000-0000-000000000001';
+delete from public.rentals where id = 'd2300000-0000-0000-0000-000000000001';
 
 select throws_ok(
   $$delete from public.renters where id = 'd2200000-0000-0000-0000-0000000000a1'$$,
@@ -683,17 +692,26 @@ select is(
   'an admin reads renters, rentals, rent payments and repeating rentals'
 );
 
+select throws_ok(
+  $$delete from public.rentals where id = 'd2300000-0000-0000-0000-000000000010'$$,
+  '23503',
+  null,
+  'an admin cannot delete a rental that has payments'
+);
+
+delete from public.rent_payments where rental_id = 'd2300000-0000-0000-0000-000000000010';
+
 select lives_ok(
   $$delete from public.rentals where id = 'd2300000-0000-0000-0000-000000000010'$$,
-  'an admin deletes a rental'
+  'an admin deletes a rental without payments'
 );
 
 reset role;
 
 select is(
-  (select count(*)::int from public.rent_payments where rental_id = 'd2300000-0000-0000-0000-000000000010'),
+  (select count(*)::int from public.rentals where id = 'd2300000-0000-0000-0000-000000000010'),
   0,
-  'the admin''s deleted rental took its payments with it'
+  'the rental without payments is gone'
 );
 
 select * from finish();

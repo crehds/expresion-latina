@@ -97,6 +97,7 @@ export const clashWithRental = (renter, startsAt, endsAt) => `Choca con el alqui
 export const CANCEL_CLASS = 'Anular esa clase';
 export const confirmCancelClass = (name, date, startsAt, endsAt) => `¿Anular la clase de ${name} del ${date}, de ${startsAt} a ${endsAt}?`;
 export const RENTAL_ERRORS = {
+  IN_USE: 'No se puede eliminar: tiene pagos registrados. Cancélalo para liberar el horario y conservar sus pagos.',
   OVERLAP: 'Ese horario ya está ocupado por una clase o por otro alquiler.',
   INVALID: 'El alquiler debe estar dentro del horario de la academia (08:00 a 22:30).',
 };
