@@ -5,7 +5,7 @@
 -- Fixtures in two rooms of their own, March 2034 (2034-03-06 is a Monday).
 begin;
 
-select plan(11);
+select plan(13);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -95,6 +95,18 @@ select lives_ok(
 select throws_ok(
   $$update public.course_cycles set ends_on = null where id = 'd3110000-0000-0000-0000-0000000000a1'$$,
   '23P01', null, 'making a cycle open-ended over a booked rental is refused (A2)'
+);
+
+-- A cancelled rental occupies nothing, a class included (S10, clash case (a)).
+select lives_ok(
+  $$insert into public.rentals (room_id, renter_id, date, starts_at, ends_at, rent, cancelled_at)
+    values ('edge-room', 'd3200000-0000-0000-0000-0000000000a1', '2034-03-06', '19:00', '20:00', 0, now())$$,
+  'a cancelled rental may sit over class hours (S10)'
+);
+select throws_ok(
+  $$update public.rentals set cancelled_at = null
+    where room_id = 'edge-room' and date = '2034-03-06' and cancelled_at is not null$$,
+  '23P01', null, 'restoring a cancelled rental over a class is refused (S10)'
 );
 
 select * from finish();
