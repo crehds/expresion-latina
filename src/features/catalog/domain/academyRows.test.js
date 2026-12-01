@@ -1,4 +1,4 @@
-import rowsToAcademy from './academyRows';
+import rowsToAcademy, { sessionsOnDates } from './academyRows';
 
 const DAYS = [
   {
@@ -268,5 +268,28 @@ describe('rowsToAcademy, cancelled dates (S7) and rented courses (A1)', () => {
   it('behaves as before when no cancellations are given', () => {
     const withNone = map({ ...baseRows(), classCancellations: [] });
     expect(withNone.sessions).toEqual(map(baseRows()).sessions);
+  });
+});
+
+describe('sessionsOnDates (any date, for the rentals form)', () => {
+  it('builds the sessions and time slots of dates far past the public week', () => {
+    const out = sessionsOnDates(baseRows(), { dates: ['2027-03-01', '2027-03-02'], days: DAYS });
+    expect(out.sessions.map((session) => session.id)).toEqual(['s1:2027-03-01']);
+    expect(out.timeSlots).toEqual([{
+      id: 't1900-2030', start: '19:00', end: '20:30', label: '19:00 - 20:30',
+    }]);
+  });
+
+  it('leaves out a cancelled date', () => {
+    const rows = { ...baseRows(), classCancellations: [{ course_id: 'c1', date: '2027-03-01', starts_at: '19:00:00' }] };
+    expect(sessionsOnDates(rows, { dates: ['2027-03-01'], days: DAYS })).toEqual({ sessions: [], timeSlots: [] });
+  });
+
+  it('gives rowsToAcademy the same sessions for the same dates', () => {
+    const dates = ['2026-12-01', '2026-12-07', '2026-12-08'];
+    const { sessions, timeSlots } = sessionsOnDates(baseRows(), { dates, days: DAYS });
+    const academy = map(baseRows());
+    expect(sessions).toEqual(academy.sessions);
+    expect(timeSlots).toEqual(academy.timeSlots);
   });
 });

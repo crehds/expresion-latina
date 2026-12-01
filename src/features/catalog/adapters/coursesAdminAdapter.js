@@ -20,7 +20,7 @@ import { RESULT_CODES, fail, ok } from '../../../shared/backend/resultCodes';
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
 import requireRows from './requireRows';
 
-const COURSE_COLUMNS = 'id, genre_id, teacher_id, room_id, level, note, course_price, starts_on, ends_on';
+const COURSE_COLUMNS = 'id, genre_id, teacher_id, room_id, level, note, course_price, starts_on, ends_on, renter_id';
 const CYCLE_COLUMNS = 'id, course_id, starts_on, ends_on, monthly_price';
 
 const money = (value) => (value === null ? null : Number(value));
@@ -35,6 +35,7 @@ const toCourse = (row) => ({
   coursePrice: money(row.course_price),
   startsOn: row.starts_on,
   endsOn: row.ends_on,
+  renterId: row.renter_id,
 });
 
 const toCourseRow = (course) => ({
@@ -46,6 +47,7 @@ const toCourseRow = (course) => ({
   course_price: course.coursePrice,
   starts_on: course.startsOn,
   ends_on: course.endsOn,
+  renter_id: course.renterId, // undefined leaves it alone; null makes an academy course
 });
 
 const toCycle = (row) => ({

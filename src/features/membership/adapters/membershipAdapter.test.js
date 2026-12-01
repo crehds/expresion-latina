@@ -535,7 +535,7 @@ describe('createMembershipAdapter', () => {
       ['23P01', 'OVERLAP'],
       ['23514', 'INVALID'],
       ['42501', 'FORBIDDEN'],
-      ['23505', 'UNKNOWN'],
+      ['23505', 'DUPLICATE'],
     ])('maps the PostgREST code %s to %s and repeats nothing of the error', async (code, expected) => {
       const client = fakeClient({ error: postgrestError(code) });
 

@@ -62,6 +62,28 @@ const CYCLE_ROW = { starts_on: '2026-11-30', ends_on: '2026-12-31', monthly_pric
 const FAILED = { data: null, error: { code: '42501', message: 'x' } };
 
 describe('createCoursesAdminAdapter', () => {
+  it('lists a course\'s renter as renterId (null for an academy course) and asks for the column', async () => {
+    const { adapter, statements } = adapterWith([{
+      data: [
+        { id: 'c-1', ...COURSE_ROW, renter_id: 'r-1' },
+        { id: 'c-2', ...COURSE_ROW, renter_id: null },
+      ],
+      error: null,
+    }]);
+    const result = await adapter.listCourses();
+    expect(result.data.map((c) => c.renterId)).toEqual(['r-1', null]);
+    expect(statements[0].calls[0][1]).toContain('renter_id');
+  });
+
+  it('writes renterId as renter_id, null included, and leaves it out when not given', async () => {
+    const { adapter, statements } = adapterWith([ROWS, ROWS]);
+    await adapter.updateCourse('c-1', { ...FIELDS, renterId: 'r-1' });
+    await adapter.updateCourse('c-1', { ...FIELDS, renterId: null });
+    expect(statements[0].calls[0]).toEqual(['update', { ...COURSE_ROW, renter_id: 'r-1' }]);
+    expect(statements[1].calls[0]).toEqual(['update', { ...COURSE_ROW, renter_id: null }]);
+    expect(Object.keys(statements[0].calls[0][1])).toContain('renter_id');
+  });
+
   it('lists courses with their full-course price, mapped to camelCase', async () => {
     const { adapter, statements } = adapterWith([{ data: [{ id: 'c-1', ...COURSE_ROW, course_price: '240.00' }], error: null }]);
     const result = await adapter.listCourses();

@@ -72,7 +72,7 @@ describe('createRequestRunner', () => {
       ['23P01', 'OVERLAP'],
       ['22023', 'INVALID'],
       ['P0002', 'NOT_FOUND'],
-      ['23505', 'UNKNOWN'],
+      ['23505', 'DUPLICATE'],
     ])('maps the PostgREST code %s to %s', async (code, expected) => {
       const run = createRequestRunner(async () => CLIENT);
 
