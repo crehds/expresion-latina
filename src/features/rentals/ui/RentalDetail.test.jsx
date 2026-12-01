@@ -41,7 +41,7 @@ describe('the rental detail panel', () => {
       const dialog = dialogOf('Beto Luna');
       expect(within(dialog).getByText('Se repite cada semana')).toBeInTheDocument();
       expect(within(dialog).getByText('Jueves y viernes, de 15:00 a 17:00')).toBeInTheDocument();
-      expect(within(dialog).getByText('Desde 1 de enero de 2099, sin fecha de fin')).toBeInTheDocument();
+      expect(within(dialog).getByText('1 de enero de 2099, sin fecha de fin')).toBeInTheDocument();
       expect(within(dialog).getByText('S/ 40.00 por hora, S/ 80.00 por fecha')).toBeInTheDocument();
       expect(within(dialog).getByText('Ensayo de la compañía')).toBeInTheDocument();
       expect(within(dialog).getByText('Trae la llave')).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe('the rental detail panel', () => {
       await open(user, path, { recurring: recurring({ endsOn: '2099-04-30', monthlyRent: 250 }) });
 
       const dialog = dialogOf('Beto Luna');
-      expect(within(dialog).getByText('Desde 1 de enero de 2099 hasta 30 de abril de 2099')).toBeInTheDocument();
+      expect(within(dialog).getByText('1 de enero de 2099 hasta 30 de abril de 2099')).toBeInTheDocument();
       expect(within(dialog).getByText('Renta mensual acordada: S/ 250.00')).toBeInTheDocument();
       expect(within(dialog).getByText('Espacio alquilado')).toBeInTheDocument();
     });
