@@ -7,9 +7,12 @@
 import {
   fireEvent, render, screen, within,
 } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  MemoryRouter, Route, Routes, useParams,
+} from 'react-router-dom';
 import { vi } from 'vitest';
 
+import { useRentalsWorkspace } from '../../features/rentals/ui/RentalsWorkspace';
 import { weekdayOf } from '../../shared/limaCalendar';
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminFrame from './AdminFrame';
@@ -140,6 +143,13 @@ function rentalsServices(overrides) {
   };
 }
 
+// A stand-in page that opens the detail of /detail/:kind/:id, as Calendario and Lista will.
+function DetailOpener() {
+  const { kind, id } = useParams();
+  const { openDetail } = useRentalsWorkspace();
+  return <button type="button" onClick={() => openDetail({ kind, id })}>Abrir detalle</button>;
+}
+
 /** Renders the rentals page of `path` and returns the fake services it reads and writes. */
 export function renderRentals(path, overrides = {}) {
   const services = rentalsServices(overrides);
@@ -152,6 +162,7 @@ export function renderRentals(path, overrides = {}) {
               <Route index element={<AdminRentalsCalendar />} />
               <Route path="list" element={<AdminRentalsList />} />
               <Route path="rates" element={<AdminRentalsRates />} />
+              <Route path="detail/:kind/:id" element={<DetailOpener />} />
             </Route>
           </Route>
         </Routes>

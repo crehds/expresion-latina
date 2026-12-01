@@ -13,44 +13,19 @@ import {
 } from '../../../components';
 import { days } from '../../../data';
 import { formatDateOnly } from '../../../shared/dateOnly';
-import { addDays } from '../../../shared/limaCalendar';
-import paymentStatus from '../domain/payments';
-import { occurrencesOf, recurringMonthRentCents, recurringMonthRows } from '../domain/recurrence';
 import { money } from './RentPayments';
+import { monthRowsOf, upcomingDatesOf } from './recurringView';
 import * as copy from './rentalsAdminCopy';
 
 import './css/rentals-admin.css';
-
-const UPCOMING_DAYS = 56;
-
-// The last day of the month after today's, so a month can be paid in advance.
-function endOfNextMonth(today) {
-  const [year, month] = today.split('-').map(Number);
-  return new Date(Date.UTC(year, month + 1, 0)).toISOString().slice(0, 10);
-}
 
 export default function RecurringRentals({
   recurringRentals, cancellations, rates, payments, today,
   onPay, onEdit, onCancelDate, onRestoreDate, onCancelRental, onRestore, onRemove,
 }) {
-  const until = endOfNextMonth(today);
-  const upcomingDates = Array.from(
-    { length: UPCOMING_DAYS },
-    (_, offset) => addDays(today, offset),
-  );
-
   const monthsOf = (recurring, name, own) => {
-    const rows = recurringMonthRows(recurring, own, { until }).map((row) => {
-      const rentCents = recurringMonthRentCents(
-        recurring,
-        row,
-        rates.filter((rate) => rate.roomId === recurring.roomId),
-      );
-      const monthPayments = payments.filter(
-        (payment) => payment.recurringRentalId === recurring.id
-          && payment.month?.slice(0, 7) === row.month,
-      );
-      return { ...row, rentCents, ...paymentStatus({ rentCents, payments: monthPayments }) };
+    const rows = monthRowsOf({
+      recurring, own, rates, payments, today,
     });
     const columns = [
       { key: 'month', header: copy.MONTH_HEADER, render: (row) => copy.monthLabel(row.month) },
@@ -103,8 +78,7 @@ export default function RecurringRentals({
   };
 
   const datesOf = (recurring, name, own) => {
-    const rows = occurrencesOf([recurring], [], upcomingDates)
-      .map((item) => ({ ...item, cancellation: own.find((c) => c.date === item.date) ?? null }));
+    const rows = upcomingDatesOf({ recurring, own, today });
     const columns = [
       { key: 'date', header: copy.DATE_HEADER, render: (row) => formatDateOnly(row.date) },
       { key: 'hours', header: copy.HOURS_HEADER, render: (row) => copy.timeRange(row.startsAt, row.endsAt) },

@@ -2,8 +2,8 @@
  * The workspace of the rentals pages (odd/tasks/admin-shell-rentals-ux S4, S7):
  * the layout route of Calendario, Lista and Tarifas. It reads the room's data
  * once, keeps it while the administrator moves between those pages, renders the
- * page of the address in its `Outlet`, and owns the three panels any page opens
- * (the rental form, the payments, the cancel form). Everything is read again
+ * page of the address in its `Outlet`, and owns the four panels any page opens
+ * (the rental form, the payments, the cancel form, a rental's detail). Everything is read again
  * after every write; the database stays the authority.
  *
  * `useRentalsWorkspace()` gives a page:
@@ -27,6 +27,8 @@
  * - `openCancel(target)`: the cancel form for `{ kind: 'rental', id }`,
  *   `{ kind: 'recurring', id }` (from a date, today by default) or `{ kind: 'date', id, date }`
  *   (one date of a repeating rental).
+ * - `openDetail(target)`: the detail of `{ kind: 'rental', id }` or `{ kind: 'recurring', id }`.
+ *   Opening any other panel closes it, and it closes by itself when its rental is gone.
  */
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useState,
@@ -34,25 +36,23 @@ import {
 import { Outlet } from 'react-router-dom';
 
 import { SlideOver } from '../../../components';
-import { formatDateOnly } from '../../../shared/dateOnly';
 import BackendContext from '../../../shared/backend/BackendContext';
 import { todayInLima } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../../catalog/composition/useCoursesAdmin';
 import useRentalsAdmin from '../composition/useRentalsAdmin';
 import { toCents } from '../domain/rent';
 import CancelForm from './CancelForm';
+import { RecurringDetail, SingleDetail } from './RentalDetail';
 import RentalForm from './RentalForm';
 import RentPayments from './RentPayments';
+import { nameOf, recurringName } from './recurringView';
 import * as copy from './rentalsAdminCopy';
 
 const RentalsWorkspaceContext = createContext(null);
 
 export const useRentalsWorkspace = () => useContext(RentalsWorkspaceContext);
 
-/** How a rental is named on buttons and panel titles. */
-export const nameOf = (rental) => rental.renterName ?? formatDateOnly(rental.date);
-/** How a repeating rental is named on buttons and panel titles. */
-export const recurringName = (recurring) => copy.repeatingName(recurring.renterName ?? '');
+export { nameOf, recurringName };
 
 // The catalog rows read class cancellations in their own shape; the admin reads them
 // through the courses service.
@@ -74,6 +74,7 @@ export default function RentalsWorkspace() {
   const [payPanel, setPayPanel] = useState({ open: false, target: null });
   // What is being cancelled: a rental, a repeating rental (from a date) or one date of it.
   const [cancelPanel, setCancelPanel] = useState({ open: false, target: null });
+  const [detailPanel, setDetailPanel] = useState({ open: false, target: null });
   const [message, setMessage] = useState(null);
 
   const catalog = services?.catalog;
@@ -123,15 +124,26 @@ export default function RentalsWorkspace() {
     const result = await writeThenLoad(call);
     setMessage(result.ok ? null : copy.errorMessage(result.code, copy.RENTAL_ERRORS));
   }, [writeThenLoad]);
+  // One panel at a time: a panel opened from the detail replaces it.
+  const closeDetail = useCallback(
+    () => setDetailPanel((previous) => ({ ...previous, open: false })),
+    [],
+  );
+  const openDetail = useCallback((target) => setDetailPanel({ open: true, target }), []);
   const openRental = useCallback((target, initial) => {
     setMessage(null);
+    closeDetail();
     setRentalPanel({ open: true, target, initial });
   }, []);
-  const openPayments = useCallback((target) => setPayPanel({ open: true, target }), []);
+  const openPayments = useCallback((target) => {
+    closeDetail();
+    setPayPanel({ open: true, target });
+  }, [closeDetail]);
   const openCancel = useCallback((target) => {
     setMessage(null);
+    closeDetail();
     setCancelPanel({ open: true, target });
-  }, []);
+  }, [closeDetail]);
 
   const today = todayInLima(new Date());
   const shown = loadFailed ? null : data;
@@ -148,9 +160,10 @@ export default function RentalsWorkspace() {
     openRental,
     openPayments,
     openCancel,
+    openDetail,
   }), [
     shown, today, loadFailed, load, writeThenLoad, act, message, admin, coursesAdmin,
-    openRental, openPayments, openCancel,
+    openRental, openPayments, openCancel, openDetail,
   ]);
 
   if (!admin || !catalog || !coursesAdmin) return null;
@@ -227,6 +240,12 @@ export default function RentalsWorkspace() {
   }
   const closePay = () => setPayPanel((previous) => ({ ...previous, open: false }));
 
+  // What the detail panel shows; it closes when its rental no longer exists.
+  const detailTarget = detailPanel.target;
+  const detailed = detailTarget?.kind === 'recurring'
+    ? recurringRentals.find((candidate) => candidate.id === detailTarget.id)
+    : rentals.find((candidate) => candidate?.id === detailTarget?.id);
+
   const editedName = editingRecurring
     ? recurringName(editingRecurring)
     : editingRental && nameOf(editingRental);
@@ -234,6 +253,15 @@ export default function RentalsWorkspace() {
   return (
     <RentalsWorkspaceContext.Provider value={value}>
       <Outlet />
+      <SlideOver
+        open={detailPanel.open && Boolean(detailed)}
+        title={detailed ? (detailed.renterName ?? nameOf(detailed)) : ''}
+        onClose={closeDetail}
+      >
+        {detailed && (detailTarget.kind === 'recurring'
+          ? <RecurringDetail recurring={detailed} workspace={value} />
+          : <SingleDetail rental={detailed} workspace={value} />)}
+      </SlideOver>
       <SlideOver
         open={rentalPanel.open}
         title={editedName ? `${copy.EDIT} ${editedName}` : copy.NEW_RENTAL}
