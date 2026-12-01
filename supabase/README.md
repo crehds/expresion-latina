@@ -95,6 +95,11 @@ it never resets). It holds:
   matches a cycle slot, genre and `sala-1`, so the admin attendance page
   groups them under the right class. Members without an active period
   have none.
+- space rentals: one hourly rate for `sala-1` (40.00 from 08:00 to 22:30),
+  three fictional renters, and rentals relative to the reset day on hours
+  no seeded class uses, paid, partly paid and unpaid. One class date of
+  course 1, at least 8 days ahead, is cancelled with a reason and rented
+  out in its freed hours.
 
 The catalog schema (rooms, genres, teachers, teacher_genres, teacher_accounts,
 holidays, courses, course_cycles) is created by
@@ -102,7 +107,18 @@ holidays, courses, course_cycles) is created by
 (`sala-1`). `20261201120000_course_cycles.sql` moves the weekly schedule
 from the course to its cycles: each cycle has its own slots
 (`cycle_slots`), an optional end and a monthly price, and the course keeps
-an optional full-course price. No migration loads catalog content: production starts with an
+an optional full-course price. `20261202120000_rentals.sql` adds space
+rentals: renters, hourly room rates, rentals within 08:00-22:30, rent
+payments, cancelled class dates, and rented courses (`courses.renter_id`,
+`courses.is_rented`, `course_rent_terms`). The database refuses any write
+that would make a rental overlap another rental or a class in the same room
+(SQLSTATE 23P01). Renters, rentals, payments, rent terms and cancellation
+reasons are admin only; rates, cancelled dates and `is_rented` are public.
+Apply it in production before deploying the code that reads it: the public
+catalog requests `class_cancellations` and `courses.is_rented`, so the
+public pages fail to load against an older database. Renters' phone and
+email are personal data of people without an account: the privacy notice
+must cover them before rentals are used in production (pending). No migration loads catalog content: production starts with an
 empty catalog that the admin fills in from the admin panel. The public
 pages read the catalog with no session (anon), so the public site depends
 on the project being up.
