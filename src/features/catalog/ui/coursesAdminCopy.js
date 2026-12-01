@@ -103,7 +103,7 @@ const CODE_MESSAGES = new Map([
   [RESULT_CODES.NOT_FOUND, 'No encontramos ese registro. Puede que otra persona lo haya cambiado o que tu sesión haya vencido. Recarga la página.'],
   [RESULT_CODES.OVERLAP, CYCLE_OVERLAP],
   [RESULT_CODES.INVALID, 'Revisa los datos: alguno no es válido.'],
-  [RESULT_CODES.IN_USE, 'No se puede quitar porque está en uso: tiene alquileres o pagos de alquiler.'],
+  [RESULT_CODES.IN_USE, 'No se puede quitar porque está en uso.'],
   [RESULT_CODES.DUPLICATE, 'Ya existe un registro igual. Recarga la página.'],
 ]);
 
