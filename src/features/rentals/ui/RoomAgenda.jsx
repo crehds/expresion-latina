@@ -2,10 +2,14 @@
  * The room agenda (S2, S6, S7): one week, Monday to Sunday, of what occupies
  * the room each day (classes, rentals) and where it is free within the opening
  * hours. A cancelled class stays listed as "Anulada" while its time counts as
- * free. Built from the occupancy of the domain, never a second rule.
+ * free; a cancelled rental or a cancelled date of a repeating rental is not
+ * listed, so its hours are free too. Built from the occupancy and the
+ * occurrences of the domain, never a second rule.
  *
- * `rows` are the catalog rows, `rentals` the rentals, `today` the Lima date;
- * `onRent({roomId, date, startsAt, endsAt})` asks to rent a free gap.
+ * `rows` are the catalog rows (with the class cancellations), `rentals` the
+ * one-off rentals, `recurringRentals` and `cancellations` the repeating ones
+ * and their cancelled dates, `today` the Lima date; `onRent({roomId, date,
+ * startsAt, endsAt})` asks to rent a free gap, which a day before today has none.
  */
 import PropTypes from 'prop-types';
 import { useState } from 'react';
@@ -17,12 +21,13 @@ import { addDays, weekdayOf } from '../../../shared/limaCalendar';
 import { sessionsOnDates } from '../../catalog/domain/academyRows';
 import { freeGaps, occupancyOf } from '../domain/occupancy';
 import { toMinutes } from '../domain/openingHours';
+import { occurrencesOf } from '../domain/recurrence';
 import * as copy from './rentalsAdminCopy';
 
 import './css/rentals-admin.css';
 
 export default function RoomAgenda({
-  rows, rentals, today, onRent,
+  rows, rentals, recurringRentals = [], cancellations = [], today, onRent,
 }) {
   const [weeks, setWeeks] = useState(0);
   // The chosen weekday, 0 = Monday; it starts on today and stays when the week moves.
@@ -45,9 +50,10 @@ export default function RoomAgenda({
     return [copy.classNameOf(genre, session.level), teacher].filter(Boolean).join(' · ');
   };
 
+  const rented = [...rentals, ...occurrencesOf(recurringRentals, cancellations, dates)];
   const entriesOf = (date) => {
     const occupancy = occupancyOf({
-      date, room, sessions: standing.sessions, timeSlots: standing.timeSlots, rentals,
+      date, room, sessions: standing.sessions, timeSlots: standing.timeSlots, rentals: rented,
     });
     const cancelled = occupancyOf({
       date, room, sessions: everything.sessions, timeSlots: everything.timeSlots, rentals: [],
@@ -59,7 +65,7 @@ export default function RoomAgenda({
   };
 
   const freeMinutes = (date) => freeGaps(occupancyOf({
-    date, room, sessions: standing.sessions, timeSlots: standing.timeSlots, rentals,
+    date, room, sessions: standing.sessions, timeSlots: standing.timeSlots, rentals: rented,
   })).reduce((sum, gap) => sum + toMinutes(gap.endsAt) - toMinutes(gap.startsAt), 0);
   const chosen = dates[dayIndex];
 
@@ -111,7 +117,7 @@ export default function RoomAgenda({
                 {label(chosen, item)}
                 {item.kind === 'cancelled' && ` · ${copy.AGENDA_CANCELLED}`}
               </span>
-              {item.kind === 'gap' && (
+              {item.kind === 'gap' && chosen >= today && (
                 <Button
                   size="sm"
                   aria-label={copy.rentGapLabel(dayName(chosen), item.startsAt, item.endsAt)}
@@ -139,6 +145,8 @@ RoomAgenda.propTypes = {
     teachers: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   }).isRequired,
   rentals: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+  recurringRentals: PropTypes.arrayOf(PropTypes.shape({})),
+  cancellations: PropTypes.arrayOf(PropTypes.shape({})),
   today: PropTypes.string.isRequired,
   onRent: PropTypes.func.isRequired,
 };

@@ -44,8 +44,8 @@ const rentals = [{
   id: 'rent1', roomId: 'sala-1', renterName: 'Ana Ruiz', date: TUESDAY, startsAt: '10:00', endsAt: '12:00',
 }];
 
-const renderAgenda = (rows = baseRows(), onRent = vi.fn()) => {
-  render(<RoomAgenda rows={rows} rentals={rentals} today={TODAY} onRent={onRent} />);
+const renderAgenda = (rows = baseRows(), onRent = vi.fn(), today = TODAY) => {
+  render(<RoomAgenda rows={rows} rentals={rentals} today={today} onRent={onRent} />);
   return onRent;
 };
 const chosenDay = () => screen.getByRole('heading', { level: 4 }).parentElement;
@@ -154,7 +154,8 @@ describe('RoomAgenda', () => {
 
   it('asks to rent a free gap with its date and hours', async () => {
     const user = userEvent.setup();
-    const onRent = renderAgenda();
+    // Today is that Tuesday: a day before today offers no gap to rent.
+    const onRent = renderAgenda(baseRows(), vi.fn(), TUESDAY);
     await pickDay(user, /^Mar 3/);
 
     const gap = within(chosenDay()).getAllByRole('button', { name: /^Alquilar/ })[1];

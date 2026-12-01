@@ -3,7 +3,7 @@
 export { formatPrice, monthLabel } from '../../catalog/ui/coursesAdminCopy';
 
 // Results: a code maps to a fixed message, never to the text of the error.
-export const SAVE_ERROR = 'No pudimos guardar el cambio. Inténtalo de nuevo.';
+const SAVE_ERROR = 'No pudimos guardar el cambio. Inténtalo de nuevo.';
 export const NOT_FOUND = 'No encontramos ese registro. Puede que otra persona lo haya cambiado o que tu sesión haya vencido. Recarga la página.';
 const FORBIDDEN = 'No tienes permiso para hacer este cambio.';
 const NETWORK = 'No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.';
@@ -63,6 +63,17 @@ export const PENDING = 'Pendiente';
 export const pendingStatus = (missing) => `${PENDING} · falta ${missing}`;
 export const timeRange = (startsAt, endsAt) => `${startsAt} - ${endsAt}`;
 export const confirmDeleteRental = (date) => `¿Eliminar el alquiler del ${date}?`;
+export const CANCELLED = 'Cancelado';
+export const cancelledStatus = (reason) => (reason ? `${CANCELLED} · ${reason}` : CANCELLED);
+export const CANCEL_RENTAL = 'Cancelar alquiler';
+export const CANCEL_DATE = 'Cancelar fecha';
+export const RESTORE = 'Restaurar';
+export const CONFIRM_CANCEL = 'Confirmar cancelación';
+export const REASON_LABEL = 'Motivo';
+export const REASON_HINT = 'Opcional.';
+export const REASON_TOO_LONG = 'El motivo admite hasta 500 caracteres.';
+export const CANCEL_FROM_LABEL = 'Desde';
+export const CANCEL_FROM_INVALID = 'Elige una fecha válida.';
 
 export const RENTER_LABEL = 'Arrendatario';
 export const ROOM_LABEL = 'Salón';
@@ -91,6 +102,20 @@ export const CANCEL_ERRORS = {
   DUPLICATE: 'Esa clase ya estaba anulada. Recarga la página.',
   INVALID: 'Esa clase ya no existe en esa fecha. Recarga la página.',
 };
+export const PUBLIC_TITLE_LABEL = 'Texto para el horario público';
+export const PUBLIC_TITLE_HINT = 'Si lo dejas vacío, el horario público muestra "Espacio alquilado".';
+export const PUBLIC_TITLE_TOO_LONG = 'El texto del horario público admite hasta 80 caracteres.';
+export const PUBLIC_DEFAULT = 'Espacio alquilado';
+export const REPEATS_LABEL = 'Se repite cada semana';
+export const DAYS_LEGEND = 'Días en que se repite';
+export const START_TIME_LABEL = 'Hora de inicio';
+export const END_TIME_LABEL = 'Hora de fin';
+export const UNTIL_HINT = 'Si lo dejas vacío, el alquiler sigue "Hasta nuevo aviso".';
+export const MONTHLY_RENT_LABEL = 'Renta mensual acordada';
+export const MONTHLY_RENT_HINT = 'Si lo dejas vacío, se cobran las horas por la tarifa, según las fechas de cada mes.';
+export const DAYS_REQUIRED = 'Elige al menos un día de la semana.';
+export const UNTIL_BEFORE_START = 'La fecha final no puede ser anterior a la inicial.';
+export const repeatClash = (date, text) => `${date}: ${text}`;
 export const classNameOf = (genre, level) => (level ? `${genre} · ${level}` : genre);
 
 // Payments
@@ -118,10 +143,21 @@ export const PAYMENT_ERRORS = { INVALID: 'No pudimos registrar ese pago. Revisa 
 export const removePayment = (date) => `Eliminar pago del ${date}`;
 export const CONFIRM_REMOVE_PAYMENT = '¿Eliminar este pago?';
 
-// Rented courses
-export const COURSES_TITLE = 'Cursos alquilados';
+// Rentals that repeat
+export const REPEATING_TITLE = 'Alquileres que se repiten';
+export const NO_REPEATING = 'Todavía no hay alquileres que se repitan.';
 export const MONTH_HEADER = 'Mes';
-export const CLASSES_HEADER = 'Clases';
+export const DATES_HEADER = 'Fechas';
+const UNTIL_NOTICE = 'Hasta nuevo aviso';
+export const confirmDeleteRepeating = (name) => `¿Eliminar el alquiler ${name}?`;
+export const repeatingName = (renter) => `${renter} (se repite)`;
+export const period = (startsOn, endsOn) => (endsOn ? `Desde ${startsOn} hasta ${endsOn}` : `Desde ${startsOn} · ${UNTIL_NOTICE}`);
+export const cancelledSince = (date, reason) => `Cancelado desde ${date}${reason ? ` · ${reason}` : ''}`;
+export const monthsCaption = (name) => `Meses de ${name}`;
+export const upcomingCaption = (name) => `Próximas fechas de ${name}`;
+export const NO_UPCOMING = 'No hay fechas en las próximas ocho semanas.';
+export const cancelDateLabel = (date) => `${CANCEL_DATE} ${date}`;
+export const restoreDateLabel = (date) => `${RESTORE} fecha ${date}`;
 
 // Hourly rate
 export const RATES_TITLE = 'Tarifa por hora';
@@ -135,7 +171,7 @@ export const PRICE_HEADER = 'Precio por hora';
 export const PRICE_LABEL = 'Precio por hora';
 export const PRICE_INVALID = 'Escribe el precio como un monto de cero en adelante.';
 export const RATE_ERRORS = { OVERLAP: 'Ese rango se cruza con otra tarifa.' };
-export const rateName = (startsAt, endsAt) => `tarifa de ${startsAt} a ${endsAt}`;
+export const rateName = (startsAt, endsAt, room = '') => `tarifa de ${startsAt} a ${endsAt}${room ? ` en ${room}` : ''}`;
 export const CONFIRM_DELETE_RATE = '¿Eliminar esta tarifa?';
 
 // Room agenda

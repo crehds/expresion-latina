@@ -1,10 +1,8 @@
 /**
  * The hourly rate (S1): a card with the price ranges of the room, so a price can
  * differ by time of day later, and a panel to add or edit one. A range that
- * overlaps another is refused by the database (OVERLAP).
- *
- * shortcut: rates are kept for the first room; add a room select here when the
- * academy gets a second room.
+ * overlaps another is refused by the database (OVERLAP). A rate belongs to a
+ * room: with more than one room the form asks which and the table names it.
  */
 import PropTypes from 'prop-types';
 import { useState } from 'react';
@@ -17,8 +15,11 @@ import * as copy from './rentalsAdminCopy';
 
 import './css/rentals-admin.css';
 
-function RateForm({ rate = undefined, onSave, onCancel }) {
+function RateForm({
+  rate = undefined, rooms = [], onSave, onCancel,
+}) {
   const [values, setValues] = useState(() => ({
+    roomId: rate?.roomId ?? rooms[0]?.id ?? '',
     startsAt: rate?.startsAt ?? '',
     endsAt: rate?.endsAt ?? '',
     hourlyPrice: rate ? String(rate.hourlyPrice) : '',
@@ -43,7 +44,10 @@ function RateForm({ rate = undefined, onSave, onCancel }) {
     if (problem) return;
     setSaving(true);
     const result = await onSave({
-      startsAt: values.startsAt, endsAt: values.endsAt, hourlyPrice: Number(values.hourlyPrice),
+      roomId: values.roomId,
+      startsAt: values.startsAt,
+      endsAt: values.endsAt,
+      hourlyPrice: Number(values.hourlyPrice),
     });
     setSaving(false);
     if (!result.ok) setMessage(copy.errorMessage(result.code, copy.RATE_ERRORS));
@@ -52,6 +56,17 @@ function RateForm({ rate = undefined, onSave, onCancel }) {
   return (
     <form className="rentals-form" noValidate onSubmit={submit}>
       {message && <p className="text-md" role="alert">{message}</p>}
+      {rooms.length > 1 && (
+        <Field label={copy.ROOM_LABEL}>
+          {({ id, describedBy }) => (
+            <select className="field__control" id={id} aria-describedby={describedBy} value={values.roomId} onChange={setField('roomId')}>
+              {rooms.map((room) => (
+                <option key={room.id} value={room.id}>{room.name}</option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
       <Field label={copy.FROM_LABEL}>
         {({ id, describedBy }) => (
           <input className="field__control" id={id} aria-describedby={describedBy} type="time" value={values.startsAt} onChange={setField('startsAt')} />
@@ -82,14 +97,21 @@ const rateShape = PropTypes.shape({
   hourlyPrice: PropTypes.number.isRequired,
 });
 
+const roomsShape = PropTypes.arrayOf(PropTypes.shape({
+  id: PropTypes.string.isRequired, name: PropTypes.string.isRequired,
+})).isRequired;
+
 RateForm.propTypes = {
   rate: rateShape,
+  rooms: roomsShape,
   onSave: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };
 
-/** `onSave(rateOrNull, fields)` and `onRemove(rate)` resolve to results. */
-export default function RatesCard({ rates, onSave, onRemove }) {
+/** `onSave(rateOrNull, fields)` (fields name the room) and `onRemove(rate)` resolve to results. */
+export default function RatesCard({
+  rates, rooms = [], onSave, onRemove,
+}) {
   const [panel, setPanel] = useState({ open: false, target: 'new' });
   const [message, setMessage] = useState(null);
   const editing = rates.find((rate) => rate.id === panel.target);
@@ -109,7 +131,9 @@ export default function RatesCard({ rates, onSave, onRemove }) {
     setMessage(result.ok ? null : copy.errorMessage(result.code));
   };
 
+  const roomName = (rate) => rooms.find((room) => room.id === rate.roomId)?.name ?? '';
   const columns = [
+    ...(rooms.length > 1 ? [{ key: 'room', header: copy.ROOM_LABEL, render: roomName }] : []),
     { key: 'startsAt', header: copy.FROM_LABEL },
     { key: 'endsAt', header: copy.TO_LABEL },
     {
@@ -120,7 +144,7 @@ export default function RatesCard({ rates, onSave, onRemove }) {
       header: copy.ACTIONS_HEADER,
       align: 'end',
       render: (rate) => {
-        const name = copy.rateName(rate.startsAt, rate.endsAt);
+        const name = copy.rateName(rate.startsAt, rate.endsAt, rooms.length > 1 ? roomName(rate) : '');
         return (
           <RowActions>
             <Button size="sm" aria-label={`${copy.EDIT} ${name}`} onClick={() => open(rate.id)}>{copy.EDIT}</Button>
@@ -142,7 +166,7 @@ export default function RatesCard({ rates, onSave, onRemove }) {
         emptyMessage={copy.NO_RATES}
       />
       <SlideOver open={panel.open} title={editing ? copy.EDIT_RATE : copy.NEW_RATE} onClose={close}>
-        <RateForm key={panel.target} rate={editing} onSave={save} onCancel={close} />
+        <RateForm key={panel.target} rate={editing} rooms={rooms} onSave={save} onCancel={close} />
       </SlideOver>
     </Card>
   );
@@ -150,6 +174,7 @@ export default function RatesCard({ rates, onSave, onRemove }) {
 
 RatesCard.propTypes = {
   rates: PropTypes.arrayOf(rateShape).isRequired,
+  rooms: roomsShape,
   onSave: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,
 };

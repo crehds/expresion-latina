@@ -108,3 +108,10 @@
 .room-agenda__item--cancelled {
   text-decoration: line-through;
 }
+
+.rentals-form__switch {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  min-height: 2.75rem;
+}
