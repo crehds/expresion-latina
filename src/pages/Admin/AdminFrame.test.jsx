@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   act, fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
@@ -58,6 +59,7 @@ describe('AdminFrame', () => {
 
     expect(links.map((link) => link.textContent)).toEqual([
       'Miembros', 'Asistencia', 'Cursos', 'Profesores', 'Géneros', 'Feriados', 'Alquileres', 'Arrendatarios',
+      'Volver al sitio',
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/admin/members',
@@ -68,7 +70,17 @@ describe('AdminFrame', () => {
       '/admin/holidays',
       '/admin/rentals',
       '/admin/renters',
+      '/',
     ]);
+  });
+
+  it('leaves the public site through a link at the end of the menu', () => {
+    renderFrame();
+
+    const links = within(subNavigation()).getAllByRole('link');
+    expect(links[links.length - 1]).toHaveAccessibleName('Volver al sitio');
+    expect(links[links.length - 1]).toHaveAttribute('href', '/');
+    expect(links[links.length - 1]).not.toHaveAttribute('aria-current');
   });
 
   it('names each group, visibly and for assistive technology, inside the one navigation', () => {
@@ -84,7 +96,7 @@ describe('AdminFrame', () => {
       .toEqual(['Miembros', 'Asistencia', 'Cursos', 'Profesores', 'Géneros', 'Feriados']);
     expect(within(rentals).getAllByRole('link').map((link) => link.textContent))
       .toEqual(['Alquileres', 'Arrendatarios']);
-    expect(within(subNavigation()).getByText('Academia')).toBeVisible();
+    expect(within(subNavigation()).getByText('Academia')).toBeInTheDocument();
     expect(within(subNavigation()).getAllByText('Alquileres')).toHaveLength(2); // the label and the link
   });
 
@@ -111,6 +123,116 @@ describe('AdminFrame', () => {
       .toHaveAttribute('aria-current', 'page');
   });
 
+  describe('on a phone, where the menu is a drawer', () => {
+    const opener = () => screen.getByRole('button', { name: 'Abrir el menú' });
+    const closer = () => screen.getByRole('button', { name: 'Cerrar el menú' });
+    const isOpen = () => opener().getAttribute('aria-expanded') === 'true';
+
+    it('has a top bar with the button and the title, and starts closed', () => {
+      renderFrame();
+
+      expect(opener()).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('heading', { level: 1, name: 'Administración' })).toBeInTheDocument();
+    });
+
+    it('opens from the button, moving focus to the close button', () => {
+      renderFrame();
+
+      fireEvent.click(opener());
+
+      expect(isOpen()).toBe(true);
+      expect(closer()).toHaveFocus();
+    });
+
+    it('closes with Esc and gives focus back to the button', () => {
+      renderFrame();
+      opener().focus();
+      fireEvent.click(opener());
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      expect(isOpen()).toBe(false);
+      expect(opener()).toHaveFocus();
+    });
+
+    it('closes with its own close button', () => {
+      renderFrame();
+      fireEvent.click(opener());
+
+      fireEvent.click(closer());
+
+      expect(isOpen()).toBe(false);
+    });
+
+    it('closes with a click outside the menu', () => {
+      const { container } = renderFrame();
+      fireEvent.click(opener());
+
+      fireEvent.click(container.querySelector('.admin-frame__scrim'));
+
+      expect(isOpen()).toBe(false);
+    });
+
+    it('closes when a link is chosen, and the page changes', () => {
+      renderFrame();
+      fireEvent.click(opener());
+
+      fireEvent.click(within(subNavigation()).getByRole('link', { name: 'Asistencia' }));
+
+      expect(isOpen()).toBe(false);
+      expect(screen.getByRole('heading', { level: 2, name: 'attendance page' })).toBeInTheDocument();
+    });
+
+    it('makes the page and the top bar inert while it is open', () => {
+      renderFrame();
+      expect(screen.getByRole('main')).not.toHaveAttribute('inert');
+
+      fireEvent.click(opener());
+
+      expect(screen.getByRole('main')).toHaveAttribute('inert', '');
+      expect(opener().parentElement).toHaveAttribute('inert', '');
+      expect(subNavigation().closest('[inert]')).toBeNull();
+    });
+
+    it('makes them reachable again when it closes', () => {
+      renderFrame();
+      fireEvent.click(opener());
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      expect(screen.getByRole('main')).not.toHaveAttribute('inert');
+      expect(opener().parentElement).not.toHaveAttribute('inert');
+    });
+
+    it('ignores Esc while it is closed', () => {
+      renderFrame();
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      expect(isOpen()).toBe(false);
+    });
+  });
+
+  // jsdom applies no CSS, so the rules that live only in the stylesheet are read from it.
+  describe('the stylesheet', () => {
+    const css = readFileSync('src/pages/Admin/css/admin-frame.css', 'utf8');
+
+    it('puts the menu beside the page from 900px up and in a drawer below', () => {
+      expect(css).toMatch(/@media \(min-width: 900px\)/);
+      expect(css).toMatch(/\.admin-frame__side\s*{[^}]*position: fixed/);
+      expect(css).toMatch(/\.admin-frame__side\s*{[^}]*translateX\(-100%\)/);
+    });
+
+    it('keeps the controls at least 4.4rem tall', () => {
+      expect(css).toMatch(/\.admin-frame__link\s*{[^}]*min-height: 4\.4rem/);
+      expect(css).toMatch(/\.admin-frame__opener[^{]*{[^}]*min-height: 4\.4rem/);
+    });
+
+    it('lets the page shrink so nothing scrolls sideways', () => {
+      expect(css).toMatch(/\.admin-frame__main\s*{[^}]*min-width: 0/);
+    });
+  });
+
   describe('the keep-alive notice', () => {
     const TEN_DAYS = 10 * 24 * 60 * 60 * 1000;
     const staleInstant = () => new Date(Date.now() - TEN_DAYS).toISOString();
@@ -130,7 +252,7 @@ describe('AdminFrame', () => {
       vi.unstubAllEnvs();
     });
 
-    it('sits right after the sub-navigation and right before the page', async () => {
+    it('opens the main landmark and sits right before the page', async () => {
       renderFrame('/admin/members', withLastPing(staleInstant()));
 
       const notice = await screen.findByRole('status');
@@ -138,8 +260,9 @@ describe('AdminFrame', () => {
       const parts = Array.from(screen.getByRole('main').children);
 
       expect(notice).toHaveTextContent('El último ping de mantenimiento registrado fue el');
-      expect(parts.indexOf(notice)).toBe(parts.indexOf(subNavigation()) + 1);
-      expect(parts.indexOf(page)).toBe(parts.indexOf(notice) + 1);
+      expect(parts.indexOf(notice)).toBe(0);
+      expect(parts.indexOf(page)).toBe(1);
+      expect(screen.getByRole('main')).not.toContainElement(subNavigation());
     });
 
     it('stays while the administrator moves between admin pages, and reads only once', async () => {

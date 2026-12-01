@@ -1,10 +1,10 @@
 import { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 
-import { Footer, Header } from './components';
 import Loader from './components/Loader/Loader';
 import AdminRoute from './composition/AdminRoute';
 import BackendRoute from './composition/BackendRoute';
+import PublicLayout from './composition/PublicLayout';
 import ConsentGate from './features/accounts/ui/ConsentGate';
 import ContentGate from './features/catalog/ui/ContentGate';
 
@@ -42,38 +42,38 @@ const NotFound = lazy(() => import('./pages/NotFound/NotFound'));
 export default function App() {
   return (
     <div className="App">
-      <Header />
-      <Suspense fallback={<Loader loaderName="grid" />}>
-        <ConsentGate>
-          <Routes>
-            <Route index element={<ContentGate><Home /></ContentGate>} />
-            <Route path="/teachers" element={<ContentGate><Teachers /></ContentGate>} />
-            <Route
-              path="/teachers/:teacherId"
-              element={<ContentGate><Teachers /></ContentGate>}
-            />
-            <Route path="/dances/*" element={<ContentGate><DanceGenres /></ContentGate>} />
-            <Route path="/schedules" element={<ContentGate><Schedules /></ContentGate>} />
-            <Route path="/contact" element={<Contact />} />
-            {/* The account pages exist only while the backend is on. */}
-            <Route path="/login" element={<BackendRoute><Login /></BackendRoute>} />
-            <Route
-              path="/auth/callback"
-              element={<BackendRoute><AuthCallback /></BackendRoute>}
-            />
-            {/* The link of a confirmation or recovery email; it verifies on a button press. */}
-            <Route
-              path="/auth/confirm"
-              element={<BackendRoute><AuthConfirm /></BackendRoute>}
-            />
-            <Route path="/account" element={<BackendRoute><Account /></BackendRoute>} />
-            {/*
+      <PublicLayout>
+        <Suspense fallback={<Loader loaderName="grid" />}>
+          <ConsentGate>
+            <Routes>
+              <Route index element={<ContentGate><Home /></ContentGate>} />
+              <Route path="/teachers" element={<ContentGate><Teachers /></ContentGate>} />
+              <Route
+                path="/teachers/:teacherId"
+                element={<ContentGate><Teachers /></ContentGate>}
+              />
+              <Route path="/dances/*" element={<ContentGate><DanceGenres /></ContentGate>} />
+              <Route path="/schedules" element={<ContentGate><Schedules /></ContentGate>} />
+              <Route path="/contact" element={<Contact />} />
+              {/* The account pages exist only while the backend is on. */}
+              <Route path="/login" element={<BackendRoute><Login /></BackendRoute>} />
+              <Route
+                path="/auth/callback"
+                element={<BackendRoute><AuthCallback /></BackendRoute>}
+              />
+              {/* The link of a confirmation or recovery email; it verifies on a button press. */}
+              <Route
+                path="/auth/confirm"
+                element={<BackendRoute><AuthConfirm /></BackendRoute>}
+              />
+              <Route path="/account" element={<BackendRoute><Account /></BackendRoute>} />
+              {/*
               * The notice is static and the consent gate lets it through, so a
               * member whose consent is pending can read what they are asked to
               * accept.
               */}
-            <Route path="/privacy" element={<BackendRoute><Privacy /></BackendRoute>} />
-            {/*
+              <Route path="/privacy" element={<BackendRoute><Privacy /></BackendRoute>} />
+              {/*
               * The admin pages: behind the kill switch like the account pages and
               * then behind the admin check, which mounts nothing for anyone else.
               * They share one frame (the heading of the area and the
@@ -81,35 +81,35 @@ export default function App() {
               * more entry in the frame. The layout route has no path of its own,
               * which leaves /admin on its own answering not found.
               */}
-            <Route
-              element={<BackendRoute><AdminRoute><AdminFrame /></AdminRoute></BackendRoute>}
-            >
-              <Route path="/admin/members" element={<AdminMembers />} />
-              <Route path="/admin/members/:memberId" element={<AdminMemberDetail />} />
               <Route
-                path="/admin/attendance"
-                element={<ContentGate><AdminAttendance /></ContentGate>}
-              />
-              <Route path="/admin/courses" element={<AdminCourses />} />
-              <Route path="/admin/courses/:courseId" element={<AdminCourseDetail />} />
-              <Route path="/admin/rentals" element={<AdminRentals />} />
-              <Route path="/admin/renters" element={<AdminRenters />} />
-              <Route path="/admin/teachers" element={<AdminTeachers />} />
-              <Route path="/admin/teachers/:teacherId" element={<AdminTeacherDetail />} />
-              <Route path="/admin/genres" element={<AdminGenres />} />
-              <Route path="/admin/holidays" element={<AdminHolidays />} />
-            </Route>
-            {/*
+                element={<BackendRoute><AdminRoute><AdminFrame /></AdminRoute></BackendRoute>}
+              >
+                <Route path="/admin/members" element={<AdminMembers />} />
+                <Route path="/admin/members/:memberId" element={<AdminMemberDetail />} />
+                <Route
+                  path="/admin/attendance"
+                  element={<ContentGate><AdminAttendance /></ContentGate>}
+                />
+                <Route path="/admin/courses" element={<AdminCourses />} />
+                <Route path="/admin/courses/:courseId" element={<AdminCourseDetail />} />
+                <Route path="/admin/rentals" element={<AdminRentals />} />
+                <Route path="/admin/renters" element={<AdminRenters />} />
+                <Route path="/admin/teachers" element={<AdminTeachers />} />
+                <Route path="/admin/teachers/:teacherId" element={<AdminTeacherDetail />} />
+                <Route path="/admin/genres" element={<AdminGenres />} />
+                <Route path="/admin/holidays" element={<AdminHolidays />} />
+              </Route>
+              {/*
               * Last, and matching whatever the ones above did not. Without it an
               * address nobody recognises rendered the nav and the footer with
               * nothing between them, which reads as a broken site rather than a
               * wrong turn.
               */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </ConsentGate>
-      </Suspense>
-      <Footer />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </ConsentGate>
+        </Suspense>
+      </PublicLayout>
     </div>
   );
 }

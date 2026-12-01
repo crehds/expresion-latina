@@ -1,6 +1,12 @@
-import { NavLink, Outlet } from 'react-router-dom';
+/* eslint-disable jsx-a11y/click-events-have-key-events,
+   jsx-a11y/no-static-element-interactions,
+   jsx-a11y/no-noninteractive-element-interactions --
+   the scrim and the menu's link click are pointer shortcuts; Esc and the buttons serve the keys. */
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 
-import Page from '../../components/Page/Page';
+import Button from '../../components/Button/Button';
+import { useHidePublicChrome } from '../../composition/PublicLayout';
 import KeepaliveBanner from '../../features/membership/ui/KeepaliveBanner';
 
 import './css/admin-frame.css';
@@ -36,39 +42,96 @@ const linkClass = ({ isActive }) => (
 );
 
 /**
- * The frame every admin page shares (Design: D10): the heading of the area, the
- * sub-navigation between the admin pages, and the room above the page for what
- * concerns all of them.
+ * The layout of the admin area (Design: D10), apart from the public site: a menu
+ * on the left and the page beside it. It lifts the public header and footer off
+ * while it is mounted, and it is mounted only for an administrator, because it
+ * sits behind the admin guard: anyone else gets what the guard shows, public
+ * header and footer included.
  *
- * It is the element of a layout route, and `Outlet` is where the page of the
- * current route goes. The route sits behind the admin guard, so the frame never
- * renders for anyone else, and each page brings only its own content (a
- * section with a level 2 heading) and never a heading or a landmark of its own.
- *
- * The keep-alive notice, which tells the administrator that the project has not
- * been pinged lately, sits between the sub-navigation and the page, so that it
- * reaches every admin page. The frame stays mounted while the administrator moves
- * between the pages, so the notice reads the heartbeat once for the whole visit.
+ * The heading of the area is the brand line of the menu, and the menu is the
+ * sub-navigation between the admin pages. Below 900px the menu is a drawer that a
+ * top bar opens: Esc, its close button, a click outside and choosing a link close
+ * it. The one `main` holds the keep-alive notice, which tells the administrator
+ * that the project has not been pinged lately, and then the page of the current
+ * route (`Outlet`); each page brings only its own content (a section with a level
+ * 2 heading) and never a heading or a landmark of its own. The frame stays mounted
+ * while the administrator moves between the pages, so the notice reads the
+ * heartbeat once for the whole visit.
  */
 export default function AdminFrame() {
+  useHidePublicChrome();
+  const [open, setOpen] = useState(false);
+  const openerRef = useRef(null);
+  const closeRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    closeRef.current.focus();
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    // Runs after the page is reachable again: an inert button cannot take focus.
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      openerRef.current?.focus();
+    };
+  }, [open]);
+
+  const close = () => setOpen(false);
+  // While the drawer is open nothing outside it is reachable (`inert=""` is React 18's form).
+  const inert = open ? '' : undefined;
+
   return (
-    <Page title="Administración" className="admin-frame">
-      <nav className="admin-frame__nav" aria-label="Secciones de administración">
-        {ADMIN_GROUPS.map(({ id, label, pages }) => (
-          <div key={id} role="group" aria-labelledby={`admin-nav-${id}`} className="admin-frame__group">
-            <p id={`admin-nav-${id}`} className="admin-frame__group-title text-sm">{label}</p>
-            <ul className="admin-frame__links">
-              {pages.map(({ to, label: pageLabel }) => (
-                <li key={to}>
-                  <NavLink className={linkClass} to={to}>{pageLabel}</NavLink>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </nav>
-      <KeepaliveBanner />
-      <Outlet />
-    </Page>
+    <div className={open ? 'admin-frame admin-frame--open' : 'admin-frame'}>
+      <div className="admin-frame__bar" inert={inert}>
+        <Button
+          ref={openerRef}
+          variant="secondary"
+          className="admin-frame__opener"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+        >
+          Abrir el menú
+        </Button>
+        <h1 className="heading-xs admin-frame__title">Administración</h1>
+      </div>
+      {/* The scrim is a pointer shortcut: Esc and the close button serve the keyboard. */}
+      <div className="admin-frame__scrim" onClick={close} />
+      <div className="admin-frame__side">
+        <Button
+          ref={closeRef}
+          variant="ghost"
+          className="admin-frame__closer"
+          onClick={close}
+        >
+          Cerrar el menú
+        </Button>
+        {/* Choosing a link closes the drawer: the click that bubbles up here is on a link. */}
+        <nav
+          className="admin-frame__nav"
+          aria-label="Secciones de administración"
+          onClick={(event) => { if (event.target.closest('a')) setOpen(false); }}
+        >
+          {ADMIN_GROUPS.map(({ id, label, pages }) => (
+            <div key={id} role="group" aria-labelledby={`admin-nav-${id}`} className="admin-frame__group">
+              <p id={`admin-nav-${id}`} className="admin-frame__group-title text-sm">{label}</p>
+              <ul className="admin-frame__links">
+                {pages.map(({ to, label: pageLabel }) => (
+                  <li key={to}>
+                    <NavLink className={linkClass} to={to}>{pageLabel}</NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <Link className="admin-frame__link admin-frame__back" to="/">Volver al sitio</Link>
+        </nav>
+      </div>
+      <main className="admin-frame__main" inert={inert}>
+        <KeepaliveBanner />
+        <Outlet />
+      </main>
+    </div>
   );
 }

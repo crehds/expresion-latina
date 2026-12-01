@@ -25,6 +25,10 @@ async function renderAt(path) {
   return result;
 }
 
+// The logo link is the public header's; no role tells the footer from a page's.
+const publicHeader = () => screen.queryByRole('link', { name: 'Expresión Latina, inicio' });
+const publicFooter = () => document.querySelector('footer.footer');
+
 // Everything else here uses MemoryRouter, which cannot catch a wrong base
 // path. This renders the production configuration: a real BrowserRouter
 // reading PUBLIC_URL, which is what a blank deployed page comes down to.
@@ -60,6 +64,13 @@ describe('App', () => {
     // Opinions are a section of the landing page, not somewhere to navigate
     // to, so the menu must not offer them.
     expect(screen.queryByText('Reseñas')).not.toBeInTheDocument();
+  });
+
+  it('shows the public header and footer on a public route', async () => {
+    await renderAt('/contact');
+
+    expect(publicHeader()).toBeInTheDocument();
+    expect(publicFooter()).toBeInTheDocument();
   });
 
   it('marks the entry for the current route as active', async () => {
@@ -385,6 +396,9 @@ describe('App admin routes', () => {
     const { searchMembers } = renderAdmin('/admin/members', sessionOf({ profile: profile(false) }));
 
     expect(await heading(1, /no encontramos/i)).toBeInTheDocument();
+    // What the guard turns away still sits in the public layout.
+    expect(publicHeader()).toBeInTheDocument();
+    expect(publicFooter()).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Miembros' })).not.toBeInTheDocument();
     expect(searchMembers).not.toHaveBeenCalled();
@@ -494,8 +508,29 @@ describe('App admin routes', () => {
         .toHaveAttribute('aria-current', 'page');
       expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
         .not.toHaveAttribute('aria-current');
-      // The Admin entry of the menu stays lit on every admin page.
-      expect(screen.getByText('Admin')).toHaveAttribute('aria-current', 'page');
+      // The admin layout has no public menu: its own menu is the one that marks the page.
+      expect(screen.queryByText('Admin')).not.toBeInTheDocument();
+    });
+
+    it('renders the admin layout without the public header and footer', async () => {
+      renderAdmin('/admin/members', sessionOf());
+
+      await heading(1, 'Administración');
+
+      expect(publicHeader()).not.toBeInTheDocument();
+      expect(publicFooter()).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Volver al sitio' })).toHaveAttribute('href', '/');
+    });
+
+    it('brings the public header and footer back when the administrator leaves for the site', async () => {
+      renderAdmin('/admin/members', sessionOf());
+      await heading(1, 'Administración');
+
+      fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio' }));
+
+      expect(await screen.findByRole('link', { name: 'Expresión Latina, inicio' })).toBeInTheDocument();
+      expect(publicFooter()).toBeInTheDocument();
+      expect(screen.queryByRole('navigation', { name: 'Secciones de administración' })).not.toBeInTheDocument();
     });
 
     it('renders the renters page inside the admin frame, with its entry marked', async () => {
@@ -561,7 +596,7 @@ describe('App admin routes', () => {
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
       expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
         .toHaveAttribute('aria-current', 'page');
-      expect(screen.getByText('Admin')).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByText('Admin')).not.toBeInTheDocument();
       expect(getMember).toHaveBeenCalledTimes(1);
     });
 
@@ -603,7 +638,7 @@ describe('App admin routes', () => {
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
       expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
         .toHaveAttribute('aria-current', 'page');
-      expect(screen.getByText('Admin')).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByText('Admin')).not.toBeInTheDocument();
       await screen.findByText('Beto Ruiz');
     });
 
