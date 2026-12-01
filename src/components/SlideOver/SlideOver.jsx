@@ -22,7 +22,7 @@ const hide = (dialog) => (typeof dialog.close === 'function'
   ? dialog.close() : dialog.removeAttribute('open'));
 
 /**
- * A panel that slides in from the left over a dimmed page, on the native
+ * A panel that slides in from the right over a dimmed page, on the native
  * <dialog>. The parent owns `open`: Esc and the close button only call `onClose`.
  */
 export default function SlideOver({
