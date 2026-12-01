@@ -1698,7 +1698,8 @@ async function adminLeg(page) {
   await onLimaDay('la lista de asistencia', () => adminAttendance(page, userId));
 
   console.log('Volviendo al inicio desde la administración...');
-  await mainMenu(page).getByRole('link', { name: 'Inicio', exact: true }).click();
+  // The admin layout has no public header: its menu leads back to the site.
+  await page.getByRole('link', { name: 'Volver al sitio' }).click();
   await expectHome(page, 'la vuelta al inicio desde la administración');
 
   await adminDemotion(page);
