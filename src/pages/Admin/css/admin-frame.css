@@ -215,3 +215,8 @@
     grid-row: 1 / span 2;
   }
 }
+
+/* Focused by script only, when the drawer closes with its opener out of view. */
+.admin-frame__main:focus {
+  outline: none;
+}

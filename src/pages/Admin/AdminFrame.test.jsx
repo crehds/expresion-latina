@@ -257,6 +257,53 @@ describe('AdminFrame', () => {
       }
     });
 
+    describe('where matchMedia is missing or partial', () => {
+      const original = window.matchMedia;
+      afterEach(() => { window.matchMedia = original; });
+
+      it.each([
+        ['is undefined', undefined],
+        ['returns nothing', () => undefined],
+        ['returns no addEventListener', () => ({ matches: false })],
+      ])('still opens, and closes with Esc and the button, when matchMedia %s', (_name, value) => {
+        window.matchMedia = value;
+        renderFrame();
+
+        fireEvent.click(opener());
+        expect(isOpen()).toBe(true);
+        expect(closer()).toHaveFocus();
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(isOpen()).toBe(false);
+
+        fireEvent.click(opener());
+        fireEvent.click(closer());
+        expect(isOpen()).toBe(false);
+      });
+    });
+
+    it('leaves focus on the page when the window grows and the opener is no longer shown', () => {
+      let listener;
+      const original = window.matchMedia;
+      window.matchMedia = () => ({
+        matches: false,
+        addEventListener: (_type, fn) => { listener = fn; },
+        removeEventListener: () => {},
+      });
+      try {
+        renderFrame();
+        fireEvent.click(opener());
+        // jsdom loads no CSS: stand in for the sidebar layout's `display: none`.
+        opener().style.display = 'none';
+
+        act(() => listener({ matches: true }));
+
+        expect(screen.getByRole('main')).not.toHaveAttribute('inert');
+        expect(screen.getByRole('main')).toHaveFocus();
+      } finally {
+        window.matchMedia = original;
+      }
+    });
+
     it('ignores Esc while it is closed', () => {
       renderFrame();
 

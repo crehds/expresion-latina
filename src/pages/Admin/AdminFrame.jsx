@@ -2,10 +2,13 @@
    jsx-a11y/no-static-element-interactions,
    jsx-a11y/no-noninteractive-element-interactions --
    the scrim and the menu's link click are pointer shortcuts; Esc and the buttons serve the keys. */
-import { useEffect, useRef, useState } from 'react';
+import {
+  Suspense, useEffect, useRef, useState,
+} from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 
 import Button from '../../components/Button/Button';
+import Loader from '../../components/Loader/Loader';
 import { useHidePublicChrome } from '../../composition/PublicLayout';
 import KeepaliveBanner from '../../features/membership/ui/KeepaliveBanner';
 
@@ -67,6 +70,7 @@ export default function AdminFrame() {
   const [open, setOpen] = useState(false);
   const openerRef = useRef(null);
   const closeRef = useRef(null);
+  const mainRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -75,15 +79,19 @@ export default function AdminFrame() {
       if (event.key === 'Escape') setOpen(false);
     };
     // Past the breakpoint the menu is the sidebar: end the drawer state so the page is not inert.
-    const wide = window.matchMedia('(min-width: 900px)');
+    // matchMedia may be absent: the drawer then simply stays until it is closed.
+    const wide = window.matchMedia?.('(min-width: 900px)');
     const onChange = (event) => { if (event.matches) setOpen(false); };
-    wide.addEventListener('change', onChange);
+    wide?.addEventListener?.('change', onChange);
     document.addEventListener('keydown', onKeyDown);
     // Runs after the page is reachable again: an inert button cannot take focus.
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      wide.removeEventListener('change', onChange);
-      openerRef.current?.focus();
+      wide?.removeEventListener?.('change', onChange);
+      // Past the breakpoint the opener is `display: none`: keep focus on the page instead.
+      const opener = openerRef.current;
+      if (opener && getComputedStyle(opener).display !== 'none') opener.focus();
+      else mainRef.current?.focus();
     };
   }, [open]);
 
@@ -142,9 +150,12 @@ export default function AdminFrame() {
           <Link className="admin-frame__link admin-frame__back" to="/">Volver al sitio</Link>
         </nav>
       </div>
-      <main className="admin-frame__main" inert={inert}>
+      <main ref={mainRef} className="admin-frame__main" tabIndex={-1} inert={inert}>
         <KeepaliveBanner />
-        <Outlet />
+        {/* Own boundary: a loading page must not suspend the frame, which hides the header. */}
+        <Suspense fallback={<Loader loaderName="grid" />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );

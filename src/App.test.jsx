@@ -8,6 +8,13 @@ import { ContentTestProvider } from './features/catalog/composition/contentTestU
 import SessionContext from './features/accounts/composition/SessionProvider';
 import BackendContext, { BackendProvider } from './shared/backend/BackendContext';
 
+// The genres page stays pending until a test lets its chunk through.
+const genresChunk = vi.hoisted(() => ({ release: () => {}, gate: null }));
+vi.mock('./pages/Admin/AdminGenres', async () => {
+  await genresChunk.gate;
+  return { default: () => <h2>genres page</h2> };
+});
+
 // Every page is behind React.lazy, so rendering is not finished until the
 // route's chunk has resolved. Waiting here keeps that resolution inside the
 // test rather than letting it land after the assertions.
@@ -357,7 +364,7 @@ describe('App admin routes', () => {
     isActive: true,
   };
 
-  function renderAdmin(path, session) {
+  function renderAdmin(path, session, { useTransitions } = {}) {
     const searchMembers = vi.fn(async () => ({ ok: true, data: [member] }));
     const getMember = vi.fn(async () => ({ ok: true, data: member }));
     const listPeriods = vi.fn(async () => ({ ok: true, data: [] }));
@@ -369,7 +376,7 @@ describe('App admin routes', () => {
       rentalsAdmin: { listRenters: vi.fn(async () => ({ ok: true, data: [] })) },
     };
     render(
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[path]} useTransitions={useTransitions}>
         <BackendContext.Provider value={{ enabled: true, services }}>
           <SessionContext.Provider value={session}>
             <ContentTestProvider><App /></ContentTestProvider>
@@ -531,6 +538,24 @@ describe('App admin routes', () => {
       expect(await screen.findByRole('link', { name: 'Expresión Latina, inicio' })).toBeInTheDocument();
       expect(publicFooter()).toBeInTheDocument();
       expect(screen.queryByRole('navigation', { name: 'Secciones de administración' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the admin menu, and not the public header, while a lazy admin page loads', async () => {
+      genresChunk.gate = new Promise((resolve) => { genresChunk.release = resolve; });
+      // The router wraps navigations in a transition, which keeps the old page; turned off
+      // here, the boundary suspends again and the frame's layout effects are cleaned up.
+      renderAdmin('/admin/members', sessionOf(), { useTransitions: false });
+      await heading(1, 'Administración');
+
+      fireEvent.click(screen.getByRole('link', { name: 'Géneros' }));
+
+      // The chunk has not arrived: the frame must not hand the page back to the public layout.
+      expect(screen.getByRole('navigation', { name: 'Secciones de administración' })).toBeInTheDocument();
+      expect(publicHeader()).not.toBeInTheDocument();
+      expect(publicFooter()).not.toBeInTheDocument();
+      genresChunk.release();
+      expect(await heading(2, 'genres page')).toBeInTheDocument();
+      expect(publicHeader()).not.toBeInTheDocument();
     });
 
     it('renders the renters page inside the admin frame, with its entry marked', async () => {
