@@ -56,10 +56,8 @@ export function freeGaps(occupancy) {
   let cursor = toMinutes(OPENING.startsAt);
   const close = toMinutes(OPENING.endsAt);
   occupancy.forEach((item) => {
-    const start = toMinutes(item.startsAt);
-    if (start > cursor) {
-      gaps.push({ startsAt: fromMinutes(cursor), endsAt: fromMinutes(Math.min(start, close)) });
-    }
+    const gapEnd = Math.min(toMinutes(item.startsAt), close);
+    if (gapEnd > cursor) gaps.push({ startsAt: fromMinutes(cursor), endsAt: fromMinutes(gapEnd) });
     cursor = Math.max(cursor, toMinutes(item.endsAt));
   });
   if (cursor < close) gaps.push({ startsAt: fromMinutes(cursor), endsAt: fromMinutes(close) });

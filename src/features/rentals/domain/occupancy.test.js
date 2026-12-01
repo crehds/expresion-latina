@@ -80,4 +80,12 @@ describe('freeGaps', () => {
   it('gives the whole opening hours for an empty room', () => {
     expect(freeGaps([])).toEqual([{ startsAt: '08:00', endsAt: '22:30' }]);
   });
+
+  it('gives no gap after closing time, even with classes past it', () => {
+    const late = (id, startsAt, endsAt) => ({
+      kind: 'class', id, startsAt, endsAt,
+    });
+    expect(freeGaps([late('a', '20:00', '22:40'), late('b', '22:50', '23:30')]))
+      .toEqual([{ startsAt: '08:00', endsAt: '20:00' }]);
+  });
 });
