@@ -65,3 +65,8 @@
   border: 1px solid var(--accent);
   border-radius: 1rem;
 }
+
+/* A rented space: the same card, with a dashed strip so it reads apart from a class. */
+.session-card--rented {
+  border-left-style: dashed;
+}

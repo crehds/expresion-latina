@@ -8,6 +8,7 @@ import AttendanceLegend from '../../features/attendance/ui/AttendanceLegend';
 import AttendanceReadError from '../../features/attendance/ui/AttendanceReadError';
 import MembershipRequiredModal from '../../features/attendance/ui/MembershipRequiredModal';
 import SessionAttendance from '../../features/attendance/ui/SessionAttendance';
+import { addDays, todayInLima, weekdayOf } from '../../shared/limaCalendar';
 import TeacherProfileOverlay, { teacherProfileLink } from '../Teachers/components/TeacherProfileOverlay';
 import DayAgenda from './components/DayAgenda';
 import DayPicker from './components/DayPicker';
@@ -16,6 +17,16 @@ import WeekColumns from './components/WeekColumns';
 import './css/schedules.css';
 
 const WIDE_SCREEN = '(min-width: 768px)';
+
+/**
+ * The rented spaces of the date a weekday falls on in the week shown (today to
+ * today + 6), the date its classes come from too.
+ */
+function blocksForWeekday(rentalBlocks, weekday) {
+  const today = todayInLima(new Date());
+  const date = addDays(today, (weekday - weekdayOf(today) + 7) % 7);
+  return rentalBlocks.filter((block) => block.date === date);
+}
 
 /** Today when the academy teaches today, otherwise the first day it does. */
 function initialWeekday(days) {
@@ -38,7 +49,10 @@ class ScheduleView extends Component {
   constructor(props, context) {
     super(props, context);
 
-    this.days = context.getActiveDays();
+    // A day holding only a rented space is still a day of the schedule.
+    const active = new Set(context.getActiveDays().map((day) => day.id));
+    this.days = context.days.filter((day) => active.has(day.id)
+      || blocksForWeekday(context.rentalBlocks, day.weekday).length > 0);
     this.mediaQuery = window.matchMedia(WIDE_SCREEN);
 
     this.state = {
@@ -64,7 +78,8 @@ class ScheduleView extends Component {
   render() {
     const { selectedWeekday, isWide } = this.state;
     const currentWeekday = new Date().getDay();
-    const { getSessionsForWeekday, hasPublishedSchedule } = this.context;
+    const { getSessionsForWeekday, hasPublishedSchedule, rentalBlocks } = this.context;
+    const getBlocksForWeekday = (weekday) => blocksForWeekday(rentalBlocks, weekday);
 
     if (!hasPublishedSchedule()) {
       return (
@@ -86,6 +101,7 @@ class ScheduleView extends Component {
           <WeekColumns
             days={this.days}
             sessionsByWeekday={getSessionsForWeekday}
+            rentalBlocksByWeekday={getBlocksForWeekday}
             currentWeekday={currentWeekday}
             renderSessionAction={renderSessionAction}
             teacherLink={teacherLink}
@@ -109,6 +125,7 @@ class ScheduleView extends Component {
           <DayAgenda
             day={selectedDay}
             sessions={getSessionsForWeekday(selectedWeekday)}
+            rentalBlocks={getBlocksForWeekday(selectedWeekday)}
             renderSessionAction={renderSessionAction}
             teacherLink={teacherLink}
           />
