@@ -64,16 +64,27 @@
   visibility: hidden;
   transition:
     transform 0.25s ease-out,
-    visibility 0.25s;
+    visibility 0s linear 0.25s;
 }
 
 .admin-frame--open .admin-frame__side {
   transform: translateX(0);
   visibility: visible;
+  transition: transform 0.25s ease-out;
+}
+
+.admin-frame__side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.admin-frame__brand {
+  margin: 0;
 }
 
 .admin-frame__closer {
-  align-self: flex-end;
   min-height: 4.4rem;
 }
 
@@ -156,7 +167,7 @@
   }
 
   .admin-frame__opener,
-  .admin-frame__closer,
+  .admin-frame__side-head,
   .admin-frame__scrim {
     display: none;
   }
@@ -165,11 +176,12 @@
     position: sticky;
     top: 0;
     z-index: auto;
+    bottom: auto;
     align-self: start;
     grid-column: 1;
     grid-row: 2;
     width: auto;
-    height: 100dvh;
+    max-height: 100dvh;
     padding-top: var(--space-xs);
     box-shadow: none;
     background: var(--surface-raised);

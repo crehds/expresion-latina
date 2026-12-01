@@ -70,10 +70,15 @@ export default function AdminFrame() {
     const onKeyDown = (event) => {
       if (event.key === 'Escape') setOpen(false);
     };
+    // Past the breakpoint the menu is the sidebar: end the drawer state so the page is not inert.
+    const wide = window.matchMedia('(min-width: 900px)');
+    const onChange = (event) => { if (event.matches) setOpen(false); };
+    wide.addEventListener('change', onChange);
     document.addEventListener('keydown', onKeyDown);
     // Runs after the page is reachable again: an inert button cannot take focus.
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      wide.removeEventListener('change', onChange);
       openerRef.current?.focus();
     };
   }, [open]);
@@ -99,14 +104,12 @@ export default function AdminFrame() {
       {/* The scrim is a pointer shortcut: Esc and the close button serve the keyboard. */}
       <div className="admin-frame__scrim" onClick={close} />
       <div className="admin-frame__side">
-        <Button
-          ref={closeRef}
-          variant="ghost"
-          className="admin-frame__closer"
-          onClick={close}
-        >
-          Cerrar el menú
-        </Button>
+        <div className="admin-frame__side-head">
+          <p className="heading-xs admin-frame__brand">Administración</p>
+          <Button ref={closeRef} variant="ghost" className="admin-frame__closer" onClick={close}>
+            Cerrar el menú
+          </Button>
+        </div>
         {/* Choosing a link closes the drawer: the click that bubbles up here is on a link. */}
         <nav
           className="admin-frame__nav"

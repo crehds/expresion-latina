@@ -204,6 +204,38 @@ describe('AdminFrame', () => {
       expect(opener().parentElement).not.toHaveAttribute('inert');
     });
 
+    it('has the brand line at the top of the drawer, with the one level 1 heading in the bar', () => {
+      const { container } = renderFrame();
+
+      const head = container.querySelector('.admin-frame__side-head');
+      expect(head).toHaveTextContent('Administración');
+      expect(head.querySelector('h1')).toBeNull();
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    });
+
+    it('closes the drawer when the window grows to the sidebar layout', () => {
+      let listener;
+      const original = window.matchMedia;
+      window.matchMedia = (query) => ({
+        matches: false,
+        media: query,
+        addEventListener: (_type, fn) => { listener = fn; },
+        removeEventListener: () => {},
+      });
+      try {
+        renderFrame();
+        fireEvent.click(opener());
+        expect(screen.getByRole('main')).toHaveAttribute('inert', '');
+
+        act(() => listener({ matches: true }));
+
+        expect(screen.getByRole('main')).not.toHaveAttribute('inert');
+        expect(isOpen()).toBe(false);
+      } finally {
+        window.matchMedia = original;
+      }
+    });
+
     it('ignores Esc while it is closed', () => {
       renderFrame();
 
@@ -226,6 +258,22 @@ describe('AdminFrame', () => {
     it('keeps the controls at least 4.4rem tall', () => {
       expect(css).toMatch(/\.admin-frame__link\s*{[^}]*min-height: 4\.4rem/);
       expect(css).toMatch(/\.admin-frame__opener[^{]*{[^}]*min-height: 4\.4rem/);
+    });
+
+    it('does not stretch the sidebar over the title bar', () => {
+      const wide = css.slice(css.indexOf('@media (min-width: 900px)'));
+      expect(wide).toMatch(/\.admin-frame__side\s*{[^}]*bottom: auto/);
+      expect(wide).toMatch(/\.admin-frame__side\s*{[^}]*max-height: 100dvh/);
+      expect(wide).not.toMatch(/\.admin-frame__side\s*{[^}]*[^-]height: 100dvh/);
+      expect(wide).toMatch(/\.admin-frame__side-head,[^{]*{[^}]*display: none/);
+    });
+
+    it('makes the open drawer focusable at once, with no visibility transition', () => {
+      const open = css.match(/\.admin-frame--open \.admin-frame__side\s*{([^}]*)}/)[1];
+      expect(open).toMatch(/visibility: visible/);
+      expect(open).not.toMatch(/transition:[^;]*visibility/);
+      // Closed, it hides after the slide out; a duration on visibility would delay the opening.
+      expect(css).toMatch(/\.admin-frame__side\s*{[^}]*transition:[^;]*visibility 0s linear/);
     });
 
     it('lets the page shrink so nothing scrolls sideways', () => {
