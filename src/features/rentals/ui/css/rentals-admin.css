@@ -105,6 +105,29 @@
   border-left-style: dashed;
 }
 
+.room-agenda__item--rental {
+  border-left-width: 0.6rem;
+  border-left-color: var(--accent-strong);
+}
+
+/* A rental opens its detail: a control of at least 4.4rem, named by its text. */
+.room-agenda__open {
+  min-height: 4.4rem;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-overlay);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.room-agenda__open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .room-agenda__item--cancelled {
   text-decoration: line-through;
 }

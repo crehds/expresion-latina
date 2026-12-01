@@ -9,7 +9,8 @@
  * `rows` are the catalog rows (with the class cancellations), `rentals` the
  * one-off rentals, `recurringRentals` and `cancellations` the repeating ones
  * and their cancelled dates, `today` the Lima date; `onRent({roomId, date,
- * startsAt, endsAt})` asks to rent a free gap, which a day before today has none.
+ * startsAt, endsAt})` asks to rent a free gap, which a day before today has none;
+ * `onOpen({kind, id})`, when given, makes a rental open its detail.
  */
 import PropTypes from 'prop-types';
 import { useState } from 'react';
@@ -23,11 +24,12 @@ import { freeGaps, occupancyOf } from '../domain/occupancy';
 import { toMinutes } from '../domain/openingHours';
 import { occurrencesOf } from '../domain/recurrence';
 import * as copy from './rentalsAdminCopy';
+import { classTitle } from './roomWeekEvents';
 
 import './css/rentals-admin.css';
 
 export default function RoomAgenda({
-  rows, rentals, recurringRentals = [], cancellations = [], today, onRent,
+  rows, rentals, recurringRentals = [], cancellations = [], today, onRent, onOpen = undefined,
 }) {
   const [weeks, setWeeks] = useState(0);
   // The chosen weekday, 0 = Monday; it starts on today and stays when the week moves.
@@ -44,11 +46,6 @@ export default function RoomAgenda({
   const standingIds = new Set(standing.sessions.map((session) => session.id));
   const shortName = (date) => days.find((day) => day.weekday === weekdayOf(date)).shortName;
   const dayName = (date) => days.find((day) => day.weekday === weekdayOf(date)).name;
-  const className = (session) => {
-    const genre = rows.genres.find((g) => g.id === session.genreId)?.name ?? session.genreId;
-    const teacher = rows.teachers.find((t) => t.id === session.teacherId)?.name;
-    return [copy.classNameOf(genre, session.level), teacher].filter(Boolean).join(' · ');
-  };
 
   const rented = [...rentals, ...occurrencesOf(recurringRentals, cancellations, dates)];
   const entriesOf = (date) => {
@@ -72,7 +69,7 @@ export default function RoomAgenda({
   const label = (date, item) => {
     if (item.kind === 'rental') return copy.agendaRental(item.source.renterName ?? '');
     if (item.kind === 'gap') return copy.AGENDA_FREE;
-    return className(item.source);
+    return classTitle(rows, item.source);
   };
 
   return (
@@ -113,10 +110,22 @@ export default function RoomAgenda({
           {entriesOf(chosen).map((item) => (
             <li key={`${item.kind}-${item.id}`} className={`text-sm room-agenda__item room-agenda__item--${item.kind}`}>
               <span>{copy.timeRange(item.startsAt, item.endsAt)}</span>
-              <span>
-                {label(chosen, item)}
-                {item.kind === 'cancelled' && ` · ${copy.AGENDA_CANCELLED}`}
-              </span>
+              {item.kind === 'rental' && onOpen ? (
+                <button
+                  type="button"
+                  className="room-agenda__open"
+                  onClick={() => onOpen(item.source.recurringId
+                    ? { kind: 'recurring', id: item.source.recurringId }
+                    : { kind: 'rental', id: item.id })}
+                >
+                  {label(chosen, item)}
+                </button>
+              ) : (
+                <span>
+                  {label(chosen, item)}
+                  {item.kind === 'cancelled' && ` · ${copy.AGENDA_CANCELLED}`}
+                </span>
+              )}
               {item.kind === 'gap' && chosen >= today && (
                 <Button
                   size="sm"
@@ -149,4 +158,5 @@ RoomAgenda.propTypes = {
   cancellations: PropTypes.arrayOf(PropTypes.shape({})),
   today: PropTypes.string.isRequired,
   onRent: PropTypes.func.isRequired,
+  onOpen: PropTypes.func,
 };

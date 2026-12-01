@@ -185,4 +185,23 @@ describe('RoomAgenda', () => {
     expect(within(chosenDay()).queryByText(/Ana Ruiz/)).not.toBeInTheDocument();
     expect(within(chosenDay()).getByText(/08:00 - 22:30/)).toBeInTheDocument();
   });
+
+  it('makes a rental open its detail when asked to, and a class not', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    render(
+      <RoomAgenda
+        rows={baseRows()}
+        rentals={rentals}
+        today={TODAY}
+        onRent={vi.fn()}
+        onOpen={onOpen}
+      />,
+    );
+    await pickDay(user, /^Mar 3/);
+
+    await user.click(within(chosenDay()).getByRole('button', { name: 'Alquiler · Ana Ruiz' }));
+    expect(onOpen).toHaveBeenCalledWith({ kind: 'rental', id: 'rent1' });
+    expect(within(chosenDay()).queryByRole('button', { name: /Salsa/ })).not.toBeInTheDocument();
+  });
 });
