@@ -148,3 +148,10 @@ export const AGENDA_CANCELLED = 'Anulada';
 export const RENT_GAP = 'Alquilar';
 export const agendaRental = (renter) => `Alquiler · ${renter}`;
 export const rentGapLabel = (day, startsAt, endsAt) => `Alquilar el ${day} de ${startsAt} a ${endsAt}`;
+export const AGENDA_DAYS = 'Días de la semana';
+export const freeTime = (minutes) => {
+  if (minutes <= 0) return 'Sin horas libres';
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return `${[hours && `${hours} h`, rest && `${rest} min`].filter(Boolean).join(' ')} libres`;
+};

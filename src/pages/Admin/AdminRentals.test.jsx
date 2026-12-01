@@ -520,7 +520,11 @@ describe('AdminRentals room agenda', () => {
   afterEach(() => { vi.useRealTimers(); });
 
   const agenda = async () => within(await screen.findByRole('region', { name: 'Agenda de la sala' }));
-  const tuesday = async () => within((await agenda()).getByRole('heading', { name: /^Martes/ }).closest('li'));
+  const tuesday = async () => {
+    const inAgenda = await agenda();
+    await userEvent.click(inAgenda.getByRole('button', { name: /^Mar 3/ }));
+    return within(inAgenda.getByRole('heading', { level: 4 }).parentElement);
+  };
 
   it('shows the room agenda above the rentals, with the rental, the class and the free gaps', async () => {
     setup();

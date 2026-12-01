@@ -45,7 +45,6 @@
   margin-block-end: var(--space-sm);
 }
 
-.room-agenda__days,
 .room-agenda__items {
   display: flex;
   flex-direction: column;
@@ -55,8 +54,41 @@
   list-style: none;
 }
 
-.room-agenda__days {
-  gap: var(--space-sm);
+.room-agenda__strip {
+  display: flex;
+  gap: var(--space-2xs);
+  min-width: 0;
+  margin-block-end: var(--space-sm);
+  padding-block-end: var(--space-3xs);
+  overflow-x: auto;
+}
+
+.room-agenda__tab {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  min-height: 4.4rem;
+  padding: var(--space-3xs) var(--space-xs);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The chosen day: accent and bold, so it is not told by color alone. */
+.room-agenda__tab[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 700;
+}
+
+.room-agenda__tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .room-agenda__item {

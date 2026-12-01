@@ -48,33 +48,84 @@ const renderAgenda = (rows = baseRows(), onRent = vi.fn()) => {
   render(<RoomAgenda rows={rows} rentals={rentals} today={TODAY} onRent={onRent} />);
   return onRent;
 };
-const dayOf = (name) => screen.getByRole('heading', { name }).closest('li');
+const chosenDay = () => screen.getByRole('heading', { level: 4 }).parentElement;
+const dayButton = (name) => screen.getByRole('button', { name });
+const pickDay = (user, name) => user.click(dayButton(name));
 
 describe('RoomAgenda', () => {
-  it('shows the week from Monday to Sunday and moves it with the buttons', async () => {
+  it('shows a strip of the seven days with their free time and the chosen day marked', async () => {
     const user = userEvent.setup();
     renderAgenda();
 
     expect(screen.getByRole('heading', { level: 3, name: 'Agenda de la sala' })).toBeInTheDocument();
-    const names = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
-    expect(names).toHaveLength(7);
-    expect(names[0]).toMatch(/^Lunes.*2 de febrero/);
-    expect(names[6]).toMatch(/^Domingo.*8 de febrero/);
+    const strip = within(screen.getByRole('group', { name: 'Días de la semana' }));
+    const days = strip.getAllByRole('button');
+    expect(days).toHaveLength(7);
+    expect(days[0]).toHaveTextContent('Lun 2');
+    expect(days[6]).toHaveTextContent('Dom 8');
+    // Monday is empty: the whole opening hours, 14 h 30 min.
+    expect(days[0]).toHaveTextContent('14 h 30 min libres');
+    // Tuesday: 2 h + 2 h + 3 h + 1 h 30 min free.
+    expect(strip.getByRole('button', { name: /^Mar 3/ })).toHaveTextContent('8 h 30 min libres');
+    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: 'Semana siguiente' }));
-    expect(screen.getAllByRole('heading', { level: 4 })[0]).toHaveTextContent(/^Lunes.*9 de febrero/);
+    expect(strip.getAllByRole('button')[0]).toHaveTextContent('Lun 9');
     await user.click(screen.getByRole('button', { name: 'Semana anterior' }));
     await user.click(screen.getByRole('button', { name: 'Semana anterior' }));
-    expect(screen.getAllByRole('heading', { level: 4 })[0]).toHaveTextContent(/^Lunes.*26 de enero/);
+    expect(strip.getAllByRole('button')[0]).toHaveTextContent('Lun 26');
     await user.click(screen.getByRole('button', { name: 'Esta semana' }));
-    expect(screen.getAllByRole('heading', { level: 4 })[0]).toHaveTextContent(/^Lunes.*2 de febrero/);
+    expect(strip.getAllByRole('button')[0]).toHaveTextContent('Lun 2');
     expect(NEXT_MONDAY).toBe('2099-02-09');
   });
 
-  it('lists classes, rentals and free gaps of a day in time order', () => {
+  it('says Sin horas libres and the short free time of a day', () => {
+    const full = [
+      {
+        id: 'a', roomId: 'sala-1', renterName: 'Ana', date: '2099-02-02', startsAt: '08:00', endsAt: '22:30',
+      },
+      {
+        id: 'b', roomId: 'sala-1', renterName: 'Ana', date: '2099-02-05', startsAt: '08:00', endsAt: '22:00',
+      },
+    ];
+    render(<RoomAgenda rows={baseRows()} rentals={full} today={TODAY} onRent={vi.fn()} />);
+    expect(dayButton(/^Lun 2/)).toHaveTextContent('Sin horas libres');
+    expect(dayButton(/^Jue 5/)).toHaveTextContent('30 min libres');
+  });
+
+  it('starts on today, and choosing a day shows only that day', async () => {
+    const user = userEvent.setup();
     renderAgenda();
 
-    const items = within(dayOf(/^Martes/)).getAllByRole('listitem').map((li) => li.textContent);
+    expect(dayButton(/^Mié 4/)).toHaveAttribute('aria-pressed', 'true');
+    expect(dayButton(/^Mar 3/)).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('heading', { level: 4 })).toHaveTextContent(/^Miércoles.*4 de febrero/);
+    expect(screen.queryByText(/Ana Ruiz/)).not.toBeInTheDocument();
+
+    await pickDay(user, /^Mar 3/);
+    expect(dayButton(/^Mar 3/)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('heading', { level: 4 })).toHaveTextContent(/^Martes.*3 de febrero/);
+    expect(within(chosenDay()).getByText(/Ana Ruiz/)).toBeInTheDocument();
+  });
+
+  it('keeps the same weekday when the week moves', async () => {
+    const user = userEvent.setup();
+    renderAgenda();
+
+    await pickDay(user, /^Mar 3/);
+    await user.click(screen.getByRole('button', { name: 'Semana siguiente' }));
+    expect(dayButton(/^Mar 10/)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('heading', { level: 4 })).toHaveTextContent(/^Martes.*10 de febrero/);
+    await user.click(screen.getByRole('button', { name: 'Esta semana' }));
+    expect(dayButton(/^Mar 3/)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('lists classes, rentals and free gaps of a day in time order', async () => {
+    const user = userEvent.setup();
+    renderAgenda();
+    await pickDay(user, /^Mar 3/);
+
+    const items = within(chosenDay()).getAllByRole('listitem').map((li) => li.textContent);
     expect(items[0]).toMatch(/08:00 - 10:00.*Libre/);
     expect(items[1]).toMatch(/10:00 - 12:00.*Ana Ruiz/);
     expect(items[2]).toMatch(/12:00 - 14:00.*Libre/);
@@ -83,17 +134,20 @@ describe('RoomAgenda', () => {
     expect(items[5]).toMatch(/19:00 - 21:00.*Salsa.*Marta Díaz/);
     expect(items[6]).toMatch(/21:00 - 22:30.*Libre/);
     // A day with nothing is free all the opening hours.
-    expect(within(dayOf(/^Lunes/)).getByText(/08:00 - 22:30/)).toBeInTheDocument();
+    await pickDay(user, /^Lun 2/);
+    expect(within(chosenDay()).getByText(/08:00 - 22:30/)).toBeInTheDocument();
   });
 
-  it('shows a cancelled class as Anulada and counts its time as free', () => {
+  it('shows a cancelled class as Anulada and counts its time as free', async () => {
+    const user = userEvent.setup();
     renderAgenda(baseRows({
       classCancellations: [{
         id: 'x', course_id: 'c2', date: TUESDAY, starts_at: '14:00:00',
       }],
     }));
+    await pickDay(user, /^Mar 3/);
 
-    const items = within(dayOf(/^Martes/)).getAllByRole('listitem').map((li) => li.textContent);
+    const items = within(chosenDay()).getAllByRole('listitem').map((li) => li.textContent);
     expect(items.find((text) => text.includes('Tango'))).toMatch(/14:00 - 16:00.*Anulada/);
     expect(items.some((text) => /12:00 - 19:00.*Libre/.test(text))).toBe(true);
   });
@@ -101,14 +155,15 @@ describe('RoomAgenda', () => {
   it('asks to rent a free gap with its date and hours', async () => {
     const user = userEvent.setup();
     const onRent = renderAgenda();
+    await pickDay(user, /^Mar 3/);
 
-    const gap = within(dayOf(/^Martes/)).getAllByRole('button', { name: /^Alquilar/ })[1];
+    const gap = within(chosenDay()).getAllByRole('button', { name: /^Alquilar/ })[1];
     await user.click(gap);
     expect(onRent).toHaveBeenCalledWith({
       roomId: 'sala-1', date: TUESDAY, startsAt: '12:00', endsAt: '14:00',
     });
     // Only free gaps offer it.
-    expect(within(dayOf(/^Martes/)).getAllByRole('button', { name: /^Alquilar/ })).toHaveLength(4);
+    expect(within(chosenDay()).getAllByRole('button', { name: /^Alquilar/ })).toHaveLength(4);
   });
 
   it('shows a room select only when there is more than one room', async () => {
@@ -123,9 +178,10 @@ describe('RoomAgenda', () => {
       rooms: [{ id: 'sala-1', name: 'Sala 1' }, { id: 'sala-2', name: 'Sala 2' }],
     });
     render(<RoomAgenda rows={rows} rentals={rentals} today={TODAY} onRent={vi.fn()} />);
-    expect(within(dayOf(/^Martes/)).getByText(/Ana Ruiz/)).toBeInTheDocument();
+    await pickDay(user, /^Mar 3/);
+    expect(within(chosenDay()).getByText(/Ana Ruiz/)).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Salón'), 'sala-2');
-    expect(within(dayOf(/^Martes/)).queryByText(/Ana Ruiz/)).not.toBeInTheDocument();
-    expect(within(dayOf(/^Martes/)).getByText(/08:00 - 22:30/)).toBeInTheDocument();
+    expect(within(chosenDay()).queryByText(/Ana Ruiz/)).not.toBeInTheDocument();
+    expect(within(chosenDay()).getByText(/08:00 - 22:30/)).toBeInTheDocument();
   });
 });

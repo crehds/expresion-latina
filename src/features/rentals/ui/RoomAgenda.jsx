@@ -16,6 +16,7 @@ import { formatDateOnly } from '../../../shared/dateOnly';
 import { addDays, weekdayOf } from '../../../shared/limaCalendar';
 import { sessionsOnDates } from '../../catalog/domain/academyRows';
 import { freeGaps, occupancyOf } from '../domain/occupancy';
+import { toMinutes } from '../domain/openingHours';
 import * as copy from './rentalsAdminCopy';
 
 import './css/rentals-admin.css';
@@ -24,6 +25,8 @@ export default function RoomAgenda({
   rows, rentals, today, onRent,
 }) {
   const [weeks, setWeeks] = useState(0);
+  // The chosen weekday, 0 = Monday; it starts on today and stays when the week moves.
+  const [dayIndex, setDayIndex] = useState(() => (weekdayOf(today) + 6) % 7);
   const [roomId, setRoomId] = useState(rows.rooms[0]?.id);
   const room = rows.rooms.find((candidate) => candidate.id === roomId) ?? rows.rooms[0];
   if (!room) return null;
@@ -34,6 +37,7 @@ export default function RoomAgenda({
   // The same week with no cancellations, only to list the cancelled classes.
   const everything = sessionsOnDates({ ...rows, classCancellations: [] }, { dates, days });
   const standingIds = new Set(standing.sessions.map((session) => session.id));
+  const shortName = (date) => days.find((day) => day.weekday === weekdayOf(date)).shortName;
   const dayName = (date) => days.find((day) => day.weekday === weekdayOf(date)).name;
   const className = (session) => {
     const genre = rows.genres.find((g) => g.id === session.genreId)?.name ?? session.genreId;
@@ -53,6 +57,11 @@ export default function RoomAgenda({
       (a, b) => a.startsAt.localeCompare(b.startsAt) || a.endsAt.localeCompare(b.endsAt),
     );
   };
+
+  const freeMinutes = (date) => freeGaps(occupancyOf({
+    date, room, sessions: standing.sessions, timeSlots: standing.timeSlots, rentals,
+  })).reduce((sum, gap) => sum + toMinutes(gap.endsAt) - toMinutes(gap.startsAt), 0);
+  const chosen = dates[dayIndex];
 
   const label = (date, item) => {
     if (item.kind === 'rental') return copy.agendaRental(item.source.renterName ?? '');
@@ -78,35 +87,45 @@ export default function RoomAgenda({
           </Field>
         )}
       </div>
-      <ul className="room-agenda__days">
-        {dates.map((date) => (
-          <li key={date} className="room-agenda__day">
-            <h4 className="text-md rentals-section__title">{`${dayName(date)}, ${formatDateOnly(date)}`}</h4>
-            <ul className="room-agenda__items">
-              {entriesOf(date).map((item) => (
-                <li key={`${item.kind}-${item.id}`} className={`text-sm room-agenda__item room-agenda__item--${item.kind}`}>
-                  <span>{copy.timeRange(item.startsAt, item.endsAt)}</span>
-                  <span>
-                    {label(date, item)}
-                    {item.kind === 'cancelled' && ` · ${copy.AGENDA_CANCELLED}`}
-                  </span>
-                  {item.kind === 'gap' && (
-                    <Button
-                      size="sm"
-                      aria-label={copy.rentGapLabel(dayName(date), item.startsAt, item.endsAt)}
-                      onClick={() => onRent({
-                        roomId: room.id, date, startsAt: item.startsAt, endsAt: item.endsAt,
-                      })}
-                    >
-                      {copy.RENT_GAP}
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </li>
+      <div className="room-agenda__strip" role="group" aria-label={copy.AGENDA_DAYS}>
+        {dates.map((date, index) => (
+          <button
+            key={date}
+            type="button"
+            className="room-agenda__tab text-sm"
+            aria-pressed={index === dayIndex}
+            onClick={() => setDayIndex(index)}
+          >
+            <span>{`${shortName(date)} ${Number(date.slice(8))}`}</span>
+            <span>{copy.freeTime(freeMinutes(date))}</span>
+          </button>
         ))}
-      </ul>
+      </div>
+      <div>
+        <h4 className="text-md rentals-section__title">{`${dayName(chosen)}, ${formatDateOnly(chosen)}`}</h4>
+        <ul className="room-agenda__items">
+          {entriesOf(chosen).map((item) => (
+            <li key={`${item.kind}-${item.id}`} className={`text-sm room-agenda__item room-agenda__item--${item.kind}`}>
+              <span>{copy.timeRange(item.startsAt, item.endsAt)}</span>
+              <span>
+                {label(chosen, item)}
+                {item.kind === 'cancelled' && ` · ${copy.AGENDA_CANCELLED}`}
+              </span>
+              {item.kind === 'gap' && (
+                <Button
+                  size="sm"
+                  aria-label={copy.rentGapLabel(dayName(chosen), item.startsAt, item.endsAt)}
+                  onClick={() => onRent({
+                    roomId: room.id, date: chosen, startsAt: item.startsAt, endsAt: item.endsAt,
+                  })}
+                >
+                  {copy.RENT_GAP}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     </Card>
   );
 }
