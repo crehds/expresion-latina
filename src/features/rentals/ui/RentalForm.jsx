@@ -6,6 +6,7 @@
  * can be cancelled from here, which is how the admin frees the slot (L5). The
  * database stays the authority: its refusal shows a fixed message.
  *
+ * `initial` optionally fills the date, hours and room of a new rental.
  * `rows` are the catalog rows; `onSave(fields)` and `onCancelClass(cancel)`
  * resolve to results; the parent reloads the data, which changes `rows`.
  */
@@ -28,14 +29,15 @@ import './css/rentals-admin.css';
 const centsText = (cents) => (cents === null ? '' : (cents / 100).toFixed(2));
 
 export default function RentalForm({
-  rental = undefined, rows, renters, rates, rentals, onSave, onCancelClass, onCancel,
+  rental = undefined, initial = undefined, rows, renters, rates, rentals,
+  onSave, onCancelClass, onCancel,
 }) {
   const [values, setValues] = useState(() => ({
     renterId: rental?.renterId ?? '',
-    roomId: rental?.roomId ?? rows.rooms[0]?.id ?? '',
-    date: rental?.date ?? '',
-    startsAt: rental?.startsAt ?? '',
-    endsAt: rental?.endsAt ?? '',
+    roomId: rental?.roomId ?? initial?.roomId ?? rows.rooms[0]?.id ?? '',
+    date: rental?.date ?? initial?.date ?? '',
+    startsAt: rental?.startsAt ?? initial?.startsAt ?? '',
+    endsAt: rental?.endsAt ?? initial?.endsAt ?? '',
     rent: rental ? rental.rent.toFixed(2) : '',
     note: rental?.note ?? '',
   }));
@@ -220,6 +222,13 @@ const rentalShape = PropTypes.shape({
 
 RentalForm.propTypes = {
   rental: rentalShape,
+  // Optional values of a new rental (a free gap of the agenda).
+  initial: PropTypes.shape({
+    roomId: PropTypes.string,
+    date: PropTypes.string,
+    startsAt: PropTypes.string,
+    endsAt: PropTypes.string,
+  }),
   rows: PropTypes.shape({
     rooms: PropTypes.arrayOf(namedShape).isRequired,
     genres: PropTypes.arrayOf(namedShape).isRequired,

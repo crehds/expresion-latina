@@ -36,3 +36,43 @@
   gap: var(--space-xs);
   margin: 0;
 }
+
+.room-agenda__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  align-items: flex-end;
+  margin-block-end: var(--space-sm);
+}
+
+.room-agenda__days,
+.room-agenda__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-agenda__days {
+  gap: var(--space-sm);
+}
+
+.room-agenda__item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-sm);
+  align-items: center;
+  padding-left: var(--space-xs);
+  border-left: 3px solid var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.room-agenda__item--gap {
+  border-left-style: dashed;
+}
+
+.room-agenda__item--cancelled {
+  text-decoration: line-through;
+}

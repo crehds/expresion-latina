@@ -22,6 +22,7 @@ import RatesCard from './RatesCard';
 import RentalForm from './RentalForm';
 import RentedCourses from './RentedCourses';
 import RentPayments, { money } from './RentPayments';
+import RoomAgenda from './RoomAgenda';
 import * as copy from './rentalsAdminCopy';
 
 import './css/rentals-admin.css';
@@ -56,7 +57,7 @@ export default function RentalsAdmin() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [when, setWhen] = useState('upcoming');
   // Panels keep their target while they slide out. `target` is 'new' or an id.
-  const [rentalPanel, setRentalPanel] = useState({ open: false, target: 'new' });
+  const [rentalPanel, setRentalPanel] = useState({ open: false, target: 'new', initial: undefined });
   const [payPanel, setPayPanel] = useState({ open: false, target: null });
   const [message, setMessage] = useState(null);
 
@@ -107,7 +108,10 @@ export default function RentalsAdmin() {
   };
 
   const editing = rentals.find((rental) => rental.id === rentalPanel.target);
-  const openRental = (target) => { setMessage(null); setRentalPanel({ open: true, target }); };
+  const openRental = (target, initial) => {
+    setMessage(null);
+    setRentalPanel({ open: true, target, initial });
+  };
   const closeRental = () => setRentalPanel((previous) => ({ ...previous, open: false }));
   const saveRental = async (fields) => {
     const result = await writeThenLoad(() => (
@@ -193,6 +197,12 @@ export default function RentalsAdmin() {
       title={copy.RENTALS_TITLE}
       actions={<Button variant="primary" onClick={() => openRental('new')}>{copy.NEW_RENTAL}</Button>}
     >
+      <RoomAgenda
+        rows={rows}
+        rentals={rentals}
+        today={today}
+        onRent={(gap) => openRental('new', gap)}
+      />
       <SegmentedControl legend={copy.WHEN_LEGEND} options={WHEN} value={when} onChange={setWhen} />
       {message && <p className="text-md" role="alert">{message}</p>}
       <DataTable
@@ -234,8 +244,9 @@ export default function RentalsAdmin() {
       >
         <RentalForm
           // A new form for each rental, so no value of the previous one stays.
-          key={rentalPanel.target}
+          key={`${rentalPanel.target}|${rentalPanel.initial?.date}|${rentalPanel.initial?.startsAt}|${rentalPanel.initial?.endsAt}`}
           rental={editing}
+          initial={rentalPanel.initial}
           rows={rows}
           renters={renters}
           rates={rates}

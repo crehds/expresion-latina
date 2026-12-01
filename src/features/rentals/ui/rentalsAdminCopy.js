@@ -137,3 +137,14 @@ export const PRICE_INVALID = 'Escribe el precio como un monto de cero en adelant
 export const RATE_ERRORS = { OVERLAP: 'Ese rango se cruza con otra tarifa.' };
 export const rateName = (startsAt, endsAt) => `tarifa de ${startsAt} a ${endsAt}`;
 export const CONFIRM_DELETE_RATE = '¿Eliminar esta tarifa?';
+
+// Room agenda
+export const AGENDA_TITLE = 'Agenda de la sala';
+export const PREVIOUS_WEEK = 'Semana anterior';
+export const NEXT_WEEK = 'Semana siguiente';
+export const THIS_WEEK = 'Esta semana';
+export const AGENDA_FREE = 'Libre';
+export const AGENDA_CANCELLED = 'Anulada';
+export const RENT_GAP = 'Alquilar';
+export const agendaRental = (renter) => `Alquiler · ${renter}`;
+export const rentGapLabel = (day, startsAt, endsAt) => `Alquilar el ${day} de ${startsAt} a ${endsAt}`;

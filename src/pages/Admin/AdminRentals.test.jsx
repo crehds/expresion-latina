@@ -510,3 +510,56 @@ describe('AdminRentals', () => {
     expect(await screen.findByText('Ana Ruiz')).toBeInTheDocument();
   });
 });
+
+describe('AdminRentals room agenda', () => {
+  beforeEach(() => {
+    // Wednesday 4 February 2099 in Lima: the agenda opens on the week of FUTURE (a Tuesday).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2099-02-04T15:00:00Z'));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const agenda = async () => within(await screen.findByRole('region', { name: 'Agenda de la sala' }));
+  const tuesday = async () => within((await agenda()).getByRole('heading', { name: /^Martes/ }).closest('li'));
+
+  it('shows the room agenda above the rentals, with the rental, the class and the free gaps', async () => {
+    setup();
+
+    const inAgenda = await tuesday();
+    const items = inAgenda.getAllByRole('listitem').map((li) => li.textContent);
+    expect(items[0]).toMatch(/08:00 - 10:00.*Libre/);
+    expect(items[1]).toMatch(/10:00 - 12:00.*Ana Ruiz/);
+    expect(items.some((text) => /19:00 - 21:00.*Salsa/.test(text))).toBe(true);
+    const agendaRegion = screen.getByRole('region', { name: 'Agenda de la sala' });
+    const list = screen.getByRole('table', { name: 'Lista de alquileres' });
+    // eslint-disable-next-line no-bitwise -- compareDocumentPosition is a bit mask
+    const after = agendaRegion.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(after).toBeTruthy();
+  });
+
+  it('opens "Nuevo alquiler" with the date and hours of the free gap', async () => {
+    const user = userEvent.setup();
+    setup();
+
+    await user.click((await tuesday()).getAllByRole('button', { name: /^Alquilar/ })[0]);
+    const dialog = screen.getByRole('dialog', { name: 'Nuevo alquiler' });
+    expect(within(dialog).getByLabelText('Fecha')).toHaveValue(FUTURE);
+    expect(within(dialog).getByLabelText('Desde')).toHaveValue('08:00');
+    expect(within(dialog).getByLabelText('Hasta')).toHaveValue('10:00');
+    // The suggested rent follows the hours: 2 hours at 40.
+    expect(within(dialog).getByLabelText('Alquiler')).toHaveValue('80.00');
+  });
+
+  it('keeps the new rental form empty when it is opened without a gap', async () => {
+    const user = userEvent.setup();
+    setup();
+
+    await user.click((await tuesday()).getAllByRole('button', { name: /^Alquilar/ })[0]);
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Nuevo alquiler' }));
+    const dialog = screen.getByRole('dialog', { name: 'Nuevo alquiler' });
+    expect(within(dialog).getByLabelText('Fecha')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Desde')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Hasta')).toHaveValue('');
+  });
+});
