@@ -14,7 +14,7 @@ import { cycleOn } from '../domain/monthRows';
 import { rowsOf } from './CourseCycles';
 import {
   CURRENT_CYCLE, HOLIDAYS_IN_MONTH, NEXT_CLASS, NO_CURRENT_CYCLE, NO_NEXT_CLASS, SUMMARY_TITLE,
-  classCount, cycleDates, holidaysText, monthLabel,
+  classCount, cycleDates, holidaysText, monthLabel, rentedBy,
 } from './coursesAdminCopy';
 
 import './css/course-detail.css';
@@ -32,7 +32,9 @@ function nextClassOf(cycles, holidays, now, today) {
     .sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt))[0];
 }
 
-export default function CourseDetailSummary({ cycles, holidays, now }) {
+export default function CourseDetailSummary({
+  cycles, holidays, now, rented = false, renterName = null,
+}) {
   const today = todayInLima(now);
   const current = cycleOn(cycles, today);
   const month = current && rowsOf(current, holidays, today)
@@ -42,6 +44,7 @@ export default function CourseDetailSummary({ cycles, holidays, now }) {
 
   return (
     <Card title={SUMMARY_TITLE}>
+      {rented && <p><strong>{rentedBy(renterName)}</strong></p>}
       {current ? (
         <>
           <p>
@@ -67,4 +70,6 @@ CourseDetailSummary.propTypes = {
   cycles: PropTypes.arrayOf(PropTypes.shape({ startsOn: PropTypes.string })).isRequired,
   holidays: PropTypes.arrayOf(PropTypes.shape({ day: PropTypes.string })).isRequired,
   now: PropTypes.instanceOf(Date).isRequired,
+  rented: PropTypes.bool,
+  renterName: PropTypes.string,
 };
