@@ -13,7 +13,8 @@ import './css/admin-frame.css';
 
 // The admin pages that exist, in two groups (odd/tasks/business-model-d2-rentals
 // S8): what the academy runs, and the rentals of its room. A page joins by being
-// added here, next to the route that shows it.
+// added here, next to the route that shows it. An entry stays current on the
+// addresses under it (a member's page marks "Miembros"), unless it has `end`.
 const ADMIN_GROUPS = [
   {
     id: 'academy',
@@ -31,8 +32,11 @@ const ADMIN_GROUPS = [
     id: 'rentals',
     label: 'Alquileres',
     pages: [
-      { to: '/admin/rentals', label: 'Alquileres' },
+      // `end`: Lista and Tarifas live under its address.
+      { to: '/admin/rentals', label: 'Calendario', end: true },
+      { to: '/admin/rentals/list', label: 'Lista' },
       { to: '/admin/renters', label: 'Arrendatarios' },
+      { to: '/admin/rentals/rates', label: 'Tarifas' },
     ],
   },
 ];
@@ -106,8 +110,15 @@ export default function AdminFrame() {
       <div className="admin-frame__side">
         <div className="admin-frame__side-head">
           <p className="heading-xs admin-frame__brand">Administración</p>
-          <Button ref={closeRef} variant="ghost" className="admin-frame__closer" onClick={close}>
-            Cerrar el menú
+          {/* An icon, as on the mockup: words beside the brand line wrapped at 390px. */}
+          <Button
+            ref={closeRef}
+            variant="ghost"
+            className="admin-frame__closer"
+            aria-label="Cerrar el menú"
+            onClick={close}
+          >
+            <i className="icon-x" aria-hidden="true" />
           </Button>
         </div>
         {/* Choosing a link closes the drawer: the click that bubbles up here is on a link. */}
@@ -120,9 +131,9 @@ export default function AdminFrame() {
             <div key={id} role="group" aria-labelledby={`admin-nav-${id}`} className="admin-frame__group">
               <p id={`admin-nav-${id}`} className="admin-frame__group-title text-sm">{label}</p>
               <ul className="admin-frame__links">
-                {pages.map(({ to, label: pageLabel }) => (
+                {pages.map(({ to, label: pageLabel, end }) => (
                   <li key={to}>
-                    <NavLink className={linkClass} to={to}>{pageLabel}</NavLink>
+                    <NavLink className={linkClass} to={to} end={end}>{pageLabel}</NavLink>
                   </li>
                 ))}
               </ul>

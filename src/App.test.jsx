@@ -540,8 +540,22 @@ describe('App admin routes', () => {
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
       expect(within(subNavigation).getByRole('link', { name: 'Arrendatarios' }))
         .toHaveAttribute('aria-current', 'page');
-      expect(within(subNavigation).getByRole('link', { name: 'Alquileres' }))
+      expect(within(subNavigation).getByRole('link', { name: 'Calendario' }))
         .toHaveAttribute('href', '/admin/rentals');
+    });
+
+    it.each([
+      ['/admin/rentals', 'Calendario'],
+      ['/admin/rentals/list', 'Lista'],
+      ['/admin/rentals/rates', 'Tarifas'],
+    ])('answers %s inside the admin frame, with its entry marked', async (path, entry) => {
+      renderAdmin(path, sessionOf());
+
+      expect(await heading(1, 'Administración')).toBeInTheDocument();
+      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
+      expect(within(subNavigation).getByRole('link', { name: entry }))
+        .toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
     });
 
     it('moves from the members page to the attendance page through the sub-navigation', async () => {

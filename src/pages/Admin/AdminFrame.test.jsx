@@ -26,6 +26,8 @@ function renderFrame(path = '/admin/members', services = null) {
             />
             <Route path="/admin/members/:memberId" element={<h2>member page</h2>} />
             <Route path="/admin/attendance" element={<h2>attendance page</h2>} />
+            <Route path="/admin/rentals/*" element={<h2>rentals page</h2>} />
+            <Route path="/admin/renters" element={<h2>renters page</h2>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -58,7 +60,8 @@ describe('AdminFrame', () => {
     const links = within(subNavigation()).getAllByRole('link');
 
     expect(links.map((link) => link.textContent)).toEqual([
-      'Miembros', 'Asistencia', 'Cursos', 'Profesores', 'Géneros', 'Feriados', 'Alquileres', 'Arrendatarios',
+      'Miembros', 'Asistencia', 'Cursos', 'Profesores', 'Géneros', 'Feriados',
+      'Calendario', 'Lista', 'Arrendatarios', 'Tarifas',
       'Volver al sitio',
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
@@ -69,7 +72,9 @@ describe('AdminFrame', () => {
       '/admin/genres',
       '/admin/holidays',
       '/admin/rentals',
+      '/admin/rentals/list',
       '/admin/renters',
+      '/admin/rentals/rates',
       '/',
     ]);
   });
@@ -95,9 +100,25 @@ describe('AdminFrame', () => {
     expect(within(academy).getAllByRole('link').map((link) => link.textContent))
       .toEqual(['Miembros', 'Asistencia', 'Cursos', 'Profesores', 'Géneros', 'Feriados']);
     expect(within(rentals).getAllByRole('link').map((link) => link.textContent))
-      .toEqual(['Alquileres', 'Arrendatarios']);
+      .toEqual(['Calendario', 'Lista', 'Arrendatarios', 'Tarifas']);
     expect(within(subNavigation()).getByText('Academia')).toBeInTheDocument();
-    expect(within(subNavigation()).getAllByText('Alquileres')).toHaveLength(2); // the label and the link
+    expect(within(subNavigation()).getByText('Alquileres')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/admin/rentals', 'Calendario'],
+    ['/admin/rentals/list', 'Lista'],
+    ['/admin/renters', 'Arrendatarios'],
+    ['/admin/rentals/rates', 'Tarifas'],
+  ])('marks only the rentals entry of %s as the current page', (path, current) => {
+    renderFrame(path);
+
+    const rentals = within(subNavigation()).getByRole('group', { name: 'Alquileres' });
+    expect(within(rentals).getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page')
+      .map((link) => link.textContent)).toEqual([current]);
+    expect(within(subNavigation()).getAllByRole('link')
+      .filter((link) => link.hasAttribute('aria-current'))).toHaveLength(1);
   });
 
   it('marks the attendance page, and only it, when that page is shown', () => {
@@ -279,6 +300,35 @@ describe('AdminFrame', () => {
     it('lets the page shrink so nothing scrolls sideways', () => {
       expect(css).toMatch(/\.admin-frame__main\s*{[^}]*min-width: 0/);
     });
+
+    it('draws the menu column, background and border, down to the bottom of the viewport', () => {
+      const wide = css.slice(css.indexOf('@media (min-width: 900px)'));
+      // The frame is at least the viewport tall, and the column spans both of its rows.
+      expect(css).toMatch(/\.admin-frame\s*{[^}]*min-height: 100dvh/);
+      const column = wide.match(/\.admin-frame::before\s*{([^}]*)}/)[1];
+      expect(column).toMatch(/grid-column: 1;/);
+      expect(column).toMatch(/grid-row: 1 \/ -1/);
+      expect(column).toMatch(/background: var\(--surface-raised\)/);
+      expect(column).toMatch(/border-inline-end: 1px solid var\(--surface-border-strong\)/);
+      // The column takes the first cell, so the bar is placed there by hand.
+      expect(wide).toMatch(/\.admin-frame__bar\s*{[^}]*grid-column: 1;[^}]*grid-row: 1;/);
+    });
+
+    it('keeps the drawer\'s close control one 4.4rem square that never wraps', () => {
+      const closer = css.match(/\.admin-frame__closer\s*{([^}]*)}/)[1];
+      expect(closer).toMatch(/min-width: 4\.4rem/);
+      expect(closer).toMatch(/min-height: 4\.4rem/);
+      expect(closer).toMatch(/flex-shrink: 0/);
+    });
+  });
+
+  it('draws the drawer\'s close control as an icon, named "Cerrar el menú"', () => {
+    renderFrame();
+
+    const closer = screen.getByRole('button', { name: 'Cerrar el menú' });
+    // No text to wrap beside the brand line: the name is the label, the icon is decoration.
+    expect(closer).toHaveTextContent(/^$/);
+    expect(closer.querySelector('.icon-x')).toHaveAttribute('aria-hidden', 'true');
   });
 
   describe('the keep-alive notice', () => {

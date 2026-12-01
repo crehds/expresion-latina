@@ -42,8 +42,10 @@ export const NOTE_TOO_LONG = 'La nota admite hasta 500 caracteres.';
 export const RENTER_ERRORS = { IN_USE: 'No se puede eliminar: este arrendatario tiene alquileres.' };
 export const confirmDeleteRenter = (name) => `¿Eliminar al arrendatario ${name}?`;
 
-// Rentals
-export const RENTALS_TITLE = 'Alquileres';
+// Rentals: the titles of its pages are the entries of the admin menu.
+export const CALENDAR_TITLE = 'Calendario';
+export const LIST_TITLE = 'Lista';
+export const RATES_PAGE_TITLE = 'Tarifas';
 export const RENTALS_LOAD_ERROR = 'No pudimos cargar los alquileres. Inténtalo de nuevo.';
 export const RENTALS_CAPTION = 'Lista de alquileres';
 export const NO_RENTALS = 'No hay alquileres en esta lista.';

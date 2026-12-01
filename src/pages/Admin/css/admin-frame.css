@@ -84,8 +84,13 @@
   margin: 0;
 }
 
+/* An icon button: one 4.4rem square that keeps its size beside the brand line. */
 .admin-frame__closer {
+  flex-shrink: 0;
+  min-width: 4.4rem;
   min-height: 4.4rem;
+  padding: 0;
+  font-size: 2rem;
 }
 
 .admin-frame__nav {
@@ -160,7 +165,22 @@
     grid-template-rows: auto 1fr;
   }
 
+  /*
+   * The menu column's background and border, the frame's full height (at least the
+   * viewport): the sticky menu inside it is only as tall as its links.
+   */
+  .admin-frame::before {
+    content: "";
+    grid-column: 1;
+    grid-row: 1 / -1;
+    background: var(--surface-raised);
+    border-inline-end: 1px solid var(--surface-border-strong);
+  }
+
+  /* The column above holds the first cell, so auto-placement would push the bar out of it. */
   .admin-frame__bar {
+    grid-column: 1;
+    grid-row: 1;
     padding: var(--space-md) var(--space-sm) var(--space-2xs);
     border-bottom: 0;
     background: var(--surface-raised);
