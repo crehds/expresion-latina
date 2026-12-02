@@ -56,7 +56,7 @@ const subscription = (overrides = {}) => ({
 });
 
 function renderAccount({
-  person = PERSON, subscriptions = [], periods = [], myPerson, mySubscriptions, membership,
+  person = PERSON, subscriptions = [], periods = [], myPerson, mySubscriptions, membership, catalog,
 } = {}) {
   const services = {
     auth: {},
@@ -70,6 +70,7 @@ function renderAccount({
       cancel: vi.fn(async () => ok()),
     },
     membership: membership ?? { listPeriods: vi.fn(async () => ok(periods)) },
+    ...(catalog && { catalog }),
   };
   render(
     <MemoryRouter initialEntries={['/account']}>
@@ -159,6 +160,48 @@ describe('Account: the new sections', () => {
       expect(items[1]).toHaveTextContent('Curso · Parcial · 4 clases');
       expect(items[2]).toHaveTextContent('Rechazada');
       expect(items[3]).toHaveTextContent('Vencida');
+    });
+
+    const CATALOG_ROWS = {
+      genres: [{ id: 'g-1', name: 'Salsa' }],
+      courses: [{ id: 'c-2', genre_id: 'g-1', level: 'Principiantes' }],
+      courseCycles: [{ id: 'cy-2', course_id: 'c-2', starts_on: '2026-12-01' }],
+    };
+    const courseSubscription = () => subscription({
+      status: 'confirmed',
+      packageName: null,
+      origin: 'course',
+      plans: [{
+        id: 'pl-2', courseId: 'c-2', cycleId: 'cy-2', firstClass: null, classCount: null,
+      }],
+      payments: [{
+        id: 'pay-1', amount: 160, method: 'transfer', paidOn: '2026-11-30',
+      }],
+    });
+
+    it('names a request and its payment from the catalog: the course, level and month', async () => {
+      renderAccount({
+        subscriptions: [courseSubscription()],
+        catalog: { loadCatalog: vi.fn(async () => ok(CATALOG_ROWS)) },
+      });
+
+      const item = (await within(await section('Mis suscripciones')).findAllByRole('listitem'))[0];
+      await waitFor(() => expect(item).toHaveTextContent('Salsa · Principiantes'));
+      expect(item).toHaveTextContent('Curso · Completo · Diciembre de 2026');
+      expect(await within(await section('Mis pagos')).findByText('Salsa · Principiantes, diciembre, completo'))
+        .toBeInTheDocument();
+    });
+
+    it('keeps the plain words when the catalog cannot be read', async () => {
+      renderAccount({
+        subscriptions: [courseSubscription()],
+        catalog: { loadCatalog: vi.fn(async () => fail('NETWORK')) },
+      });
+
+      const item = (await within(await section('Mis suscripciones')).findAllByRole('listitem'))[0];
+      expect(item).toHaveTextContent('Curso · Completo');
+      expect(item).not.toHaveTextContent('Principiantes');
+      expect(item).not.toHaveTextContent('Diciembre');
     });
 
     it('offers "Anular solicitud" only on a pending request that has not expired', async () => {

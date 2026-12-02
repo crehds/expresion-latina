@@ -112,11 +112,25 @@ export default function MyContact({ person = null, reload }) {
       </form>
 
       <div className="account__marketing">
-        <p className="text-md account__text">{MARKETING_TEXT}</p>
-        {person.marketingGranted && (
-          <p className="account__hint">{grantedLine(day(person.marketingGrantedAt))}</p>
-        )}
-        {withdrawn && <p className="account__hint">{MARKETING_WITHDRAWN}</p>}
+        <p className="account__consent">
+          <span
+            aria-hidden="true"
+            className={`account__box${person.marketingGranted ? ' account__box--on' : ''}`}
+          >
+            {person.marketingGranted && (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 12l5 5L20 7" />
+              </svg>
+            )}
+          </span>
+          <span>
+            <span className="account__name">{MARKETING_TEXT}</span>
+            {person.marketingGranted && (
+              <span className="account__line">{grantedLine(day(person.marketingGrantedAt))}</span>
+            )}
+            {withdrawn && <span className="account__line">{MARKETING_WITHDRAWN}</span>}
+          </span>
+        </p>
         {marketingError && (
           <p className="account__message" role="alert">{marketingErrorMessage(marketingError)}</p>
         )}

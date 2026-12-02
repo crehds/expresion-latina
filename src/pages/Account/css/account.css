@@ -11,8 +11,16 @@
 .account__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-sm);
-  max-width: 96rem;
+  gap: 2.4rem;
+  max-width: 126.4rem;
+}
+
+/* A row of cards, as the mockup lays them out: as many columns as fit 32rem. */
+.account__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(32rem, 100%), 1fr));
+  gap: 2.4rem;
+  align-items: start;
 }
 
 /*
@@ -21,9 +29,9 @@
  */
 .account__card {
   min-width: 0;
-  padding: var(--space-sm);
+  padding: 2.4rem;
   border: 1px solid var(--surface-border);
-  border-radius: var(--radius-md);
+  border-radius: 1rem;
   background: var(--surface-raised);
   box-shadow: var(--shadow-raised);
 }
@@ -37,7 +45,8 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-sm);
+  gap: 1.6rem;
+  font-size: 1.6rem;
 }
 
 /* A form takes the width of its card, up to its own measure. */
@@ -57,12 +66,18 @@
   color: var(--text-primary);
 }
 
+.account__heading {
+  font-size: 2.4rem;
+  line-height: 1.2;
+}
+
 .account__details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.4rem 1.6rem;
   margin: 0;
   color: var(--text-primary);
+  font-size: 1.6rem;
 }
 
 .account__details dt {
@@ -82,23 +97,43 @@
   color: var(--text-primary);
 }
 
-.account__link,
+.account__link {
+  display: flex;
+  align-items: center;
+  min-height: 4.4rem;
+  color: #e3d3f7;
+  font-size: 1.6rem;
+}
+
 .account__button {
   display: inline-block;
-  min-height: 4.4rem;
-  padding: 1.2rem 2rem;
+  height: 4.4rem;
+  padding: 0 1.6rem;
   border: 1px solid var(--surface-border-strong);
-  border-radius: var(--radius-pill);
+  border-radius: 1rem;
   background: transparent;
   color: var(--text-primary);
   font-size: 1.6rem;
-  line-height: 2.4rem;
+  line-height: 1;
   cursor: pointer;
 }
 
+.account__body .account__button--primary,
+.account__section--form .auth-button {
+  align-self: flex-start;
+  width: auto;
+  height: 4.4rem;
+  padding: 0 2rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--accent-bright);
+  color: var(--text-on-accent);
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
 .account__link:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 .account__link:focus-visible {
@@ -106,58 +141,121 @@
   outline-offset: 2px;
 }
 
-@media (min-width: 768px) {
-  .account__body {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-md);
-  }
-
-  .account__card {
-    padding: var(--space-md);
-  }
-
-  .account__card--wide {
-    grid-column: 1 / -1;
-  }
+/* The deletion takes the whole row. */
+.account__card--wide {
+  grid-column: 1 / -1;
 }
 
-/* Mi cuenta with the member's subscriptions: lists, chips and the phone form. */
+/* Lists, chips and rows of Mis suscripciones, Mis pagos and Pase libre. */
 .account__list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: 1.2rem;
   width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.account__list--plain {
+  gap: 0;
+}
+
 .account__item {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-2xs);
+  gap: 0.6rem;
   min-width: 0;
-  padding: var(--space-xs);
+  padding: 1.4rem;
   border: 1px solid var(--surface-border);
-  border-radius: var(--radius-md);
+  border-radius: 1rem;
+  background: var(--surface-page);
   overflow-wrap: anywhere;
 }
 
 .account__item-head {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-2xs);
+  gap: 0.8rem;
   width: 100%;
 }
 
-.account__chip {
-  padding: 0 var(--space-xs);
-  border-radius: var(--radius-pill);
-  background: var(--surface-border);
-  color: var(--text-primary);
+.account__name {
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+.account__line {
+  display: block;
+  margin: 0;
+  color: var(--neutral-200);
   font-size: 1.4rem;
+}
+
+.account__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.2rem;
+  margin: 0;
+}
+
+/* A row of a list with no card around it: a payment, a period of the pase libre. */
+.account__row-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.6rem;
+  min-height: 5.6rem;
+  padding: 0.8rem 0;
+  font-size: 1.6rem;
+}
+
+.account__row-item--ruled {
+  gap: 0.4rem 1.2rem;
+  border-top: 1px solid var(--surface-border);
+}
+
+.account__amount {
+  font-size: 1.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.account__what {
+  flex: 1 1 20rem;
+  color: var(--neutral-200);
+}
+
+.account__what .account__hint {
+  display: block;
+}
+
+.account__days {
+  color: var(--neutral-200);
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.account__chip {
+  padding: 0.2rem 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--neutral-700);
+  color: var(--neutral-200);
+  font-size: 1.3rem;
+  line-height: 1.5;
+}
+
+.account__chip--confirmed {
+  background: #302241;
+  color: #e3d3f7;
+}
+
+.account__chip--pending {
+  color: var(--mustard-100);
 }
 
 .account__hint {
@@ -167,38 +265,115 @@
 }
 
 .account__note {
-  padding-top: var(--space-xs);
+  padding-top: 1.4rem;
   border-top: 1px solid var(--surface-border);
+  color: var(--neutral-200);
 }
 
 .account__form,
-.account__marketing,
 .account__confirm {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-xs);
+  gap: 0.8rem;
+  width: 100%;
+}
+
+.account__confirm {
+  padding: 1.2rem;
+  border: 1px solid var(--surface-border-strong);
+  border-radius: 1rem;
+  background: var(--surface-overlay);
+  font-weight: 600;
+}
+
+/* The marketing consent: a box with the check drawn, as the mockup shows it. */
+.account__marketing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 1.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 1rem;
+  background: var(--surface-page);
+}
+
+.account__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin: 0;
+}
+
+.account__box {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  box-sizing: border-box;
+  border: 1px solid var(--surface-border-strong);
+  border-radius: 0.6rem;
+}
+
+.account__box--on {
+  border-color: var(--accent-bright);
+  background: var(--accent-bright);
+  color: var(--text-on-accent);
+}
+
+.account__who {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+}
+
+.account__avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 5.6rem;
+  height: 5.6rem;
+  border-radius: 50%;
+  background: var(--neutral-700);
+  color: var(--neutral-200);
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+
+/* The link to the notice on the left, the sign-out on the right. */
+.account__section > .account__actions {
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
 }
 
 .account__field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2xs);
+  gap: 0.6rem;
   width: 100%;
   max-width: 44rem;
+  font-size: 1.6rem;
+  font-weight: 600;
 }
 
 .account__input {
   box-sizing: border-box;
   width: 100%;
-  min-height: 4.4rem;
+  height: 4.4rem;
   padding: 0 1.2rem;
   border: 1px solid var(--surface-border-strong);
-  border-radius: var(--radius-md);
-  background: transparent;
+  border-radius: 1rem;
+  background: var(--surface-page);
   color: var(--text-primary);
   font-size: 1.6rem;
+  font-weight: 400;
 }
 
 .account__input[aria-invalid="true"] {

@@ -20,8 +20,31 @@ const CANCEL_ERRORS = new Map([
 ]);
 export const cancelErrorMessage = (code) => CANCEL_ERRORS.get(code) ?? authErrorMessage(code);
 
-/** "Paquete · Completo", or "Curso · Parcial · 4 clases". */
-export function subscriptionLine({ origin, plans }) {
+const utc = (isoDate) => new Date(`${isoDate.slice(0, 10)}T00:00:00Z`);
+const monthYear = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const dayMonth = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** "Diciembre de 2026", from the first day of a cycle. */
+export const cycleMonthText = (startsOn) => capitalized(monthYear.format(utc(startsOn)));
+
+/**
+ * What a request is called: its package, or the courses of its plans ("Salsa · Principiantes").
+ * `names` maps a course id to its name; without it (the catalog was not read) today's label.
+ */
+export function subscriptionTitle({ origin, packageName, plans }, names) {
+  const read = names ? plans.map((p) => names.courses.get(p.courseId)).filter(Boolean) : [];
+  return packageName ?? (read.length > 0 ? read.join(' + ') : ORIGIN_LABEL[origin]);
+}
+
+const monthOf = ({ plans }, names) => {
+  const start = names?.cycles.get(plans[0]?.cycleId);
+  return start ? cycleMonthText(start) : null;
+};
+
+/** "Paquete · Completo · Diciembre de 2026"; partial adds "4 clases", "desde el 1 de diciembre". */
+export function subscriptionLine(subscription, names = null) {
+  const { origin, plans } = subscription;
   const plan = plans[0];
   const parts = [ORIGIN_LABEL[origin] ?? ORIGIN_LABEL.custom];
   if (plan) {
@@ -30,5 +53,24 @@ export function subscriptionLine({ origin, plans }) {
       parts.push(`${plan.classCount} ${plan.classCount === 1 ? 'clase' : 'clases'}`);
     }
   }
+  const month = monthOf(subscription, names);
+  if (month) {
+    parts.push(month);
+  }
+  if (plan?.firstClass) {
+    parts.push(`desde el ${dayMonth.format(utc(plan.firstClass))}`);
+  }
   return parts.join(' · ');
+}
+
+/** The line under a payment ("Salsa + Bachata, diciembre, completo"), or the name alone. */
+export function paymentSubject(subscription, names = null) {
+  const title = subscriptionTitle(subscription, names);
+  const month = monthOf(subscription, names);
+  const plan = subscription.plans[0];
+  if (!month || !plan) {
+    return title;
+  }
+  const label = plan.classCount ? PLAN_LABEL.partial : PLAN_LABEL.full;
+  return `${title}, ${month.split(' ')[0].toLowerCase()}, ${label.toLowerCase()}`;
 }

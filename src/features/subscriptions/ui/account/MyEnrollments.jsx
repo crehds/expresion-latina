@@ -12,14 +12,18 @@ import { formatDateOnlyOrNull } from '../../../../shared/dateOnly';
 import useMySubscriptions from '../../composition/useMySubscriptions';
 import { subscriptionState } from '../../domain/subscriptions';
 import {
-  METHOD_LABEL, ORIGIN_LABEL, STATE_LABEL, formatSoles,
+  METHOD_LABEL, STATE_LABEL, formatSoles,
 } from '../subscriptionsCopy';
 import {
   CANCEL_QUESTION, CANCEL_REQUEST, CONFIRM_CANCEL, KEEP_REQUEST, LOAD_FAILED, NO_PAYMENTS,
-  NO_SUBSCRIPTIONS, PENDING_NOTE, RENEW_NOTE, cancelErrorMessage, subscriptionLine,
+  NO_SUBSCRIPTIONS, PENDING_NOTE, RENEW_NOTE, cancelErrorMessage, paymentSubject,
+  subscriptionLine, subscriptionTitle,
 } from './accountSubscriptionsCopy';
+import useCatalogNames from './useCatalogNames';
 
-function Request({ subscription, state, onCancelled }) {
+function Request({
+  subscription, state, names = null, onCancelled,
+}) {
   const service = useMySubscriptions();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,10 +44,10 @@ function Request({ subscription, state, onCancelled }) {
   return (
     <li className="account__item">
       <span className="account__item-head">
-        <strong>{subscription.packageName ?? ORIGIN_LABEL[subscription.origin]}</strong>
-        <span className="account__chip">{STATE_LABEL[state] ?? state}</span>
+        <span className="account__name">{subscriptionTitle(subscription, names)}</span>
+        <span className={`account__chip account__chip--${state}`}>{STATE_LABEL[state] ?? state}</span>
       </span>
-      <span className="text-md">{subscriptionLine(subscription)}</span>
+      <span className="account__line">{subscriptionLine(subscription, names)}</span>
       {state === 'pending' && <span className="account__hint">{PENDING_NOTE}</span>}
       {errorCode && <p className="account__message" role="alert">{cancelErrorMessage(errorCode)}</p>}
       {state === 'pending' && !asking && (
@@ -55,7 +59,7 @@ function Request({ subscription, state, onCancelled }) {
         <div className="account__confirm" role="group" aria-label={CANCEL_QUESTION}>
           <p className="account__text">{CANCEL_QUESTION}</p>
           <div className="account__actions">
-            <button type="button" className="auth-button account__button" disabled={busy} onClick={cancel}>
+            <button type="button" className="auth-button account__button account__button--primary" disabled={busy} onClick={cancel}>
               {CONFIRM_CANCEL}
             </button>
             <button
@@ -81,12 +85,14 @@ Request.propTypes = {
     plans: PropTypes.arrayOf(PropTypes.shape({ classCount: PropTypes.number })).isRequired,
   }).isRequired,
   state: PropTypes.string.isRequired,
+  names: PropTypes.shape({ courses: PropTypes.instanceOf(Map), cycles: PropTypes.instanceOf(Map) }),
   onCancelled: PropTypes.func.isRequired,
 };
 
 export default function MyEnrollments({ person = null, loading = false }) {
   const service = useMySubscriptions();
   const personId = person?.id;
+  const names = useCatalogNames();
   const [list, setList] = useState({ status: 'loading', items: [] });
 
   const load = useCallback(async () => {
@@ -106,7 +112,7 @@ export default function MyEnrollments({ person = null, loading = false }) {
   const items = personId ? list.items : [];
   const now = new Date();
   const payments = items.flatMap((s) => s.payments.map((p) => ({
-    ...p, name: s.packageName ?? ORIGIN_LABEL[s.origin],
+    ...p, name: paymentSubject(s, names),
   })));
   const waiting = loading || (personId && list.status === 'loading');
 
@@ -128,6 +134,7 @@ export default function MyEnrollments({ person = null, loading = false }) {
                 key={s.id}
                 subscription={s}
                 state={subscriptionState({ status: s.status, expiresAt: s.expiresAt, now })}
+                names={names}
                 onCancelled={load}
               />
             ))}
@@ -141,12 +148,12 @@ export default function MyEnrollments({ person = null, loading = false }) {
         {payments.length > 0 ? (
           <ul className="account__list">
             {payments.map((p) => (
-              <li key={p.id} className="account__item">
-                <strong>{formatSoles(p.amount)}</strong>
-                <span className="text-md">
+              <li key={p.id} className="account__row-item">
+                <span className="account__amount">{formatSoles(p.amount)}</span>
+                <span className="account__what">
                   {`${METHOD_LABEL[p.method] ?? p.method} · ${formatDateOnlyOrNull(p.paidOn) ?? ''}`}
+                  <span className="account__hint">{p.name}</span>
                 </span>
-                <span className="account__hint">{p.name}</span>
               </li>
             ))}
           </ul>

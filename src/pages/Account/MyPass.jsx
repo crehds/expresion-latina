@@ -12,6 +12,18 @@ import {
 } from '../../features/membership/ui/membershipCopy';
 import { todayInLima } from '../../shared/limaCalendar';
 
+const DAY = 86400000;
+const utc = (isoDate) => Date.parse(`${isoDate}T00:00:00Z`);
+// Both ends of a period count.
+const daysText = ({ startsOn, endsOn }) => {
+  const days = Math.round((utc(endsOn) - utc(startsOn)) / DAY) + 1;
+  return Number.isFinite(days) ? `${days} ${days === 1 ? 'día' : 'días'}` : null;
+};
+const periodState = ({ startsOn, endsOn }, today) => {
+  if (endsOn < today) return 'Vencido';
+  return startsOn > today ? 'Por comenzar' : 'Vigente';
+};
+
 export default function MyPass({ userId }) {
   const membership = useMembership();
   const [periods, setPeriods] = useState(null);
@@ -32,7 +44,8 @@ export default function MyPass({ userId }) {
     return null;
   }
 
-  const active = periods ? isActiveOn(periods, todayInLima(new Date())) : false;
+  const today = todayInLima(new Date());
+  const active = periods ? isActiveOn(periods, today) : false;
 
   return (
     <section className="account__card account__section" aria-labelledby="account-pass-title">
@@ -42,17 +55,22 @@ export default function MyPass({ userId }) {
       )}
       {periods && !failed && (
         <>
-          <p className="text-md account__text">
+          <p className="account__status">
             <span className="account__chip">{active ? ACTIVE : INACTIVE}</span>
-            {' '}
-            <strong>{paymentLine({ isActive: active, paidUntil: paidUntil(periods) })}</strong>
+            <span className="account__name">
+              {paymentLine({ isActive: active, paidUntil: paidUntil(periods) })}
+            </span>
           </p>
           {periods.length === 0 ? (
-            <p className="text-md account__text">{NO_PERIODS}</p>
+            <p className="account__line">{NO_PERIODS}</p>
           ) : (
-            <ul className="account__list">
+            <ul className="account__list account__list--plain">
               {periods.map((p) => (
-                <li key={p.id} className="account__item">{periodRangeText(p.startsOn, p.endsOn)}</li>
+                <li key={p.id} className="account__row-item account__row-item--ruled">
+                  <span className="account__chip">{periodState(p, today)}</span>
+                  <span className="account__what">{periodRangeText(p.startsOn, p.endsOn)}</span>
+                  <span className="account__days">{daysText(p)}</span>
+                </li>
               ))}
             </ul>
           )}
