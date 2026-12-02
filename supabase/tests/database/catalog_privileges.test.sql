@@ -412,6 +412,7 @@ select is(
         ('public', 'admin_mark_absence', 'authenticated'),
         ('public', 'admin_clear_absence', 'authenticated'),
         ('public', 'admin_record_makeup', 'authenticated'),
+        ('public', 'admin_remove_makeup', 'authenticated'),
         ('public', 'class_roster', 'authenticated'),
         ('public', 'class_summaries', 'authenticated')
     )

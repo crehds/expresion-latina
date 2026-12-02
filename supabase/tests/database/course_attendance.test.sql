@@ -14,7 +14,7 @@
 --   Course B (teacher att-tb), Tuesday 19:00-20:30, 1-30 Nov 2026: 3 10 17 24.
 begin;
 
-select plan(81);
+select plan(96);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data,
@@ -82,6 +82,7 @@ values ('eeee0000-0000-0000-0000-000000000101', '2026-11-18', '19:00');
 --   DEC     Gael, partial on D from 14 Dec, 2 classes: 14 16
 --   FUT     Gael, full on F
 --   OTHER   Noe, full on B's cycle
+--   CANC    Noe, cancelled, full on N
 insert into public.subscriptions (id, person_id, origin, source, status, amount, decided_at)
 select v.id::uuid, (select pe.id from public.people pe where pe.id::text = v.person or pe.profile_id::text = v.person),
   'course', 'admin', v.status, 100, case when v.status = 'pending' then null else now() end
@@ -93,7 +94,8 @@ from (
     ('eeee0000-0000-0000-0000-000000000304', 'eeee0000-0000-0000-0000-0000000000b2', 'pending'),
     ('eeee0000-0000-0000-0000-000000000305', 'eeee0000-0000-0000-0000-0000000000c1', 'confirmed'),
     ('eeee0000-0000-0000-0000-000000000306', 'eeee0000-0000-0000-0000-0000000000c1', 'confirmed'),
-    ('eeee0000-0000-0000-0000-000000000307', 'eeee0000-0000-0000-0000-0000000000b2', 'confirmed')
+    ('eeee0000-0000-0000-0000-000000000307', 'eeee0000-0000-0000-0000-0000000000b2', 'confirmed'),
+    ('eeee0000-0000-0000-0000-000000000308', 'eeee0000-0000-0000-0000-0000000000b2', 'cancelled')
 ) as v (id, person, status);
 
 insert into public.subscription_plans (id, subscription_id, course_id, cycle_id, first_class, class_count) values
@@ -110,7 +112,9 @@ insert into public.subscription_plans (id, subscription_id, course_id, cycle_id,
   ('eeee0000-0000-0000-0000-000000000406', 'eeee0000-0000-0000-0000-000000000306',
    'eeee0000-0000-0000-0000-000000000101', 'eeee0000-0000-0000-0000-000000000203', null, null),
   ('eeee0000-0000-0000-0000-000000000407', 'eeee0000-0000-0000-0000-000000000307',
-   'eeee0000-0000-0000-0000-000000000102', 'eeee0000-0000-0000-0000-000000000211', null, null);
+   'eeee0000-0000-0000-0000-000000000102', 'eeee0000-0000-0000-0000-000000000211', null, null),
+  ('eeee0000-0000-0000-0000-000000000408', 'eeee0000-0000-0000-0000-000000000308',
+   'eeee0000-0000-0000-0000-000000000101', 'eeee0000-0000-0000-0000-000000000201', null, null);
 
 -- ------------------------------------------------------------
 -- 1. The helpers and the privileges.
@@ -146,6 +150,11 @@ select is(
      and grantee in ('anon', 'authenticated', 'public') and privilege_type <> 'SELECT'),
   0, 'no client can insert, update or delete the tables');
 
+select is(
+  (select count(*)::int from unnest(array['public.class_absences', 'public.makeups']::regclass[]) t
+   where has_table_privilege('anon', t, 'select')),
+  0, 'anon cannot select from either table');
+
 -- ------------------------------------------------------------
 -- 2. Who may call what: a plain member, the other course's teacher, the
 -- course's teacher.
@@ -162,6 +171,9 @@ select throws_ok(
 select throws_ok(
   $$select public.admin_record_makeup('eeee0000-0000-0000-0000-000000000401', '2026-11-09', '19:00', '2026-11-02', '19:00')$$,
   '42501', null, 'a member cannot record a make-up');
+select throws_ok(
+  $$select public.admin_remove_makeup('eeee0000-0000-0000-0000-0000000009ff')$$,
+  '42501', null, 'a member cannot remove a make-up');
 select throws_ok(
   $$select * from public.class_roster('eeee0000-0000-0000-0000-000000000101', '2026-11-09', '19:00')$$,
   '42501', null, 'a member cannot read a roster');
@@ -215,6 +227,9 @@ select throws_ok(
 select throws_ok(
   $$select public.admin_mark_absence('eeee0000-0000-0000-0000-000000000404', '2026-11-09', '19:00')$$,
   '23514', null, 'a pending subscription has no absences');
+select throws_ok(
+  $$select public.admin_mark_absence('eeee0000-0000-0000-0000-000000000408', '2026-11-09', '19:00')$$,
+  '23514', null, 'a cancelled subscription has no absences');
 select throws_ok(
   $$select public.admin_mark_absence('eeee0000-0000-0000-0000-000000000401', '2026-11-02', '19:00')$$,
   '22023', null, 'a class of the cycle before the partial plan''s first class is not a class of the plan');
@@ -332,6 +347,10 @@ select is(
 -- 6. The roster (9 Nov: Gael full, Mia absent, the orphan, no Noe pending;
 -- 2 Nov: the make-up).
 -- ------------------------------------------------------------
+select is(
+  (select plan_id from public.class_roster('eeee0000-0000-0000-0000-000000000101', '2026-11-09', '19:00')
+   where display_name = 'Mia Member'),
+  'eeee0000-0000-0000-0000-000000000401'::uuid, 'the admin''s roster carries the plan id');
 select results_eq(
   $$select kind, display_name, plan_kind, plan_class_count, absent, missed_date, person_id is not null
     from public.class_roster('eeee0000-0000-0000-0000-000000000101', '2026-11-09', '19:00')$$,
@@ -363,6 +382,16 @@ select results_eq(
   $$values ('enrolled'::text, 'Gael Guest'::text, null::uuid), ('enrolled', 'Mia Member', null),
            ('enrolled', null, null)$$,
   'the course''s teacher sees the names and no person id');
+select is(
+  (select count(*)::int from public.class_roster('eeee0000-0000-0000-0000-000000000101', '2026-11-02', '19:00')
+   where person_id is not null or plan_id is not null or plan_kind is not null or plan_class_count is not null),
+  0, 'the teacher''s roster has no person id, plan id, plan kind or plan class count');
+select is(
+  (select count(*)::int from public.class_absences) + (select count(*)::int from public.makeups),
+  0, 'a teacher reads no absence or make-up row');
+select throws_ok(
+  $$select public.admin_remove_makeup((select id from public.makeups limit 1))$$,
+  '42501', null, 'a teacher cannot remove a make-up');
 set local request.jwt.claims to '{"sub":"eeee0000-0000-0000-0000-0000000000b6","role":"authenticated"}';
 select results_eq(
   $$select display_name, person_id from public.class_roster('eeee0000-0000-0000-0000-000000000102', '2026-11-03', '19:00')$$,
@@ -429,6 +458,32 @@ select is(
 reset role;
 
 -- ------------------------------------------------------------
+-- 8b. admin_remove_makeup. MIA's make-ups: 9 Nov -> 2 Nov and 11 Nov -> 4 Nov.
+-- 2 Nov then becomes a holiday: the make-up can still be removed.
+-- ------------------------------------------------------------
+insert into public.holidays (day, name) values ('2026-11-02', 'Att test holiday') on conflict (day) do nothing;
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"eeee0000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select throws_ok(
+  $$select public.admin_remove_makeup('eeee0000-0000-0000-0000-0000000009ff')$$,
+  'P0002', null, 'removing an unknown make-up: P0002');
+select lives_ok(
+  $$select public.admin_remove_makeup((select id from public.makeups
+    where plan_id = 'eeee0000-0000-0000-0000-000000000401' and makeup_date = '2026-11-02'))$$,
+  'the admin removes a make-up whose class became a holiday');
+select is(
+  (select count(*)::int from public.makeups where plan_id = 'eeee0000-0000-0000-0000-000000000401'),
+  1, 'the plan has one make-up fewer');
+select lives_ok(
+  $$select public.admin_clear_absence('eeee0000-0000-0000-0000-000000000401', '2026-11-09', '19:00'),
+           public.admin_mark_absence('eeee0000-0000-0000-0000-000000000401', '2026-11-09', '19:00')$$,
+  'its absence can now be cleared (and marked again)');
+select lives_ok(
+  $$select public.admin_record_makeup('eeee0000-0000-0000-0000-000000000401', '2026-11-09', '19:00', '2026-11-23', '19:00')$$,
+  'the removed make-up no longer counts toward the 2');
+reset role;
+
+-- ------------------------------------------------------------
 -- 9. Retention.
 -- ------------------------------------------------------------
 -- Pia's subscriptions are old; her absence (June 2026) and then her make-up
@@ -461,6 +516,22 @@ select is((select count(*)::int from auth.users where id = 'eeee0000-0000-0000-0
   0, 'a dormant account with no teacher link is deleted');
 select is((select count(*)::int from auth.users where id = 'eeee0000-0000-0000-0000-0000000000b1'),
   1, 'an active account is kept');
+
+-- Constraints and account deletion, as postgres.
+select throws_ok(
+  $$delete from public.class_absences
+    where plan_id = 'eeee0000-0000-0000-0000-000000000401' and class_date = '2026-11-11'$$,
+  '23503', null, 'a direct delete of an absence that has a make-up is refused');
+select private.delete_account ('eeee0000-0000-0000-0000-0000000000b1');
+select is(
+  (select count(*)::int from public.class_absences where plan_id = 'eeee0000-0000-0000-0000-000000000401')
+  + (select count(*)::int from public.makeups where plan_id = 'eeee0000-0000-0000-0000-000000000401'),
+  4, 'deleting the student''s account leaves their absences and make-ups');
+select private.delete_account ('eeee0000-0000-0000-0000-0000000000a1');
+select is(
+  (select count(*)::int from public.class_absences where created_by is not null)
+  + (select count(*)::int from public.makeups where created_by is not null),
+  0, 'deleting the admin''s account sets created_by to null');
 
 -- ------------------------------------------------------------
 -- 10. Deleting a subscription removes its absences and make-ups.

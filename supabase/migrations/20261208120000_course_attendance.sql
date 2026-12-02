@@ -283,6 +283,34 @@ begin
 end;
 $$;
 
+-- admin_remove_makeup: 42501 not admin; P0002 no such make-up. The plan row is
+-- locked first, as admin_record_makeup does, so the two serialize. No rule is
+-- re-checked: a make-up whose class later became a holiday or was cancelled
+-- can still be removed.
+create function public.admin_remove_makeup(p_makeup_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_plan uuid;
+begin
+  if not private.is_admin () then
+    raise exception 'admin role required' using errcode = '42501';
+  end if;
+  select m.plan_id into v_plan from public.makeups m where m.id = p_makeup_id;
+  if not found then
+    raise exception 'no make-up has this id' using errcode = 'P0002';
+  end if;
+  perform 1 from public.subscription_plans p where p.id = v_plan for update;
+  delete from public.makeups m where m.id = p_makeup_id;
+  if not found then
+    raise exception 'no make-up has this id' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
 -- ------------------------------------------------------------
 -- Reads for the admin and a course's linked teacher. Names only: person_id
 -- is the admin's alone. The name is private.people_directory's full_name, as
@@ -291,6 +319,7 @@ $$;
 create function public.class_roster(p_course_id uuid, p_class_date date, p_starts_at time)
 returns table (
   kind text,
+  plan_id uuid,
   person_id uuid,
   display_name text,
   plan_kind text,
@@ -321,10 +350,11 @@ begin
   from (
     select
       'enrolled'::text,
+      case when v_admin then p.id end,
       case when v_admin then s.person_id end,
       private.roster_name (v_admin, d.full_name, pe.profile_id, pe.first_name, pe.last_name, pr.full_name),
-      case when p.first_class is null then 'full' else 'partial' end,
-      p.class_count,
+      case when v_admin then case when p.first_class is null then 'full' else 'partial' end end,
+      case when v_admin then p.class_count end,
       exists (
         select 1 from public.class_absences a
         where a.plan_id = p.id and a.class_date = p_class_date and a.starts_at = p_starts_at
@@ -340,10 +370,11 @@ begin
     union all
     select
       'makeup'::text,
+      case when v_admin then p.id end,
       case when v_admin then s.person_id end,
       private.roster_name (v_admin, d.full_name, pe.profile_id, pe.first_name, pe.last_name, pr.full_name),
-      'partial',
-      p.class_count,
+      case when v_admin then 'partial' end,
+      case when v_admin then p.class_count end,
       false,
       m.missed_date,
       m.missed_starts_at
@@ -354,7 +385,7 @@ begin
     left join public.people pe on pe.id = s.person_id
     left join public.profiles pr on pr.id = pe.profile_id
     where p.course_id = p_course_id and m.makeup_date = p_class_date and m.makeup_starts_at = p_starts_at
-  ) as r (kind, person_id, display_name, plan_kind, plan_class_count, absent, missed_date, missed_starts_at)
+  ) as r (kind, plan_id, person_id, display_name, plan_kind, plan_class_count, absent, missed_date, missed_starts_at)
   order by r.kind, r.display_name, r.person_id;
 end;
 $$;
@@ -426,11 +457,13 @@ $$;
 revoke execute on function public.admin_mark_absence (uuid, date, time) from public, anon, authenticated;
 revoke execute on function public.admin_clear_absence (uuid, date, time) from public, anon, authenticated;
 revoke execute on function public.admin_record_makeup (uuid, date, time, date, time) from public, anon, authenticated;
+revoke execute on function public.admin_remove_makeup (uuid) from public, anon, authenticated;
 revoke execute on function public.class_roster (uuid, date, time) from public, anon, authenticated;
 revoke execute on function public.class_summaries (date, date) from public, anon, authenticated;
 grant execute on function public.admin_mark_absence (uuid, date, time) to authenticated;
 grant execute on function public.admin_clear_absence (uuid, date, time) to authenticated;
 grant execute on function public.admin_record_makeup (uuid, date, time, date, time) to authenticated;
+grant execute on function public.admin_remove_makeup (uuid) to authenticated;
 grant execute on function public.class_roster (uuid, date, time) to authenticated;
 grant execute on function public.class_summaries (date, date) to authenticated;
 
@@ -512,7 +545,11 @@ $$;
 --   public.admin_clear_absence (same arguments) void
 --   public.admin_record_makeup (p_plan_id uuid, p_missed_date date,
 --     p_missed_starts_at time, p_makeup_date date, p_makeup_starts_at time) uuid
+--   public.admin_remove_makeup (p_makeup_id uuid) void
 --   public.class_roster (p_course_id uuid, p_class_date date, p_starts_at time)
+--     returns kind, plan_id, person_id, display_name, plan_kind, plan_class_count,
+--     absent, missed_date, missed_starts_at; plan_id, person_id, plan_kind and
+--     plan_class_count are the admin's alone (null for a teacher)
 --   public.class_summaries (p_from date, p_to date)
 --   teacher_accounts: a linked teacher reads their own row.
 --   private.purge_dormant_accounts skips a teacher's account;
