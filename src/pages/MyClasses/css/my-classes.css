@@ -22,6 +22,9 @@
   border-radius: 1rem;
   background: var(--surface-raised);
   box-shadow: var(--shadow-raised);
+  color: var(--neutral-200);
+  font-size: 1.6rem;
+  line-height: 1.5;
 }
 
 .my-classes__list,
@@ -54,13 +57,19 @@
   font-weight: 600;
 }
 
-.my-classes__when,
-.my-classes__note {
+.my-classes__when {
   color: var(--text-secondary);
   font-size: 1.3rem;
 }
 
+.my-classes__note {
+  color: var(--text-secondary);
+  font-size: 1.4rem;
+}
+
+/* the type of the page itself: body is 10px, so nothing here may rely on inheriting it */
 .my-classes__summary {
+  font-size: 1.6rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -130,4 +139,5 @@
   display: block;
   font-size: 1.4rem;
   font-weight: 400;
+  color: var(--text-secondary);
 }
