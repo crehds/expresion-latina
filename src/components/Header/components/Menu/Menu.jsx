@@ -1,4 +1,4 @@
-import { Component } from 'react';
+import { Component, createRef } from 'react';
 
 import { Hamburger, Options } from './components';
 
@@ -23,6 +23,8 @@ class Menu extends Component {
   constructor(props) {
     super(props);
 
+    this.toggleRef = createRef();
+    this.navRef = createRef();
     this.mediaQuery = window.matchMedia(WIDE_SCREEN);
 
     this.state = {
@@ -36,13 +38,33 @@ class Menu extends Component {
     this.mediaQuery.addEventListener('change', this.handleViewportChange);
   }
 
+  componentDidUpdate(_props, previous) {
+    const { isOpen } = this.state;
+    // A menu that opens takes the keyboard into it; one that closes by itself
+    // is not tracked here, only Escape and the button give focus back.
+    if (isOpen === previous.isOpen) return;
+    if (isOpen) {
+      document.addEventListener('keydown', this.handleKeyDown);
+      this.navRef.current?.querySelector('a')?.focus();
+    } else {
+      document.removeEventListener('keydown', this.handleKeyDown);
+    }
+  }
+
   componentWillUnmount() {
+    document.removeEventListener('keydown', this.handleKeyDown);
     this.mediaQuery.removeEventListener('change', this.handleViewportChange);
   }
 
   // Growing the window past the breakpoint closes the drawer, otherwise it
   // would stay open behind the inline links that just replaced it.
   handleViewportChange = (event) => this.setState({ isWide: event.matches, isOpen: false });
+
+  // Escape closes the menu and puts the keyboard back on the button that opened it.
+  handleKeyDown = (event) => {
+    if (event.key !== 'Escape') return;
+    this.setState({ isOpen: false }, () => this.toggleRef.current?.focus());
+  };
 
   handleToggle = () => this.setState((state) => ({ isOpen: !state.isOpen }));
 
@@ -61,8 +83,9 @@ class Menu extends Component {
 
     return (
       <>
-        <Hamburger isOpen={isOpen} onToggle={this.handleToggle} />
+        <Hamburger ref={this.toggleRef} isOpen={isOpen} onToggle={this.handleToggle} />
         <nav
+          ref={this.navRef}
           id="main-menu"
           className={`menu menu--drawer${isOpen ? ' menu--is-open' : ''}`}
           aria-label="Principal"

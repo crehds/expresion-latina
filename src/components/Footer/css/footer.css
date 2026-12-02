@@ -1,46 +1,56 @@
-/*
- * Stacked on a phone, one row once there is width for it. The old footer was
- * a flex row at every size, which is the reason it could never hold more than
- * two icons: anything longer than a glyph had nowhere to wrap to.
- */
+/* Publico-Pie: three columns that wrap, on the raised surface. */
 .footer {
-  background: var(--surface-sunken);
+  background: var(--surface-raised);
   border-top: 1px solid var(--surface-border);
+  color: var(--text-primary);
 }
 
 .footer__inner {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+  flex-wrap: wrap;
+  gap: var(--space-lg) var(--space-2xl);
   width: 100%;
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: var(--space-md) var(--page-gutter);
+  padding: 4rem var(--page-gutter);
 }
 
 .footer__block {
+  flex: 1 1 18rem;
   display: flex;
   flex-direction: column;
   gap: var(--space-3xs);
 }
 
+.footer__block--wide {
+  flex-basis: 28rem;
+  gap: var(--space-2xs);
+}
+
 .footer__name {
   margin: 0;
-  color: var(--text-primary);
-  font-weight: 700;
+  font-family: "Lato", system-ui, sans-serif;
+  font-size: 1.8rem;
+  font-weight: 900;
+  line-height: 1.45;
+}
+
+.footer__heading {
+  margin: 0 0 var(--space-3xs);
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .footer__link {
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
-  /*
-   * A footer link is a tap target on a phone, and these sit close together.
-   * 4.4rem of height keeps a thumb from hitting the address when it meant the
-   * WhatsApp number.
-   */
   min-height: 4.4rem;
-  color: var(--text-secondary);
+  color: var(--neutral-200);
+  font-size: 1.5rem;
+  line-height: 1.45;
   text-decoration: none;
 }
 
@@ -49,45 +59,12 @@
   color: var(--text-primary);
 }
 
+.footer__link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .footer__icon {
   flex-shrink: 0;
   font-size: 1.8rem;
-}
-
-.footer__social {
-  display: flex;
-  gap: var(--space-sm);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.footer__social-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 4.4rem;
-  height: 4.4rem;
-  color: var(--text-secondary);
-  font-size: 3.2rem;
-  text-decoration: none;
-}
-
-.footer__social-link:hover,
-.footer__social-link:focus-visible {
-  color: var(--accent);
-}
-
-@media (min-width: 768px) {
-  .footer__inner {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-lg);
-  }
-
-  /* The icons go last on a wide row, after the details they used to replace. */
-  .footer__social {
-    margin-left: auto;
-  }
 }

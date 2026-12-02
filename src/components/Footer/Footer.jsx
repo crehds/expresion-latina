@@ -23,68 +23,68 @@ export default function Footer() {
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`
     : null;
 
+  const { facebook, instagram } = studio.social ?? {};
+  const hasContact = Boolean(whatsappLink || studio.email);
+
   return (
     <footer className="footer">
       <div className="footer__inner">
-        <div className="footer__block">
-          <p className="text-sm footer__name">{studio.name}</p>
+        <div className="footer__block footer__block--wide">
+          <p className="footer__name">{studio.name}</p>
           {mapsUrl && (
-            /* No pin in the icon font, and an approximate glyph would say
-               something the set does not mean. The line is the label. */
-            <a className="text-sm footer__link" href={mapsUrl} target="_blank" rel="noreferrer">
+            <a className="footer__link" href={mapsUrl} target="_blank" rel="noreferrer">
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" />
+                <path d="M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />
+              </svg>
               {place}
             </a>
           )}
         </div>
 
-        <div className="footer__block">
-          {whatsappLink && (
-            <a
-              className="text-sm footer__link"
-              href={whatsappLink}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <i className="icon-whatsapp footer__icon" aria-hidden="true" />
-              {studio.whatsapp}
-            </a>
-          )}
-          {studio.email && (
-            <a className="text-sm footer__link" href={`mailto:${studio.email}`}>
-              <i className="icon-envelope footer__icon" aria-hidden="true" />
-              {studio.email}
-            </a>
-          )}
-        </div>
+        {hasContact && (
+          <div className="footer__block">
+            <p className="footer__heading">Escríbenos</p>
+            {whatsappLink && (
+              <a className="footer__link" href={whatsappLink} target="_blank" rel="noreferrer">
+                <i className="icon-whatsapp footer__icon" aria-hidden="true" />
+                {`WhatsApp: ${studio.whatsapp}`}
+              </a>
+            )}
+            {studio.email && (
+              <a className="footer__link" href={`mailto:${studio.email}`}>
+                <i className="icon-envelope footer__icon" aria-hidden="true" />
+                {studio.email}
+              </a>
+            )}
+          </div>
+        )}
 
-        <ul className="footer__social">
-          {studio.social?.facebook && (
-            <li>
-              <a
-                className="footer__social-link"
-                href={studio.social.facebook}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Expresión Latina en Facebook"
-              >
-                <i className="icon-facebook-square" aria-hidden="true" />
+        {(facebook || instagram) && (
+          <div className="footer__block">
+            <p className="footer__heading">Síguenos</p>
+            {facebook && (
+              <a className="footer__link" href={facebook} target="_blank" rel="noopener noreferrer">
+                Facebook
               </a>
-            </li>
-          )}
-          {studio.social?.instagram && (
-            <li>
-              <a
-                className="footer__social-link"
-                href={studio.social.instagram}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Expresión Latina en Instagram"
-              >
-                <i className="icon-instagram" aria-hidden="true" />
+            )}
+            {instagram && (
+              <a className="footer__link" href={instagram} target="_blank" rel="noopener noreferrer">
+                Instagram
               </a>
-            </li>
-          )}
-        </ul>
+            )}
+          </div>
+        )}
       </div>
     </footer>
   );
