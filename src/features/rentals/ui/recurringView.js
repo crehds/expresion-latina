@@ -13,6 +13,12 @@ import { prorated } from './rentalDetailCopy';
 
 const UPCOMING_DAYS = 56;
 
+// The last day of a month given as YYYY-MM.
+function lastDayOfMonth(month) {
+  const [year, number] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
+}
+
 // The last day of the month after today's, so a month can be paid in advance.
 function endOfNextMonth(today) {
   const [year, month] = today.split('-').map(Number);
@@ -27,14 +33,16 @@ function endOfNextMonth(today) {
 export function monthRowsOf({
   recurring, own, rates, payments, today,
 }) {
-  const rows = recurringMonthRows(recurring, own, { until: endOfNextMonth(today) });
+  const allPaidMonths = [...new Set(payments
+    .filter((payment) => payment.recurringRentalId === recurring.id && payment.month)
+    .map((payment) => payment.month.slice(0, 7)))];
+  // A month paid in advance is listed with its dates and rent, however far ahead it is.
+  const until = [endOfNextMonth(today), ...allPaidMonths.map(lastDayOfMonth)].sort().at(-1);
+  const rows = recurringMonthRows(recurring, own, { until });
   // A payment for a month the rental no longer reaches (it was cancelled from an earlier date)
   // keeps its month in sight: cancelling keeps the payments, and they block deleting it.
   const listed = new Set(rows.map((row) => row.month));
-  const paidMonths = [...new Set(payments
-    .filter((payment) => payment.recurringRentalId === recurring.id && payment.month)
-    .map((payment) => payment.month.slice(0, 7)))]
-    .filter((month) => !listed.has(month));
+  const paidMonths = allPaidMonths.filter((month) => !listed.has(month));
   const allRows = [
     ...rows,
     ...paidMonths.map((month) => ({
