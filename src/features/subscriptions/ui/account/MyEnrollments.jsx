@@ -9,6 +9,8 @@ import PropTypes from 'prop-types';
 import {
   useCallback, useEffect, useRef, useState,
 } from 'react';
+import PlanAttendance from '../../../courseAttendance/ui/account/PlanAttendance';
+import useMyAttendance from '../../../courseAttendance/ui/account/useMyAttendance';
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import { formatDateOnlyOrNull } from '../../../../shared/dateOnly';
 import useMySubscriptions from '../../composition/useMySubscriptions';
@@ -24,7 +26,7 @@ import {
 import useCatalogNames from './useCatalogNames';
 
 function Request({
-  subscription, state, names = null, onCancelled,
+  subscription, state, names = null, attendance = null, now, onCancelled,
 }) {
   const service = useMySubscriptions();
   const [asking, setAsking] = useState(false);
@@ -50,6 +52,19 @@ function Request({
         <span className={`account__chip account__chip--${state}`}>{STATE_LABEL[state] ?? state}</span>
       </span>
       <span className="account__line">{subscriptionLine(subscription, names)}</span>
+      {state === 'confirmed' && attendance && names?.catalog && subscription.plans
+        .filter((plan) => plan.courseId)
+        .map((plan) => (
+          <PlanAttendance
+            key={plan.id}
+            plan={plan}
+            title={names.courses.get(plan.courseId) ?? ''}
+            catalog={names.catalog}
+            absences={attendance.absences}
+            makeups={attendance.makeups}
+            now={now}
+          />
+        ))}
       {state === 'pending' && <span className="account__hint">{PENDING_NOTE}</span>}
       {state === 'rejected' && subscription.rejectionReason && (
         <span className="account__hint">{reasonText(subscription.rejectionReason)}</span>
@@ -91,16 +106,29 @@ Request.propTypes = {
     plans: PropTypes.arrayOf(PropTypes.shape({ classCount: PropTypes.number })).isRequired,
   }).isRequired,
   state: PropTypes.string.isRequired,
-  names: PropTypes.shape({ courses: PropTypes.instanceOf(Map), cycles: PropTypes.instanceOf(Map) }),
+  names: PropTypes.shape({
+    courses: PropTypes.instanceOf(Map),
+    cycles: PropTypes.instanceOf(Map),
+    catalog: PropTypes.shape({}),
+  }),
+  attendance: PropTypes.shape({
+    absences: PropTypes.arrayOf(PropTypes.shape({})),
+    makeups: PropTypes.arrayOf(PropTypes.shape({})),
+  }),
+  now: PropTypes.instanceOf(Date).isRequired,
   onCancelled: PropTypes.func.isRequired,
 };
 
 export default function MyEnrollments({ person = null, loading = false }) {
   const service = useMySubscriptions();
   const personId = person?.id;
-  const names = useCatalogNames();
-  const heading = useRef(null);
   const [list, setList] = useState({ status: 'loading', items: [] });
+  const names = useCatalogNames();
+  const confirmedPlanIds = list.items
+    .filter((s) => s.status === 'confirmed')
+    .flatMap((s) => s.plans.filter((p) => p.courseId).map((p) => p.id));
+  const attendance = useMyAttendance(personId ? confirmedPlanIds : []);
+  const heading = useRef(null);
 
   const load = useCallback(async () => {
     if (!service || !personId) {
@@ -142,6 +170,8 @@ export default function MyEnrollments({ person = null, loading = false }) {
                 subscription={s}
                 state={subscriptionState({ status: s.status, expiresAt: s.expiresAt, now })}
                 names={names}
+                attendance={attendance}
+                now={now}
                 onCancelled={async () => { await load(); heading.current?.focus(); }}
               />
             ))}

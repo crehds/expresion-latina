@@ -25,11 +25,13 @@ const Login = lazy(() => import('./pages/Login/Login'));
 const AuthCallback = lazy(() => import('./pages/AuthCallback/AuthCallback'));
 const AuthConfirm = lazy(() => import('./pages/AuthConfirm/AuthConfirm'));
 const Account = lazy(() => import('./pages/Account/Account'));
+const MyClasses = lazy(() => import('./pages/MyClasses/MyClasses'));
 const Privacy = lazy(() => import('./pages/Privacy/Privacy'));
 const AdminFrame = lazy(() => import('./pages/Admin/AdminFrame'));
 const AdminMembers = lazy(() => import('./pages/Admin/AdminMembers'));
 const AdminMemberDetail = lazy(() => import('./pages/Admin/AdminMemberDetail'));
 const AdminAttendance = lazy(() => import('./pages/Admin/AdminAttendance'));
+const AdminAttendanceClass = lazy(() => import('./pages/Admin/AdminAttendanceClass'));
 const AdminCourses = lazy(() => import('./pages/Admin/AdminCourses'));
 const AdminTeachers = lazy(() => import('./pages/Admin/AdminTeachers'));
 const AdminCourseDetail = lazy(() => import('./pages/Admin/AdminCourseDetail'));
@@ -76,6 +78,7 @@ export default function App() {
                 element={<BackendRoute><AuthConfirm /></BackendRoute>}
               />
               <Route path="/account" element={<BackendRoute><Account /></BackendRoute>} />
+              <Route path="/my-classes" element={<BackendRoute><MyClasses /></BackendRoute>} />
               <Route path="/enroll" element={<BackendRoute><Enroll /></BackendRoute>} />
               {/*
               * The notice is static and the consent gate lets it through, so a
@@ -104,6 +107,10 @@ export default function App() {
                 <Route
                   path="/admin/attendance"
                   element={<ContentGate><AdminAttendance /></ContentGate>}
+                />
+                <Route
+                  path="/admin/attendance/class/:courseId/:date/:startsAt"
+                  element={<AdminAttendanceClass />}
                 />
                 <Route path="/admin/courses" element={<AdminCourses />} />
                 <Route path="/admin/courses/:courseId" element={<AdminCourseDetail />} />

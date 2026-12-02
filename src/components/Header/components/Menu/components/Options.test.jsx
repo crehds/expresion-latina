@@ -1,4 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import {
+  render, screen, waitFor, within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import BackendContext from '../../../../../shared/backend/BackendContext';
@@ -45,13 +47,17 @@ const PROFILE = {
 
 // `session` omitted renders with no provider at all, as the app does while the
 // backend is off.
-function renderOptions({ session = undefined, path = '/' } = {}) {
+function renderOptions({ session = undefined, path = '/', services = undefined } = {}) {
   const options = <Options onNavigate={vi.fn()} />;
+  const withSession = session
+    ? <SessionContext.Provider value={session}>{options}</SessionContext.Provider>
+    : options;
+  const backend = { enabled: true, services };
   render(
     <MemoryRouter initialEntries={[path]}>
-      {session
-        ? <SessionContext.Provider value={session}>{options}</SessionContext.Provider>
-        : options}
+      {services
+        ? <BackendContext.Provider value={backend}>{withSession}</BackendContext.Provider>
+        : withSession}
     </MemoryRouter>,
   );
 }
@@ -85,6 +91,40 @@ describe('Options', () => {
 
     expect(labels()).toEqual([...FIVE, 'Mi cuenta']);
     expect(screen.getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('href', '/account');
+  });
+
+  describe('"Mis clases"', () => {
+    const signedIn = (profile = PROFILE) => ({
+      status: 'signed-in', session: { userId: 'user-1' }, profile,
+    });
+    const teacherService = (data) => ({
+      courseAttendance: { myTeacher: vi.fn(async () => ({ ok: true, data })) },
+    });
+
+    it('is offered to an account linked to a teacher, asking for that account', async () => {
+      const services = teacherService({ teacherId: 't-1' });
+      renderOptions({ session: signedIn(), services });
+
+      expect(await screen.findByRole('link', { name: 'Mis clases' })).toHaveAttribute('href', '/my-classes');
+      expect(labels()).toEqual([...FIVE, 'Mis clases', 'Mi cuenta']);
+      expect(services.courseAttendance.myTeacher).toHaveBeenCalledWith('user-1');
+    });
+
+    it('is never offered to an admin, a member or a visitor who is not linked', async () => {
+      const services = teacherService(null);
+      renderOptions({ session: signedIn({ ...PROFILE, isAdmin: true }), services });
+
+      await waitFor(() => expect(services.courseAttendance.myTeacher).toHaveBeenCalled());
+      expect(labels()).toEqual([...FIVE, 'Admin', 'Mi cuenta']);
+    });
+
+    it('is not asked for while signed out', () => {
+      const services = teacherService({ teacherId: 't-1' });
+      renderOptions({ session: { status: 'signed-out', session: null, profile: null }, services });
+
+      expect(services.courseAttendance.myTeacher).not.toHaveBeenCalled();
+      expect(labels()).toEqual([...FIVE, 'Ingresar']);
+    });
   });
 
   it('adds "Admin" to /admin/people for a signed-in admin', () => {

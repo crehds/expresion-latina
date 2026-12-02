@@ -10,7 +10,7 @@
  */
 
 /** Must be a row of `privacy_notice_versions`; a test ties it to the migration seed. */
-export const CURRENT_NOTICE_VERSION = '2026-12-02';
+export const CURRENT_NOTICE_VERSION = '2026-12-03';
 
 const PENDING_CONSENT_KEY = 'expresion-latina:pending-consent-version';
 

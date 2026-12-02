@@ -486,4 +486,95 @@ describe('Account: the new sections', () => {
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('No hay conexión.'));
     });
   });
+
+  describe('the attendance of a confirmed course plan', () => {
+    const CATALOG = {
+      genres: [{ id: 'g-1', name: 'Salsa' }],
+      courses: [{
+        id: 'c-1', genre_id: 'g-1', level: 'Principiantes', starts_on: '2025-03-01', ends_on: null,
+      }],
+      courseCycles: [
+        {
+          id: 'cy-past', course_id: 'c-1', starts_on: '2025-03-01', ends_on: '2025-03-31',
+        },
+        {
+          id: 'cy-future', course_id: 'c-1', starts_on: '2999-01-01', ends_on: '2999-01-31',
+        },
+      ],
+      cycleSlots: ['cy-past', 'cy-future'].map((cycleId) => ({
+        id: `s-${cycleId}`, cycle_id: cycleId, weekday: 1, starts_at: '19:00:00', ends_at: '20:30:00',
+      })),
+      holidays: [],
+      classCancellations: [],
+    };
+    const confirmed = (id, plan) => subscription({
+      id, status: 'confirmed', packageName: null, origin: 'course', plans: [{ id: `pl-${id}`, courseId: 'c-1', ...plan }],
+    });
+    // Mondays of March 2025: 3, 10, 17, 24, 31. A partial plan of four takes the first.
+    const PARTIAL = { cycleId: 'cy-past', firstClass: '2025-03-03', classCount: 4 };
+    const FULL = { cycleId: 'cy-past', firstClass: null, classCount: null };
+    const renderWith = ({ subscriptions, data }) => {
+      const forPlans = vi.fn(async () => ok(data));
+      const services = {
+        auth: {},
+        myPerson: { get: vi.fn(async () => ok(PERSON)) },
+        mySubscriptions: { list: vi.fn(async () => ok(subscriptions)), cancel: vi.fn() },
+        membership: { listPeriods: vi.fn(async () => ok([])) },
+        catalog: { loadCatalog: vi.fn(async () => ok(CATALOG)) },
+        courseAttendance: { forPlans },
+      };
+      render(
+        <MemoryRouter initialEntries={['/account']}>
+          <BackendContext.Provider value={{ enabled: true, services }}>
+            <SessionContext.Provider value={SESSION_VALUE}>
+              <Routes><Route path="/account" element={<Account />} /></Routes>
+            </SessionContext.Provider>
+          </BackendContext.Provider>
+        </MemoryRouter>,
+      );
+      return services;
+    };
+
+    it('shows each class with its state, where an absence was recovered and the make-ups used', async () => {
+      const services = renderWith({
+        subscriptions: [confirmed('a', PARTIAL), confirmed('b', { ...FULL, cycleId: 'cy-future' })],
+        data: {
+          absences: [
+            { planId: 'pl-a', classDate: '2025-03-10', startsAt: '19:00' },
+            { planId: 'pl-a', classDate: '2025-03-17', startsAt: '19:00' },
+          ],
+          makeups: [{
+            id: 'u-1', planId: 'pl-a', missedDate: '2025-03-10', missedStartsAt: '19:00', makeupDate: '2025-03-31', makeupStartsAt: '19:00',
+          }],
+        },
+      });
+
+      const groups = await screen.findAllByRole('group', { name: 'Mis clases · Salsa · Principiantes · lunes, 19:00' });
+      const [partial, future] = groups;
+      const rows = within(partial).getAllByRole('listitem').map((r) => r.textContent);
+      expect(rows).toEqual([
+        'Lun 3 de marzoAsistió',
+        'Lun 10 de marzoFalta · recuperada el 31 de marzo',
+        'Lun 17 de marzoFalta',
+        'Lun 24 de marzoAsistió',
+      ]);
+      expect(within(partial).getByText('Recuperaciones: 1 de 2 usadas')).toBeInTheDocument();
+      expect(within(future).getAllByText('Inscrito').length).toBeGreaterThan(0);
+      expect(services.courseAttendance.forPlans).toHaveBeenCalledWith(['pl-a', 'pl-b']);
+      expect(services.catalog.loadCatalog).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows no make-up usage for a full plan', async () => {
+      renderWith({
+        subscriptions: [confirmed('a', FULL)],
+        data: { absences: [{ planId: 'pl-a', classDate: '2025-03-10', startsAt: '19:00' }], makeups: [] },
+      });
+
+      const group = await screen.findByRole('group', { name: 'Mis clases · Salsa · Principiantes · lunes, 19:00' });
+      expect(within(group).getAllByRole('listitem')).toHaveLength(5);
+      expect(within(group).getByText('Falta')).toBeInTheDocument();
+      expect(group).not.toHaveTextContent('Recuperaciones');
+      expect(within(group).getByText('Solo la academia registra la asistencia.')).toBeInTheDocument();
+    });
+  });
 });

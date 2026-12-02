@@ -1,0 +1,755 @@
+/*
+ * The admin's attendance-by-course screens (overview, one class's list, the person's Asistencia
+ * tab, the make-up panel), as the approved mockups draw them. `html` is 62.5%, so every text
+ * element sets its own size here or takes a house type class. The chips are this file's own: they
+ * must not depend on the person file's stylesheet. No inline style, because the CSP has no
+ * 'unsafe-inline' for styles.
+ */
+.course-classes,
+.class-roster,
+.person-attendance,
+.makeup-panel {
+  --att-violet-bg: #302241;
+  --att-violet-border: #9553d6;
+  --att-violet-text: #e3d3f7;
+  --att-amber: #f2ad0f;
+  --att-muted: #9a9aa6;
+  --att-soft: #d6d6dd;
+  --att-line: rgba(255, 255, 255, 0.09);
+  --att-line-strong: rgba(255, 255, 255, 0.16);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  font-size: 1.5rem;
+  line-height: 2.2rem;
+}
+
+/* Pill chip of the class screens; the person tab's tag is the flat one below. */
+.att-chip,
+.att-tag {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  border-radius: 999px;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.8rem;
+  white-space: nowrap;
+}
+
+.att-chip {
+  height: 2.4rem;
+  padding: 0 1rem;
+  border: 1px solid var(--surface-border-strong);
+  background: transparent;
+  color: var(--att-soft, #d6d6dd);
+}
+
+.att-chip--violet {
+  border-color: #9553d6;
+  background: #302241;
+  color: #e3d3f7;
+}
+
+.att-chip--amber {
+  border-color: #f2ad0f;
+  color: #f2ad0f;
+}
+
+.att-tag {
+  padding: 0.2rem 1rem;
+  background: #2a2a31;
+  color: #d6d6dd;
+  font-weight: 400;
+}
+
+.att-tag--violet {
+  background: #302241;
+  color: #e3d3f7;
+}
+
+.att-tag--amber {
+  color: #f2ad0f;
+}
+
+.att-muted {
+  color: #9a9aa6;
+  font-size: 1.3rem;
+  line-height: 1.8rem;
+}
+
+/* ---- Overview ---- */
+.course-classes > p,
+.course-classes__day h3,
+.course-classes__note {
+  margin: 0;
+}
+
+.course-classes > p {
+  color: #9a9aa6;
+  font-size: 1.5rem;
+}
+
+.course-classes__counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.course-classes__counters > div,
+.course-classes__item,
+.class-roster__section,
+.person-attendance__plan {
+  border: 1px solid var(--surface-border);
+  border-radius: 1rem;
+  background: var(--surface-raised);
+}
+
+.course-classes__counters > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.2rem 1.6rem;
+}
+
+.course-classes__counters dt,
+.course-classes__item dt {
+  color: #9a9aa6;
+  font-size: 1.3rem;
+  line-height: 1.8rem;
+}
+
+.course-classes__counters dd,
+.course-classes__item dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.course-classes__counters dd {
+  font-family: var(--font-heading, inherit);
+  font-size: 2.6rem;
+  font-weight: 900;
+  line-height: 3.2rem;
+}
+
+.course-classes__day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.course-classes__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-classes__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.6rem 2.4rem;
+  padding: 1.4rem 2rem;
+}
+
+.course-classes__what {
+  display: flex;
+  flex: 1 1 22rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.course-classes__what .att-chip {
+  margin-top: 0.6rem;
+}
+
+.course-classes__name {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.course-classes__teacher {
+  color: #9a9aa6;
+  font-size: 1.3rem;
+  line-height: 1.8rem;
+}
+
+.course-classes__item dl {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 0.8rem 2.4rem;
+  margin: 0;
+}
+
+.course-classes__item dl > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.course-classes__item .button {
+  flex: none;
+}
+
+.course-classes__note {
+  padding: 1.2rem 1.6rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 1rem;
+  background: var(--surface-raised);
+  color: #d6d6dd;
+  font-size: 1.5rem;
+}
+
+/* The phone's summary bar and the sheet it opens; the desktop has the counters and the section. */
+.course-classes__bar,
+.attendance-changed__open {
+  display: none;
+}
+
+/* ---- One class's list ---- */
+.class-roster__back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.4rem;
+  min-height: 4.4rem;
+  color: #9a9aa6;
+  font-size: 1.5rem;
+  text-decoration: none;
+}
+
+.class-roster__back:hover {
+  color: var(--text-primary);
+}
+
+.class-roster__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.class-roster__head h2,
+.class-roster__head p {
+  margin: 0;
+}
+
+.class-roster__when {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.class-roster__teacher {
+  color: #9a9aa6;
+  font-size: 1.5rem;
+}
+
+.class-roster__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.8rem;
+}
+
+.class-roster__note {
+  margin: 0;
+  padding: 1.2rem 1.6rem;
+  border: 1px solid #9553d6;
+  border-radius: 1rem;
+  background: #302241;
+  color: #e3d3f7;
+  font-size: 1.5rem;
+}
+
+.class-roster__note--alert {
+  border-color: #f2ad0f;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.class-roster__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-sm);
+  align-items: start;
+}
+
+.class-roster__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.class-roster__section {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.class-roster__section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: 1.2rem 1.4rem;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.class-roster__section-head h3 {
+  margin: 0;
+  font-size: 1.8rem;
+  line-height: 2.4rem;
+}
+
+.class-roster__count {
+  color: #9a9aa6;
+  font-size: 1.3rem;
+}
+
+.class-roster__help {
+  margin: 0;
+  padding: 1rem 1.4rem 0;
+  color: #9a9aa6;
+  font-size: 1.3rem;
+  line-height: 1.8rem;
+}
+
+.class-roster__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.class-roster__row {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  min-height: 6rem;
+  box-sizing: border-box;
+  padding: 0.8rem 1.4rem;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.class-roster__row:last-child {
+  border-bottom: 0;
+}
+
+.class-roster__avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 999px;
+  background: #2a2a31;
+  color: #d6d6dd;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.class-roster__who {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 1.5rem;
+}
+
+.class-roster__plan {
+  color: #9a9aa6;
+  font-size: 1.3rem;
+  line-height: 1.8rem;
+}
+
+.class-roster__empty {
+  margin: 0;
+  padding: 1.6rem 1.4rem;
+  color: #9a9aa6;
+  font-size: 1.5rem;
+}
+
+.class-roster__mark {
+  flex: none;
+  height: 4.4rem;
+  min-width: 7.6rem;
+  padding: 0 1.4rem;
+  border: 1px solid var(--surface-border-strong);
+  border-radius: 1rem;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.class-roster__mark[aria-disabled="true"] {
+  border-color: var(--surface-border);
+  color: #9a9aa6;
+  cursor: not-allowed;
+}
+
+.class-roster__mark[aria-pressed="true"] {
+  border-color: #9553d6;
+  background: #302241;
+  color: #ffffff;
+}
+
+/* ---- The person's Asistencia tab ---- */
+.person-attendance__plan {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.person-attendance__head,
+.person-attendance__line,
+.person-attendance__block > .att-muted {
+  padding: 1.2rem 1.6rem 0.4rem;
+}
+
+.person-attendance__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.person-attendance__head h3 {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+.person-attendance__head .att-muted {
+  margin: 0;
+}
+
+.person-attendance__block {
+  display: flex;
+  flex-direction: column;
+}
+
+.person-attendance__block .data-table {
+  border: 0;
+  border-radius: 0;
+}
+
+.person-attendance__block .data-table__table {
+  font-size: 1.5rem;
+}
+
+.person-attendance__block .data-table__head {
+  color: #9a9aa6;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.person-attendance__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.person-attendance__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.6rem;
+  padding: 1.4rem 1.6rem;
+  border-top: 1px solid var(--surface-border);
+}
+
+.person-attendance__foot-text {
+  display: flex;
+  flex: 1 1 24rem;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.person-attendance__usage {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.person-attendance__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.person-attendance__confirm p {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.person-attendance__error {
+  margin: 0;
+  color: #f2ad0f;
+  font-size: 1.3rem;
+}
+
+.person-attendance__none {
+  padding: 0.8rem 1.6rem 1.4rem;
+}
+
+.person-attendance__schedule {
+  display: none;
+}
+
+/* ---- The make-up panel ---- */
+.makeup-panel h3 {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+.makeup-panel p {
+  margin: 0;
+}
+
+.makeup-panel__subject {
+  color: #9a9aa6;
+  font-size: 1.3rem;
+}
+
+.makeup-panel__usage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1.2rem 1.4rem;
+  border-radius: 1rem;
+  background: var(--surface-raised);
+  font-size: 1.3rem;
+}
+
+.makeup-panel__usage strong {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.makeup-panel section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.makeup-panel__alert,
+.makeup-panel__notice,
+.makeup-panel__preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 1.2rem 1.4rem;
+  border-radius: 1rem;
+  background: var(--surface-raised);
+  font-size: 1.3rem;
+  line-height: 1.8rem;
+}
+
+.makeup-panel__alert {
+  border: 1px solid #f2ad0f;
+  background: transparent;
+}
+
+.makeup-panel__alert strong {
+  display: block;
+  font-size: 1.5rem;
+  line-height: 2.2rem;
+}
+
+.makeup-panel__dates {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.makeup-panel__date {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 4.4rem;
+  padding: 0 1.4rem;
+  border: 1px solid var(--surface-border-strong);
+  border-radius: 1rem;
+  background: var(--surface-raised);
+  color: #d6d6dd;
+  font: inherit;
+  font-size: 1.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.makeup-panel__date span {
+  margin-left: auto;
+  color: #9a9aa6;
+  font-size: 1.3rem;
+}
+
+.makeup-panel__date[aria-pressed="true"] {
+  border-color: #9553d6;
+  background: #302241;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.makeup-panel__error {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 1.3rem;
+}
+
+.makeup-panel__icon {
+  flex: none;
+  color: #f2ad0f;
+}
+
+.makeup-panel .field__label {
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.makeup-panel .field__hint,
+.makeup-panel .field__error {
+  font-size: 1.3rem;
+}
+
+/* ---- The phone, as the Movil-* mockups draw it ---- */
+@media (max-width: 899.98px) {
+  .course-classes {
+    padding-bottom: 14rem;
+  }
+
+  .course-classes__counters {
+    display: none;
+  }
+
+  .course-classes__item {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 1.2rem;
+    padding: 1.4rem;
+  }
+
+  .course-classes__what {
+    flex: 0 0 auto;
+  }
+
+  .course-classes__item dl {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .course-classes__item .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* The summary and the changed classes stay at the foot of the screen. */
+  .course-classes__bar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1rem 1.6rem 1.4rem;
+    border-top: 1px solid var(--surface-border);
+    background: var(--surface-raised);
+  }
+
+  .course-classes__bar p {
+    margin: 0;
+    color: #9a9aa6;
+    font-size: 1.3rem;
+  }
+
+  .attendance-changed__open {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.2rem;
+    min-height: 4.8rem;
+    padding: 0 1.4rem;
+    border: 1px solid var(--surface-border-strong);
+    border-radius: 1rem;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 1.5rem;
+    cursor: pointer;
+  }
+
+  .attendance-changed__count {
+    margin-left: auto;
+    color: #f2ad0f;
+    font-weight: 600;
+  }
+
+  .attendance-changed__inline {
+    display: none;
+  }
+
+  .class-roster__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .class-roster__row {
+    min-height: 5.2rem;
+    padding: 0.8rem 1.4rem;
+  }
+
+  .person-attendance__schedule {
+    display: block;
+    padding: 0 1.6rem;
+  }
+
+  .person-attendance__foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .person-attendance__foot .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* The phone lists the classes as lines (day, state); the hours are in the schedule line. */
+  .person-attendance__block .data-table__table th:nth-child(2),
+  .person-attendance__block .data-table__table td:nth-child(2) {
+    display: none;
+  }
+
+  .person-attendance__block .att-tag {
+    white-space: normal;
+  }
+
+  .person-attendance__foot-text {
+    flex: 0 0 auto;
+  }
+
+  .makeup-panel__date {
+    width: 100%;
+  }
+}

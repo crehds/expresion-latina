@@ -7,7 +7,7 @@ import {
 } from 'react-router-dom';
 
 import BackendContext from '../../shared/backend/BackendContext';
-import { catalogServices } from '../../features/subscriptions/ui/planFixtures.testutil';
+import { CATALOG, catalogServices } from '../../features/subscriptions/ui/planFixtures.testutil';
 import AdminPersonDetail from './AdminPersonDetail';
 
 const ok = (data = null) => ({ ok: true, data });
@@ -95,7 +95,7 @@ function Where() {
 }
 
 function setup({
-  path = '/admin/people/p-1', person = ROSA, subscriptions = SUBSCRIPTIONS, overrides = {},
+  path = '/admin/people/p-1', person = ROSA, subscriptions = SUBSCRIPTIONS, overrides = {}, courseAttendance = null, cancelledAll = false,
 } = {}) {
   const subscriptionsAdmin = {
     listDetails: vi.fn(async () => ok(subscriptions)),
@@ -112,8 +112,20 @@ function setup({
     deletePeriod: vi.fn(async () => ok()),
   };
   const services = {
-    ...catalogServices(), subscriptionsAdmin, peopleAdmin, membership,
+    ...catalogServices(),
+    subscriptionsAdmin,
+    peopleAdmin,
+    membership,
+    ...(courseAttendance && { courseAttendance }),
   };
+  if (cancelledAll) {
+    // Every class a make-up could take is cancelled.
+    const cancelled = ['2026-12-21', '2026-12-23', '2026-12-28', '2026-12-30']
+      .map((date) => ({ course_id: 'c-1', date, starts_at: '19:00:00' }));
+    services.catalog.loadCatalog = vi.fn(async () => ok({
+      ...CATALOG, classCancellations: cancelled,
+    }));
+  }
   render(
     <BackendContext.Provider value={{ enabled: true, services }}>
       <MemoryRouter initialEntries={[path]}>
@@ -446,5 +458,131 @@ describe('AdminPersonDetail: the new subscription', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
     expect(await within(dialog).findByText(message)).toBeInTheDocument();
     expect(where()).toBe('/admin/people/p-1?subscribe=1');
+  });
+});
+
+describe('AdminPersonDetail: the Asistencia tab', () => {
+  // Rosa's partial plan: Wed 2, Mon 7, Mon 14 and Wed 16 December (the 8th and 9th are holidays).
+  const ONLY_PARTIAL = [SUBSCRIPTIONS[0]];
+  const ABSENT = { planId: 'l-1', classDate: '2026-12-07', startsAt: '19:00' };
+  const RECOVERY = {
+    id: 'mk-1',
+    planId: 'l-1',
+    missedDate: '2026-12-07',
+    missedStartsAt: '19:00',
+    makeupDate: '2026-12-21',
+    makeupStartsAt: '19:00',
+  };
+  const attendance = ({ absences = [ABSENT], makeups = [] } = {}) => ({
+    forPlans: vi.fn(async () => ok({ absences, makeups })),
+    removeMakeup: vi.fn(async () => ok()),
+    recordMakeup: vi.fn(async () => ok({ id: 'mk-2' })),
+  });
+
+  it('appears after Pase libre when attendance by course is on', async () => {
+    setup({ courseAttendance: attendance() });
+    await screen.findByRole('tab', { name: 'Asistencia' });
+    expect(screen.getAllByRole('tab').map((t) => t.textContent))
+      .toEqual(['Suscripciones', 'Pagos', 'Pase libre', 'Asistencia']);
+  });
+
+  it('shows each class of the plan with its state and the make-ups used', async () => {
+    setup({
+      path: '/admin/people/p-1?tab=attendance',
+      subscriptions: ONLY_PARTIAL,
+      courseAttendance: attendance({ makeups: [RECOVERY] }),
+    });
+    const table = await screen.findByRole('table', { name: 'Clases de la suscripción' });
+    expect(within(rowOf('Lunes 7 de diciembre')).getByText('Recuperada el lunes 21 de diciembre')).toBeInTheDocument();
+    expect(table).toBeInTheDocument();
+    expect(screen.getByText('Falta del lunes 7 recuperada el lunes 21 de diciembre.')).toBeInTheDocument();
+    expect(screen.getByText('No tiene faltas por recuperar.')).toBeInTheDocument();
+    expect(screen.getByText('Recuperaciones: 1 de 2 usadas')).toBeInTheDocument();
+  });
+
+  it('removes a make-up only after asking, then reads the attendance again', async () => {
+    const courseAttendance = attendance({ makeups: [RECOVERY] });
+    const { user } = setup({
+      path: '/admin/people/p-1?tab=attendance', subscriptions: ONLY_PARTIAL, courseAttendance,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Quitar recuperación del lunes 7 de diciembre' }));
+    expect(courseAttendance.removeMakeup).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Sí, quitar' }));
+    expect(courseAttendance.removeMakeup).toHaveBeenCalledWith('mk-1');
+    await waitFor(() => expect(courseAttendance.forPlans).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps the make-up when the question is answered "Conservar"', async () => {
+    const courseAttendance = attendance({ makeups: [RECOVERY] });
+    const { user } = setup({
+      path: '/admin/people/p-1?tab=attendance', subscriptions: ONLY_PARTIAL, courseAttendance,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Quitar recuperación del lunes 7 de diciembre' }));
+    await user.click(screen.getByRole('button', { name: 'Conservar' }));
+    expect(courseAttendance.removeMakeup).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Sí, quitar' })).toBeNull();
+  });
+
+  it('shows every error of the make-up form at once', async () => {
+    const courseAttendance = attendance();
+    const { user } = setup({
+      path: '/admin/people/p-1?tab=attendance', subscriptions: ONLY_PARTIAL, courseAttendance,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Registrar recuperación' }));
+    const panel = await screen.findByRole('dialog', { name: 'Registrar recuperación' });
+    // The panel opens filled in; clear both choices to see every error.
+    await user.selectOptions(within(panel).getByLabelText('Falta del plan'), 'Elige…');
+    await user.click(within(panel).getByRole('button', { name: /Lunes 21 de diciembre/ }));
+    await user.click(within(panel).getByRole('button', { name: 'Registrar recuperación' }));
+    expect(within(panel).getByText('Elige la clase que faltó.')).toBeInTheDocument();
+    expect(within(panel).getByText('Elige la fecha de la recuperación.')).toBeInTheDocument();
+    expect(courseAttendance.recordMakeup).not.toHaveBeenCalled();
+  });
+
+  it('records the make-up of the chosen absence on the chosen class and reads again', async () => {
+    const courseAttendance = attendance();
+    const { user } = setup({
+      path: '/admin/people/p-1?tab=attendance', subscriptions: ONLY_PARTIAL, courseAttendance,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Registrar recuperación' }));
+    const panel = await screen.findByRole('dialog', { name: 'Registrar recuperación' });
+    await user.click(within(panel).getByRole('button', { name: /Miércoles 23 de diciembre/ }));
+    await user.click(within(panel).getByRole('button', { name: 'Registrar recuperación' }));
+    expect(courseAttendance.recordMakeup).toHaveBeenCalledWith({
+      planId: 'l-1',
+      missed: { date: '2026-12-07', startsAt: '19:00' },
+      makeup: { date: '2026-12-23', startsAt: '19:00' },
+    });
+    await waitFor(() => expect(courseAttendance.forPlans).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows a package as one card: the course with attendance gets its table, the other a line', async () => {
+    setup({
+      path: '/admin/people/p-1?tab=attendance',
+      subscriptions: [SUBSCRIPTIONS[1]],
+      courseAttendance: attendance({
+        absences: [{ planId: 'l-2', classDate: '2026-12-02', startsAt: '19:00' }],
+      }),
+    });
+    expect(await screen.findByRole('heading', { name: 'Salsa + Bachata' })).toBeInTheDocument();
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getByText('Recuperaciones: no aplican')).toBeInTheDocument();
+    expect(screen.getByText('El plan completo no recupera clases, porque el ciclo termina con el mes.'))
+      .toBeInTheDocument();
+    expect(screen.getByText(/^Bachata · Intermedio: \d+ clases inscritas, sin asistencias todavía\.$/))
+      .toBeInTheDocument();
+  });
+
+  it('says upfront, in the panel, that no class is left to make up on', async () => {
+    const full = attendance();
+    const { user } = setup({
+      path: '/admin/people/p-1?tab=attendance',
+      subscriptions: ONLY_PARTIAL,
+      courseAttendance: full,
+      cancelledAll: true,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Registrar recuperación' }));
+    const panel = await screen.findByRole('dialog', { name: 'Registrar recuperación' });
+    expect(within(panel).getByText(/^No quedan clases de Salsa · Principiantes este mes/)).toBeInTheDocument();
   });
 });

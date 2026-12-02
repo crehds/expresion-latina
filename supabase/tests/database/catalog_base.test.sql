@@ -16,7 +16,7 @@
 -- `request.jwt.claims`, and the outer `rollback;` undoes everything.
 begin;
 
-select plan(59);
+select plan(61);
 
 -- Admin, a consented and confirmed member (linkable as a teacher), and a
 -- member who never confirmed their email (not linkable).
@@ -348,6 +348,11 @@ select throws_ok(
 
 reset role;
 
+-- Every teacher link, the seed's included, before a member tries to delete them.
+select isnt(
+  set_config('cb.links_before', (select count(*)::text from public.teacher_accounts), true), null,
+  'the teacher links are counted before the member block');
+
 -- ============================================================
 -- Group E: a member (signed in, not admin) reads but never writes
 -- ============================================================
@@ -384,9 +389,17 @@ select is(
 
 select is(
   (select count(*)::int from public.teacher_accounts),
-  0,
-  'a member, even the linked teacher, sees no teacher account links yet'
+  1,
+  'the linked teacher sees exactly their own teacher account link'
 );
+
+set local request.jwt.claims to '{"sub":"c0000000-0000-0000-0000-000000000003","role":"authenticated"}';
+select is(
+  (select count(*)::int from public.teacher_accounts),
+  0,
+  'a member who is not linked to a teacher sees no teacher account link'
+);
+set local request.jwt.claims to '{"sub":"c0000000-0000-0000-0000-000000000002","role":"authenticated"}';
 
 select throws_ok(
   $$insert into public.teacher_accounts (teacher_id, profile_id) values ('second-teacher', 'c0000000-0000-0000-0000-000000000002')$$,
@@ -461,7 +474,7 @@ select is(
 
 select is(
   (select count(*)::int from public.teacher_accounts),
-  1,
+  current_setting('cb.links_before')::int,
   'a member cannot remove a teacher account link'
 );
 
