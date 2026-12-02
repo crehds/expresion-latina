@@ -17,15 +17,17 @@ import './css/admin-frame.css';
 // The admin pages that exist, in two groups (odd/tasks/business-model-d2-rentals
 // S8): what the academy runs, and the rentals of its room. A page joins by being
 // added here, next to the route that shows it. An entry stays current on the
-// addresses under it (a member's page marks "Miembros"), unless it has `end`.
+// addresses under it (a person's page marks "Personas"), unless it has `end`.
 const ADMIN_GROUPS = [
   {
     id: 'academy',
     label: 'Academia',
     pages: [
-      { to: '/admin/members', label: 'Miembros' },
+      { to: '/admin/people', label: 'Personas' },
+      { to: '/admin/subscriptions', label: 'Inscripciones' },
       { to: '/admin/attendance', label: 'Asistencia' },
       { to: '/admin/courses', label: 'Cursos' },
+      { to: '/admin/packages', label: 'Paquetes' },
       { to: '/admin/teachers', label: 'Profesores' },
       { to: '/admin/genres', label: 'Géneros' },
       { to: '/admin/holidays', label: 'Feriados' },

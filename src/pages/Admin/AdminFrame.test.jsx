@@ -9,22 +9,22 @@ import {
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminFrame from './AdminFrame';
 
-function renderFrame(path = '/admin/members', services = null) {
+function renderFrame(path = '/admin/people', services = null) {
   return render(
     <BackendContext.Provider value={{ enabled: services !== null, services }}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<AdminFrame />}>
             <Route
-              path="/admin/members"
+              path="/admin/people"
               element={(
                 <>
                   <h2>members page</h2>
-                  <Link to="/admin/members/member-1">open a member</Link>
+                  <Link to="/admin/people/member-1">open a member</Link>
                 </>
               )}
             />
-            <Route path="/admin/members/:memberId" element={<h2>member page</h2>} />
+            <Route path="/admin/people/:memberId" element={<h2>member page</h2>} />
             <Route path="/admin/attendance" element={<h2>attendance page</h2>} />
             <Route path="/admin/rentals/*" element={<h2>rentals page</h2>} />
             <Route path="/admin/renters" element={<h2>renters page</h2>} />
@@ -47,7 +47,7 @@ describe('AdminFrame', () => {
   });
 
   it('renders the page of the current route inside the frame', () => {
-    renderFrame('/admin/members/member-1');
+    renderFrame('/admin/people/member-1');
 
     expect(within(screen.getByRole('main')).getByRole('heading', { level: 2, name: 'member page' }))
       .toBeInTheDocument();
@@ -60,14 +60,16 @@ describe('AdminFrame', () => {
     const links = within(subNavigation()).getAllByRole('link');
 
     expect(links.map((link) => link.textContent)).toEqual([
-      'Miembros', 'Asistencia', 'Cursos', 'Profesores', 'Géneros', 'Feriados',
+      'Personas', 'Inscripciones', 'Asistencia', 'Cursos', 'Paquetes', 'Profesores', 'Géneros', 'Feriados',
       'Calendario', 'Lista', 'Arrendatarios', 'Tarifas',
       'Volver al sitio',
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/admin/members',
+      '/admin/people',
+      '/admin/subscriptions',
       '/admin/attendance',
       '/admin/courses',
+      '/admin/packages',
       '/admin/teachers',
       '/admin/genres',
       '/admin/holidays',
@@ -98,7 +100,7 @@ describe('AdminFrame', () => {
     const academy = within(subNavigation()).getByRole('group', { name: 'Academia' });
     const rentals = within(subNavigation()).getByRole('group', { name: 'Alquileres' });
     expect(within(academy).getAllByRole('link').map((link) => link.textContent))
-      .toEqual(['Miembros', 'Asistencia', 'Cursos', 'Profesores', 'Géneros', 'Feriados']);
+      .toEqual(['Personas', 'Inscripciones', 'Asistencia', 'Cursos', 'Paquetes', 'Profesores', 'Géneros', 'Feriados']);
     expect(within(rentals).getAllByRole('link').map((link) => link.textContent))
       .toEqual(['Calendario', 'Lista', 'Arrendatarios', 'Tarifas']);
     expect(within(subNavigation()).getByText('Academia')).toBeInTheDocument();
@@ -126,21 +128,21 @@ describe('AdminFrame', () => {
 
     expect(within(subNavigation()).getByRole('link', { name: 'Asistencia' }))
       .toHaveAttribute('aria-current', 'page');
-    expect(within(subNavigation()).getByRole('link', { name: 'Miembros' }))
+    expect(within(subNavigation()).getByRole('link', { name: 'Personas' }))
       .not.toHaveAttribute('aria-current');
   });
 
   it('marks the page being shown as the current one', () => {
     renderFrame();
 
-    expect(within(subNavigation()).getByRole('link', { name: 'Miembros' }))
+    expect(within(subNavigation()).getByRole('link', { name: 'Personas' }))
       .toHaveAttribute('aria-current', 'page');
   });
 
   it('keeps the page marked on the pages under it', () => {
-    renderFrame('/admin/members/member-1');
+    renderFrame('/admin/people/member-1');
 
-    expect(within(subNavigation()).getByRole('link', { name: 'Miembros' }))
+    expect(within(subNavigation()).getByRole('link', { name: 'Personas' }))
       .toHaveAttribute('aria-current', 'page');
   });
 
@@ -408,7 +410,7 @@ describe('AdminFrame', () => {
     });
 
     it('opens the main landmark and sits right before the page', async () => {
-      renderFrame('/admin/members', withLastPing(staleInstant()));
+      renderFrame('/admin/people', withLastPing(staleInstant()));
 
       const notice = await screen.findByRole('status');
       const page = screen.getByRole('heading', { level: 2, name: 'members page' });
@@ -422,7 +424,7 @@ describe('AdminFrame', () => {
 
     it('stays while the administrator moves between admin pages, and reads only once', async () => {
       const services = withLastPing(staleInstant());
-      renderFrame('/admin/members', services);
+      renderFrame('/admin/people', services);
       await screen.findByRole('status');
 
       fireEvent.click(screen.getByRole('link', { name: 'open a member' }));
@@ -434,7 +436,7 @@ describe('AdminFrame', () => {
 
     it('says nothing when no ping is recorded', async () => {
       const services = withLastPing(null);
-      renderFrame('/admin/members', services);
+      renderFrame('/admin/people', services);
 
       await waitFor(() => expect(services.membership.getLastPing).toHaveBeenCalledTimes(1));
       await act(async () => {});
@@ -443,7 +445,7 @@ describe('AdminFrame', () => {
     });
 
     it('leaves the frame as it was when there is nothing to say', () => {
-      renderFrame('/admin/members', { auth: {} });
+      renderFrame('/admin/people', { auth: {} });
 
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
       expect(screen.getByRole('heading', { level: 2, name: 'members page' })).toBeInTheDocument();
