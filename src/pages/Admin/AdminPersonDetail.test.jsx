@@ -147,7 +147,7 @@ describe('AdminPersonDetail: the file', () => {
     expect(screen.getByText('999 111 222')).toBeInTheDocument();
     expect(screen.getByText('12345678')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Volver a personas' })).toHaveAttribute('href', '/admin/people');
-    expect(screen.getByRole('link', { name: 'Editar datos' })).toHaveAttribute('href', '/admin/people?edit=p-1');
+    expect(screen.getByRole('link', { name: 'Editar' })).toHaveAttribute('href', '/admin/people?edit=p-1');
     expect(screen.getAllByRole('tab').map((t) => t.textContent))
       .toEqual(['Suscripciones', 'Pagos', 'Pase libre']);
     expect(screen.getByRole('tab', { name: 'Suscripciones' })).toHaveAttribute('aria-selected', 'true');

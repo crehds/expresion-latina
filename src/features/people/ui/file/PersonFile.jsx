@@ -14,6 +14,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   AdminPage, Button, PageState,
 } from '../../../../components';
+import formatPhone from '../../domain/phone';
 import BackendContext from '../../../../shared/backend/BackendContext';
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import { loadCoursesData, namedCourses } from '../../../catalog/ui/CoursesAdminData';
@@ -28,6 +29,10 @@ import './css/person-file.css';
 
 const TABS = {
   subscriptions: 'Suscripciones', payments: 'Pagos', pass: 'Pase libre',
+};
+const initials = (name) => {
+  const words = name.split(/\s+/).filter(Boolean).slice(0, 2);
+  return words.map((word) => word[0].toUpperCase()).join('');
 };
 const dash = (value) => (value && String(value).trim() ? value : '—');
 
@@ -116,28 +121,38 @@ export default function PersonFile({ personId }) {
   };
   const closePanel = () => change((next) => next.delete('subscribe'));
 
+  const headingId = 'person-file-title';
+  const subscribe = () => change((next) => next.set('subscribe', '1'));
+
   return (
-    <AdminPage
-      title={person.fullName}
-      actions={(
-        <>
-          {back}
-          <Link className="button button--secondary button--md" to={`/admin/people?edit=${person.id}`}>Editar datos</Link>
-          <Button variant="primary" onClick={() => change((next) => next.set('subscribe', '1'))}>
-            Nueva suscripción
-          </Button>
-        </>
-      )}
-    >
-      <div className="person-file">
+    <section className="admin-page person-file" aria-labelledby={headingId}>
+      <Link className="person-file__back" to="/admin/people">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+        Volver a personas
+      </Link>
+      <div className="person-file__head">
+        <div className="person-file__who">
+          <span className="person-file__avatar" aria-hidden="true">{initials(person.fullName)}</span>
+          <div className="person-file__identity">
+            <h2 className="heading-sm person-file__name" id={headingId}>{person.fullName}</h2>
+            <p className="person-file__account">
+              <span className={`person-file__chip${person.accountId ? ' person-file__chip--violet' : ' person-file__chip--outline'}`}>
+                {person.accountId ? 'Con cuenta' : 'Sin cuenta'}
+              </span>
+              {!person.accountId && <span className="person-file__muted">La registró el administrador</span>}
+            </p>
+          </div>
+        </div>
+        <div className="person-file__actions">
+          <Link className="button button--secondary button--md" to={`/admin/people?edit=${person.id}`}>Editar</Link>
+          <Button variant="primary" onClick={subscribe}>Nueva suscripción</Button>
+        </div>
+      </div>
+      <div className="person-file__body">
         <dl className="person-file__details">
           <div>
-            <dt>Cuenta</dt>
-            <dd>{person.accountId ? 'Con cuenta' : 'Sin cuenta'}</dd>
-          </div>
-          <div>
             <dt>Teléfono</dt>
-            <dd>{dash(person.phone)}</dd>
+            <dd>{dash(formatPhone(person.phone))}</dd>
           </div>
           <div>
             <dt>Correo</dt>
@@ -152,14 +167,14 @@ export default function PersonFile({ personId }) {
             <dd>{person.marketingGranted ? 'Acepta recibirlas' : 'No las recibe'}</dd>
           </div>
         </dl>
-        <div className="person-file__tabs" role="tablist">
+        <div className="person-file__tabs" role="tablist" aria-label="Secciones de la ficha">
           {tabs.map((key) => (
             <button
               key={key}
               type="button"
               role="tab"
               id={`person-tab-${key}`}
-              className="person-file__tab button button--ghost button--md"
+              className="person-file__tab"
               aria-selected={tab === key}
               aria-controls="person-tabpanel"
               onClick={() => change((next) => next.set('tab', key))}
@@ -183,10 +198,9 @@ export default function PersonFile({ personId }) {
           {tab === 'payments' && <PaymentsTable rows={payments} />}
           {tab === 'pass' && (
             <>
-              <p className="text-md">
-                <strong>{person.isActive ? ACTIVE : INACTIVE}</strong>
-                {' · '}
-                {paymentLine(person)}
+              <p className="person-file__pass-state">
+                <span className="person-file__chip">{person.isActive ? ACTIVE : INACTIVE}</span>
+                <strong>{paymentLine(person)}</strong>
               </p>
               <MemberPeriods memberId={person.accountId} periods={periods} reload={read} />
             </>
@@ -196,6 +210,7 @@ export default function PersonFile({ personId }) {
       <NewSubscriptionPanel
         open={params.get('subscribe') === '1'}
         personId={person.id}
+        personName={person.fullName}
         courses={named.map((c) => ({ id: c.id, name: c.name }))}
         cycles={data.cycles}
         onClose={closePanel}
@@ -206,7 +221,7 @@ export default function PersonFile({ personId }) {
         onClose={() => setPayTarget(null)}
         onSaved={() => { setPayTarget(null); read(); }}
       />
-    </AdminPage>
+    </section>
   );
 }
 

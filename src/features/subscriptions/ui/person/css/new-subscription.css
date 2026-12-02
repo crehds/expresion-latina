@@ -29,3 +29,61 @@
 .new-subscription__alert {
   margin: 0;
 }
+
+.new-subscription {
+  gap: var(--space-sm);
+}
+
+.new-subscription__person {
+  margin: calc(var(--space-xs) * -1) 0 0;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+.new-subscription__title,
+.new-subscription__course {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2.2rem;
+}
+
+.new-subscription__check {
+  font-size: 1.5rem;
+}
+
+.new-subscription .chip-group__legend,
+.new-subscription .field__label {
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 2rem;
+}
+
+.new-subscription .chip-group__legend {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.new-subscription .chip-group__input:checked + .chip-group__label {
+  border-color: var(--accent);
+  background: #302241;
+  color: #e3d3f7;
+}
+
+.new-subscription__plan {
+  background: var(--surface-sunken);
+}
+
+.new-subscription .chip-group__label {
+  border-radius: var(--radius-md);
+}
+
+.new-subscription__section > legend {
+  float: left;
+  width: 100%;
+  margin-block-end: var(--space-2xs);
+}
+
+.new-subscription__section > legend + * {
+  clear: both;
+}

@@ -93,6 +93,7 @@ export const COPY = {
   partialAmountHint: 'Un plan parcial se acuerda con la persona: escribe el monto acordado.',
   payNow: 'Registrar el primer pago ahora',
   paymentTitle: 'Pago',
+  cyclePlan: 'Ciclo y plan',
   create: 'Crear suscripción',
   cancel: 'Cancelar',
   saving: 'Guardando…',

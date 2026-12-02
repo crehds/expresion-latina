@@ -124,6 +124,21 @@ export default function PlanEditor({
       />
       {partial && (
         <div className="plan-editor__row">
+          <Field label="Número de clases" error={fieldError(error, 'classCount')}>
+            {({ id, describedBy, invalid }) => (
+              <input
+                id={id}
+                className="field__control"
+                type="number"
+                min="1"
+                step="1"
+                value={value.classCount}
+                aria-describedby={describedBy}
+                aria-invalid={invalid}
+                onChange={(e) => set({ classCount: e.target.value === '' ? '' : Number(e.target.value) })}
+              />
+            )}
+          </Field>
           <Field label="Primera clase" error={fieldError(error, 'firstClass')}>
             {({ id, describedBy, invalid }) => (
               <select
@@ -141,26 +156,11 @@ export default function PlanEditor({
               </select>
             )}
           </Field>
-          <Field label="Número de clases" error={fieldError(error, 'classCount')}>
-            {({ id, describedBy, invalid }) => (
-              <input
-                id={id}
-                className="field__control"
-                type="number"
-                min="1"
-                step="1"
-                value={value.classCount}
-                aria-describedby={describedBy}
-                aria-invalid={invalid}
-                onChange={(e) => set({ classCount: e.target.value === '' ? '' : Number(e.target.value) })}
-              />
-            )}
-          </Field>
         </div>
       )}
       {covered?.ok && (
-        <>
-          <p className="text-md">
+        <div className="plan-editor__covered">
+          <p className="plan-editor__covered-title">
             {`Clases que cubre el plan · ${covered.classes.length}`}
           </p>
           <ul
@@ -169,7 +169,7 @@ export default function PlanEditor({
           >
             {covered.classes.map((c) => <li key={`${c.date}${c.startsAt}`}>{classDateText(c.date)}</li>)}
           </ul>
-        </>
+        </div>
       )}
       {covered && !covered.ok && (
         <p className="text-md plan-editor__error" role="alert">{PLAN_REFUSAL[covered.reason]}</p>

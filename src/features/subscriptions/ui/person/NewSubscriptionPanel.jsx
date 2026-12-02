@@ -47,7 +47,7 @@ function planError(p) {
 }
 
 function Form({
-  personId, courses, cycles, onClose, onCreated,
+  personId, personName = undefined, courses, cycles, onClose, onCreated,
 }) {
   const admin = useSubscriptionsAdmin();
   const [origin, setOrigin] = useState('course');
@@ -155,6 +155,7 @@ function Form({
 
   return (
     <form className="new-subscription" onSubmit={submit} noValidate>
+      {personName && <p className="new-subscription__person">{personName}</p>}
       <SegmentedControl
         legend={COPY.origin}
         options={COPY.originOptions}
@@ -177,7 +178,7 @@ function Form({
             packages.map((p) => [p.id, COPY.packageOption(p)]),
             errors.origin,
           )}
-          <p className="text-md">{COPY.packageHint}</p>
+          <p className="plan-editor__note">{COPY.packageHint}</p>
         </>
       )}
       {origin === 'custom' && (
@@ -202,10 +203,11 @@ function Form({
           {errors.origin && <p className="field__error" role="alert">{errors.origin}</p>}
         </fieldset>
       )}
-      {origin === 'package' && courseIds.length > 0 && <h3 className="heading-xs">{COPY.packageCourses}</h3>}
+      {origin === 'package' && courseIds.length > 0 && <h3 className="new-subscription__title">{COPY.packageCourses}</h3>}
+      {origin !== 'package' && courseIds.length > 0 && <h3 className="new-subscription__title">{COPY.cyclePlan}</h3>}
       {courseIds.map((id) => (
-        <div className="new-subscription__plan" key={id}>
-          {origin !== 'course' && <h4 className="heading-xs">{nameOf(id)}</h4>}
+        <div className={origin === 'course' ? '' : 'new-subscription__plan'} key={id}>
+          {origin !== 'course' && <h4 className="new-subscription__course">{nameOf(id)}</h4>}
           <PlanEditor
             courseId={id}
             value={planOf(id)}
@@ -215,8 +217,8 @@ function Form({
         </div>
       ))}
       <fieldset className="new-subscription__section">
-        <legend className="heading-xs">{COPY.paymentTitle}</legend>
-        {priceNote && <p className="text-md">{priceNote}</p>}
+        <legend className="new-subscription__title">{COPY.paymentTitle}</legend>
+        {priceNote && <p className="plan-editor__note">{priceNote}</p>}
         {needsAmount && (
           <Field label={COPY.agreedAmount} hint={amountHint} error={errors.amount}>
             {({ id, describedBy, invalid }) => (
@@ -255,6 +257,7 @@ const listShape = PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string.isReq
 
 Form.propTypes = {
   personId: PropTypes.string.isRequired,
+  personName: PropTypes.string,
   courses: listShape.isRequired,
   cycles: listShape.isRequired,
   onClose: PropTypes.func.isRequired,
@@ -262,12 +265,13 @@ Form.propTypes = {
 };
 
 export default function NewSubscriptionPanel({
-  open, personId, courses, cycles, onClose, onCreated,
+  open, personId, personName = undefined, courses, cycles, onClose, onCreated,
 }) {
   return (
     <SlideOver open={open} title={COPY.panelTitle} onClose={onClose}>
       <Form
         personId={personId}
+        personName={personName}
         courses={courses}
         cycles={cycles}
         onClose={onClose}
@@ -280,6 +284,7 @@ export default function NewSubscriptionPanel({
 NewSubscriptionPanel.propTypes = {
   open: PropTypes.bool.isRequired,
   personId: PropTypes.string.isRequired,
+  personName: PropTypes.string,
   courses: listShape.isRequired,
   cycles: listShape.isRequired,
   onClose: PropTypes.func.isRequired,

@@ -39,7 +39,9 @@ export function SubscriptionsTable({ rows, personId, onPay }) {
       header: 'Estado',
       render: (row) => (
         <>
-          <span>{STATE_LABEL[row.state]}</span>
+          <span className={`person-file__chip${row.state === 'confirmed' ? ' person-file__chip--violet' : ''}${row.state === 'pending' ? ' person-file__chip--pending' : ''}`}>
+            {STATE_LABEL[row.state]}
+          </span>
           {row.since && <span className="person-file__classes">{row.since}</span>}
         </>
       ),
@@ -48,8 +50,8 @@ export function SubscriptionsTable({ rows, personId, onPay }) {
       key: 'paid',
       header: 'Pago',
       render: (row) => (
-        <>
-          <span>{row.paid}</span>
+        <div className="person-file__pay">
+          <span className={`person-file__total${row.unpaid ? ' person-file__total--missing' : ''}`}>{row.paid}</span>
           {row.canPay && (
             <Button size="sm" onClick={() => onPay(row)}>Registrar pago</Button>
           )}
@@ -58,7 +60,7 @@ export function SubscriptionsTable({ rows, personId, onPay }) {
               Revisar solicitud
             </Link>
           )}
-        </>
+        </div>
       ),
     },
   ];
@@ -76,7 +78,12 @@ export function SubscriptionsTable({ rows, personId, onPay }) {
 
 export function PaymentsTable({ rows }) {
   const columns = [
-    { key: 'amount', header: 'Monto', render: (p) => formatSoles(p.amount) },
+    {
+      key: 'amount',
+      header: 'Monto',
+      align: 'end',
+      render: (p) => <span className="person-file__money">{formatSoles(p.amount)}</span>,
+    },
     { key: 'method', header: 'Medio', render: (p) => METHOD_LABEL[p.method] ?? p.method },
     { key: 'paidOn', header: 'Fecha', render: (p) => formatDateOnlyOrNull(p.paidOn) },
     { key: 'what', header: 'Qué pagó' },

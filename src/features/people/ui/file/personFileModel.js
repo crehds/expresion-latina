@@ -82,6 +82,7 @@ export function describeSubscription(sub, ctx) {
       };
     }),
     paid: paidLine(sub),
+    unpaid: !sub.payments.length,
     remaining: paymentTotals({ amount: sub.amount, payments: sub.payments }).remainingCents ?? 0,
     canPay: sub.status === 'confirmed',
     reviewable: sub.status === 'pending' && web,
