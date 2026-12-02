@@ -309,7 +309,10 @@ select is(
         ('public', 'package_courses', 'authenticated', 'SELECT'),
         ('public', 'subscriptions', 'authenticated', 'SELECT'),
         ('public', 'subscription_plans', 'authenticated', 'SELECT'),
-        ('public', 'subscription_payments', 'authenticated', 'SELECT')
+        ('public', 'subscription_payments', 'authenticated', 'SELECT'),
+        -- Attendance (20261208120000_course_attendance.sql): read only, filtered by RLS.
+        ('public', 'class_absences', 'authenticated', 'SELECT'),
+        ('public', 'makeups', 'authenticated', 'SELECT')
     )
     select count(*)::int
     from pg_temp.__catalog_table_grants() g
@@ -403,7 +406,14 @@ select is(
         ('public', 'admin_list_subscriptions', 'authenticated'),
         ('public', 'request_course_subscription', 'authenticated'),
         ('public', 'request_package_subscription', 'authenticated'),
-        ('public', 'cancel_my_subscription', 'authenticated')
+        ('public', 'cancel_my_subscription', 'authenticated'),
+        -- Attendance (20261208120000_course_attendance.sql): the admin's writes
+        -- check private.is_admin (); the roster and summaries also admit a linked teacher.
+        ('public', 'admin_mark_absence', 'authenticated'),
+        ('public', 'admin_clear_absence', 'authenticated'),
+        ('public', 'admin_record_makeup', 'authenticated'),
+        ('public', 'class_roster', 'authenticated'),
+        ('public', 'class_summaries', 'authenticated')
     )
     select count(*)::int
     from pg_temp.__catalog_function_grants() g
