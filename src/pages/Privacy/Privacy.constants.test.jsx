@@ -11,6 +11,7 @@ vi.mock('../../features/accounts/domain/retentionTerms', () => ({
   PENDING_CONSENT_DELETED_WITHIN_HOURS: 1,
   UNCONFIRMED_EMAIL_DAYS: 22,
   DORMANT_ACCOUNT_YEARS: 3,
+  DORMANT_PERSON_YEARS: 4,
   ATTENDANCE_CONFIRMATION_DAYS: 1,
 }));
 
@@ -39,7 +40,8 @@ describe('Privacy, rendered from its constants modules', () => {
     expect(items[0]).toMatch(/en un plazo máximo de 1 hora desde su creación/);
     expect(items[1]).toMatch(/después de 22 días/);
     expect(items[2]).toMatch(/Después de 3 años/);
-    expect(items[3]).toMatch(/1 día después de la fecha de la clase/);
+    expect(items[3]).toMatch(/después de 4 años/);
+    expect(items[4]).toMatch(/1 día después de la fecha de la clase/);
   });
 
   it('names the controller and the contact of the privacy contacts module', () => {

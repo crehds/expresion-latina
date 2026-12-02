@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   ATTENDANCE_CONFIRMATION_DAYS,
   DORMANT_ACCOUNT_YEARS,
+  DORMANT_PERSON_YEARS,
   PENDING_CONSENT_DELETED_WITHIN_HOURS,
   PENDING_CONSENT_PURGE_AFTER_HOURS,
   PURGE_RUNS_EVERY_HOURS,
@@ -96,6 +97,24 @@ describe('the retention terms the privacy notice states', () => {
     expect(dormant).toMatch(/pp\.ends_on/);
   });
 
+  it('count the subscriptions and their payments as activity, of an account and of a person without one', () => {
+    const activity = codeOf('private.person_subscription_activity');
+
+    expect(activity).toMatch(/s\.created_at/);
+    expect(activity).toMatch(/s\.decided_at/);
+    expect(activity).toMatch(/x\.paid_on/);
+    expect(codeOf('private.purge_dormant_accounts')).toMatch(/private\.person_subscription_activity/);
+    expect(codeOf('private.purge_dormant_people')).toMatch(/private\.person_subscription_activity/);
+  });
+
+  it('delete a person without an account after the years the purge waits, counting their last edit', () => {
+    const people = codeOf('private.purge_dormant_people');
+
+    expect(people).toMatch(nowMinus(DORMANT_PERSON_YEARS, 'years'));
+    expect(people).toMatch(/profile_id\s+is\s+null/);
+    expect(people).toMatch(/pe\.updated_at/);
+  });
+
   it('say that deleting your own account is immediate: the RPC deletes it at once', () => {
     const own = codeOf('public.delete_my_account');
 
@@ -117,6 +136,7 @@ describe('the retention terms the privacy notice states', () => {
       PENDING_CONSENT_DELETED_WITHIN_HOURS,
       UNCONFIRMED_EMAIL_DAYS,
       DORMANT_ACCOUNT_YEARS,
+      DORMANT_PERSON_YEARS,
       ATTENDANCE_CONFIRMATION_DAYS,
     ].forEach((figure) => {
       expect(Number.isInteger(figure)).toBe(true);

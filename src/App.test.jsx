@@ -6,6 +6,7 @@ import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 import App from './App';
 import { ContentTestProvider } from './features/catalog/composition/contentTestUtils';
 import SessionContext from './features/accounts/composition/SessionProvider';
+import { CURRENT_NOTICE_VERSION } from './features/accounts/domain/noticeVersion';
 import BackendContext, { BackendProvider } from './shared/backend/BackendContext';
 
 // The genres page stays pending until a test lets its chunk through.
@@ -273,7 +274,7 @@ describe('App account routes', () => {
         profile: {
           id: 'user-1',
           fullName: 'Ana Perez',
-          consentVersion: '2026-01-01',
+          consentVersion: CURRENT_NOTICE_VERSION,
           consentAt: '2026-10-01T10:00:00+00:00',
           isAdmin: false,
         },
@@ -339,7 +340,7 @@ describe('App admin routes', () => {
   const profile = (isAdmin) => ({
     id: 'user-1',
     fullName: 'Ana Perez',
-    consentVersion: '2026-01-01',
+    consentVersion: CURRENT_NOTICE_VERSION,
     consentAt: '2026-10-01T10:00:00+00:00',
     isAdmin,
   });

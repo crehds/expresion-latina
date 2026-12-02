@@ -279,6 +279,32 @@ package, with a full or partial plan, and its payments.
 
 The contract (tables, functions, codes) is at the end of the migration.
 
+## Retention of people and subscriptions
+
+`20261206120000_retention.sql` (S12) adds the fifth purge and widens one:
+
+- **People without an account** (`private.purge_dormant_people`, its own
+  pg_cron job at minute 37, a `raise log` of the count, like the account
+  purges): a person the academy registered is deleted after 2 years with no
+  activity. Activity is their registration and their last edit
+  (`people.updated_at`, which a trigger dates on every change), the
+  creation and the decision of their subscriptions, and the date and the
+  recording of their payments. Attendance joins in delivery 4. The person of
+  an account is never touched by it: accounts have their own purges.
+- **Dormant accounts** (`private.purge_dormant_accounts`): besides the five
+  signals of delivery 1, the subscriptions and payments of the account's
+  person (`people.profile_id`) count, so a member who pays at the desk and
+  never signs in keeps the account.
+- **What stays**: deleting a person, by this purge, by the admin, or with
+  their account, never deletes their subscriptions or payments; they stay
+  with no person ("persona eliminada"). Deleting an account still deletes its
+  delivery 1 paid periods and attendance confirmations (they reference the
+  profile, on delete cascade).
+- The figure is `DORMANT_PERSON_YEARS` in
+  `src/features/accounts/domain/retentionTerms.js`, which a test ties to the
+  newest definition of the purge. The migration also adds the privacy notice
+  version `2026-12-02` for the new text of the notice.
+
 ## Email sign-up requires a consent version
 
 `private.handle_new_user` (the `auth.users` trigger, see

@@ -26,7 +26,7 @@
 -- "merely hidden from me" (pgTAP cross-member-write lesson).
 begin;
 
-select plan(55);
+select plan(68);
 
 -- ============================================================
 -- Fixtures, Group A: member_self owns one row in every table that must
@@ -886,6 +886,175 @@ select is(
 select lives_ok(
   $$delete from cron.job_run_details where end_time < now() - interval '7 days'$$,
   'the weekly cleanup statement itself runs without error against the real cron.job_run_details table'
+);
+
+-- ============================================================
+-- Group K: a dormant account's subscriptions count as activity
+-- (20261206120000_retention.sql). A member who pays subscriptions at the
+-- desk and never signs in keeps the account. Every auth signal of these
+-- accounts is 3 years old; the person is the account's (people.profile_id).
+--   K1 a subscription created recently        -> kept
+--   K2 an old subscription, a recent payment  -> kept
+--   K3 an old subscription and an old payment -> deleted; the subscription
+--      and its payment stay, with no person
+-- ============================================================
+reset role;
+
+insert into auth.users (
+  id, instance_id, aud, role, email, last_sign_in_at, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+  created_at, updated_at
+)
+select
+  ('c0000000-0000-0000-0000-0000000000' || k)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated',
+  'authenticated', 'al-desk-' || k || '@example.com', now() - interval '3 years', now() - interval '3 years',
+  '{"provider":"email","providers":["email"]}',
+  jsonb_build_object('full_name', 'Desk ' || k, 'consent_version', '2026-01-01'),
+  now() - interval '3 years', now() - interval '3 years'
+from (values ('31'), ('32'), ('33')) as v (k);
+
+insert into public.subscriptions (id, person_id, origin, source, status, amount, created_at, decided_at)
+select
+  ('c3000000-0000-0000-0000-0000000000' || v.k)::uuid, pe.id, 'course', 'admin', 'confirmed', 100,
+  now() - v.age, now() - v.age
+from (values ('31', interval '30 days'), ('32', interval '3 years'), ('33', interval '3 years')) as v (k, age)
+join public.people pe on pe.profile_id = ('c0000000-0000-0000-0000-0000000000' || v.k)::uuid;
+
+insert into public.subscription_payments (subscription_id, amount, method, paid_on, created_at)
+values
+  ('c3000000-0000-0000-0000-000000000032', 100, 'cash', (now() - interval '10 days')::date, now() - interval '10 days'),
+  ('c3000000-0000-0000-0000-000000000033', 100, 'cash', (now() - interval '3 years')::date, now() - interval '3 years');
+
+select is(private.purge_dormant_accounts (), 1, 'the dormant purge deletes only the account whose subscriptions are old too');
+select is(
+  (select count(*)::int from auth.users where id = 'c0000000-0000-0000-0000-000000000031'),
+  1,
+  'a recent subscription keeps an account with no sign-in for 2 years'
+);
+select is(
+  (select count(*)::int from auth.users where id = 'c0000000-0000-0000-0000-000000000032'),
+  1,
+  'a recent subscription payment keeps an account with no sign-in for 2 years'
+);
+select is(
+  (select count(*)::int from auth.users where id = 'c0000000-0000-0000-0000-000000000033'),
+  0,
+  'an account whose subscriptions and payments are 2 years old too is deleted'
+);
+select results_eq(
+  $$select s.person_id, (select count(*)::int from public.subscription_payments x where x.subscription_id = s.id)
+    from public.subscriptions s where s.id = 'c3000000-0000-0000-0000-000000000033'$$,
+  $$values (null::uuid, 1)$$,
+  'the deleted account''s subscription and payment stay, with no person'
+);
+
+-- ============================================================
+-- Group L: private.purge_dormant_people (20261206120000_retention.sql):
+-- a person without an account with no activity for 2 years is deleted.
+-- Activity: the person's creation and last edit (updated_at), the creation
+-- and decision of their subscriptions, and the payment date and recording of
+-- their payments. Every fixture is 3 years old but for one signal.
+--   L1 nothing recent                        -> deleted
+--   L2 edited now (the trigger dates it)     -> kept
+--   L3 a subscription created recently       -> kept
+--   L4 an old subscription decided recently  -> kept
+--   L5 an old subscription, paid recently    -> kept
+--   L6 an old subscription and old payment   -> deleted; both stay, no person
+--   L7 every signal 1 hour inside 2 years    -> kept
+--   L8 every signal 1 hour past 2 years      -> deleted
+--   L9 the person of an account, all old     -> kept (accounts have their own purge)
+-- ============================================================
+insert into public.people (id, first_name, last_name, created_at, updated_at)
+select
+  ('c4000000-0000-0000-0000-0000000000d' || v.k)::uuid, 'Lapsed', 'L' || v.k, now() - v.age, now() - v.age
+from (
+  values
+    ('1', interval '3 years'), ('2', interval '3 years'), ('3', interval '3 years'), ('4', interval '3 years'),
+    ('5', interval '3 years'), ('6', interval '3 years'), ('7', interval '2 years' - interval '1 hour'),
+    ('8', interval '2 years' + interval '1 hour')
+) as v (k, age);
+
+update public.people set phone = '+51911000222' where id = 'c4000000-0000-0000-0000-0000000000d2';
+
+insert into public.subscriptions (id, person_id, origin, source, status, amount, created_at, decided_at)
+values
+  ('c5000000-0000-0000-0000-0000000000d3', 'c4000000-0000-0000-0000-0000000000d3', 'course', 'web', 'pending', 100,
+   now() - interval '30 days', null),
+  ('c5000000-0000-0000-0000-0000000000d4', 'c4000000-0000-0000-0000-0000000000d4', 'course', 'web', 'confirmed', 100,
+   now() - interval '3 years', now() - interval '10 days'),
+  ('c5000000-0000-0000-0000-0000000000d5', 'c4000000-0000-0000-0000-0000000000d5', 'course', 'admin', 'confirmed', 100,
+   now() - interval '3 years', now() - interval '3 years'),
+  ('c5000000-0000-0000-0000-0000000000d6', 'c4000000-0000-0000-0000-0000000000d6', 'course', 'admin', 'confirmed', 100,
+   now() - interval '3 years', now() - interval '3 years');
+
+insert into public.subscription_payments (subscription_id, amount, method, paid_on, created_at)
+values
+  ('c5000000-0000-0000-0000-0000000000d5', 100, 'qr', (now() - interval '10 days')::date, now() - interval '3 years'),
+  ('c5000000-0000-0000-0000-0000000000d6', 100, 'qr', (now() - interval '3 years')::date, now() - interval '3 years');
+
+insert into auth.users (
+  id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values (
+  'c0000000-0000-0000-0000-000000000039', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+  'al-account-person@example.com', now(), '{"provider":"email","providers":["email"]}',
+  '{"full_name":"Account Person","consent_version":"2026-01-01"}', now(), now()
+);
+delete from public.people where profile_id = 'c0000000-0000-0000-0000-000000000039';
+insert into public.people (id, profile_id, created_at, updated_at)
+values ('c4000000-0000-0000-0000-0000000000d9', 'c0000000-0000-0000-0000-000000000039',
+        now() - interval '3 years', now() - interval '3 years');
+
+select ok(
+  (select updated_at = now() from public.people where id = 'c4000000-0000-0000-0000-0000000000d2'),
+  'an edit of a person dates their last change'
+);
+select is(private.purge_dormant_people (), 3, 'the people purge deletes exactly the three dormant people without an account');
+select set_eq(
+  $$select id from public.people where id::text like 'c4000000-%'$$,
+  array[
+    'c4000000-0000-0000-0000-0000000000d2', 'c4000000-0000-0000-0000-0000000000d3',
+    'c4000000-0000-0000-0000-0000000000d4', 'c4000000-0000-0000-0000-0000000000d5',
+    'c4000000-0000-0000-0000-0000000000d7', 'c4000000-0000-0000-0000-0000000000d9'
+  ]::uuid[],
+  'kept: an edit, a recent subscription, a recent decision, a recent payment, the boundary, and an account''s person'
+);
+select results_eq(
+  $$select s.person_id, (select count(*)::int from public.subscription_payments x where x.subscription_id = s.id)
+    from public.subscriptions s where s.id = 'c5000000-0000-0000-0000-0000000000d6'$$,
+  $$values (null::uuid, 1)$$,
+  'the deleted person''s subscription and payment stay, with no person ("persona eliminada")'
+);
+select lives_ok($$select private.purge_dormant_people ()$$, 'a second run finds nothing more to delete');
+select is(
+  (select count(*)::int from public.people where id::text like 'c4000000-%'),
+  6,
+  'and deletes nothing more'
+);
+
+-- ============================================================
+-- Group M: the people purge has its own pg_cron job, at its own minute.
+-- ============================================================
+select is(
+  (
+    select count(*)::int from cron.job
+    where jobname = 'purge-dormant-people'
+      and schedule = '37 * * * *'
+      and active
+      and command ~* 'private\.purge_dormant_people'
+      and command !~* 'purge_pending_consent_accounts|purge_unconfirmed_email_accounts|purge_dormant_accounts|purge_expired_confirmations'
+  ),
+  1,
+  'the people purge has its own job, on its own schedule, calling only itself'
+);
+select is(
+  (
+    select count(distinct schedule)::int from cron.job
+    where jobname in (
+      'purge-pending-consent-accounts', 'purge-unconfirmed-email-accounts', 'purge-dormant-accounts',
+      'purge-expired-confirmations', 'purge-dormant-people'
+    )
+  ),
+  5,
+  'the five purge jobs run at five distinct minutes'
 );
 
 select * from finish();
