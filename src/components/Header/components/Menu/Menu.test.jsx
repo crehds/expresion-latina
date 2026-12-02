@@ -210,6 +210,7 @@ describe('the media query subscription', () => {
 describe('the drawer stylesheet', () => {
   it('shows the open drawer at once, so focus() on its first link is not ignored', () => {
     const css = readFileSync(join(__dirname, 'css/menu.css'), 'utf8');
-    expect(css).toMatch(/\.menu--is-open \{[^}]*transition: opacity 0\.15s, visibility 0s;/);
+    // Whitespace-tolerant: the commit hook's prettier breaks the transition over lines.
+    expect(css).toMatch(/\.menu--is-open \{[^}]*transition:\s*opacity 0\.15s,\s*visibility 0s;/);
   });
 });
