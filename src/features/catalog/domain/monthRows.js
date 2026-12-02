@@ -41,14 +41,8 @@ function join(a, b) {
   };
 }
 
-/**
- * One row per calendar month the cycle covers, with the S4 fold rule (owner
- * chose option 2, pending the client): a first or last month holding fewer
- * than 7 days of the cycle joins its neighbour and takes its label. When
- * both ends of a two-month cycle are short, the month with more days labels
- * the row (the later one on a tie). `until` only bounds an open cycle.
- */
-export function monthRows(cycle, holidays, { until } = {}) {
+// The cycle's month segments after the S4 fold (see monthRows).
+function foldedSegments(cycle, until) {
   const lastDay = cycle.endsOn ?? endOfMonth(until ?? cycle.startsOn);
   let segs = segmentsOf(cycle.startsOn, lastDay);
   const short = (s) => s.days < FOLD_BELOW_DAYS;
@@ -60,7 +54,28 @@ export function monthRows(cycle, holidays, { until } = {}) {
   if (segs.length > 1 && short(segs[segs.length - 1])) {
     segs = [...segs.slice(0, -2), join(segs[segs.length - 1], segs[segs.length - 2])];
   }
-  return segs.map(({ month, from, to }) => {
+  return segs;
+}
+
+/**
+ * The month a cycle counts in ('YYYY-MM'): the label of its first month row,
+ * so a first stretch shorter than 7 days counts with the next month (a cycle
+ * from 28 December to 31 January is January). The database's
+ * `private.cycle_month` applies the same rule to pick a package's month.
+ */
+export function cycleMonth(cycle) {
+  return foldedSegments(cycle)[0].month;
+}
+
+/**
+ * One row per calendar month the cycle covers, with the S4 fold rule (owner
+ * chose option 2, pending the client): a first or last month holding fewer
+ * than 7 days of the cycle joins its neighbour and takes its label. When
+ * both ends of a two-month cycle are short, the month with more days labels
+ * the row (the later one on a tie). `until` only bounds an open cycle.
+ */
+export function monthRows(cycle, holidays, { until } = {}) {
+  return foldedSegments(cycle, until).map(({ month, from, to }) => {
     const classes = cycleSessions({
       cycle: { startsOn: from, endsOn: to }, slots: cycle.slots, holidays,
     });

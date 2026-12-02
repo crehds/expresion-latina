@@ -9,6 +9,7 @@
  */
 import { limaInstant, weekdayOf } from '../../../shared/limaCalendar';
 import { cycleSessions } from '../../catalog/domain/cycles';
+import { cycleMonth } from '../../catalog/domain/monthRows';
 import paymentStatus from '../../rentals/domain/payments';
 import { toCents } from '../../rentals/domain/rent';
 
@@ -55,17 +56,18 @@ export function offeredCycle({ cycles, holidays, now }) {
 }
 
 /**
- * The first month in which every course of a package has an offerable cycle starting in it, with
- * each course's earliest such cycle. `courses` are `{ cycles, holidays }`.
+ * The first month in which every course of a package has an offerable cycle counting in it, with
+ * each course's earliest such cycle. A cycle counts in the catalog's month (`cycleMonth`): a first
+ * stretch shorter than 7 days counts with the next month. `courses` are `{ cycles, holidays }`.
  * Returns `{ month: 'YYYY-MM', cycles }` or null.
  */
 export function offeredPackageMonth({ courses, now }) {
-  const months = new Set(courses.flatMap((c) => c.cycles.map((cy) => cy.startsOn.slice(0, 7))));
+  const months = new Set(courses.flatMap((c) => c.cycles.map(cycleMonth)));
   return [...months].sort()
     .map((month) => ({
       month,
       cycles: courses.map((c) => [...c.cycles].sort(byStart)
-        .find((cy) => cy.startsOn.startsWith(month) && offerable(cy, c.holidays, now))),
+        .find((cy) => cycleMonth(cy) === month && offerable(cy, c.holidays, now))),
     }))
     .find(({ cycles }) => cycles.every(Boolean)) ?? null;
 }

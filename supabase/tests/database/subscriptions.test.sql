@@ -22,7 +22,7 @@
 -- X, V and NP meet every day (X at 23:00, V at 00:00, NP at 21:00).
 begin;
 
-select plan(138);
+select plan(145);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -63,7 +63,32 @@ insert into public.courses (id, genre_id, room_id, starts_on) values
   ('dddd0000-0000-0000-0000-000000000106', 'subs-genre', 'sala-subs', '2026-01-01'),
   ('dddd0000-0000-0000-0000-000000000107', 'subs-genre', 'sala-subs', '2026-01-01'),
   ('dddd0000-0000-0000-0000-000000000108', 'subs-genre', 'sala-subs', '2026-01-01'),
-  ('dddd0000-0000-0000-0000-000000000109', 'subs-genre', 'sala-subs', '2026-01-01');
+  ('dddd0000-0000-0000-0000-000000000109', 'subs-genre', 'sala-subs', '2026-01-01'),
+  ('dddd0000-0000-0000-0000-000000000110', 'subs-genre', 'sala-subs', '2026-01-01'),
+  ('dddd0000-0000-0000-0000-000000000111', 'subs-genre', 'sala-subs', '2026-01-01');
+
+-- LATE (110): one cycle from Monday 28 December 2026 to 31 January 2027, whose
+-- first stretch (4 days) counts with January. XMAS (111): one from Friday 25
+-- December, whose first stretch (7 days) stays December. Both meet Monday and
+-- Wednesday at 19:00.
+insert into public.course_cycles (id, course_id, starts_on, ends_on, monthly_price) values
+  ('dddd0000-0000-0000-0000-000000000201', 'dddd0000-0000-0000-0000-000000000110', '2026-12-28', '2027-01-31', 170),
+  ('dddd0000-0000-0000-0000-000000000211', 'dddd0000-0000-0000-0000-000000000111', '2026-12-25', '2027-01-31', 170);
+insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+select c.id::uuid, w.weekday, '19:00'::time, '20:30'::time
+from (values ('dddd0000-0000-0000-0000-000000000201'), ('dddd0000-0000-0000-0000-000000000211')) as c (id)
+cross join (values (1), (3)) as w (weekday);
+insert into public.packages (id, name, monthly_price) values
+  ('dddd0000-0000-0000-0000-000000000301', 'Late + Bachata', 300),
+  ('dddd0000-0000-0000-0000-000000000302', 'Xmas + Bachata', 300),
+  ('dddd0000-0000-0000-0000-000000000303', 'Late + Xmas', 300);
+insert into public.package_courses (package_id, course_id) values
+  ('dddd0000-0000-0000-0000-000000000301', 'dddd0000-0000-0000-0000-000000000110'),
+  ('dddd0000-0000-0000-0000-000000000301', 'dddd0000-0000-0000-0000-000000000102'),
+  ('dddd0000-0000-0000-0000-000000000302', 'dddd0000-0000-0000-0000-000000000111'),
+  ('dddd0000-0000-0000-0000-000000000302', 'dddd0000-0000-0000-0000-000000000102'),
+  ('dddd0000-0000-0000-0000-000000000303', 'dddd0000-0000-0000-0000-000000000110'),
+  ('dddd0000-0000-0000-0000-000000000303', 'dddd0000-0000-0000-0000-000000000111');
 
 insert into public.course_cycles (id, course_id, starts_on, ends_on, monthly_price) values
   ('dddd0000-0000-0000-0000-000000000111', 'dddd0000-0000-0000-0000-000000000101', '2026-12-01', '2026-12-31', 160),
@@ -634,6 +659,31 @@ select set_eq(
   $$select cycle_id from private.offered_package_cycles (current_setting('t.pack_sb')::uuid, '2026-12-01 20:00:00-05')$$,
   array['dddd0000-0000-0000-0000-000000000112', 'dddd0000-0000-0000-0000-000000000122']::uuid[],
   'once Bachata''s December started, the package is offered in January, for both courses'
+);
+
+-- A cycle's month is the catalog's (monthRows.js): a first stretch shorter
+-- than 7 days counts with the next month (owner: "Regla del catálogo").
+select is(private.cycle_month ('2026-12-28', '2027-01-31'), '2027-01-01'::date, 'a cycle from 28 December to 31 January is January');
+select is(private.cycle_month ('2026-12-01', '2026-12-31'), '2026-12-01'::date, 'a cycle from 1 to 31 December is December');
+select is(private.cycle_month ('2026-12-25', '2027-01-31'), '2026-12-01'::date, 'a first stretch of 7 days stays in its own month');
+select is(
+  private.cycle_month ('2026-12-28', '2027-01-03'),
+  '2026-12-01'::date,
+  'when both stretches are short, the one with more days names the cycle'
+);
+select set_eq(
+  $$select cycle_id from private.offered_package_cycles ('dddd0000-0000-0000-0000-000000000301', '2026-11-20 12:00:00-05')$$,
+  array['dddd0000-0000-0000-0000-000000000201', 'dddd0000-0000-0000-0000-000000000122']::uuid[],
+  'a course starting on 28 December goes with Bachata''s January: the package is offered for January'
+);
+select set_eq(
+  $$select cycle_id from private.offered_package_cycles ('dddd0000-0000-0000-0000-000000000302', '2026-11-20 12:00:00-05')$$,
+  array['dddd0000-0000-0000-0000-000000000211', 'dddd0000-0000-0000-0000-000000000121']::uuid[],
+  'a course starting on 25 December (7 days of December) goes with Bachata''s December'
+);
+select is_empty(
+  $$select * from private.offered_package_cycles ('dddd0000-0000-0000-0000-000000000303', '2026-11-20 12:00:00-05')$$,
+  'a package whose courses'' cycles count in different months is not offered'
 );
 
 -- A request's expiry is stored when it is made (the T3c correction): the end

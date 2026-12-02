@@ -4,6 +4,7 @@ import {
   cycleStarted, subscriptionState,
 } from './subscriptions';
 import { cycleSessions } from '../../catalog/domain/cycles';
+import { cycleMonth } from '../../catalog/domain/monthRows';
 
 const SALSA_SLOTS = [
   { weekday: 1, startsAt: '19:00', endsAt: '20:30' },
@@ -140,6 +141,46 @@ describe('which cycle the web offers (S7)', () => {
 
   it('a package has no month when a course has none', () => {
     const courses = [course(SALSA_SLOTS), { cycles: [], holidays: [] }];
+    expect(offeredPackageMonth({ courses, now })).toBeNull();
+  });
+
+  // A cycle's month is the catalog's (monthRows): a first stretch shorter than
+  // 7 days counts with the next month (owner: "Regla del catálogo").
+  const LATE_DEC_TO_JAN = { startsOn: '2026-12-28', endsOn: '2027-01-31' };
+  const CHRISTMAS_TO_JAN = { startsOn: '2026-12-25', endsOn: '2027-01-31' };
+
+  it('counts a cycle from 28 December to 31 January as January, as the catalog does', () => {
+    expect(cycleMonth(LATE_DEC_TO_JAN)).toBe('2027-01');
+    expect(cycleMonth(DEC)).toBe('2026-12');
+    expect(cycleMonth(CHRISTMAS_TO_JAN)).toBe('2026-12');
+    expect(cycleMonth({ startsOn: '2026-12-28', endsOn: '2027-01-03' })).toBe('2026-12');
+  });
+
+  it('offers a package for January when one course starts on 28 December and the other in January', () => {
+    const courses = [
+      { cycles: [{ ...LATE_DEC_TO_JAN, slots: SALSA_SLOTS }], holidays: HOLIDAYS },
+      course(BACHATA_SLOTS),
+    ];
+    const month = offeredPackageMonth({ courses, now });
+    expect(month.month).toBe('2027-01');
+    expect(month.cycles.map((c) => c.startsOn)).toEqual(['2026-12-28', '2027-01-01']);
+  });
+
+  it('keeps a cycle whose first stretch is 7 days in December', () => {
+    const courses = [
+      { cycles: [{ ...CHRISTMAS_TO_JAN, slots: SALSA_SLOTS }], holidays: HOLIDAYS },
+      { cycles: [{ ...DEC, startsOn: '2026-12-15', slots: BACHATA_SLOTS }], holidays: HOLIDAYS },
+    ];
+    const month = offeredPackageMonth({ courses, now });
+    expect(month.month).toBe('2026-12');
+    expect(month.cycles.map((c) => c.startsOn)).toEqual(['2026-12-25', '2026-12-15']);
+  });
+
+  it('offers no month when the courses\' cycles count in different months', () => {
+    const courses = [
+      { cycles: [{ ...LATE_DEC_TO_JAN, slots: SALSA_SLOTS }], holidays: HOLIDAYS },
+      { cycles: [{ ...CHRISTMAS_TO_JAN, slots: BACHATA_SLOTS }], holidays: HOLIDAYS },
+    ];
     expect(offeredPackageMonth({ courses, now })).toBeNull();
   });
 });

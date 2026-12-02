@@ -290,7 +290,11 @@ package, with a full or partial plan, and its payments.
   started in Lima time, so a started cycle is never sold on the web (Bachata
   started on 1 December 2026 at 19:00: at 20:00 the request gets January);
   for a package, the first month in which every one of its courses has such
-  a cycle. A second pending or confirmed request for a cycle is refused
+  a cycle counting in that month. A cycle counts in the catalog's month
+  (`private.cycle_month`, the fold of `monthRows.js`): a first stretch shorter
+  than 7 days counts with the next month, so a cycle from 28 December to 31
+  January is January (`20261207120000_package_cycle_month.sql`). A second
+  pending or confirmed request for a cycle is refused
   (23505). The member cancels their own pending request
   (`cancel_my_subscription`); nothing else. A pending request whose cycle is
   over ("Vencida") can no longer be confirmed, rejected or cancelled (23514),
