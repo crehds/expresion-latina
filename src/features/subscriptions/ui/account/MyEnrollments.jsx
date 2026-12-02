@@ -6,7 +6,9 @@
  * there yet.
  */
 import PropTypes from 'prop-types';
-import { useCallback, useEffect, useState } from 'react';
+import {
+  useCallback, useEffect, useRef, useState,
+} from 'react';
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import { formatDateOnlyOrNull } from '../../../../shared/dateOnly';
 import useMySubscriptions from '../../composition/useMySubscriptions';
@@ -16,7 +18,7 @@ import {
 } from '../subscriptionsCopy';
 import {
   CANCEL_QUESTION, CANCEL_REQUEST, CONFIRM_CANCEL, KEEP_REQUEST, LOAD_FAILED, NO_PAYMENTS,
-  NO_SUBSCRIPTIONS, PENDING_NOTE, RENEW_NOTE, cancelErrorMessage, paymentSubject,
+  NO_SUBSCRIPTIONS, PENDING_NOTE, RENEW_NOTE, cancelErrorMessage, paymentSubject, reasonText,
   subscriptionLine, subscriptionTitle,
 } from './accountSubscriptionsCopy';
 import useCatalogNames from './useCatalogNames';
@@ -49,6 +51,9 @@ function Request({
       </span>
       <span className="account__line">{subscriptionLine(subscription, names)}</span>
       {state === 'pending' && <span className="account__hint">{PENDING_NOTE}</span>}
+      {state === 'rejected' && subscription.rejectionReason && (
+        <span className="account__hint">{reasonText(subscription.rejectionReason)}</span>
+      )}
       {errorCode && <p className="account__message" role="alert">{cancelErrorMessage(errorCode)}</p>}
       {state === 'pending' && !asking && (
         <button type="button" className="auth-button account__button" onClick={() => setAsking(true)}>
@@ -82,6 +87,7 @@ Request.propTypes = {
     id: PropTypes.string.isRequired,
     origin: PropTypes.string,
     packageName: PropTypes.string,
+    rejectionReason: PropTypes.string,
     plans: PropTypes.arrayOf(PropTypes.shape({ classCount: PropTypes.number })).isRequired,
   }).isRequired,
   state: PropTypes.string.isRequired,
@@ -93,6 +99,7 @@ export default function MyEnrollments({ person = null, loading = false }) {
   const service = useMySubscriptions();
   const personId = person?.id;
   const names = useCatalogNames();
+  const heading = useRef(null);
   const [list, setList] = useState({ status: 'loading', items: [] });
 
   const load = useCallback(async () => {
@@ -119,7 +126,7 @@ export default function MyEnrollments({ person = null, loading = false }) {
   return (
     <>
       <section className="account__card account__section" aria-labelledby="account-subscriptions-title">
-        <h2 className="heading-sm account__heading" id="account-subscriptions-title">Mis suscripciones</h2>
+        <h2 className="heading-sm account__heading" id="account-subscriptions-title" ref={heading} tabIndex={-1}>Mis suscripciones</h2>
         {waiting && <p className="text-md account__text" role="status">Cargando…</p>}
         {list.status === 'error' && personId && (
           <p className="account__message" role="alert">{LOAD_FAILED}</p>
@@ -135,7 +142,7 @@ export default function MyEnrollments({ person = null, loading = false }) {
                 subscription={s}
                 state={subscriptionState({ status: s.status, expiresAt: s.expiresAt, now })}
                 names={names}
-                onCancelled={load}
+                onCancelled={async () => { await load(); heading.current?.focus(); }}
               />
             ))}
           </ul>

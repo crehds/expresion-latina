@@ -88,7 +88,7 @@ describe('a course whose current cycle has not started', () => {
 
     expect(mySubscriptions.requestCourse).toHaveBeenCalledWith('c-salsa');
     expect(await screen.findByRole('heading', { name: 'Solicitud enviada' })).toBeInTheDocument();
-    expect(screen.getByText('Recibimos tu solicitud')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Recibimos tu solicitud' })).toHaveFocus();
     expect(screen.getByText('3. La academia confirma tu pago')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ir a Mi cuenta' })).toHaveAttribute('href', '/account');
   });
@@ -142,6 +142,14 @@ describe('a visitor', () => {
     expect(screen.getByRole('link', { name: 'Ingresar' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('link', { name: 'Crear una cuenta' })).toHaveAttribute('href', '/login');
     expect(screen.queryByRole('button', { name: 'Enviar solicitud' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Al volver, elige de nuevo/)).toBeInTheDocument();
+    expect(screen.queryByText(/se queda aquí/)).not.toBeInTheDocument();
+  });
+
+  it('links back to all the classes', async () => {
+    setup({ session: SIGNED_OUT, path: '/enroll?course=c-salsa' });
+
+    expect(await screen.findByRole('link', { name: /Todas las clases/ })).toHaveAttribute('href', '/dances');
   });
 });
 

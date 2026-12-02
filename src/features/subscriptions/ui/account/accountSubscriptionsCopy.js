@@ -11,6 +11,7 @@ export const CANCEL_REQUEST = 'Anular solicitud';
 export const CANCEL_QUESTION = '¿Anular esta solicitud? Podrás volver a pedirla cuando quieras.';
 export const CONFIRM_CANCEL = 'Sí, anular la solicitud';
 export const KEEP_REQUEST = 'No, mantenerla';
+export const reasonText = (reason) => `Motivo: ${reason}`;
 export const LOAD_FAILED = 'No pudimos cargar tus suscripciones. Inténtalo de nuevo.';
 
 const CANCEL_ERRORS = new Map([
@@ -23,6 +24,7 @@ export const cancelErrorMessage = (code) => CANCEL_ERRORS.get(code) ?? authError
 const utc = (isoDate) => new Date(`${isoDate.slice(0, 10)}T00:00:00Z`);
 const monthYear = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayMonth = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const limaDay = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', timeZone: 'America/Lima' });
 const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** "Diciembre de 2026", from the first day of a cycle. */
@@ -59,6 +61,9 @@ export function subscriptionLine(subscription, names = null) {
   }
   if (plan?.firstClass) {
     parts.push(`desde el ${dayMonth.format(utc(plan.firstClass))}`);
+  } else if (subscription.createdAt) {
+    // No first class yet (a pending request): the day it was asked for.
+    parts.push(`desde el ${limaDay.format(new Date(subscription.createdAt))}`);
   }
   return parts.join(' · ');
 }

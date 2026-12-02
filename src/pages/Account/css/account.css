@@ -103,6 +103,7 @@
   min-height: 4.4rem;
   color: #e3d3f7;
   font-size: 1.6rem;
+  text-decoration: underline;
 }
 
 .account__button {

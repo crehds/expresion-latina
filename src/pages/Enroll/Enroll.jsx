@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { Button, Page, PageState } from '../../components';
@@ -43,13 +43,16 @@ function Summary({ offer, withClasses = false, state = null }) {
 }
 
 function Sent({ offer, whatsapp }) {
+  const heading = useRef(null);
+  // The form that was sent is gone: keyboard and screen reader users land on the new screen.
+  useEffect(() => { heading.current?.focus(); }, []);
   return (
     <Page title="Solicitud enviada" lead="Falta un paso: el pago. Aquí tienes cómo hacerlo." className="enroll">
       <div className="enroll__layout">
         <div className="enroll__main">
           <section className="enroll__card" aria-labelledby="enroll-received">
             <span className="enroll__chip">Pendiente</span>
-            <h2 id="enroll-received" className="enroll__heading">Recibimos tu solicitud</h2>
+            <h2 id="enroll-received" className="enroll__heading" ref={heading} tabIndex={-1}>Recibimos tu solicitud</h2>
             <p className="enroll__text">
               {`Tu inscripción en ${offer.name} (Ciclo completo de ${offer.cycleLabel}, ${formatSoles(offer.price)}) está pendiente. Todavía no tienes un lugar en la lista de la clase: lo tendrás cuando la academia confirme tu pago.`}
             </p>
@@ -108,7 +111,7 @@ Sent.propTypes = {
  * The public enrollment (odd/tasks/business-model-d3-people S7). The web offers the full cycle of
  * a course or a package, never a part of it; `?course=<id>` or `?package=<id>` preselects. A
  * member sends the request (pending until the academy confirms the payment); a visitor is asked
- * to sign in and the choice stays in the address.
+ * to sign in and to choose again when they come back.
  */
 export default function Enroll() {
   const session = useSession();
@@ -168,7 +171,7 @@ export default function Enroll() {
         <div className="enroll__card enroll__visitor">
           <h2 className="enroll__heading">Para inscribirte necesitas una cuenta</h2>
           <p className="enroll__text">
-            Ingresa o crea una cuenta para enviar tu solicitud. Lo que elegiste se queda aquí.
+            Ingresa o crea una cuenta para enviar tu solicitud. Al volver, elige de nuevo.
           </p>
           <div className="enroll__actions">
             <Link className="enroll__button" to="/login">Ingresar</Link>
@@ -210,5 +213,10 @@ export default function Enroll() {
     );
   }
 
-  return <Page title="Inscribirme" lead={lead} className="enroll">{body}</Page>;
+  return (
+    <Page title="Inscribirme" lead={lead} className="enroll">
+      <Link className="enroll__back" to="/dances">‹ Todas las clases</Link>
+      {body}
+    </Page>
+  );
 }

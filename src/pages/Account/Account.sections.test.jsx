@@ -110,6 +110,26 @@ describe('Account: the new sections', () => {
       .toEqual([false, false, false, false, false, true]);
   });
 
+  it('shows the reason of a rejected request, and no "Motivo" without one', async () => {
+    renderAccount({
+      subscriptions: [
+        subscription({ id: 'sub-1', status: 'rejected', rejectionReason: 'El pago no llegó' }),
+        subscription({ id: 'sub-2', status: 'rejected', rejectionReason: null }),
+      ],
+    });
+
+    const items = await within(await section('Mis suscripciones')).findAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Motivo: El pago no llegó');
+    expect(items[1]).not.toHaveTextContent('Motivo');
+  });
+
+  it('says since when a pending request is asked for', async () => {
+    renderAccount({ subscriptions: [subscription()] });
+
+    const [item] = await within(await section('Mis suscripciones')).findAllByRole('listitem');
+    expect(item).toHaveTextContent('desde el 20 de noviembre');
+  });
+
   describe('a member without a person', () => {
     it('says there is nothing yet in each section', async () => {
       const services = renderAccount({ person: null });
@@ -232,6 +252,16 @@ describe('Account: the new sections', () => {
 
       expect(services.mySubscriptions.cancel).not.toHaveBeenCalled();
       expect(screen.queryByText(/¿Anular esta solicitud/)).toBeNull();
+    });
+
+    it('moves the focus to the Mis suscripciones heading after a cancel', async () => {
+      const user = userEvent.setup();
+      renderAccount({ subscriptions: [subscription()] });
+
+      await user.click(await screen.findByRole('button', { name: 'Anular solicitud' }));
+      await user.click(screen.getByRole('button', { name: 'Sí, anular la solicitud' }));
+
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Mis suscripciones' })).toHaveFocus());
     });
 
     it('cancels after the confirmation and reads the list again', async () => {

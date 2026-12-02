@@ -10,7 +10,7 @@ export default function useAccountPerson(userId) {
   const [state, setState] = useState({ status: 'loading', person: null });
 
   const reload = useCallback(async () => {
-    if (!myPerson) {
+    if (!myPerson || !userId) {
       return;
     }
     const result = await myPerson.get(userId);

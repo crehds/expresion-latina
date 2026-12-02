@@ -293,6 +293,15 @@
   gap: 1.2rem;
 }
 
+.enroll__back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 4.4rem;
+  margin-bottom: 1.6rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
 .enroll__link {
   color: var(--accent);
 }
