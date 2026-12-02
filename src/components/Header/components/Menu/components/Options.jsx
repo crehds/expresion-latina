@@ -3,9 +3,13 @@ import PropTypes from 'prop-types';
 
 import withRouter from '../../../../../hocs/withRouter';
 import withSession from '../../../../../features/accounts/composition/withSession';
+import useIsTeacher
+  from '../../../../../features/courseAttendance/ui/teacher/useIsTeacher';
 import Option from './Option';
 
 import '../css/options.css';
+
+const MY_CLASSES = { id: 'my-classes', name: 'Mis clases', path: '/my-classes' };
 
 const OPTIONS = [{
   id: 1,
@@ -64,11 +68,15 @@ function sessionOptions({ status, profile }) {
 
 class Options extends PureComponent {
   render() {
-    const { location, onNavigate, session } = this.props;
+    const {
+      isTeacher, location, onNavigate, session,
+    } = this.props;
     return (
       <ul className="options">
         {
-          [...OPTIONS, ...sessionOptions(session)].map((option) => (
+          [
+            ...OPTIONS, ...(isTeacher ? [MY_CLASSES] : []), ...sessionOptions(session),
+          ].map((option) => (
             <Option
               key={option.id}
               activePath={option.activePath}
@@ -87,6 +95,7 @@ class Options extends PureComponent {
 }
 
 Options.propTypes = {
+  isTeacher: PropTypes.bool,
   location: PropTypes.instanceOf(Object).isRequired,
   onNavigate: PropTypes.func.isRequired,
   session: PropTypes.shape({
@@ -95,6 +104,21 @@ Options.propTypes = {
   }).isRequired,
 };
 
+Options.defaultProps = { isTeacher: false };
+
 // The session is read outside the class (no hooks inside it); the router props
 // reach it through withRouter.
-export default withSession(withRouter(Options));
+function OptionsWithTeacher({ location, onNavigate, session }) {
+  const isTeacher = useIsTeacher(session) === true;
+  return (
+    <Options isTeacher={isTeacher} location={location} onNavigate={onNavigate} session={session} />
+  );
+}
+
+OptionsWithTeacher.propTypes = {
+  location: PropTypes.instanceOf(Object).isRequired,
+  onNavigate: PropTypes.func.isRequired,
+  session: Options.propTypes.session.isRequired,
+};
+
+export default withSession(withRouter(OptionsWithTeacher));

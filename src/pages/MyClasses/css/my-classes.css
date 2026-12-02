@@ -1,0 +1,133 @@
+/* The teacher's classes: the list of the month beside the list of the selected class. */
+.my-classes__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.4rem;
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .my-classes__body {
+    grid-template-columns: minmax(28rem, 1fr) minmax(0, 2fr);
+  }
+}
+
+.my-classes__card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  min-width: 0;
+  padding: 2.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 1rem;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+
+.my-classes__list,
+.my-classes__roster {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-classes__class {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 4.4rem;
+  padding: 0 1.2rem;
+  border: 0;
+  border-radius: 1rem;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.my-classes__class[aria-current="true"] {
+  background: var(--neutral-700);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.my-classes__when,
+.my-classes__note {
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+.my-classes__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin: 0;
+}
+
+.my-classes__chip {
+  padding: 0.2rem 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--neutral-700);
+  color: var(--neutral-200);
+  font-size: 1.3rem;
+}
+
+.my-classes__person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+  min-height: 5.6rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--surface-border);
+}
+
+.my-classes__avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 999px;
+  background: var(--neutral-700);
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.my-classes__name {
+  flex: 1 1 14rem;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.my-classes__note {
+  margin: 0;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--surface-border);
+}
+
+.my-classes__button {
+  align-self: flex-start;
+}
+
+.my-classes__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.my-classes__course,
+.my-classes__slots {
+  margin: 0;
+}
+
+.my-classes__slots {
+  display: block;
+  font-size: 1.4rem;
+  font-weight: 400;
+}
