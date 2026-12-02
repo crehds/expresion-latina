@@ -380,3 +380,22 @@
 .account__input[aria-invalid="true"] {
   border-color: var(--accent);
 }
+
+/* The notice line of Mis datos reads at body size, as the mockup draws it. */
+.account__section > .account__line {
+  font-size: 1.6rem;
+}
+
+/* On a phone the cards are tighter and the form buttons take the card's width. */
+@media (max-width: 767px) {
+  .account__card {
+    padding: 1.8rem 1.6rem;
+  }
+
+  .account__body .account__button--primary,
+  .account__section--form .auth-button,
+  .account__confirm .account__button {
+    align-self: stretch;
+    width: 100%;
+  }
+}

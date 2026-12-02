@@ -142,7 +142,7 @@ export default function SignUpForm({ consentAccepted, consentField = null }) {
         error={messageFor('password')}
         inputRef={passwordRef}
       />
-      <div className="auth-field">
+      <div className="auth-marketing">
         <label className="auth-consent" htmlFor="signup-marketing">
           <input
             id="signup-marketing"

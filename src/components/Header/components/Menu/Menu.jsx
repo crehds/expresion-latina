@@ -1,4 +1,4 @@
-import { Component } from 'react';
+import { Component, createRef } from 'react';
 
 import { Hamburger, Options } from './components';
 
@@ -23,6 +23,8 @@ class Menu extends Component {
   constructor(props) {
     super(props);
 
+    this.toggleRef = createRef();
+    this.navRef = createRef();
     this.mediaQuery = window.matchMedia(WIDE_SCREEN);
 
     this.state = {
@@ -36,7 +38,23 @@ class Menu extends Component {
     this.mediaQuery.addEventListener('change', this.handleViewportChange);
   }
 
+  componentDidUpdate(_props, previous) {
+    const { isOpen } = this.state;
+    // A menu that opens takes the keyboard into it; one that closes by itself
+    // is not tracked here, only Escape and the button give focus back.
+    if (isOpen === previous.isOpen) return;
+    if (isOpen) {
+      document.addEventListener('keydown', this.handleKeyDown);
+      document.addEventListener('click', this.handleOutside);
+      document.addEventListener('focusin', this.handleOutside);
+      this.navRef.current?.querySelector('a')?.focus();
+    } else {
+      this.removeOpenListeners();
+    }
+  }
+
   componentWillUnmount() {
+    this.removeOpenListeners();
     this.mediaQuery.removeEventListener('change', this.handleViewportChange);
   }
 
@@ -44,9 +62,29 @@ class Menu extends Component {
   // would stay open behind the inline links that just replaced it.
   handleViewportChange = (event) => this.setState({ isWide: event.matches, isOpen: false });
 
+  // A tap or the Tab key that lands outside the menu and its button closes it
+  // (focus is not given back: it already went where the user sent it).
+  handleOutside = (event) => {
+    const { target } = event;
+    if (this.navRef.current?.contains(target) || this.toggleRef.current?.contains(target)) return;
+    this.setState({ isOpen: false });
+  };
+
+  // Escape closes the menu and puts the keyboard back on the button that opened it.
+  handleKeyDown = (event) => {
+    if (event.key !== 'Escape') return;
+    this.setState({ isOpen: false }, () => this.toggleRef.current?.focus());
+  };
+
   handleToggle = () => this.setState((state) => ({ isOpen: !state.isOpen }));
 
   handleNavigate = () => this.setState({ isOpen: false });
+
+  removeOpenListeners() {
+    document.removeEventListener('keydown', this.handleKeyDown);
+    document.removeEventListener('click', this.handleOutside);
+    document.removeEventListener('focusin', this.handleOutside);
+  }
 
   render() {
     const { isWide, isOpen } = this.state;
@@ -61,8 +99,9 @@ class Menu extends Component {
 
     return (
       <>
-        <Hamburger isOpen={isOpen} onToggle={this.handleToggle} />
+        <Hamburger ref={this.toggleRef} isOpen={isOpen} onToggle={this.handleToggle} />
         <nav
+          ref={this.navRef}
           id="main-menu"
           className={`menu menu--drawer${isOpen ? ' menu--is-open' : ''}`}
           aria-label="Principal"

@@ -28,7 +28,7 @@ async function renderAt(path) {
 
   // Well above the 1s default: jest transforms every image and video the data
   // layer registers before this chunk resolves, which takes about 1.2s here.
-  await screen.findByRole('button', { name: /Mapa/ }, { timeout: 5000 });
+  await screen.findByRole('heading', { name: /Mapa/ }, { timeout: 5000 });
 
   return result;
 }
@@ -93,7 +93,7 @@ describe('App', () => {
   it('resolves the lazy chunk for a route', async () => {
     await renderAt('/contact');
 
-    expect(screen.getByRole('button', { name: /Info/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Info/ })).toBeInTheDocument();
   });
 });
 
@@ -121,7 +121,7 @@ describe('App with the backend disabled', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('button', { name: /Mapa/ }, { timeout: 5000 }))
+    expect(await screen.findByRole('heading', { name: /Mapa/ }, { timeout: 5000 }))
       .toBeInTheDocument();
     expect(screen.getByText('Encuéntranos')).toHaveAttribute('aria-current', 'page');
     expect(createServices).not.toHaveBeenCalled();
@@ -160,7 +160,7 @@ describe('App with a pending consent', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Necesitamos tu consentimiento' }))
       .toBeInTheDocument();
     expect(screen.getByText('Inicio')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Mapa/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Mapa/ })).not.toBeInTheDocument();
   });
 
   it('lets the member read the privacy notice instead of the consent screen', async () => {
@@ -331,7 +331,7 @@ describe('App account routes', () => {
     it('still renders the public routes', async () => {
       renderOn('/contact');
 
-      expect(await screen.findByRole('button', { name: /Mapa/ }, { timeout: 5000 })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /Mapa/ }, { timeout: 5000 })).toBeInTheDocument();
     });
   });
 });

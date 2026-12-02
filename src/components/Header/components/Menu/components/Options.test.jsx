@@ -92,7 +92,7 @@ describe('Options', () => {
       session: { status: 'signed-in', session: {}, profile: { ...PROFILE, isAdmin: true } },
     });
 
-    expect(labels()).toEqual([...FIVE, 'Mi cuenta', 'Admin']);
+    expect(labels()).toEqual([...FIVE, 'Admin', 'Mi cuenta']);
     expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin/people');
   });
 

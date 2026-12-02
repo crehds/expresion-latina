@@ -31,17 +31,23 @@ function covers(pathname, path) {
  * page of that area.
  */
 export default function Option({
-  name, location, onNavigate, path, activePath = undefined,
+  name, location, onNavigate, path, activePath = undefined, variant = undefined,
+  initials = undefined,
 }) {
   const active = covers(location.pathname, activePath ?? path);
   return (
-    <li className="text-md option">
+    <li className={variant ? `option option--${variant}` : 'option'}>
       <Link
         onClick={onNavigate}
         to={path}
-        className={`option__link${active ? ' option__link--active' : ''}`}
+        className={[
+          'option__link',
+          variant && `option__link--${variant}`,
+          active && 'option__link--active',
+        ].filter(Boolean).join(' ')}
         aria-current={active ? 'page' : undefined}
       >
+        {initials && <span className="option__initials" aria-hidden="true">{initials}</span>}
         {name}
       </Link>
     </li>
@@ -53,5 +59,8 @@ Option.propTypes = {
   onNavigate: PropTypes.func.isRequired,
   path: PropTypes.string.isRequired,
   activePath: PropTypes.string,
+  /** The mockup draws the session entries apart: 'login', 'account' or 'admin'. */
+  variant: PropTypes.oneOf(['login', 'account', 'admin']),
+  initials: PropTypes.string,
   location: PropTypes.instanceOf(Object).isRequired,
 };

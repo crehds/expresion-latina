@@ -17,6 +17,7 @@ import './App.css';
 
 const Home = lazy(() => import('./pages/Home/Home'));
 const Teachers = lazy(() => import('./pages/Teachers/Teachers'));
+const TeacherPage = lazy(() => import('./pages/Teachers/TeacherPage'));
 const DanceGenres = lazy(() => import('./pages/DanceGenres/DanceGenres'));
 const Schedules = lazy(() => import('./pages/Schedules/Schedules'));
 const Contact = lazy(() => import('./pages/Contact/Contact'));
@@ -58,7 +59,7 @@ export default function App() {
               <Route path="/teachers" element={<ContentGate><Teachers /></ContentGate>} />
               <Route
                 path="/teachers/:teacherId"
-                element={<ContentGate><Teachers /></ContentGate>}
+                element={<ContentGate><TeacherPage /></ContentGate>}
               />
               <Route path="/dances/*" element={<ContentGate><DanceGenres /></ContentGate>} />
               <Route path="/schedules" element={<ContentGate><Schedules /></ContentGate>} />

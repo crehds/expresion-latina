@@ -9,8 +9,7 @@ import '../css/today-strip.css';
 
 const MAX_VISIBLE = 4;
 
-// A teacher's name opens the profile over Home (see TeacherProfileOverlay) instead of
-// leaving the page for the teachers' one.
+// A teacher's name links to the teacher's page.
 const teacherLink = teacherProfileLink('/');
 
 /**
@@ -35,7 +34,7 @@ function TodayStrip() {
   return (
     <section className="today-strip" aria-labelledby="today-strip-heading">
       <header className="today-strip__header">
-        <h2 className="heading-sm today-strip__heading" id="today-strip-heading">
+        <h2 className="heading-md today-strip__heading" id="today-strip-heading">
           {isToday ? `Hoy, ${day.name.toLowerCase()}` : `Próxima clase: ${day.name}`}
         </h2>
         <Link className="text-md today-strip__link" to="/schedules">

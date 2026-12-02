@@ -52,15 +52,15 @@ function Genres(props) {
     <Page title="Clases" lead="Los estilos que se dictan en la academia.">
       {scheduled.length > 0 && (
         <section className="dance-genres__group">
-          {split && <h2 className="text-lg dance-genres__heading">En horario</h2>}
+          {split && <h2 className="dance-genres__heading">En horario</h2>}
           <GenreList genres={scheduled} />
         </section>
       )}
 
       {upcoming.length > 0 && (
         <section className="dance-genres__group">
-          {split && <h2 className="text-lg dance-genres__heading">Próximamente</h2>}
-          <p className="text-sm dance-genres__note">
+          {split && <h2 className="dance-genres__heading">Próximamente</h2>}
+          <p className="dance-genres__note">
             Todavía no tienen horario publicado. Escríbenos y te avisamos cuando abran.
           </p>
           <GenreList genres={upcoming} />

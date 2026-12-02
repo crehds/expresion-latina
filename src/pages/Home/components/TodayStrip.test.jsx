@@ -25,12 +25,12 @@ describe('TodayStrip', () => {
     expect(screen.getAllByRole('article').length).toBeGreaterThan(0);
   });
 
-  it('points each teacher at the home page with that teacher in the address', () => {
+  it('points each teacher at the teacher page', () => {
     render(<TodayStrip />, { wrapper: withContent(MemoryRouter) });
 
     screen.getAllByRole('article').forEach((card) => {
       const link = within(card).getByRole('link');
-      expect(link.getAttribute('href')).toMatch(/^\/\?teacher=[\w-]+$/);
+      expect(link.getAttribute('href')).toMatch(/^\/teachers\/[\w-]+$/);
     });
   });
 

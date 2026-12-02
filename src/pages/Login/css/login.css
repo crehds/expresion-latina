@@ -10,30 +10,43 @@
   max-width: 44rem;
 }
 
+/* The forgot link tucks under the sign-in button, as the mockup draws it. */
 .login__forgot,
 .login__switch {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 0.4rem 0.8rem;
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--neutral-200);
   font-size: 1.6rem;
   line-height: 2.4rem;
+}
+
+.login__forgot {
+  align-self: flex-start;
+  margin-top: calc(-1 * var(--space-xs));
 }
 
 /* A button that reads as a link, 4.4rem tall like every tap target. */
 .login__switch-button {
   min-height: 4.4rem;
-  padding: 0 var(--space-2xs);
+  padding: 0 0.4rem;
   border: 0;
   background: transparent;
-  color: var(--text-primary);
+  color: #e3d3f7;
+  font: inherit;
+  font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
 }
 
+.login__forgot .login__switch-button {
+  font-weight: 400;
+}
+
 .login__switch-button:hover {
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 .login__switch-button:focus-visible {

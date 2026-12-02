@@ -15,7 +15,7 @@ import '../css/teachers-grid.css';
  * everyone else. The academy does not want past teachers presented as part of
  * the faculty, so the page shows the current one only.
  */
-function TeachersGrid({ teachers, activeIds, showProfile }) {
+function TeachersGrid({ teachers, activeIds }) {
   const current = teachers.filter((teacher) => activeIds.has(teacher.id));
 
   if (current.length === 0) {
@@ -27,10 +27,10 @@ function TeachersGrid({ teachers, activeIds, showProfile }) {
   }
 
   return (
-    <ul className="teachers-grid__list">
+    <ul className="teachers-grid__list" aria-label="Lista de profesores">
       {current.map((teacher) => (
         <li key={teacher.id}>
-          <Teacher showProfile={showProfile} teacher={teacher} />
+          <Teacher teacher={teacher} />
         </li>
       ))}
     </ul>
@@ -43,7 +43,6 @@ TeachersGrid.propTypes = {
     name: PropTypes.string.isRequired,
   })).isRequired,
   activeIds: PropTypes.instanceOf(Set).isRequired,
-  showProfile: PropTypes.func.isRequired,
 };
 
 export default TeachersGrid;

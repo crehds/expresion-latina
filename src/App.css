@@ -31,3 +31,26 @@
 body.has-panel {
   overflow: hidden;
 }
+
+/*
+ * The wrapper adds no box of its own, so .App's header / page / footer rows
+ * still apply. The public measures come from the mockups: 1264px with a 32px
+ * gutter (1200px of content), 72px above a page, 16px gutters on a phone.
+ */
+.public-site,
+.chrome-hidden {
+  display: contents;
+}
+
+.public-site {
+  --page-max: 126.4rem;
+  --page-block-start: 2.4rem;
+  --page-block-end: 4rem;
+}
+
+@media (min-width: 768px) {
+  .public-site {
+    --page-block-start: 7.2rem;
+    --page-block-end: 7.2rem;
+  }
+}

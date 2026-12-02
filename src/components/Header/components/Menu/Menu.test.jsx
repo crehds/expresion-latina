@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
   act, fireEvent, render, screen,
 } from '@testing-library/react';
@@ -85,6 +88,27 @@ describe('the drawer on a phone', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Horario' }));
 
     expect(hamburger()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes on a click outside it, and keeps open on a click inside', () => {
+    fireEvent.click(hamburger());
+    fireEvent.click(drawer());
+    expect(hamburger()).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(document.body);
+    expect(hamburger()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes when focus moves out of it', () => {
+    fireEvent.click(hamburger());
+    act(() => hamburger().focus());
+    expect(hamburger()).toHaveAttribute('aria-expanded', 'true');
+
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    act(() => outside.focus());
+    expect(hamburger()).toHaveAttribute('aria-expanded', 'false');
+    outside.remove();
   });
 
   it('renames the control for what it will do next', () => {
@@ -179,5 +203,14 @@ describe('the media query subscription', () => {
     unmount();
 
     expect(viewport.listeners.size).toBe(0);
+  });
+});
+
+// jsdom has no layout: the CSS text is the only place the timing can be pinned.
+describe('the drawer stylesheet', () => {
+  it('shows the open drawer at once, so focus() on its first link is not ignored', () => {
+    const css = readFileSync(join(__dirname, 'css/menu.css'), 'utf8');
+    // Whitespace-tolerant: the commit hook's prettier breaks the transition over lines.
+    expect(css).toMatch(/\.menu--is-open \{[^}]*transition:\s*opacity 0\.15s,\s*visibility 0s;/);
   });
 });

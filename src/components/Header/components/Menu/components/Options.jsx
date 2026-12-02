@@ -41,17 +41,23 @@ const OPTIONS = [{
 // stored or loaded, and a visitor can sign in.
 function sessionOptions({ status, profile }) {
   if (status === 'signed-in') {
-    const account = { id: 'account', name: 'Mi cuenta', path: '/account' };
+    const words = (profile?.fullName ?? '').split(/\s+/).filter(Boolean).slice(0, 2);
+    const initials = words.map((word) => word[0].toUpperCase()).join('');
+    const account = {
+      id: 'account', name: 'Mi cuenta', path: '/account', variant: 'account', initials,
+    };
     // One entry for the whole admin area: it links to the members and stays lit
     // on every other admin page.
     return profile?.isAdmin
-      ? [account, {
-        id: 'admin', name: 'Admin', path: '/admin/people', activePath: '/admin',
-      }]
+      ? [{
+        id: 'admin', name: 'Admin', path: '/admin/people', activePath: '/admin', variant: 'admin',
+      }, account]
       : [account];
   }
   if (status === 'idle' || status === 'signed-out' || status === 'error') {
-    return [{ id: 'login', name: 'Ingresar', path: '/login' }];
+    return [{
+      id: 'login', name: 'Ingresar', path: '/login', variant: 'login',
+    }];
   }
   return [];
 }
@@ -68,6 +74,8 @@ class Options extends PureComponent {
               activePath={option.activePath}
               location={location}
               name={option.name}
+              variant={option.variant}
+              initials={option.initials}
               onNavigate={onNavigate}
               path={option.path}
             />
@@ -83,7 +91,7 @@ Options.propTypes = {
   onNavigate: PropTypes.func.isRequired,
   session: PropTypes.shape({
     status: PropTypes.string.isRequired,
-    profile: PropTypes.shape({ isAdmin: PropTypes.bool }),
+    profile: PropTypes.shape({ isAdmin: PropTypes.bool, fullName: PropTypes.string }),
   }).isRequired,
 };
 

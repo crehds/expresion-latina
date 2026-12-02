@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Page, VideoCard } from '../../../components';
 import { useContent } from '../../../features/catalog/composition/ContentProvider';
 import withRouter from '../../../hocs/withRouter';
-import TeacherProfileOverlay, { teacherProfileLink } from '../../Teachers/components/TeacherProfileOverlay';
+import { teacherProfileLink } from '../../Teachers/components/TeacherProfileOverlay';
 
 import '../css/dance-videos.css';
 import GenreCourses from './GenreCourses';
@@ -33,8 +33,10 @@ function DanceVideos(props) {
   // A link, not navigate(-1): a visitor who arrived by a shared link has no
   // previous entry on this site to go back to.
   const back = (
-    <Link className="text-md dance-videos__back" to="/dances">
-      <span aria-hidden="true">‹</span>
+    <Link className="dance-videos__back" to="/dances">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15 18l-6-6 6-6" />
+      </svg>
       Todas las clases
     </Link>
   );
@@ -42,16 +44,15 @@ function DanceVideos(props) {
   const teacherLink = teacherProfileLink(pathname);
 
   return (
-    <>
-      <Page
-        title={genre ? genre.name : 'Género no encontrado'}
-        lead={genre?.description}
-        action={back}
-        className="dance-videos"
-      >
-        {teachers.length > 0 && (
+    <Page
+      title={genre ? genre.name : 'Género no encontrado'}
+      lead={genre?.description}
+      action={back}
+      className="dance-videos"
+    >
+      {teachers.length > 0 && (
         <section className="dance-videos__teachers">
-          <h2 className="heading-xs dance-videos__subheading">Quién la dicta</h2>
+          <h2 className="dance-videos__subheading">Quién la dicta</h2>
           <ul className="dance-videos__teacher-list">
             {teachers.map((teacher) => (
               <li key={teacher.id}>
@@ -71,17 +72,17 @@ function DanceVideos(props) {
                       {teacher.initials}
                     </span>
                   )}
-                  <span className="text-md dance-videos__teacher-name">{teacher.name}</span>
+                  <span className="dance-videos__teacher-name">{teacher.name}</span>
                 </Link>
               </li>
             ))}
           </ul>
         </section>
-        )}
+      )}
 
-        {genre && <GenreCourses genreId={genre.id} />}
+      {genre && <GenreCourses genreId={genre.id} />}
 
-        {videos.length > 0 && (
+      {videos.length > 0 && (
         <ul className="dance-videos__container">
           {videos.map((video) => (
             <li key={video.id}>
@@ -89,28 +90,28 @@ function DanceVideos(props) {
             </li>
           ))}
         </ul>
-        )}
+      )}
 
-        {genre && videos.length === 0 && (
+      {genre && videos.length === 0 && (
         /*
          * Most genres reach this, so it is a state the page is in rather than
          * an error it is reporting. It says what is missing and offers the
          * thing the visitor came for anyway: when the class runs.
          */
         <div className="dance-videos__empty">
-          <p className="text-md dance-videos__empty-title">
+          <p className="dance-videos__empty-title">
             Todavía no hay videos de
             {' '}
             {genre.name}
             .
           </p>
-          <Link className="text-md dance-videos__empty-link" to="/schedules">
+          <Link className="dance-videos__empty-link" to="/schedules">
             Ver cuándo se dicta
           </Link>
         </div>
-        )}
+      )}
 
-        {academyVideos.length > 0 && (
+      {academyVideos.length > 0 && (
         /*
          * The academy's own reel, under its own heading. Naming it keeps the
          * page honest: these are the school's videos, not footage of this
@@ -118,7 +119,7 @@ function DanceVideos(props) {
          * content it does not have.
          */
         <section className="dance-videos__academy">
-          <h2 className="heading-xs dance-videos__subheading">
+          <h2 className="dance-videos__subheading">
             Videos de la academia
           </h2>
           <ul className="dance-videos__container">
@@ -129,11 +130,9 @@ function DanceVideos(props) {
             ))}
           </ul>
         </section>
-        )}
+      )}
 
-      </Page>
-      <TeacherProfileOverlay />
-    </>
+    </Page>
   );
 }
 

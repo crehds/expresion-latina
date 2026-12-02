@@ -2,71 +2,72 @@
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  padding: 0.8rem 1rem;
-  border-left: 3px solid var(--accent);
-  border-radius: 0.4rem;
+  padding: 1.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-raised);
 }
 
-/*
- * The time is what the schedule is read for, so it is the one line of the card in
- * the primary colour and a heavier weight, at the size of body text (the lines of
- * detail under it stay smaller and grey). 600 is the heavy weight the site loads
- * for its body font: a 700 would only be a synthetic bold.
- */
+/* What the schedule is read for: the hours, tinted so they stand out from the lines below. */
 .session-card__time {
-  color: var(--text-primary);
+  margin: 0;
+  color: #e3d3f7;
+  font-size: 1.6rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .session-card__genre {
+  margin: 0;
   color: var(--text-primary);
+  font-family: Lato, system-ui, sans-serif;
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .session-card__detail {
-  color: var(--text-secondary);
+  margin: 0;
+  color: var(--neutral-200);
+  font-size: 1.4rem;
 }
 
-/*
- * The teacher's name is a link to their profile, and it has to read as one
- * without turning the line into a strip of colour: the underline carries the
- * affordance, the accent is kept for the hover.
- */
 .session-card__teacher {
-  color: var(--text-primary);
+  color: var(--neutral-200);
   text-decoration: underline;
-  text-decoration-color: var(--surface-border);
   text-underline-offset: 0.3rem;
 }
 
 .session-card__teacher:hover,
 .session-card__teacher:focus-visible {
-  color: var(--accent);
-  text-decoration-color: var(--accent);
+  color: var(--text-primary);
 }
 
-/* accent-alt keeps the note badge visually distinct from the accent border strip. */
+/* accent-alt keeps the note badge visually distinct from the accent colour. */
 .session-card__note {
   align-self: flex-start;
-  margin-top: 0.2rem;
-  padding: 0.1rem 0.5rem;
-  border-radius: 1rem;
+  margin: 0.2rem 0 0;
+  padding: 0.1rem 0.8rem;
+  border-radius: 1.2rem;
   background: var(--accent-alt);
   color: var(--text-on-accent);
+  font-size: 1.3rem;
 }
 
-/* A rented course's class: an outlined badge, so it reads apart from the filled note. */
+/* A rented course's class: plain text under the title, as the mockup draws it. */
 .session-card__guest {
-  align-self: flex-start;
-  margin-top: 0.2rem;
-  padding: 0.1rem 0.5rem;
-  border: 1px solid var(--accent);
-  border-radius: 1rem;
+  margin: 0;
+  color: var(--neutral-200);
+  font-size: 1.4rem;
 }
 
-/* A rented space: the same card, with a dashed strip so it reads apart from a class. */
+/* A rented space: dashed and flat, so it reads apart from a class. */
 .session-card--rented {
-  border-left-style: dashed;
+  border: 1px dashed var(--surface-border-strong);
+  background: transparent;
+}
+
+.session-card--rented .session-card__time,
+.session-card--rented .session-card__genre {
+  color: var(--neutral-200);
 }

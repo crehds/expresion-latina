@@ -7,19 +7,20 @@
   color: var(--text-secondary);
 }
 
-/*
- * The day agenda is a single column, so it must not stretch into a long line
- * on a tablet. Centred rather than left-aligned: it is the only thing in the
- * band, and a lone column pinned to the left edge reads as a layout mistake.
- */
-.schedules .day-agenda {
-  width: 100%;
-  max-width: 48rem;
-  margin-inline: auto;
+/* The day the phone shows, named above its classes. */
+.schedules__day {
+  margin: 0;
+  font-family: Lato, system-ui, sans-serif;
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
-@media (min-width: 768px) {
-  .schedules .day-agenda {
-    max-width: none;
-  }
+/* A phone shows one day, so the title and its classes sit closer than the page rhythm. */
+.schedules__day + .day-agenda {
+  margin-top: calc(var(--space-xs) - var(--space-md));
+}
+
+.schedules .day-agenda {
+  width: 100%;
 }

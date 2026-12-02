@@ -29,9 +29,13 @@ export default function PublicLayout({ children }) {
   const [hidden, setHidden] = useState(false);
   return (
     <HideContext.Provider value={setHidden}>
-      {!hidden && <Header />}
-      {children}
-      {!hidden && <Footer />}
+      {/* The public page measures are set here, so the admin (which hides the
+          chrome and drops the class) keeps the tokens it was built with. */}
+      <div className={hidden ? 'chrome-hidden' : 'public-site'}>
+        {!hidden && <Header />}
+        {children}
+        {!hidden && <Footer />}
+      </div>
     </HideContext.Provider>
   );
 }

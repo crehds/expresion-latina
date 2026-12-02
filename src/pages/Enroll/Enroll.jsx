@@ -175,7 +175,7 @@ export default function Enroll() {
           </p>
           <div className="enroll__actions">
             <Link className="enroll__button" to="/login">Ingresar</Link>
-            <Link className="enroll__button enroll__button--ghost" to="/login">Crear una cuenta</Link>
+            <Link className="enroll__button enroll__button--ghost" to="/login?vista=registro">Crear una cuenta</Link>
           </div>
         </div>
         <aside className="enroll__aside" aria-labelledby="enroll-chosen">
@@ -215,7 +215,10 @@ export default function Enroll() {
 
   return (
     <Page title="Inscribirme" lead={lead} className="enroll">
-      <Link className="enroll__back" to="/dances">‹ Todas las clases</Link>
+      <Link className="enroll__back" to="/dances">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+        Todas las clases
+      </Link>
       {body}
     </Page>
   );

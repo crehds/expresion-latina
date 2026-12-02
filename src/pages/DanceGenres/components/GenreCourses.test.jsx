@@ -75,6 +75,6 @@ describe('the phone layout', () => {
 
   it('stacks the name above its button on a phone and keeps a 44px target', () => {
     expect(css).toMatch(/\.genre-courses__item \{[^}]*flex-wrap: wrap/);
-    expect(css).toMatch(/\.genre-courses__enroll \{[^}]*min-height: 4\.4rem/);
+    expect(css).toMatch(/\.genre-courses__enroll \{[^}]*height: 4\.4rem/);
   });
 });

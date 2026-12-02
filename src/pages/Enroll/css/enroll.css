@@ -1,3 +1,8 @@
+/* The back link sits 32px under the header, as the mockup draws it. */
+.page.enroll {
+  padding-top: 3.2rem;
+}
+
 /*
  * One column on a phone; from 768px the choice and the cycle sit beside the summary, which
  * stays in view. No inline style: the CSP has no 'unsafe-inline' for styles. The root font is
@@ -8,7 +13,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--space-md);
-  max-width: 96rem;
+  max-width: 126.4rem;
   font-size: 1.6rem;
   line-height: 1.5;
 }
@@ -108,7 +113,7 @@
 /* A choice drawn as a segmented control; the radio stays in the page, hidden but focusable. */
 .enroll__kinds {
   display: flex;
-  align-self: flex-start;
+  align-self: stretch;
   gap: 0.4rem;
   padding: 0.4rem;
   border: 1px solid var(--surface-border);
@@ -117,6 +122,7 @@
 }
 
 .enroll__kind {
+  flex: 1 1 0;
   position: relative;
   cursor: pointer;
 }
@@ -133,6 +139,7 @@
 .enroll__kind span {
   display: flex;
   align-items: center;
+  justify-content: center;
   min-height: 4.4rem;
   padding: 0 2rem;
   border-radius: 0.8rem;
@@ -296,9 +303,13 @@
 .enroll__back {
   display: inline-flex;
   align-items: center;
+  gap: 0.8rem;
   min-height: 4.4rem;
-  margin-bottom: 1.6rem;
-  color: var(--text-secondary);
+  /* Above the title, as the mockup draws it: the header comes first in the DOM. */
+  order: -1;
+  margin-bottom: calc(-1 * var(--space-sm));
+  color: var(--neutral-200);
+  font-size: 1.6rem;
   text-decoration: none;
 }
 
@@ -350,7 +361,7 @@
 
 @media (min-width: 768px) {
   .enroll__layout {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
     gap: 3.2rem;
   }
 
@@ -361,5 +372,16 @@
 
   .enroll__card {
     margin-bottom: 0;
+  }
+}
+
+/* Full width on a phone, as the mockup draws it; a compact toggle from 768px. */
+@media (min-width: 768px) {
+  .enroll__kinds {
+    align-self: flex-start;
+  }
+
+  .enroll__kind {
+    flex: 0 0 auto;
   }
 }

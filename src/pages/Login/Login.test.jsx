@@ -89,6 +89,14 @@ describe('Login', () => {
       expect(screen.queryByText('home page')).not.toBeInTheDocument();
     });
 
+    it('opens on the sign-up view when the link says ?vista=registro', () => {
+      renderLogin({ entry: '/login?vista=registro' });
+
+      expect(screen.getByRole('heading', { level: 1, name: 'Crear cuenta' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Nombre completo')).toBeInTheDocument();
+      expect(consent()).not.toBeChecked();
+    });
+
     it('shows no consent checkbox on the sign-in view when Google is off: it would gate nothing', async () => {
       const { auth } = renderLogin();
 
