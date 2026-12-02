@@ -15,13 +15,14 @@ import {
   AdminPage, Button, PageState,
 } from '../../../../components';
 import formatPhone from '../../domain/phone';
+import { todayInLima } from '../../../../shared/limaCalendar';
 import BackendContext from '../../../../shared/backend/BackendContext';
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import { loadCoursesData, namedCourses } from '../../../catalog/ui/CoursesAdminData';
 import MemberPeriods from '../../../membership/ui/MemberPeriods';
 import { ACTIVE, INACTIVE, paymentLine } from '../../../membership/ui/membershipCopy';
 import NewSubscriptionPanel from '../../../subscriptions/ui/person/NewSubscriptionPanel';
-import { describeSubscription, paymentRows } from './personFileModel';
+import { describeSubscription, paymentRows, sellableCourses } from './personFileModel';
 import { PaymentsTable, SubscriptionsTable } from './PersonTables';
 import RecordPaymentPanel from './RecordPaymentPanel';
 
@@ -144,7 +145,7 @@ export default function PersonFile({ personId }) {
           </div>
         </div>
         <div className="person-file__actions">
-          <Link className="button button--secondary button--md" to={`/admin/people?edit=${person.id}`}>Editar</Link>
+          <Link className="button button--secondary button--md" to={`/admin/people?edit=${person.id}&from=file`}>Editar</Link>
           <Button variant="primary" onClick={subscribe}>Nueva suscripción</Button>
         </div>
       </div>
@@ -211,7 +212,7 @@ export default function PersonFile({ personId }) {
         open={params.get('subscribe') === '1'}
         personId={person.id}
         personName={person.fullName}
-        courses={named.map((c) => ({ id: c.id, name: c.name }))}
+        courses={sellableCourses(named, todayInLima(new Date()))}
         cycles={data.cycles}
         onClose={closePanel}
         onCreated={() => { closePanel(); read(); }}

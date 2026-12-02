@@ -228,7 +228,7 @@ describe('AdminPeople', () => {
     await user.click(within(dialog()).getByRole('button', { name: 'Guardar persona' }));
 
     expect(await within(dialog()).findByText('Posible duplicado')).toBeInTheDocument();
-    expect(within(dialog()).getByText(/Puedes guardar igual si no es la misma/)).toBeInTheDocument();
+    expect(within(dialog()).getByText(/Ya existe una persona con este teléfono\. Puedes guardar igual/)).toBeInTheDocument();
     expect(within(dialog()).getByRole('link', { name: 'Ver la ficha de Rosa Huamán Torres' })).toHaveAttribute('href', '/admin/people/p1');
     expect(findDuplicates).toHaveBeenCalledWith({ email: null, phone: '987654321', excludeId: undefined });
     expect(admin.save).not.toHaveBeenCalled();
@@ -318,5 +318,32 @@ describe('AdminPeople', () => {
 
     const panel = await screen.findByRole('dialog', { name: 'Editar Hugo Campos Tello' });
     expect(within(panel).getByLabelText(/^Nombre/)).toHaveValue('Hugo');
+  });
+
+  it('goes back to the file after a save or a close when the edit came from it', async () => {
+    const user = userEvent.setup();
+    const admin = renderPage({}, '/admin/people?edit=p1&from=file');
+    await screen.findByRole('dialog', { name: 'Editar Rosa Huamán Torres' });
+    await user.click(within(dialog()).getByRole('button', { name: 'Guardar persona' }));
+    await waitFor(() => expect(admin.save).toHaveBeenCalled());
+    expect(await screen.findByText('file page')).toBeInTheDocument();
+  });
+
+  it('goes back to the file when the panel is closed, and stays on the list without from=file', async () => {
+    const user = userEvent.setup();
+    renderPage({}, '/admin/people?edit=p1&from=file');
+    await screen.findByRole('dialog', { name: 'Editar Rosa Huamán Torres' });
+    await user.click(within(dialog()).getByRole('button', { name: 'Cancelar' }));
+    expect(await screen.findByText('file page')).toBeInTheDocument();
+  });
+
+  it('stays on the list when a plain ?edit= closes', async () => {
+    const user = userEvent.setup();
+    renderPage({}, '/admin/people?edit=p1');
+    await screen.findByRole('dialog', { name: 'Editar Rosa Huamán Torres' });
+    await user.click(within(dialog()).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByText('file page')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Personas' })).toBeInTheDocument();
   });
 });

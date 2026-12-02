@@ -184,6 +184,45 @@ describe('AdminSubscriptions filters', () => {
     expect(screen.getByRole('row', { name: /Elena/ })).toHaveTextContent('El ciclo terminó sin confirmación');
   });
 
+  it('shows Persona eliminada, with no link, for a deleted person and the paid total with the method label', async () => {
+    const { user } = setup({
+      admin: {
+        list: vi.fn(async () => ok([
+          row('s6', null, 'confirmed', { personId: null, amount: 160, paidTotal: 90 }),
+          row('s7', null, 'pending', { personId: null }),
+        ])),
+        listDetails: vi.fn(async () => ok([
+          detail('s6', {
+            payments: [
+              {
+                id: 'q-1', amount: 50, method: 'qr', paidOn: '2026-11-30',
+              },
+              {
+                id: 'q-2', amount: 40, method: 'cash', paidOn: '2026-12-01',
+              },
+            ],
+          }),
+          detail('s7'),
+        ])),
+      },
+    });
+    await screen.findByText('Persona eliminada');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Confirmar Persona eliminada' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await filter(user, 'Confirmadas');
+    expect(screen.getByRole('row', { name: /Persona eliminada/ })).toHaveTextContent('Pagó S/ 90.00 por QR el 30 de noviembre de 2026');
+  });
+
+  it('names the course of each plan of a package', async () => {
+    const { user } = setup();
+    await screen.findByText('Bruno Salas Vidal');
+    await filter(user, 'Confirmadas');
+    const ana = screen.getByRole('row', { name: /Ana/ });
+    expect(ana).toHaveTextContent('Salsa · Principiantes: Completo · 8 clases, diciembre');
+    expect(ana).toHaveTextContent('Bachata · Intermedio: Completo · 9 clases, diciembre');
+  });
+
   it('keeps an expired pending request out of Pendientes', async () => {
     setup();
     await screen.findByText('Bruno Salas Vidal');

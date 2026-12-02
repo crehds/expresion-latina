@@ -7,6 +7,7 @@ import PropTypes from 'prop-types';
 import { useState } from 'react';
 
 import { Button, SlideOver, SlideOverActions } from '../../../../components';
+import { todayInLima } from '../../../../shared/limaCalendar';
 import useSubscriptionsAdmin from '../../../subscriptions/composition/useSubscriptionsAdmin';
 import PaymentFields from '../../../subscriptions/ui/PaymentFields';
 import { paymentErrors, refusalMessage } from '../../../subscriptions/ui/person/personCopy';
@@ -16,7 +17,7 @@ const TITLE = 'Registrar pago';
 function Form({ target, onClose, onSaved }) {
   const admin = useSubscriptionsAdmin();
   const [payment, setPayment] = useState({
-    amount: target.remaining > 0 ? String(target.remaining / 100) : '', method: '', paidOn: '',
+    amount: target.remaining > 0 ? String(target.remaining / 100) : '', method: '', paidOn: todayInLima(new Date()),
   });
   const [errors, setErrors] = useState({});
   const [refusal, setRefusal] = useState('');

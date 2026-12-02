@@ -57,7 +57,13 @@ export const MARKETING_LABEL = 'Acepta recibir novedades y promociones de la aca
 export const MARKETING_HINT = 'Opcional. Marca esta casilla solo si la persona está de acuerdo. Sus datos se usarán para campañas de la academia y puede retirar su autorización cuando quiera. Se guardan la fecha y quién la marcó.';
 
 export const DUPLICATE_TITLE = 'Posible duplicado';
-export const DUPLICATE_TEXT = 'Ya existe una persona con este dato. Puedes guardar igual si no es la misma.';
+/** Names the field that matches: "este teléfono", "este correo" or both. */
+export const duplicateText = (duplicates) => {
+  const fields = [];
+  if (duplicates.some((d) => d.phoneMatches)) fields.push('este teléfono');
+  if (duplicates.some((d) => d.emailMatches)) fields.push('este correo');
+  return `Ya existe una persona con ${fields.join(' y ') || 'este dato'}. Puedes guardar igual si no es la misma.`;
+};
 export const seeFile = (name) => `Ver la ficha de ${name}`;
 
 export const MATCH_TITLE = 'Posible coincidencia';

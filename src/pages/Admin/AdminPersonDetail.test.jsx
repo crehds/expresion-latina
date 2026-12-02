@@ -1,5 +1,5 @@
 import {
-  render, screen, waitFor, within,
+  fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -147,7 +147,7 @@ describe('AdminPersonDetail: the file', () => {
     expect(screen.getByText('999 111 222')).toBeInTheDocument();
     expect(screen.getByText('12345678')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Volver a personas' })).toHaveAttribute('href', '/admin/people');
-    expect(screen.getByRole('link', { name: 'Editar' })).toHaveAttribute('href', '/admin/people?edit=p-1');
+    expect(screen.getByRole('link', { name: 'Editar' })).toHaveAttribute('href', '/admin/people?edit=p-1&from=file');
     expect(screen.getAllByRole('tab').map((t) => t.textContent))
       .toEqual(['Suscripciones', 'Pagos', 'Pase libre']);
     expect(screen.getByRole('tab', { name: 'Suscripciones' })).toHaveAttribute('aria-selected', 'true');
@@ -182,7 +182,7 @@ describe('AdminPersonDetail: Suscripciones', () => {
     await screen.findByRole('tab', { name: 'Pagos' });
     const first = rowOf('Parcial: 4 clases desde el 2 de diciembre');
     expect(within(first).getByText('Salsa · Principiantes')).toBeInTheDocument();
-    expect(within(first).getByText('Curso')).toBeInTheDocument();
+    expect(within(first).getByText('Curso · lunes y miércoles, 19:00 a 20:30')).toBeInTheDocument();
     expect(within(first).getByText('2, 7, 14 y 16 de diciembre (el 9 es feriado)')).toBeInTheDocument();
     expect(within(first).getByText('Diciembre de 2026')).toBeInTheDocument();
     const pack = rowOf('Salsa + Bachata');
@@ -213,7 +213,7 @@ describe('AdminPersonDetail: Suscripciones', () => {
     setup();
     await screen.findByRole('tab', { name: 'Pagos' });
     expect(within(rowOf('Parcial: 4 clases desde el 2 de diciembre')).getByText('Pagada · S/ 80.00')).toBeInTheDocument();
-    expect(within(rowOf('Paquete · Salsa · Principiantes y Bachata · Intermedio')).getByText('Pagado S/ 100.00 de S/ 300.00 · falta S/ 200.00')).toBeInTheDocument();
+    expect(within(rowOf('Paquete · Salsa · Principiantes y Bachata · Intermedio')).getByText('Pagada S/ 100.00 de S/ 300.00 · falta S/ 200.00')).toBeInTheDocument();
     expect(within(rowOf('Pendiente web')).getByText('Sin pago registrado')).toBeInTheDocument();
     expect(screen.getByText('Pagada de más · S/ 200.00 de S/ 160.00 (S/ 40.00 de más)')).toBeInTheDocument();
   });
@@ -265,12 +265,11 @@ describe('AdminPersonDetail: recording a payment', () => {
     expect(within(dialog).getAllByRole('alert').map((a) => a.textContent)).toEqual([
       'Escribe el monto como un número mayor que cero.',
       'Elige el medio de pago.',
-      'Elige una fecha válida.',
     ]);
+    expect(within(dialog).getByLabelText('Fecha del pago')).toHaveValue('2026-12-02');
     expect(subscriptionsAdmin.recordPayment).not.toHaveBeenCalled();
     await user.type(within(dialog).getByLabelText('Monto'), '200');
     await user.selectOptions(within(dialog).getByLabelText('Medio'), 'cash');
-    await user.type(within(dialog).getByLabelText('Fecha del pago'), '2026-12-02');
     await user.click(within(dialog).getByRole('button', { name: 'Guardar pago' }));
     expect(subscriptionsAdmin.recordPayment).toHaveBeenCalledWith({
       subscriptionId: 's-2', amount: 200, method: 'cash', paidOn: '2026-12-02',
@@ -284,7 +283,7 @@ describe('AdminPersonDetail: recording a payment', () => {
     await user.click(within(rowOf('Paquete · Salsa · Principiantes y Bachata · Intermedio')).getByRole('button', { name: 'Registrar pago' }));
     const dialog = screen.getByRole('dialog', { name: 'Registrar pago' });
     await user.selectOptions(within(dialog).getByLabelText('Medio'), 'cash');
-    await user.type(within(dialog).getByLabelText('Fecha del pago'), '2026-12-03');
+    fireEvent.change(within(dialog).getByLabelText('Fecha del pago'), { target: { value: '2026-12-03' } });
     await user.click(within(dialog).getByRole('button', { name: 'Guardar pago' }));
     expect(within(dialog).getByText('La fecha del pago no puede ser posterior a hoy.')).toBeInTheDocument();
     expect(subscriptionsAdmin.recordPayment).not.toHaveBeenCalled();
@@ -296,7 +295,6 @@ describe('AdminPersonDetail: recording a payment', () => {
     await user.click(within(rowOf('Paquete · Salsa · Principiantes y Bachata · Intermedio')).getByRole('button', { name: 'Registrar pago' }));
     const dialog = screen.getByRole('dialog', { name: 'Registrar pago' });
     await user.selectOptions(within(dialog).getByLabelText('Medio'), 'cash');
-    await user.type(within(dialog).getByLabelText('Fecha del pago'), '2026-12-02');
     await user.click(within(dialog).getByRole('button', { name: 'Guardar pago' }));
     expect(await within(dialog).findByText('Revisa los datos: alguno no es válido.')).toBeInTheDocument();
   });
@@ -340,7 +338,6 @@ describe('AdminPersonDetail: the new subscription', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'Registrar el primer pago ahora' }));
     expect(within(dialog).getByLabelText('Monto')).toHaveValue(160);
     await user.selectOptions(within(dialog).getByLabelText('Medio'), 'qr');
-    await user.type(within(dialog).getByLabelText('Fecha del pago'), '2026-12-02');
     await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
     await waitFor(() => expect(subscriptionsAdmin.create).toHaveBeenCalledWith({
       personId: 'p-1',
@@ -421,8 +418,8 @@ describe('AdminPersonDetail: the new subscription', () => {
       'Escribe el monto como un número de cero en adelante.',
       'Escribe el monto como un número mayor que cero.',
       'Elige el medio de pago.',
-      'Elige una fecha válida.',
     ]));
+    expect(within(dialog).getByLabelText('Fecha del pago')).toHaveValue('2026-12-02');
     expect(subscriptionsAdmin.create).not.toHaveBeenCalled();
   });
 

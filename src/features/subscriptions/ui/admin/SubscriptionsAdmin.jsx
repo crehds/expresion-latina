@@ -20,18 +20,20 @@ import { METHOD_LABEL, STATE_LABEL, formatSoles } from '../subscriptionsCopy';
 import ConfirmPanel from './ConfirmPanel';
 import RejectPanel from './RejectPanel';
 import {
-  ALL_PEOPLE, COLUMNS, CONFIRM, EXPIRED_TEXT, FILTERS, FILTER_LEGEND, LOADING, LOAD_ERROR,
-  NO_PRICE, ONLY_PERSON, REJECT, SUBSCRIPTIONS_DESCRIPTION, SUBSCRIPTIONS_TITLE,
+  ALL_PEOPLE, COLUMNS, CONFIRM, DELETED_PERSON, EXPIRED_TEXT, FILTERS, FILTER_LEGEND, LOADING,
+  LOAD_ERROR, NO_PRICE, ONLY_PERSON, REJECT, SUBSCRIPTIONS_DESCRIPTION, SUBSCRIPTIONS_TITLE,
 } from './adminCopy';
 import { askedOf, mergeSubscriptions } from './subscriptionRowsView';
 import useCoursesCatalog from './useCoursesCatalog';
 
 import '../../../../pages/Admin/css/admin-subscriptions.css';
 
-const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2)
+const initials = (name) => (name ?? '').split(/\s+/).filter(Boolean).slice(0, 2)
   .map((w) => w[0])
   .join('')
   .toUpperCase();
+// "Transferencia" reads lower-cased in a sentence; an acronym ("QR") stays.
+const inSentence = (label) => (label === label.toUpperCase() ? label : label.toLowerCase());
 const limaDate = (instant) => formatDateOnlyOrNull(todayInLima(new Date(instant)));
 
 // What the Estado column says once a request is decided or over.
@@ -39,7 +41,7 @@ function decision(row) {
   if (row.state === 'confirmed') {
     const paid = row.payments[0];
     return paid
-      ? `Pagó ${formatSoles(paid.amount)} por ${METHOD_LABEL[paid.method].toLowerCase()} el ${formatDateOnlyOrNull(paid.paidOn)}`
+      ? `Pagó ${formatSoles(row.paidTotal)} por ${inSentence(METHOD_LABEL[paid.method] ?? paid.method)} el ${formatDateOnlyOrNull(paid.paidOn)}`
       : null;
   }
   if (row.state === 'rejected') return row.rejectionReason;
@@ -114,7 +116,9 @@ export default function SubscriptionsAdmin() {
       render: (row) => (
         <span className="admin-subscriptions__who">
           <span className="admin-subscriptions__avatar" aria-hidden="true">{initials(row.personFullName)}</span>
-          <Link className="admin-subscriptions__name" to={`/admin/people/${row.personId}`}>{row.personFullName}</Link>
+          {row.personId
+            ? <Link className="admin-subscriptions__name" to={`/admin/people/${row.personId}`}>{row.personFullName ?? DELETED_PERSON}</Link>
+            : <span className="admin-subscriptions__name">{DELETED_PERSON}</span>}
         </span>
       ),
     },
@@ -166,8 +170,8 @@ export default function SubscriptionsAdmin() {
       align: 'end',
       render: (row) => (
         <RowActions>
-          <Button size="sm" aria-label={`${CONFIRM} ${row.personFullName}`} onClick={() => setConfirming(row)}>{CONFIRM}</Button>
-          <Button size="sm" variant="ghost" className="admin-subscriptions__reject" aria-label={`${REJECT} ${row.personFullName}`} onClick={() => setRejecting(row)}>{REJECT}</Button>
+          <Button size="sm" aria-label={`${CONFIRM} ${row.personFullName ?? DELETED_PERSON}`} onClick={() => setConfirming(row)}>{CONFIRM}</Button>
+          <Button size="sm" variant="ghost" className="admin-subscriptions__reject" aria-label={`${REJECT} ${row.personFullName ?? DELETED_PERSON}`} onClick={() => setRejecting(row)}>{REJECT}</Button>
         </RowActions>
       ),
     }] : []),

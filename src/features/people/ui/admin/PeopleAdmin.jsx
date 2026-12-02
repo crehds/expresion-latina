@@ -7,7 +7,7 @@
 import {
   useCallback, useEffect, useId, useRef, useState,
 } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import {
   Button, DataTable, PageState, SlideOver,
@@ -28,6 +28,7 @@ const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w)
 export default function PeopleAdmin() {
   const admin = usePeopleAdmin();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [people, setPeople] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -69,9 +70,13 @@ export default function PeopleAdmin() {
 
   if (!admin) return null;
 
-  const close = () => {
+  // `?edit=<id>&from=file` comes from the person's file: closing or saving goes back to it.
+  const close = ({ stay = false } = {}) => {
     setPanel((previous) => ({ ...previous, open: false }));
-    if (editId) {
+    if (editId && searchParams.get('from') === 'file' && !stay) {
+      navigate(`/admin/people/${editId}`, { replace: true });
+    } else if (editId) {
+      searchParams.delete('from');
       searchParams.delete('edit');
       setSearchParams(searchParams, { replace: true });
     }
@@ -92,7 +97,7 @@ export default function PeopleAdmin() {
     if (!window.confirm(copy.confirmDelete(person.fullName))) return;
     const result = await admin.remove(person.id);
     if (result.ok) {
-      close();
+      close({ stay: true });
       await load();
     } else setMessage(copy.errorMessage(result.code));
   };
@@ -220,7 +225,7 @@ export default function PeopleAdmin() {
       </form>
       {!panel.open && message && <p className="text-md" role="alert">{message}</p>}
       {content}
-      <SlideOver open={panel.open} title={title} onClose={close}>
+      <SlideOver open={panel.open} title={title} onClose={() => close()}>
         {kind === 'match' ? (
           <PersonMatches
             key={person?.id}
@@ -237,7 +242,7 @@ export default function PeopleAdmin() {
             person={person}
             findDuplicates={admin.findDuplicates}
             onSave={save}
-            onCancel={close}
+            onCancel={() => close()}
             onRemove={person && !person.accountId ? () => remove(person) : undefined}
           />
         )}

@@ -24,7 +24,7 @@ export function mergeSubscriptions(list, details, now) {
   });
 }
 
-const planOf = (plan, courses, holidays) => {
+const planOf = (plan, courses, holidays, named) => {
   const course = courses.find((c) => c.id === plan.courseId);
   const cycle = course?.cycles.find((c) => c.id === plan.cycleId);
   if (!cycle) return null;
@@ -32,11 +32,12 @@ const planOf = (plan, courses, holidays) => {
     ?? cycleSessions({
       cycle, slots: cycle.slots, holidays, courseEndsOn: course.endsOn,
     }).length;
-  return planSummary({
+  const summary = planSummary({
     partial: Boolean(plan.firstClass),
     count,
     month: monthLabel(cycle.startsOn.slice(0, 7)).toLowerCase(),
   });
+  return named ? `${course.name}: ${summary}` : summary;
 };
 
 /** `{ title, plan }`: "Bachata · Intermedio" and "Completo · 9 clases, diciembre". */
@@ -47,6 +48,6 @@ export function askedOf(row, courses, holidays) {
     package: `${ORIGIN_LABEL.package} ${row.packageName ?? ''}`.trim(),
     custom: ORIGIN_LABEL.custom,
   };
-  const plans = [...new Set(row.plans.map((p) => planOf(p, courses, holidays)).filter(Boolean))];
+  const plans = [...new Set(row.plans.map((p) => planOf(p, courses, holidays, row.origin !== 'course')).filter(Boolean))];
   return { title: titles[row.origin] ?? ORIGIN_LABEL.course, plan: plans.join(' · ') };
 }

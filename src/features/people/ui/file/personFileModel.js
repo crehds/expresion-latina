@@ -11,11 +11,13 @@ import {
   holidaysOnClassDays, paymentTotals, planClasses, subscriptionState,
 } from '../../../subscriptions/domain/subscriptions';
 import {
-  classesText, dayOf, monthName, planText, shortDate,
+  classesText, cycleRange, dayOf, monthName, planText, scheduleText, shortDate,
 } from '../../../subscriptions/ui/person/personCopy';
 import { ORIGIN_LABEL, formatSoles } from '../../../subscriptions/ui/subscriptionsCopy';
 
 const isPartial = (plan) => Boolean(plan.firstClass);
+// A closed cycle writes its year once; an open one keeps the catalog's wording.
+const datesOf = (cycle) => (cycle.endsOn ? cycleRange(cycle) : cycleDates(cycle));
 const soles = (cents) => formatSoles(cents / 100);
 
 function classesLine(plan, cycle, holidays) {
@@ -40,7 +42,7 @@ function paidLine({ amount, payments, status }) {
     return `Pagada de más · ${soles(paidCents)} de ${formatSoles(amount)} (${soles(extraCents)} de más)`;
   }
   if (remainingCents === 0) return `Pagada · ${soles(paidCents)}`;
-  return `${status === 'confirmed' ? 'Pagado' : 'Pagó'} ${soles(paidCents)} de ${formatSoles(amount)} · falta ${soles(remainingCents)}`;
+  return `${status === 'confirmed' ? 'Pagada' : 'Pagó'} ${soles(paidCents)} de ${formatSoles(amount)} · falta ${soles(remainingCents)}`;
 }
 
 /** What a subscription is, as a title: the course, the package or "Paquete personalizado". */
@@ -62,6 +64,8 @@ export function describeSubscription(sub, ctx) {
   const web = sub.source === 'web';
   const state = subscriptionState({ status: sub.status, expiresAt: sub.expiresAt, now: ctx.now });
   let origin = ORIGIN_LABEL.course;
+  const schedule = scheduleText(ctx.cycles.get(sub.plans[0]?.cycleId)?.slots);
+  if (schedule) origin = `${origin} · ${schedule}`;
   if (sub.origin === 'package') origin = `${ORIGIN_LABEL.package} · ${web ? 'solicitud hecha en la web' : names.join(' y ')}`;
   if (sub.origin === 'custom') origin = names.join(' y ');
   return {
@@ -78,7 +82,7 @@ export function describeSubscription(sub, ctx) {
         text: planText(plan),
         classes: isPartial(plan) && cycle ? classesLine(plan, cycle, ctx.holidays) : null,
         cycle: cycle ? monthLabel(cycle.startsOn.slice(0, 7)) : '',
-        dates: cycle ? cycleDates(cycle) : '',
+        dates: cycle ? datesOf(cycle) : '',
       };
     }),
     paid: paidLine(sub),
@@ -93,3 +97,26 @@ export function describeSubscription(sub, ctx) {
 export const paymentRows = (subscriptions, ctx) => subscriptions
   .flatMap((sub) => sub.payments.map((p) => ({ ...p, what: paidFor(sub, ctx) })))
   .sort((a, b) => b.paidOn.localeCompare(a.paidOn));
+
+/**
+ * The courses a new subscription can still sell, by name: those with a closed cycle that has not
+ * ended (`today` is an ISO date). Courses sharing a name are told apart by their days and hours.
+ * `named` comes from `namedCourses`; the result is `[{ id, name }]`.
+ */
+export function sellableCourses(named, today) {
+  const open = named
+    .map((course) => ({
+      course, cycle: course.cycles.find((c) => c.endsOn && c.endsOn >= today),
+    }))
+    .filter(({ cycle }) => cycle);
+  const count = (name) => open.filter(({ course }) => course.name === name).length;
+  return open
+    .map(({ course, cycle }) => {
+      const schedule = scheduleText(cycle.slots);
+      return {
+        id: course.id,
+        name: count(course.name) > 1 && schedule ? `${course.name} · ${schedule}` : course.name,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}

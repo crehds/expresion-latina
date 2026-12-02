@@ -219,6 +219,8 @@
   min-height: 4.4rem;
   color: #e3d3f7;
   font-size: 1.4rem;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
 }
 
 .people-form__marketing {
@@ -246,7 +248,18 @@
 }
 
 .people-form__check {
+  font-size: 1.5rem;
   font-weight: 600;
+}
+
+/* The panel's close button, drawn as the mockup's outlined button (SlideOver stays shared). */
+.people-page .slide-over__header .button {
+  min-height: 4.4rem;
+  padding: 0 1.4rem;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 1rem;
+  background: transparent;
+  color: #fff;
 }
 
 .people-matches {

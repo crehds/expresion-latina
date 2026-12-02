@@ -9,7 +9,7 @@ import { formatDateOnlyOrNull } from '../../../../shared/dateOnly';
 import { todayInLima } from '../../../../shared/limaCalendar';
 import { STATE_LABEL, formatSoles } from '../subscriptionsCopy';
 import {
-  CANCEL, REASON_HINT, REASON_LABEL, REASON_TOO_LONG, REJECT_TITLE, errorMessage,
+  CANCEL, DELETED_PERSON, REASON_HINT, REASON_LABEL, REASON_TOO_LONG, REJECT_TITLE, errorMessage,
 } from './adminCopy';
 import { subscriptionShape } from './shapes';
 
@@ -38,7 +38,7 @@ function RejectForm({
 
   return (
     <form className="admin-subscriptions__form" noValidate aria-label={REJECT_TITLE} onSubmit={submit}>
-      <p className="field__hint">{`${row.personFullName} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`}</p>
+      <p className="field__hint">{`${row.personFullName ?? DELETED_PERSON} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`}</p>
       <dl className="admin-subscriptions__facts">
         <dt>Pidió</dt>
         <dd>{asked.title}</dd>

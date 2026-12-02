@@ -143,7 +143,7 @@ export default function PersonForm({
             <WarnIcon />
             <strong>{copy.DUPLICATE_TITLE}</strong>
           </p>
-          <p className="people-form__duplicate-text">{copy.DUPLICATE_TEXT}</p>
+          <p className="people-form__duplicate-text">{copy.duplicateText(duplicates)}</p>
           <ul className="people-form__duplicate-list">
             {duplicates.map((duplicate) => (
               <li key={duplicate.id}>

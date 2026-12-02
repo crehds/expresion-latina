@@ -15,12 +15,12 @@ import {
 
 import { Button, Field, SegmentedControl } from '../../../components';
 import BackendContext from '../../../shared/backend/BackendContext';
-import { cycleDates, monthLabel } from '../../catalog/ui/coursesAdminCopy';
+import { monthLabel } from '../../catalog/ui/coursesAdminCopy';
 import { loadCoursesData, namedCourses } from '../../catalog/ui/CoursesAdminData';
 import { cycleSessions } from '../../catalog/domain/cycles';
 import { holidaysOnClassDays, planClasses } from '../domain/subscriptions';
 import {
-  COPY, PLAN_REFUSAL, WEEKDAYS, classDateText,
+  COPY, PLAN_REFUSAL, WEEKDAYS, classDateText, cycleRange,
 } from './person/personCopy';
 import { PLAN_LABEL } from './subscriptionsCopy';
 
@@ -104,7 +104,7 @@ export default function PlanEditor({
             <option value="">{COPY.choose}</option>
             {cycles.map((c) => (
               <option key={c.id} value={c.id}>
-                {`${monthLabel(c.startsOn.slice(0, 7))} · ${cycleDates(c).toLowerCase()}`}
+                {`${monthLabel(c.startsOn.slice(0, 7))} · ${cycleRange(c)}`}
               </option>
             ))}
           </select>

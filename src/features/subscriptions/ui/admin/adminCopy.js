@@ -41,6 +41,7 @@ export const REASON_LABEL = 'Motivo';
 export const REASON_HINT = 'Opcional. La persona verá el motivo en Mi cuenta.';
 export const REASON_TOO_LONG = 'Escribe un motivo de hasta 500 caracteres.';
 export const ONLY_PERSON = 'Solo las inscripciones de';
+export const DELETED_PERSON = 'Persona eliminada';
 export const ALL_PEOPLE = 'Ver todas';
 export const EXPIRED_TEXT = 'El ciclo terminó sin confirmación';
 export const NO_PRICE = 'Sin precio';

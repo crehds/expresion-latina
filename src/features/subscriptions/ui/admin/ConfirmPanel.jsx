@@ -17,7 +17,8 @@ import PaymentFields from '../PaymentFields';
 import PlanEditor from '../PlanEditor';
 import { STATE_LABEL } from '../subscriptionsCopy';
 import {
-  AMOUNT_HINT, CANCEL, CONFIRM_TITLE, PAYMENT_TITLE, PLAN_ERROR, PLAN_HINT, errorMessage,
+  AMOUNT_HINT, CANCEL, CONFIRM_TITLE, DELETED_PERSON,
+  PAYMENT_TITLE, PLAN_ERROR, PLAN_HINT, errorMessage,
   paymentErrors, planInvalid,
 } from './adminCopy';
 import { subscriptionShape } from './shapes';
@@ -82,7 +83,7 @@ function ConfirmForm({
 
   return (
     <form className="admin-subscriptions__form" noValidate aria-label={CONFIRM_TITLE} onSubmit={submit}>
-      <p className="field__hint">{`${row.personFullName} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`}</p>
+      <p className="field__hint">{`${row.personFullName ?? DELETED_PERSON} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`}</p>
       <dl className="admin-subscriptions__facts">
         <dt>Pidió</dt>
         <dd>{asked.title}</dd>

@@ -106,3 +106,24 @@ export const COPY = {
 
 /** "1 de diciembre". */
 export const shortDate = (iso) => `${dayOf(iso)} de ${monthName(iso)}`;
+
+const joinList = (names) => (names.length < 2
+  ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`);
+
+/** "lunes y miércoles, 19:00 a 20:30": a cycle's days (Monday first) and hours. */
+export function scheduleText(slots) {
+  if (!slots?.length) return '';
+  const days = [...new Set(slots.map((s) => s.weekday))]
+    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+    .map((weekday) => WEEKDAYS[weekday].toLowerCase());
+  const hours = [...new Set(slots.map((s) => `${s.startsAt} a ${s.endsAt}`))];
+  return `${joinList(days)}, ${hours.join(', ')}`;
+}
+
+/** A closed cycle's dates with the year written once: "1 al 31 de diciembre de 2026". */
+export function cycleRange({ startsOn, endsOn }) {
+  const [year, month] = [startsOn.slice(0, 4), startsOn.slice(0, 7)];
+  if (month === endsOn.slice(0, 7)) return `${dayOf(startsOn)} al ${dayOf(endsOn)} de ${monthName(endsOn)} de ${year}`;
+  if (year === endsOn.slice(0, 4)) return `${shortDate(startsOn)} al ${shortDate(endsOn)} de ${year}`;
+  return `${formatDateOnlyOrNull(startsOn)} al ${formatDateOnlyOrNull(endsOn)}`;
+}

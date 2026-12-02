@@ -15,6 +15,7 @@ import {
 import {
   Button, Field, SegmentedControl, SlideOver, SlideOverActions,
 } from '../../../../components';
+import { todayInLima } from '../../../../shared/limaCalendar';
 import useSubscriptionsAdmin from '../../composition/useSubscriptionsAdmin';
 import PaymentFields from '../PaymentFields';
 import PlanEditor from '../PlanEditor';
@@ -27,7 +28,7 @@ import './css/new-subscription.css';
 const BLANK_PLAN = {
   cycleId: '', kind: 'full', firstClass: '', classCount: '',
 };
-const BLANK_PAYMENT = { amount: '', method: '', paidOn: '' };
+const blankPayment = () => ({ amount: '', method: '', paidOn: todayInLima(new Date()) });
 const isCount = (n) => Number.isInteger(n) && n >= 1;
 
 const toPlan = (p) => (p.kind === 'partial'
@@ -57,7 +58,7 @@ function Form({
   const [plans, setPlans] = useState({});
   const [amount, setAmount] = useState('');
   const [payNow, setPayNow] = useState(false);
-  const [payment, setPayment] = useState(BLANK_PAYMENT);
+  const [payment, setPayment] = useState(blankPayment);
   const [packages, setPackages] = useState([]);
   const [errors, setErrors] = useState({});
   const [refusal, setRefusal] = useState('');

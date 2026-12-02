@@ -45,7 +45,7 @@ describe('PlanEditor', () => {
   it('offers the cycles of the course and says its days, hours and class count without the holidays', async () => {
     const { user } = await ready();
     expect(screen.getAllByRole('option').map((o) => o.textContent))
-      .toEqual(['Elige…', 'Diciembre de 2026 · del 1 de diciembre de 2026 al 31 de diciembre de 2026']);
+      .toEqual(['Elige…', 'Diciembre de 2026 · 1 al 31 de diciembre de 2026']);
     await user.selectOptions(screen.getByLabelText('Ciclo'), 'y-1');
     expect(screen.getByText(/Lunes y miércoles, 19:00–20:30\. El ciclo tiene 8 clases\./)).toBeInTheDocument();
     expect(classList()).toEqual([
