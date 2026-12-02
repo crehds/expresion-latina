@@ -186,6 +186,26 @@ describe('createCoursesAdminAdapter', () => {
     ]);
   });
 
+  it('deletes a removed slot first when a changed slot moves onto its weekday and start', async () => {
+    const { adapter, statements } = adapterWith([
+      {
+        data: [{ id: 's-1', weekday: 1, starts_at: '19:00:00' }, { id: 's-2', weekday: 2, starts_at: '19:00:00' }],
+        error: null,
+      },
+      ROWS,
+      ROWS,
+    ]);
+    const result = await adapter.saveSlots('y-1', [{
+      id: 's-2', weekday: 1, startsAt: '19:00', endsAt: '20:30',
+    }]);
+    expect(result.ok).toBe(true);
+    expect(statements).toHaveLength(3);
+    expect(statements[1].calls).toEqual([['delete'], ['in', 'id', ['s-1']], ['select', 'id']]);
+    expect(statements[2].calls).toEqual([
+      ['update', { weekday: 1, starts_at: '19:00', ends_at: '20:30' }], ['eq', 'id', 's-2'], ['select', 'id'],
+    ]);
+  });
+
   it('stops at the first failing statement of a slot save', async () => {
     const { adapter, statements } = adapterWith([
       { data: [{ id: 's-1' }], error: null },
