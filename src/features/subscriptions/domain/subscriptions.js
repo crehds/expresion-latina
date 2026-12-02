@@ -1,0 +1,88 @@
+/**
+ * Subscriptions, pure rules (odd/tasks/business-model-d3-people S4, S7, S8). The database decides
+ * the same rules; these show them. A cycle's classes come from `cycleSessions` (catalog), which
+ * already leaves holidays out: "No cuenta, el feriado no se dicta".
+ *
+ * Shapes: cycle `{ startsOn, endsOn }`; slot `{ weekday, startsAt, endsAt }`; holiday
+ * `{ day, name }`; class `{ date, startsAt, endsAt }`;
+ * a course's cycle `{ startsOn, endsOn, slots }`.
+ */
+import { limaInstant, todayInLima, weekdayOf } from '../../../shared/limaCalendar';
+import { cycleSessions } from '../../catalog/domain/cycles';
+import paymentStatus from '../../rentals/domain/payments';
+import { toCents } from '../../rentals/domain/rent';
+
+/** The holidays that fell on a day the course meets, for the screens to say in words. */
+export function holidaysOnClassDays({ cycle, slots, holidays }) {
+  const weekdays = new Set(slots.map((slot) => slot.weekday));
+  return holidays
+    .filter((h) => h.day >= cycle.startsOn && h.day <= cycle.endsOn)
+    .filter((h) => weekdays.has(weekdayOf(h.day)))
+    .sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/**
+ * The classes a plan covers. `plan` is `{ kind: 'full' }` or
+ * `{ kind: 'partial', from: 'YYYY-MM-DD', count }`. Returns `{ ok: true, classes }` or
+ * `{ ok: false, reason }` with reason 'too_few', 'not_a_class' or 'too_many'.
+ */
+export function planClasses({ classes, plan }) {
+  if (plan.kind === 'full') return { ok: true, classes };
+  if (!Number.isInteger(plan.count) || plan.count < 1) return { ok: false, reason: 'too_few' };
+  const first = classes.findIndex((c) => c.date === plan.from);
+  if (first < 0) return { ok: false, reason: 'not_a_class' };
+  if (first + plan.count > classes.length) return { ok: false, reason: 'too_many' };
+  return { ok: true, classes: classes.slice(first, first + plan.count) };
+}
+
+/** Started once its first class's start time has passed (Lima time); no classes: not started. */
+export function cycleStarted({ classes, now }) {
+  return classes.length > 0 && limaInstant(classes[0].date, classes[0].startsAt) <= now;
+}
+
+const startedOn = (cycle, holidays, now) => cycleStarted({
+  classes: cycleSessions({ cycle, slots: cycle.slots, holidays }), now,
+});
+
+/** The course's cycle the web offers: the first not started (in course, else the next), or null. */
+export function offeredCycle({ cycles, holidays, now }) {
+  return [...cycles]
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+    .find((cycle) => !startedOn(cycle, holidays, now)) ?? null;
+}
+
+/**
+ * The first month in which every course of a package has a cycle not yet started.
+ * `courses` are `{ cycles, holidays }`. Returns `{ month: 'YYYY-MM', cycles }` or null.
+ */
+export function offeredPackageMonth({ courses, now }) {
+  const months = new Set(courses.flatMap((c) => c.cycles.map((cy) => cy.startsOn.slice(0, 7))));
+  return [...months].sort()
+    .map((month) => ({
+      month,
+      cycles: courses.map((c) => c.cycles
+        .find((cy) => cy.startsOn.startsWith(month) && !startedOn(cy, c.holidays, now))),
+    }))
+    .find(({ cycles }) => cycles.every(Boolean)) ?? null;
+}
+
+/**
+ * The state a subscription shows: as stored, except a pending one whose cycle's last class has
+ * passed ('expired', "Vencida"), which is never stored.
+ */
+export function subscriptionState({
+  status, cycle, slots, holidays, now,
+}) {
+  if (status !== 'pending') return status;
+  const last = cycleSessions({ cycle, slots, holidays }).at(-1);
+  const over = last ? limaInstant(last.date, last.endsAt) <= now : todayInLima(now) > cycle.endsOn;
+  return over ? 'expired' : 'pending';
+}
+
+/**
+ * Paid so far, owed and the extra of an overpayment, in cents (delivery 2's `paymentStatus`).
+ * `amount` in soles, or null when not agreed.
+ */
+export function paymentTotals({ amount, payments }) {
+  return paymentStatus({ rentCents: amount === null ? null : toCents(amount), payments });
+}
