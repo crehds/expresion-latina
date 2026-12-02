@@ -32,6 +32,7 @@
 }
 
 .visitor-notice__login {
+  text-decoration: underline;
   display: flex;
   align-items: center;
   min-height: 4.4rem;

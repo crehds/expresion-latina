@@ -23,12 +23,16 @@
   opacity: 0;
   transition:
     opacity 0.15s,
-    visibility 0.15s;
+    visibility 0s 0.15s;
 }
 
+/* Visible at once on opening: focus() on a still-hidden link is ignored. */
 .menu--is-open {
   visibility: visible;
   opacity: 1;
+  transition:
+    opacity 0.15s,
+    visibility 0s;
 }
 
 @media (prefers-reduced-motion: reduce) {

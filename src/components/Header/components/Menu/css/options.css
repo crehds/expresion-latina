@@ -11,18 +11,8 @@
   gap: 0.4rem;
 }
 
-/* Admin sits before the account pill in the bar, after it in the phone menu. */
 .menu--inline .option--login {
-  order: 1;
   margin-left: 1.6rem;
-}
-
-.menu--inline .option--admin {
-  order: 1;
-}
-
-.menu--inline .option--account {
-  order: 2;
 }
 
 .menu--drawer .options {

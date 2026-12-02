@@ -49,9 +49,9 @@ function sessionOptions({ status, profile }) {
     // One entry for the whole admin area: it links to the members and stays lit
     // on every other admin page.
     return profile?.isAdmin
-      ? [account, {
+      ? [{
         id: 'admin', name: 'Admin', path: '/admin/people', activePath: '/admin', variant: 'admin',
-      }]
+      }, account]
       : [account];
   }
   if (status === 'idle' || status === 'signed-out' || status === 'error') {
