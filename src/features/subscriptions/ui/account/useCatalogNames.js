@@ -4,6 +4,7 @@
  * the sections keep their plain words.
  */
 import { useContext, useEffect, useState } from 'react';
+import { cycleMonth } from '../../../catalog/domain/monthRows';
 import BackendContext from '../../../../shared/backend/BackendContext';
 
 export default function useCatalogNames() {
@@ -28,7 +29,9 @@ export default function useCatalogNames() {
           courses: new Map(courses.map((c) => [
             c.id, [genre.get(c.genre_id), c.level].filter(Boolean).join(' · '),
           ])),
-          cycles: new Map(courseCycles.map((c) => [c.id, c.starts_on])),
+          cycles: new Map(courseCycles.map((c) => [
+            c.id, cycleMonth({ startsOn: c.starts_on, endsOn: c.ends_on ?? null }),
+          ])),
         });
       })
       .catch(() => {});

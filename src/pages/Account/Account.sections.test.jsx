@@ -212,6 +212,22 @@ describe('Account: the new sections', () => {
         .toBeInTheDocument();
     });
 
+    it('names the month a cycle counts in when it starts in the last days of a month', async () => {
+      const late = {
+        ...CATALOG_ROWS,
+        courseCycles: [{
+          id: 'cy-2', course_id: 'c-2', starts_on: '2026-12-28', ends_on: '2027-01-31',
+        }],
+      };
+      renderAccount({
+        subscriptions: [courseSubscription()],
+        catalog: { loadCatalog: vi.fn(async () => ok(late)) },
+      });
+
+      const item = (await within(await section('Mis suscripciones')).findAllByRole('listitem'))[0];
+      await waitFor(() => expect(item).toHaveTextContent('Curso · Completo · Enero de 2027'));
+    });
+
     it('keeps the plain words when the catalog cannot be read', async () => {
       renderAccount({
         subscriptions: [courseSubscription()],

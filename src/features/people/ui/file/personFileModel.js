@@ -4,6 +4,7 @@
  * only draw it. `ctx` is `{ courses: Map id -> name, cycles: Map id -> cycle with slots and
  * courseId, holidays, now }`.
  */
+import { cycleMonth } from '../../../catalog/domain/monthRows';
 import { todayInLima } from '../../../../shared/limaCalendar';
 import { cycleSessions } from '../../../catalog/domain/cycles';
 import { cycleDates, monthLabel } from '../../../catalog/ui/coursesAdminCopy';
@@ -56,7 +57,7 @@ export function paidFor(sub, ctx) {
   const first = ctx.cycles.get(sub.plans[0]?.cycleId);
   const partial = sub.plans.find(isPartial);
   const how = partial ? `parcial de ${partial.classCount} clases` : 'completo';
-  return [subjectOf(sub, ctx), first && monthName(first.startsOn), how].filter(Boolean).join(', ');
+  return [subjectOf(sub, ctx), first && monthName(`${cycleMonth(first)}-01`), how].filter(Boolean).join(', ');
 }
 
 export function describeSubscription(sub, ctx) {
@@ -81,7 +82,7 @@ export function describeSubscription(sub, ctx) {
         course: ctx.courses.get(plan.courseId) ?? '',
         text: planText(plan),
         classes: isPartial(plan) && cycle ? classesLine(plan, cycle, ctx.holidays) : null,
-        cycle: cycle ? monthLabel(cycle.startsOn.slice(0, 7)) : '',
+        cycle: cycle ? monthLabel(cycleMonth(cycle)) : '',
         dates: cycle ? datesOf(cycle) : '',
       };
     }),

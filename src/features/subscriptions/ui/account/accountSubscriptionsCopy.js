@@ -28,7 +28,8 @@ const limaDay = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long'
 const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** "Diciembre de 2026", from the first day of a cycle. */
-export const cycleMonthText = (startsOn) => capitalized(monthYear.format(utc(startsOn)));
+/** A cycle's month, "YYYY-MM" (the month it counts in), as "Diciembre de 2026". */
+export const cycleMonthText = (month) => capitalized(monthYear.format(utc(`${month}-01`)));
 
 /**
  * What a request is called: its package, or the courses of its plans ("Salsa · Principiantes").
@@ -40,8 +41,8 @@ export function subscriptionTitle({ origin, packageName, plans }, names) {
 }
 
 const monthOf = ({ plans }, names) => {
-  const start = names?.cycles.get(plans[0]?.cycleId);
-  return start ? cycleMonthText(start) : null;
+  const month = names?.cycles.get(plans[0]?.cycleId);
+  return month ? cycleMonthText(month) : null;
 };
 
 /** "Paquete · Completo · Diciembre de 2026"; partial adds "4 clases", "desde el 1 de diciembre". */

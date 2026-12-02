@@ -2,6 +2,7 @@
  * What Inscripciones shows of a subscription: the list row merged with its plans and expiry
  * (`list` has neither; `listDetails` has both), its shown state, and what was asked in words.
  */
+import { cycleMonth } from '../../../catalog/domain/monthRows';
 import { cycleSessions } from '../../../catalog/domain/cycles';
 import { monthLabel } from '../../../catalog/ui/coursesAdminCopy';
 import { subscriptionState } from '../../domain/subscriptions';
@@ -35,7 +36,7 @@ const planOf = (plan, courses, holidays, named) => {
   const summary = planSummary({
     partial: Boolean(plan.firstClass),
     count,
-    month: monthLabel(cycle.startsOn.slice(0, 7)).toLowerCase(),
+    month: monthLabel(cycleMonth(cycle)).toLowerCase(),
   });
   return named ? `${course.name}: ${summary}` : summary;
 };

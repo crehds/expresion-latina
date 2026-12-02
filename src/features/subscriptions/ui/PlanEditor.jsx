@@ -12,6 +12,7 @@ import PropTypes from 'prop-types';
 import {
   useCallback, useContext, useEffect, useState,
 } from 'react';
+import { cycleMonth } from '../../catalog/domain/monthRows';
 
 import { Button, Field, SegmentedControl } from '../../../components';
 import BackendContext from '../../../shared/backend/BackendContext';
@@ -104,7 +105,7 @@ export default function PlanEditor({
             <option value="">{COPY.choose}</option>
             {cycles.map((c) => (
               <option key={c.id} value={c.id}>
-                {`${monthLabel(c.startsOn.slice(0, 7))} · ${cycleRange(c)}`}
+                {`${monthLabel(cycleMonth(c))} · ${cycleRange(c)}`}
               </option>
             ))}
           </select>

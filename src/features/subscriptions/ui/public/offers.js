@@ -10,6 +10,7 @@
  */
 import { todayInLima } from '../../../../shared/limaCalendar';
 import { cycleSessions } from '../../../catalog/domain/cycles';
+import { cycleMonth } from '../../../catalog/domain/monthRows';
 import {
   cycleStarted, holidaysOnClassDays, offeredCycle, offeredPackageMonth,
 } from '../../domain/subscriptions';
@@ -44,11 +45,19 @@ function whenText(slots) {
 
 const lower = (text) => text.replace(/\.$/, '').toLowerCase();
 
-/** "mié 2, lun 7 de diciembre." */
+/**
+ * "mié 2, lun 7 de diciembre."; a cycle that crosses months names each month:
+ * "lun 28, mié 30 de diciembre; lun 4 de enero."
+ */
 function datesText(classes) {
   if (classes.length === 0) return '';
-  const days = classes.map((c) => `${lower(weekdayShort.format(utc(c.date)))} ${dayNumber(c.date)}`);
-  return `${days.join(', ')} de ${monthLong.format(utc(classes[0].date))}.`;
+  const months = [];
+  classes.forEach((c) => {
+    const month = c.date.slice(0, 7);
+    if (months.at(-1)?.month !== month) months.push({ month, days: [] });
+    months.at(-1).days.push(`${lower(weekdayShort.format(utc(c.date)))} ${dayNumber(c.date)}`);
+  });
+  return `${months.map(({ month, days }) => `${days.join(', ')} de ${monthLong.format(utc(`${month}-01`))}`).join('; ')}.`;
 }
 
 const skippedText = (holiday) => (
@@ -101,7 +110,7 @@ export default function buildOffers({ rows, packages = [], now }) {
       genreId: row.genre_id,
       ...part({ name }, cycle),
       price: Number(cycle.price),
-      cycleLabel: monthYear.format(utc(cycle.startsOn)),
+      cycleLabel: monthYear.format(utc(`${cycleMonth(cycle)}-01`)),
       started: startedNow(cycles),
     };
   }).filter(Boolean);

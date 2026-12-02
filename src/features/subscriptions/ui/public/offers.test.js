@@ -63,3 +63,24 @@ describe('a package', () => {
     expect(offer).toMatchObject({ cycleLabel: 'enero de 2027', started: true });
   });
 });
+
+describe('a cycle that starts in the last days of a month', () => {
+  it('counts in the next month and writes each month of its dates', () => {
+    const late = {
+      ...rows,
+      courseCycles: [{
+        id: 'sal-x', course_id: 'c-salsa', starts_on: '2026-12-28', ends_on: '2027-01-31', monthly_price: 160,
+      }],
+      cycleSlots: rows.cycleSlots
+        .filter((slot) => slot.cycle_id === 'sal-ene')
+        .map((slot) => ({ ...slot, cycle_id: 'sal-x' })),
+    };
+
+    const salsa = byId(buildOffers({ rows: late, packages: [], now: BEFORE }).courses, 'c-salsa');
+
+    expect(salsa.cycleLabel).toBe('enero de 2027');
+    expect(salsa.datesText).toBe(
+      'lun 28, mié 30 de diciembre; lun 4, mié 6, lun 11, mié 13, lun 18, mié 20, lun 25, mié 27 de enero.',
+    );
+  });
+});

@@ -211,7 +211,7 @@ describe('AdminSubscriptions filters', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar Persona eliminada' }));
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     await filter(user, 'Confirmadas');
-    expect(screen.getByRole('row', { name: /Persona eliminada/ })).toHaveTextContent('Pagó S/ 90.00 por QR el 30 de noviembre de 2026');
+    expect(screen.getByRole('row', { name: /Persona eliminada/ })).toHaveTextContent('Pagó S/ 90.00 en 2 pagos');
   });
 
   it('names the course of each plan of a package', async () => {

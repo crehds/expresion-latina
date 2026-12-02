@@ -40,9 +40,10 @@ const limaDate = (instant) => formatDateOnlyOrNull(todayInLima(new Date(instant)
 function decision(row) {
   if (row.state === 'confirmed') {
     const paid = row.payments[0];
-    return paid
-      ? `Pagó ${formatSoles(row.paidTotal)} por ${inSentence(METHOD_LABEL[paid.method] ?? paid.method)} el ${formatDateOnlyOrNull(paid.paidOn)}`
-      : null;
+    if (!paid) return null;
+    // Several payments have no single method or date: say how many.
+    if (row.payments.length > 1) return `Pagó ${formatSoles(row.paidTotal)} en ${row.payments.length} pagos`;
+    return `Pagó ${formatSoles(row.paidTotal)} por ${inSentence(METHOD_LABEL[paid.method] ?? paid.method)} el ${formatDateOnlyOrNull(paid.paidOn)}`;
   }
   if (row.state === 'rejected') return row.rejectionReason;
   return row.state === 'expired' ? EXPIRED_TEXT : null;
