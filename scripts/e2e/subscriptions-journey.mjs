@@ -175,16 +175,16 @@ async function adminLeg(page) {
   const search = page.getByLabel('Buscar por nombre, correo o teléfono');
   await search.fill('Mariela');
   const table = page.getByRole('table', { name: 'Personas del directorio' });
-  await table.getByRole('link', { name: 'Mariela Ccori Huanca' }).waitFor();
-  await table.getByRole('link', { name: 'Ana Quispe Mamani' }).waitFor({ state: 'detached' });
+  await table.getByRole('link', { name: 'Mariela Ccori Huanca', exact: true }).waitFor();
+  await table.getByRole('link', { name: 'Ana Quispe Mamani', exact: true }).waitFor({ state: 'detached' });
   assert.equal(await table.getByRole('row').count(), 2, 'la búsqueda "Mariela" debería dar una persona (y el encabezado)');
   await search.fill('Elena');
   await table.getByRole('button', { name: 'Posible coincidencia: vincular Elena Paredes', exact: true }).waitFor();
   await search.fill('Mariela');
-  await table.getByRole('link', { name: 'Mariela Ccori Huanca' }).click();
+  await table.getByRole('link', { name: 'Mariela Ccori Huanca', exact: true }).click();
   await page.waitForURL(/\/admin\/people\/[0-9a-f-]{36}$/);
   await page.getByRole('heading', { level: 2, name: 'Mariela Ccori Huanca' }).waitFor();
-  await page.getByText('+51987000005').waitFor();
+  await page.getByText('+51 987 000 005').waitFor();
   await page.getByText('Acepta recibirlas').waitFor();
   await page.getByText('Todavía no tiene suscripciones.').waitFor();
 
@@ -224,10 +224,11 @@ async function adminLeg(page) {
   await page.goto(`${SITE}/admin/subscriptions`);
   await page.getByRole('heading', { level: 2, name: 'Inscripciones' }).waitFor();
   const pending = page.getByRole('table', { name: 'Inscripciones pendientes' });
-  await pending.getByRole('link', { name: 'Inés Valdez Rojas' }).waitFor();
+  await pending.getByRole('link', { name: 'Inés Valdez Rojas', exact: true }).waitFor();
   await pending.getByRole('button', { name: 'Confirmar Inés Valdez Rojas' }).click();
   const confirm = page.getByRole('dialog', { name: 'Confirmar inscripción' });
-  await confirm.getByText('Pidió Salsa · Intermedio').waitFor();
+  await confirm.getByText('Pidió', { exact: true }).waitFor();
+  await confirm.getByText('Salsa · Intermedio', { exact: true }).first().waitFor();
   // Every error at once (S13), the amount and the date start filled (the price asked, today).
   await confirm.getByRole('button', { name: 'Confirmar inscripción' }).click();
   await confirm.getByText('Elige el medio de pago.').waitFor();
@@ -235,7 +236,7 @@ async function adminLeg(page) {
   await confirm.getByLabel('Medio', { exact: true }).selectOption('transfer');
   assert.equal(await confirm.getByLabel('Fecha del pago').inputValue(), limaToday(), 'el pago no propuso la fecha de hoy');
   await confirm.getByRole('button', { name: 'Confirmar inscripción' }).click();
-  await pending.getByRole('link', { name: 'Inés Valdez Rojas' }).waitFor({ state: 'detached' });
+  await pending.getByRole('link', { name: 'Inés Valdez Rojas', exact: true }).waitFor({ state: 'detached' });
   await page.locator('label', { hasText: 'Confirmadas' }).click();
   const confirmed = page.getByRole('table', { name: 'Inscripciones confirmadas' });
   await confirmed.getByRole('row').filter({ hasText: 'Inés Valdez Rojas' }).getByText('Confirmada').waitFor();
@@ -256,7 +257,7 @@ async function memberLeg(page) {
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Clases' }).click();
   await page.waitForURL(`${SITE}/dances`);
   await page.getByRole('link', { name: /^Bachata/ }).first().click();
-  await page.getByRole('heading', { level: 2, name: 'Cursos para inscribirte' }).waitFor();
+  await page.getByRole('heading', { level: 2, name: 'Cursos de este mes' }).waitFor();
 
   console.log('Siguiendo "Inscribirme" hasta /enroll y enviando la solicitud...');
   await page.getByRole('link', { name: /^Inscribirme en Bachata/ }).first().click();
@@ -265,7 +266,7 @@ async function memberLeg(page) {
   await page.getByText('Ciclo completo de ', { exact: false }).first().waitFor();
   await page.getByRole('button', { name: 'Enviar solicitud' }).click();
   await page.getByRole('heading', { level: 2, name: 'Recibimos tu solicitud' }).waitFor();
-  await page.getByText('Estado: Pendiente').waitFor();
+  await page.getByText('Pendiente', { exact: true }).first().waitFor();
   assert.equal(
     psql(
       "select s.status || '|' || s.source || '|' || count(p.id) "
