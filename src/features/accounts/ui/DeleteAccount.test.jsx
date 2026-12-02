@@ -34,7 +34,8 @@ describe('DeleteAccount', () => {
     const { deleteMyAccount } = renderSection();
 
     expect(screen.getByRole('heading', { name: 'Eliminar mi cuenta' })).toBeInTheDocument();
-    expect(screen.getByText(/tus pagos registrados y tus confirmaciones de asistencia/)).toBeInTheDocument();
+    expect(screen.getByText(/tus periodos pagados y tus confirmaciones de asistencia/)).toBeInTheDocument();
+    expect(screen.getByText(/Tus inscripciones y sus pagos se conservan sin tus datos/)).toBeInTheDocument();
     expect(screen.getByText(/No se pueden recuperar/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sí, eliminar mi cuenta' })).not.toBeInTheDocument();
     expect(deleteMyAccount).not.toHaveBeenCalled();

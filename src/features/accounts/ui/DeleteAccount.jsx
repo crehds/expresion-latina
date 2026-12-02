@@ -83,8 +83,9 @@ export default function DeleteAccount({ onDeleted, className = undefined }) {
         Eliminar mi cuenta
       </h2>
       <p className="text-md delete-account__text">
-        Se borran de inmediato tu cuenta, tus pagos registrados y tus confirmaciones de
-        asistencia. No se pueden recuperar.
+        Se borran de inmediato tu cuenta, tus periodos pagados y tus confirmaciones de
+        asistencia. No se pueden recuperar. Tus inscripciones y sus pagos se conservan sin tus
+        datos.
       </p>
       {errorCode && (
         <p className="delete-account__alert" role="alert">{authErrorMessage(errorCode)}</p>
