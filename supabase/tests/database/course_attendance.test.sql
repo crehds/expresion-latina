@@ -14,7 +14,7 @@
 --   Course B (teacher att-tb), Tuesday 19:00-20:30, 1-30 Nov 2026: 3 10 17 24.
 begin;
 
-select plan(96);
+select plan(97);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data,
@@ -375,6 +375,10 @@ select is(
   (select display_name from public.class_roster('eeee0000-0000-0000-0000-000000000102', '2026-11-03', '19:00')),
   'noe@att.test', 'the admin sees the directory name: the email of an account with no profile name');
 
+-- Taken as the admin: the teacher reads no make-up, so a lookup as the teacher would pass null.
+select isnt(
+  set_config('att.makeup_id', (select id::text from public.makeups limit 1), true), null,
+  'the admin has a real make-up for the teacher to try');
 set local request.jwt.claims to '{"sub":"eeee0000-0000-0000-0000-0000000000b5","role":"authenticated"}';
 select results_eq(
   $$select kind, display_name, person_id
@@ -390,7 +394,7 @@ select is(
   (select count(*)::int from public.class_absences) + (select count(*)::int from public.makeups),
   0, 'a teacher reads no absence or make-up row');
 select throws_ok(
-  $$select public.admin_remove_makeup((select id from public.makeups limit 1))$$,
+  $$select public.admin_remove_makeup(current_setting('att.makeup_id')::uuid)$$,
   '42501', null, 'a teacher cannot remove a make-up');
 set local request.jwt.claims to '{"sub":"eeee0000-0000-0000-0000-0000000000b6","role":"authenticated"}';
 select results_eq(

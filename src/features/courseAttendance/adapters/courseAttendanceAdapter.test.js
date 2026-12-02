@@ -65,18 +65,18 @@ describe('createCourseAttendanceAdapter', () => {
       ]);
     });
 
-    it('keeps a teacher\'s rows without ids or name as null', async () => {
+    it('keeps a teacher\'s rows without ids, name or plan details as null', async () => {
       const { adapter } = adapterWith([{
         data: [{
-          kind: 'enrolled', plan_id: null, person_id: null, display_name: null, plan_kind: 'partial', plan_class_count: 4, absent: true, missed_date: null, missed_starts_at: null,
+          kind: 'enrolled', plan_id: null, person_id: null, display_name: null, plan_kind: null, plan_class_count: null, absent: true, missed_date: null, missed_starts_at: null,
         }],
         error: null,
       }]);
 
       const { data } = await adapter.roster({ courseId: 'c-1', date: '2026-12-07', startsAt: '19:00' });
 
-      expect(data[0]).toMatchObject({
-        planId: null, personId: null, name: null, absent: true,
+      expect(data[0]).toEqual({
+        kind: 'enrolled', planId: null, personId: null, name: null, planKind: null, planClassCount: null, absent: true, missed: null,
       });
     });
   });
