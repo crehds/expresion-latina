@@ -100,6 +100,44 @@ describe('which cycle the web offers (S7)', () => {
     expect(month.cycles.map((c) => c.startsOn)).toEqual(['2027-01-01', '2027-01-01']);
   });
 
+  it('never offers an open cycle (no end date), the next closed one instead', () => {
+    const open = { startsOn: '2026-12-01', endsOn: null, slots: SALSA_SLOTS };
+    const jan = { ...JAN, slots: SALSA_SLOTS };
+    expect(offeredCycle({ cycles: [open], holidays: HOLIDAYS, now })).toBeNull();
+    expect(offeredCycle({ cycles: [open, jan], holidays: HOLIDAYS, now }).startsOn).toBe('2027-01-01');
+  });
+
+  it('never offers a cycle without classes', () => {
+    const empty = { ...DEC, slots: [] };
+    const jan = { ...JAN, slots: SALSA_SLOTS };
+    expect(offeredCycle({ cycles: [empty], holidays: HOLIDAYS, now })).toBeNull();
+    expect(offeredCycle({ cycles: [empty, jan], holidays: HOLIDAYS, now }).startsOn).toBe('2027-01-01');
+  });
+
+  it('a package takes each course\'s earliest offerable cycle of the month, whatever the array order', () => {
+    const early = { ...DEC, startsOn: '2026-12-10', slots: SALSA_SLOTS };
+    const late = { ...DEC, startsOn: '2026-12-21', slots: SALSA_SLOTS };
+    const other = { ...DEC, slots: BACHATA_SLOTS, startsOn: '2026-12-15' };
+    const month = offeredPackageMonth({
+      courses: [
+        { cycles: [late, early], holidays: HOLIDAYS },
+        { cycles: [other], holidays: HOLIDAYS },
+      ],
+      now,
+    });
+    expect(month.month).toBe('2026-12');
+    expect(month.cycles.map((c) => c.startsOn)).toEqual(['2026-12-10', '2026-12-15']);
+  });
+
+  it('a package skips an open cycle: its month needs closed cycles in every course', () => {
+    const open = { startsOn: '2026-12-01', endsOn: null, slots: SALSA_SLOTS };
+    const courses = [
+      { cycles: [open, { ...JAN, slots: SALSA_SLOTS }], holidays: HOLIDAYS },
+      { cycles: [{ ...DEC, startsOn: '2026-12-05', slots: BACHATA_SLOTS }, { ...JAN, slots: BACHATA_SLOTS }], holidays: HOLIDAYS },
+    ];
+    expect(offeredPackageMonth({ courses, now }).month).toBe('2027-01');
+  });
+
   it('a package has no month when a course has none', () => {
     const courses = [course(SALSA_SLOTS), { cycles: [], holidays: [] }];
     expect(offeredPackageMonth({ courses, now })).toBeNull();
@@ -108,20 +146,20 @@ describe('which cycle the web offers (S7)', () => {
 
 describe('a subscription\'s shown state (S8)', () => {
   const now = new Date('2026-12-02T01:00:00Z');
-  const base = {
-    cycle: NOV, slots: SALSA_SLOTS, holidays: HOLIDAYS, now,
-  };
+  const past = '2026-12-01T05:00:00+00:00';
+  const future = '2026-12-31T05:00:00+00:00';
 
-  it('a pending subscription of a November cycle is expired on 1 December', () => {
-    expect(subscriptionState({ ...base, status: 'pending' })).toBe('expired');
+  it('a pending subscription whose stored expiry has passed is expired', () => {
+    expect(subscriptionState({ status: 'pending', expiresAt: past, now })).toBe('expired');
   });
 
-  it('a pending one of a running cycle stays pending', () => {
-    expect(subscriptionState({ ...base, cycle: DEC, status: 'pending' })).toBe('pending');
+  it('a pending one whose expiry is in the future, or unknown, stays pending', () => {
+    expect(subscriptionState({ status: 'pending', expiresAt: future, now })).toBe('pending');
+    expect(subscriptionState({ status: 'pending', expiresAt: null, now })).toBe('pending');
   });
 
-  it.each(['confirmed', 'rejected', 'cancelled'])('%s is shown as stored', (status) => {
-    expect(subscriptionState({ ...base, status })).toBe(status);
+  it.each(['confirmed', 'rejected', 'cancelled'])('%s is shown as stored, even past its expiry', (status) => {
+    expect(subscriptionState({ status, expiresAt: past, now })).toBe(status);
   });
 });
 

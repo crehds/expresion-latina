@@ -7,7 +7,7 @@
  * `{ day, name }`; class `{ date, startsAt, endsAt }`;
  * a course's cycle `{ startsOn, endsOn, slots }`.
  */
-import { limaInstant, todayInLima, weekdayOf } from '../../../shared/limaCalendar';
+import { limaInstant, weekdayOf } from '../../../shared/limaCalendar';
 import { cycleSessions } from '../../catalog/domain/cycles';
 import paymentStatus from '../../rentals/domain/payments';
 import { toCents } from '../../rentals/domain/rent';
@@ -40,43 +40,43 @@ export function cycleStarted({ classes, now }) {
   return classes.length > 0 && limaInstant(classes[0].date, classes[0].startsAt) <= now;
 }
 
-const startedOn = (cycle, holidays, now) => cycleStarted({
-  classes: cycleSessions({ cycle, slots: cycle.slots, holidays }), now,
-});
+// As the database offers it: closed (it has an end), with classes, and not started.
+const offerable = (cycle, holidays, now) => {
+  if (!cycle.endsOn) return false;
+  const classes = cycleSessions({ cycle, slots: cycle.slots, holidays });
+  return classes.length > 0 && !cycleStarted({ classes, now });
+};
 
-/** The course's cycle the web offers: the first not started (in course, else the next), or null. */
+const byStart = (a, b) => a.startsOn.localeCompare(b.startsOn);
+
+/** The course's cycle the web offers: the earliest offerable one, or null. */
 export function offeredCycle({ cycles, holidays, now }) {
-  return [...cycles]
-    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
-    .find((cycle) => !startedOn(cycle, holidays, now)) ?? null;
+  return [...cycles].sort(byStart).find((cycle) => offerable(cycle, holidays, now)) ?? null;
 }
 
 /**
- * The first month in which every course of a package has a cycle not yet started.
- * `courses` are `{ cycles, holidays }`. Returns `{ month: 'YYYY-MM', cycles }` or null.
+ * The first month in which every course of a package has an offerable cycle starting in it, with
+ * each course's earliest such cycle. `courses` are `{ cycles, holidays }`.
+ * Returns `{ month: 'YYYY-MM', cycles }` or null.
  */
 export function offeredPackageMonth({ courses, now }) {
   const months = new Set(courses.flatMap((c) => c.cycles.map((cy) => cy.startsOn.slice(0, 7))));
   return [...months].sort()
     .map((month) => ({
       month,
-      cycles: courses.map((c) => c.cycles
-        .find((cy) => cy.startsOn.startsWith(month) && !startedOn(cy, c.holidays, now))),
+      cycles: courses.map((c) => [...c.cycles].sort(byStart)
+        .find((cy) => cy.startsOn.startsWith(month) && offerable(cy, c.holidays, now))),
     }))
     .find(({ cycles }) => cycles.every(Boolean)) ?? null;
 }
 
 /**
- * The state a subscription shows: as stored, except a pending one whose cycle's last class has
- * passed ('expired', "Vencida"), which is never stored.
+ * The state a subscription shows: as stored, except a pending one whose stored `expiresAt` (an ISO
+ * instant, fixed by the database when its plans were made) has passed ('expired', "Vencida").
  */
-export function subscriptionState({
-  status, cycle, slots, holidays, now,
-}) {
-  if (status !== 'pending') return status;
-  const last = cycleSessions({ cycle, slots, holidays }).at(-1);
-  const over = last ? limaInstant(last.date, last.endsAt) <= now : todayInLima(now) > cycle.endsOn;
-  return over ? 'expired' : 'pending';
+export function subscriptionState({ status, expiresAt, now }) {
+  const over = expiresAt ? new Date(expiresAt) <= now : false;
+  return status === 'pending' && over ? 'expired' : status;
 }
 
 /**

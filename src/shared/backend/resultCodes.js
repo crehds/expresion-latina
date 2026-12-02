@@ -30,6 +30,8 @@ export const RESULT_CODES = Object.freeze({
   SAME_PASSWORD: 'SAME_PASSWORD',
   LINK_EXPIRED: 'LINK_EXPIRED',
   RATE_LIMITED: 'RATE_LIMITED',
+  // A pending subscription request whose cycle is over (23514 "the request expired").
+  EXPIRED: 'EXPIRED',
   UNKNOWN: 'UNKNOWN',
 });
 
@@ -117,6 +119,9 @@ export function toResultCode(error) {
   }
   if (error.code === '23505') {
     return RESULT_CODES.DUPLICATE;
+  }
+  if (error.code === '23514' && error.message?.startsWith('the request expired')) {
+    return RESULT_CODES.EXPIRED;
   }
   if (INVALID_CODES.has(error.code)) {
     return RESULT_CODES.INVALID;
