@@ -1424,15 +1424,18 @@ async function weekOverview(page, userId) {
   await expectCleanPage(page, 'con el resumen de la semana');
 }
 
-// Marks and clears an absence of Ana (seed: course 1 in full) on a class that has ended,
-// through the class list the way the admin does, and leaves the data as it was. Skipped
-// when no class of her plan has ended yet (the first class of a day still to come).
+// Marks and clears an absence of Fabián (seed: subscription 11, a partial plan on a past
+// cycle, so its classes have ended on any reset day) through the class list the way the admin
+// does, and leaves the data as it was. Skipped only on the seed's fallback, when that plan
+// has no ended class without an absence yet; the summary then does not claim it.
+let absenceChecked = false;
 async function markAbsence(page) {
   const found = psql(
     "select p.course_id || '|' || p.id || '|' || c.class_date || '|' || to_char(c.starts_at, 'HH24:MI') "
     + 'from public.subscription_plans p '
     + 'cross join lateral private.cycle_classes (p.cycle_id) c '
-    + "where p.subscription_id = 'e7000000-0000-0000-0000-000000000001' "
+    + "where p.subscription_id = 'e7000000-0000-0000-0000-000000000011' "
+    + 'and private.plan_has_class (p.id, c.class_date, c.starts_at) '
     + 'and private.class_ended (c.class_date, c.ends_at, now()) '
     + 'and not private.class_cancelled (p.course_id, c.class_date, c.starts_at) '
     + 'and not exists (select 1 from public.class_absences a where a.plan_id = p.id '
@@ -1440,7 +1443,7 @@ async function markAbsence(page) {
     + 'order by c.class_date desc, c.starts_at desc limit 1',
   );
   if (!found) {
-    console.log('Ninguna clase del plan de Ana terminó todavía: se omite marcar "Faltó".');
+    console.log('Ninguna clase del plan de Fabián terminó sin falta: se omite marcar "Faltó".');
     return;
   }
   const [courseId, planId, date, startsAt] = found.split('|');
@@ -1452,18 +1455,19 @@ async function markAbsence(page) {
   console.log('Abriendo la lista de una clase que ya terminó y marcando "Faltó"...');
   try {
     await page.goto(`${SITE}/admin/attendance/class/${courseId}/${date}/${startsAt}`);
-    const mark = page.getByRole('button', { name: 'Marcar falta de Ana Quispe Mamani' });
+    const mark = page.getByRole('button', { name: 'Marcar falta de Fabián Ríos Cabrera' });
     await mark.waitFor();
     assert.equal(await mark.getAttribute('aria-pressed'), 'false', 'la falta ya estaba marcada');
     await mark.click();
-    await page.getByRole('button', { name: 'Marcar falta de Ana Quispe Mamani', pressed: true }).waitFor();
+    await page.getByRole('button', { name: 'Marcar falta de Fabián Ríos Cabrera', pressed: true }).waitFor();
     assert.equal(absences(), '1', 'marcar "Faltó" no guardó la falta');
 
     console.log('Quitando la falta...');
     await mark.click();
-    await page.getByRole('button', { name: 'Marcar falta de Ana Quispe Mamani', pressed: false }).waitFor();
+    await page.getByRole('button', { name: 'Marcar falta de Fabián Ríos Cabrera', pressed: false }).waitFor();
     assert.equal(absences(), '0', 'quitar la falta no la borró');
     await expectCleanPage(page, 'con la lista de una clase');
+    absenceChecked = true;
   } finally {
     psql(
       `delete from public.class_absences where plan_id = '${planId}' `
@@ -1799,8 +1803,9 @@ async function main() {
     + 'vencida), administración (directorio, pagos registrados, corregidos, rechazados por '
     + 'cruce y encontrados borrados, aviso del latido y su restauración, asistencia del '
     + 'administrador sin ningún pago, resumen de asistencia de la semana '
-    + 'con lo que ya no coincide con el horario, falta marcada y quitada en la lista de una '
-    + 'clase, y sin ella para quien deja de ser administrador), página de la cuenta, cierre de sesión, cuenta '
+    + 'con lo que ya no coincide con el horario, '
+    + `${absenceChecked ? 'falta marcada y quitada en la lista de una clase, ' : ''}`
+    + 'y sin ella para quien deja de ser administrador), página de la cuenta, cierre de sesión, cuenta '
     + 'eliminada, "Mis clases" de la profesora de la semilla y ninguna violación de la política de seguridad.',
   );
 }

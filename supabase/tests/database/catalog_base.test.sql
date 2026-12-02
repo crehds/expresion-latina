@@ -16,7 +16,7 @@
 -- `request.jwt.claims`, and the outer `rollback;` undoes everything.
 begin;
 
-select plan(60);
+select plan(61);
 
 -- Admin, a consented and confirmed member (linkable as a teacher), and a
 -- member who never confirmed their email (not linkable).
@@ -348,6 +348,11 @@ select throws_ok(
 
 reset role;
 
+-- Every teacher link, the seed's included, before a member tries to delete them.
+select isnt(
+  set_config('cb.links_before', (select count(*)::text from public.teacher_accounts), true), null,
+  'the teacher links are counted before the member block');
+
 -- ============================================================
 -- Group E: a member (signed in, not admin) reads but never writes
 -- ============================================================
@@ -468,8 +473,8 @@ select is(
 );
 
 select is(
-  (select count(*)::int from public.teacher_accounts where teacher_id = 'test-teacher'),
-  1,
+  (select count(*)::int from public.teacher_accounts),
+  current_setting('cb.links_before')::int,
   'a member cannot remove a teacher account link'
 );
 

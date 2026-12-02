@@ -968,21 +968,22 @@ on conflict do nothing;
 -- classes, else the previous cycle of the first course by number that has 2.
 -- Only when no course has one does it fall back to course 1's current cycle,
 -- and then the absence and the make-up below appear only once a class has
--- ended. Fabián holds no other subscription.
+-- ended; when not even that cycle has 2 classes, nothing is inserted. Fabián
+-- holds no other subscription.
 create function pg_temp.fabian_cycle()
 returns uuid
 language sql
 as $$
-  select coalesce(
-    (
-      select pg_temp.cyc (n, 'prev')
-      from generate_series(1, 20) n
-      where (select count(*) from private.cycle_classes (pg_temp.cyc (n, 'prev'))) >= 2
-      order by n <> 19, n
-      limit 1
-    ),
-    pg_temp.cyc (1, 'cur')
-  );
+  select cy.id
+  from (
+    select pg_temp.cyc (n, 'prev') as id, n from generate_series(1, 20) n
+    union all
+    select pg_temp.cyc (1, 'cur'), 1000
+  ) cy
+  where case when cy.id is null then false
+    else (select count(*) from private.cycle_classes (cy.id)) >= 2 end
+  order by cy.n <> 19, cy.n
+  limit 1;
 $$;
 
 select pg_temp.subscribe (
@@ -992,7 +993,8 @@ select pg_temp.subscribe (
     'first_class', (select min(c.class_date) from private.cycle_classes (pg_temp.fabian_cycle ()) c),
     'class_count', least(4, (select count(*) from private.cycle_classes (pg_temp.fabian_cycle ())) - 1)
   ))
-);
+)
+where pg_temp.fabian_cycle () is not null;
 
 -- Ana's absence (subscription 01, her full plan): the latest class of the
 -- plan that has already ended in Lima time. Nothing when none has ended.
