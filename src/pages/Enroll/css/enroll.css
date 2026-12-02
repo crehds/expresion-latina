@@ -1,0 +1,173 @@
+/*
+ * One column on a phone; from 768px the choice and the cycle sit beside the summary, which
+ * stays in view. No inline style: the CSP has no 'unsafe-inline' for styles.
+ */
+.enroll__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  max-width: 96rem;
+}
+
+.enroll__main,
+.enroll__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.enroll__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-sm);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+
+.enroll__aside {
+  padding: var(--space-sm);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  align-self: start;
+}
+
+.enroll__legend,
+.enroll__cycle-title,
+.enroll__dates-title,
+.enroll__option-name {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.enroll__muted {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.enroll__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.enroll__kind,
+.enroll__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 4.4rem;
+  cursor: pointer;
+}
+
+.enroll__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.enroll__option {
+  justify-content: space-between;
+  padding: var(--space-xs);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.enroll__option--on {
+  border-color: var(--accent);
+}
+
+.enroll__option-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.enroll__notice {
+  margin: 0;
+  padding-left: var(--space-xs);
+  border-left: 3px solid var(--accent);
+  color: var(--text-primary);
+}
+
+.enroll__cycle-price,
+.enroll__option-price {
+  margin: 0;
+  font-weight: 700;
+}
+
+.enroll__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.enroll__summary dt {
+  color: var(--text-secondary);
+}
+
+.enroll__summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.enroll__error {
+  margin: 0;
+  color: var(--text-primary);
+  border-left: 3px solid var(--accent);
+  padding-left: var(--space-xs);
+}
+
+.enroll__visitor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.enroll__link,
+.enroll__link-button {
+  color: var(--accent);
+}
+
+.enroll__link-button {
+  display: inline-block;
+  min-height: 4.4rem;
+  padding: 1.2rem 2rem;
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-pill);
+  text-align: center;
+}
+
+.enroll__link-button:focus-visible,
+.enroll__link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.enroll__how {
+  margin: 0;
+  padding-left: 2rem;
+}
+
+@media (min-width: 768px) {
+  .enroll__layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--space-md);
+  }
+
+  .enroll__aside {
+    position: sticky;
+    top: var(--space-md);
+  }
+}

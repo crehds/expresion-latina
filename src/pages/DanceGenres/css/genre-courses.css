@@ -1,0 +1,62 @@
+/* A row per course: the name and its hours, and the button beside them, or below on a phone. */
+.genre-courses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-block: var(--space-md);
+}
+
+.genre-courses__list {
+  display: flex;
+  flex-direction: column;
+  max-width: 72rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--surface-border);
+}
+
+.genre-courses__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.genre-courses__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.genre-courses__name {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.genre-courses__meta {
+  color: var(--text-secondary);
+}
+
+.genre-courses__enroll {
+  display: inline-flex;
+  align-items: center;
+  min-height: 4.4rem;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-pill);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.genre-courses__enroll:hover {
+  background: var(--accent);
+}
+
+.genre-courses__enroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

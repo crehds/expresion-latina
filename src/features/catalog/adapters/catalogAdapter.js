@@ -10,8 +10,8 @@
  * select policy lets anon read every row, so it sees the same rows.
  * `loadCatalog` resolves to a result (`ok` / `fail`) and never throws; a failure
  * carries the result code and nothing of the error. The rows leave as the
- * database names them; `rowsToAcademy` shapes them. No price is read: the public
- * site shows none (prices stay readable, odd/tasks/course-cycles L5).
+ * database names them; `rowsToAcademy` shapes them. The only price read is a
+ * cycle's monthly price, which the public enrollment page shows (delivery 3, S7).
  */
 import { fail, ok, toResultCode } from '../../../shared/backend/resultCodes';
 
@@ -22,7 +22,7 @@ const TABLES = [
   ['teacherGenres', 'teacher_genres', 'teacher_id, genre_id, position'],
   ['holidays', 'holidays', 'day, name'],
   ['courses', 'courses', 'id, genre_id, teacher_id, room_id, level, note, starts_on, ends_on'],
-  ['courseCycles', 'course_cycles', 'id, course_id, starts_on, ends_on'],
+  ['courseCycles', 'course_cycles', 'id, course_id, starts_on, ends_on, monthly_price'],
   ['cycleSlots', 'cycle_slots', 'id, cycle_id, weekday, starts_at, ends_at'],
   ['rooms', 'rooms', 'id, name'],
   ['classCancellations', 'class_cancellations', 'course_id, date, starts_at'],
