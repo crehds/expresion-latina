@@ -16,7 +16,7 @@
 -- here ends in @people.test, so no seeded person ever matches a search.
 begin;
 
-select plan(176);
+select plan(179);
 
 -- Accounts:
 --   01 Adela Admin   the admin (consent, email confirmed);
@@ -318,13 +318,18 @@ select throws_ok(
   '22023', null,
   'an invalid phone is refused'
 );
-select throws_ok(
-  $$select public.admin_save_person(null, 'Hugo', 'Campos', null, null, null, null)$$,
-  '22023', null,
-  'the marketing box is either ticked or not'
+select lives_ok(
+  $$select public.admin_save_person(null, 'Hugo', 'Nulo', null, null, null, null)$$,
+  'a person can be registered without a marketing value'
 );
 
 reset role;
+
+select ok(
+  (select marketing_granted_at is null and marketing_withdrawn_at is null
+   from public.people where first_name = 'Hugo' and last_name = 'Nulo'),
+  'no marketing value grants nothing'
+);
 
 do $$
 begin
@@ -508,6 +513,17 @@ select ok(
   (select marketing_granted_at = now() and marketing_granted_by = 'admin' and marketing_withdrawn_at is null
    from public.people where id = current_setting('t.rosa')::uuid),
   'granting again is dated anew and active'
+);
+-- Marta ticked the box herself at sign-up: an edit of her phone that sends no
+-- marketing value leaves her decision as it is.
+select lives_ok(
+  $$select public.admin_save_person(current_setting('t.marta')::uuid, null, null, '912 000 333', null, null, null)$$,
+  'the admin edits an account''s phone without a marketing value'
+);
+select ok(
+  (select phone = '+51912000333' and marketing_granted_by = 'self' and marketing_withdrawn_at is null
+   from public.people where id = current_setting('t.marta')::uuid),
+  'an edit without a marketing value keeps the member''s own grant'
 );
 select lives_ok(
   $$select public.admin_save_person(current_setting('t.marta')::uuid, null, null, '912 000 333', '44445555', null, false)$$,
