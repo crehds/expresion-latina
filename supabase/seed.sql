@@ -14,7 +14,8 @@
 insert into
   public.privacy_notice_versions (version)
 values
-  ('2026-01-01')
+  ('2026-01-01'),
+  ('2026-12-02')
 on conflict (version) do nothing;
 
 -- One fake member, so a fresh local stack has something to look at (e.g.
@@ -49,7 +50,7 @@ values
     'seed-member@example.test',
     now(),
     '{"provider":"email","providers":["email"]}',
-    '{"full_name":"Seed Member","consent_version":"2026-01-01"}',
+    '{"full_name":"Seed Member","consent_version":"2026-12-02"}',
     now(),
     now()
   )
@@ -95,7 +96,7 @@ values
     '',
     '',
     '{"provider":"email","providers":["email"]}',
-    '{"full_name":"Admin Local","consent_version":"2026-01-01"}',
+    '{"full_name":"Admin Local","consent_version":"2026-12-02"}',
     now(),
     now()
   )
@@ -416,7 +417,7 @@ select
   '',
   '',
   '{"provider":"email","providers":["email"]}',
-  jsonb_build_object('full_name', v.full_name, 'consent_version', '2026-01-01'),
+  jsonb_build_object('full_name', v.full_name, 'consent_version', '2026-12-02'),
   now(),
   now()
 from
@@ -745,3 +746,161 @@ group by
   rr.id, rr.starts_on
 having
   count(*) > 0;
+
+-- People, packages and subscriptions (delivery 3). Fictional and relative to
+-- the reset day, like everything above. The cycle helper finds a course's
+-- previous, current or next cycle by date; the web offer is the one the
+-- database itself offers (private.offered_cycle), so a request is always one
+-- a member could really send.
+create function pg_temp.cyc(n integer, w text)
+returns uuid
+language sql
+as $$
+  select cc.id
+  from public.course_cycles cc
+  where cc.course_id = ('c2000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
+    and case w
+      when 'prev' then cc.ends_on < private.lima_today()
+      when 'cur' then cc.starts_on <= private.lima_today() and cc.ends_on >= private.lima_today()
+      else cc.starts_on > private.lima_today()
+    end
+  order by case when w = 'prev' then cc.starts_on end desc, cc.starts_on
+  limit 1;
+$$;
+
+create function pg_temp.offered(n integer)
+returns uuid
+language sql
+as $$
+  select coalesce(
+    private.offered_cycle (('c2000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, now()),
+    pg_temp.cyc (n, 'cur')
+  );
+$$;
+
+-- A full plan, or a partial one of up to p_count classes from the first class
+-- still to come (from the first of the cycle when none is).
+create function pg_temp.plan(p_cycle uuid, p_count integer default null)
+returns jsonb
+language sql
+as $$
+  select case
+    when p_count is null then jsonb_build_object('cycle_id', p_cycle)
+    else jsonb_build_object(
+      'cycle_id', p_cycle,
+      'first_class', f.first_class,
+      'class_count', least(p_count, (select count(*) from private.cycle_classes (p_cycle) c where c.class_date >= f.first_class))
+    )
+  end
+  from (
+    select coalesce(
+      (select min(c.class_date) from private.cycle_classes (p_cycle) c where c.class_date >= private.lima_today()),
+      (select min(c.class_date) from private.cycle_classes (p_cycle) c)
+    ) as first_class
+  ) f;
+$$;
+
+create function pg_temp.person_of(hex text)
+returns uuid
+language sql
+as $$
+  select pe.id from public.people pe where pe.profile_id = ('00000000-0000-0000-0000-0000000000' || hex)::uuid;
+$$;
+
+-- Writes a subscription the way the functions do: the plans through
+-- private.insert_plans (a trigger sets the expiry), a state straight away.
+create function pg_temp.subscribe(
+  p_id uuid, p_person uuid, p_origin text, p_package uuid, p_source text, p_status text,
+  p_amount numeric, p_plans jsonb, p_reason text default null
+)
+returns void
+language plpgsql
+as $$
+begin
+  insert into public.subscriptions (
+    id, person_id, origin, package_id, source, status, amount, decided_at, rejection_reason
+  )
+  values (
+    p_id, p_person, p_origin, p_package, p_source, p_status, p_amount,
+    case when p_status = 'pending' then null else now() end, p_reason
+  );
+  perform private.insert_plans (p_id, p_plans);
+end;
+$$;
+
+-- People without an account. Marisol and Renzo have a phone, a DNI and the
+-- marketing box ticked; "Renzo Aguirre" and "Renso Aguirre" share a phone
+-- (Posible duplicado); the fourth guest shares the confirmed email of the
+-- account of Elena Paredes (Posible coincidencia: vincular).
+insert into
+  public.people (id, first_name, last_name, phone, dni, email)
+values
+  ('e5000000-0000-0000-0000-000000000001', 'Marisol', 'Tapia Rojas', '+51987000001', '70000001', 'marisol.tapia@example.test'),
+  ('e5000000-0000-0000-0000-000000000002', 'Renzo', 'Aguirre Pinto', '+51987000002', '70000002', null),
+  ('e5000000-0000-0000-0000-000000000003', 'Renso', 'Aguirre Pinto', '+51987000002', null, null),
+  ('e5000000-0000-0000-0000-000000000004', 'Paola', 'Cusi Alvarado', null, null, 'paola.cusi@example.test'),
+  ('e5000000-0000-0000-0000-000000000005', 'Mariela', 'Ccori Huanca', '+51987000005', '70000005', null),
+  ('e5000000-0000-0000-0000-000000000006', 'Elena', 'Paredes', '+51987000006', null, 'elena.paredes@example.test');
+
+select private.set_marketing (id, true, 'admin')
+from public.people
+where id in (
+  'e5000000-0000-0000-0000-000000000001', 'e5000000-0000-0000-0000-000000000002',
+  'e5000000-0000-0000-0000-000000000005'
+);
+
+-- Packages of two courses, with a monthly price for all of it.
+insert into
+  public.packages (id, name, monthly_price)
+values
+  ('e6000000-0000-0000-0000-000000000001', 'Salsa + Bachata', 290.00),
+  ('e6000000-0000-0000-0000-000000000002', 'Ritmos tropicales', 230.00),
+  ('e6000000-0000-0000-0000-000000000003', 'Parejas suaves', 260.00);
+
+insert into
+  public.package_courses (package_id, course_id)
+values
+  ('e6000000-0000-0000-0000-000000000001', 'c2000000-0000-0000-0000-000000000001'),
+  ('e6000000-0000-0000-0000-000000000001', 'c2000000-0000-0000-0000-000000000003'),
+  ('e6000000-0000-0000-0000-000000000002', 'c2000000-0000-0000-0000-000000000005'),
+  ('e6000000-0000-0000-0000-000000000002', 'c2000000-0000-0000-0000-000000000006'),
+  ('e6000000-0000-0000-0000-000000000003', 'c2000000-0000-0000-0000-000000000007'),
+  ('e6000000-0000-0000-0000-000000000003', 'c2000000-0000-0000-0000-000000000008');
+
+-- Subscriptions, ids e7...01 to 10. Each line says what it is for.
+-- Confirmed:
+--   01 Ana, course 1 in full, paid in full.
+--   02 Marisol, a partial of 4 classes of course 2 at an agreed S/ 90.00, in two payments.
+--   03 Bruno, the package Salsa + Bachata in full, overpaid by S/ 10.00.
+--   04 Renzo, course 5 in full, partly paid.
+--   05 Paola, a custom package of courses 6 and 8 at an agreed S/ 280.00, paid in full.
+--   06 Darío, course 7 in full with no payment yet.
+-- Web requests:
+--   07 Inés, pending, the cycle the web offers for course 2 (the one the
+--      journey confirms).
+--   08 Joaquín, pending but expired: its cycle (course 19) is over.
+--   09 Carla, rejected with a reason.
+--   10 Elena (her account), cancelled by her.
+select pg_temp.subscribe ('e7000000-0000-0000-0000-000000000001', pg_temp.person_of ('b1'), 'course', null, 'web', 'confirmed', 160.00, jsonb_build_array (pg_temp.plan (pg_temp.cyc (1, 'cur'))));
+select pg_temp.subscribe ('e7000000-0000-0000-0000-000000000002', 'e5000000-0000-0000-0000-000000000001', 'course', null, 'admin', 'confirmed', 90.00, jsonb_build_array (pg_temp.plan (pg_temp.cyc (2, 'cur'), 4)));
+select pg_temp.subscribe ('e7000000-0000-0000-0000-000000000003', pg_temp.person_of ('b2'), 'package', 'e6000000-0000-0000-0000-000000000001', 'admin', 'confirmed', 290.00, jsonb_build_array (pg_temp.plan (pg_temp.cyc (1, 'cur')), pg_temp.plan (pg_temp.cyc (3, 'cur'))));
+select pg_temp.subscribe ('e7000000-0000-0000-0000-000000000004', 'e5000000-0000-0000-0000-000000000002', 'course', null, 'admin', 'confirmed', 120.00, jsonb_build_array (pg_temp.plan (pg_temp.cyc (5, 'cur'))));
+select pg_temp.subscribe ('e7000000-0000-0000-0000-000000000005', 'e5000000-0000-0000-0000-000000000004', 'custom', null, 'admin', 'confirmed', 280.00, jsonb_build_array (pg_temp.plan (pg_temp.cyc (6, 'cur')), pg_temp.plan (pg_temp.cyc (8, 'cur'))));
+select pg_temp.subscribe ('e7000000-0000-0000-0000-000000000006', pg_temp.person_of ('b4'), 'course', null, 'admin', 'confirmed', 140.00, jsonb_build_array (pg_temp.plan (pg_temp.cyc (7, 'cur'))));
+select pg_temp.subscribe ('e7000000-0000-0000-0000-000000000007', pg_temp.person_of ('b9'), 'course', null, 'web', 'pending', 170.00, jsonb_build_array (pg_temp.plan (pg_temp.offered (2))));
+select pg_temp.subscribe ('e7000000-0000-0000-0000-000000000008', pg_temp.person_of ('ba'), 'course', null, 'web', 'pending', 220.00, jsonb_build_array (pg_temp.plan (pg_temp.cyc (19, 'prev'))));
+select pg_temp.subscribe ('e7000000-0000-0000-0000-000000000009', pg_temp.person_of ('b3'), 'course', null, 'web', 'rejected', 190.00, jsonb_build_array (pg_temp.plan (pg_temp.offered (4))), 'No encontramos el pago en la cuenta de la academia.');
+select pg_temp.subscribe ('e7000000-0000-0000-0000-000000000010', pg_temp.person_of ('b5'), 'course', null, 'web', 'cancelled', 130.00, jsonb_build_array (pg_temp.plan (pg_temp.offered (6))));
+
+-- Payments (nothing is dated after the reset day).
+select private.insert_payment (s.id, s.amount, s.method, private.lima_today() - s.ago)
+from (
+  values
+    ('e7000000-0000-0000-0000-000000000001'::uuid, 160.00, 'transfer', 12),
+    ('e7000000-0000-0000-0000-000000000002', 50.00, 'cash', 9),
+    ('e7000000-0000-0000-0000-000000000002', 40.00, 'qr', 2),
+    ('e7000000-0000-0000-0000-000000000003', 150.00, 'card', 10),
+    ('e7000000-0000-0000-0000-000000000003', 150.00, 'card', 3),
+    ('e7000000-0000-0000-0000-000000000004', 70.00, 'cash', 5),
+    ('e7000000-0000-0000-0000-000000000005', 280.00, 'transfer', 4)
+) as s (id, amount, method, ago);

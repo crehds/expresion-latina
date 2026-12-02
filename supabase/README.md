@@ -105,6 +105,41 @@ it never resets). It holds:
   next month with an agreed monthly rent, unpaid, one upcoming date
   cancelled; Mondays cancelled from last week). Whatever the reset weekday,
   the public week shows a block with a text and one without.
+- people, packages and subscriptions (delivery 3), relative to the reset day,
+  written the way the guarded functions write them (plans through
+  `private.insert_plans`, so the triggers set each expiry; payments through
+  `private.insert_payment`):
+  - six people without an account: Marisol Tapia, Renzo Aguirre and Mariela
+    Ccori have a phone, a DNI and the marketing box ticked; Paola Cusi has only
+    an email. "Renzo Aguirre" and "Renso Aguirre" share a phone, so the form
+    shows "Posible duplicado". "Elena Paredes" has the confirmed email of the
+    account `elena.paredes@`, so Personas shows "Posible coincidencia:
+    vincular" for her and for that account;
+  - three packages of two courses with a monthly price: Salsa + Bachata
+    (courses 1 and 3, S/ 290.00), Ritmos tropicales (5 and 6, S/ 230.00) and
+    Parejas suaves (7 and 8, S/ 260.00);
+  - ten subscriptions, on the current cycles unless noted:
+    - confirmed: `ana.quispe@`, course 1 in full, paid in full (S/ 160.00);
+      Marisol, a partial of 4 classes of course 2 at an agreed S/ 90.00, in two
+      payments; `bruno.salas@`, the package Salsa + Bachata, overpaid
+      (S/ 300.00 of S/ 290.00); Renzo, course 5, partly paid (S/ 70.00 of
+      S/ 120.00); Paola, a custom package of courses 6 and 8 at an agreed
+      S/ 280.00, paid in full; `dario.huaman@`, course 7, no payment yet;
+    - pending web requests: `ines.valdez@`, for the cycle the web offers of
+      course 2 (live; the e2e journey confirms it), and `joaquin.mejia@`, for
+      last month's cycle of course 19, which shows as "Vencida";
+    - rejected, with a reason: `carla.mendoza@`; cancelled by the member:
+      `elena.paredes@`;
+  - `hugo.campos@` holds nothing, so he can ask to enroll from Clases.
+    Every seeded account, the admin included, records the current notice
+    version, so signing in goes straight in with no consent screen.
+
+`npm run test:e2e:subscriptions` walks these pages against the local stack and
+this seed (port 3000 must be free). As the admin it searches Personas, opens a
+person's file, creates a subscription with a first payment and confirms the
+pending request of `ines.valdez@` in Inscripciones. As `hugo.campos@` it follows
+"Inscribirme" from Clases to `/enroll`, sends the request and finds it pending
+in Mi cuenta. It puts the seed back when it ends.
 
 The catalog schema (rooms, genres, teachers, teacher_genres, teacher_accounts,
 holidays, courses, course_cycles) is created by
@@ -808,14 +843,14 @@ applies only the ones it has not recorded, so after the first push a change
 to one of these values is a new migration file, not an edit. Decide these now,
 while editing in place is still free:
 
-| Value                                        | Today                                          | Where it lives                                                                                                                                                                            |
-| -------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Purge of email sign-ups that never confirmed | 7 days                                         | `migrations/20260924160000_account_lifecycle.sql` and `UNCONFIRMED_EMAIL_DAYS` in `src/features/accounts/domain/retentionTerms.js`                                                        |
-| Purge of accounts with no recorded consent   | 23 hours (hourly job, so gone within 24 hours) | the same migration and `PENDING_CONSENT_PURGE_AFTER_HOURS`                                                                                                                                |
-| Purge of dormant accounts                    | 2 years                                        | the same migration and `DORMANT_ACCOUNT_YEARS`                                                                                                                                            |
-| Purge of attendance confirmations            | 30 days past the class date                    | the same migration and `ATTENDANCE_CONFIRMATION_DAYS`                                                                                                                                     |
-| The purge schedules                          | see "Checking the scheduled purges"            | the `cron.schedule(...)` calls in the same migration                                                                                                                                      |
-| The privacy notice version                   | `2026-01-01`                                   | the `insert into public.privacy_notice_versions` in `migrations/20260924130000_profiles_and_consent.sql`, and `CURRENT_NOTICE_VERSION` in `src/features/accounts/domain/noticeVersion.js` |
+| Value                                        | Today                                          | Where it lives                                                                                                                                                                       |
+| -------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Purge of email sign-ups that never confirmed | 7 days                                         | `migrations/20260924160000_account_lifecycle.sql` and `UNCONFIRMED_EMAIL_DAYS` in `src/features/accounts/domain/retentionTerms.js`                                                   |
+| Purge of accounts with no recorded consent   | 23 hours (hourly job, so gone within 24 hours) | the same migration and `PENDING_CONSENT_PURGE_AFTER_HOURS`                                                                                                                           |
+| Purge of dormant accounts                    | 2 years                                        | the same migration and `DORMANT_ACCOUNT_YEARS`                                                                                                                                       |
+| Purge of attendance confirmations            | 30 days past the class date                    | the same migration and `ATTENDANCE_CONFIRMATION_DAYS`                                                                                                                                |
+| The purge schedules                          | see "Checking the scheduled purges"            | the `cron.schedule(...)` calls in the same migration                                                                                                                                 |
+| The privacy notice version                   | `2026-12-02`                                   | the last `insert into public.privacy_notice_versions`, in `migrations/20261206120000_retention.sql`, and `CURRENT_NOTICE_VERSION` in `src/features/accounts/domain/noticeVersion.js` |
 
 The privacy notice states the retention figures to members, so they are
 written once in `retentionTerms.js`, and
