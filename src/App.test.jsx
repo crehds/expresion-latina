@@ -375,6 +375,12 @@ describe('App admin routes', () => {
       membership: { searchMembers, getMember, listPeriods },
       attendance: { listUpcomingConfirmations },
       rentalsAdmin: { listRenters: vi.fn(async () => ({ ok: true, data: [] })) },
+      peopleAdmin: { search: vi.fn(async () => ({ ok: true, data: [] })) },
+      subscriptionsAdmin: {
+        list: vi.fn(async () => ({ ok: true, data: [] })),
+        listDetails: vi.fn(async () => ({ ok: true, data: [] })),
+        listPackages: vi.fn(async () => ({ ok: true, data: [] })),
+      },
     };
     render(
       <MemoryRouter initialEntries={[path]} useTransitions={useTransitions}>
@@ -514,7 +520,7 @@ describe('App admin routes', () => {
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
       expect(within(subNavigation).getByRole('link', { name: 'Asistencia' }))
         .toHaveAttribute('aria-current', 'page');
-      expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
+      expect(within(subNavigation).getByRole('link', { name: 'Personas' }))
         .not.toHaveAttribute('aria-current');
       // The admin layout has no public menu: its own menu is the one that marks the page.
       expect(screen.queryByText('Admin')).not.toBeInTheDocument();
@@ -626,7 +632,7 @@ describe('App admin routes', () => {
       expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
     });
 
-    it('renders the page of a member at its address, with the members entry of the sub-navigation marked', async () => {
+    it('renders the page of a member at its address, off the sub-navigation since Personas replaced it', async () => {
       const { getMember } = renderAdmin(`/admin/members/${MEMBER_ID}`, sessionOf());
 
       expect(await heading(2, 'Beto Ruiz')).toBeInTheDocument();
@@ -634,8 +640,8 @@ describe('App admin routes', () => {
       expect(screen.getByText('Activo')).toBeInTheDocument();
       expect(screen.getByText('Pagado hasta 31 de octubre de 2026')).toBeInTheDocument();
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
-      expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
-        .toHaveAttribute('aria-current', 'page');
+      expect(within(subNavigation).queryByRole('link', { name: 'Miembros' })).not.toBeInTheDocument();
+      expect(within(subNavigation).queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
       expect(screen.queryByText('Admin')).not.toBeInTheDocument();
       expect(getMember).toHaveBeenCalledTimes(1);
     });
@@ -670,16 +676,39 @@ describe('App admin routes', () => {
       expect(getMember).not.toHaveBeenCalled();
     });
 
-    it('marks the members page in the sub-navigation and the Admin entry of the menu', async () => {
+    it('keeps the members page reachable by its address, off the sub-navigation since Personas replaced it', async () => {
       renderAdmin('/admin/members', sessionOf());
 
       await heading(1, 'Administración');
 
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
-      expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
-        .toHaveAttribute('aria-current', 'page');
+      expect(within(subNavigation).queryByRole('link', { name: 'Miembros' })).not.toBeInTheDocument();
+      expect(within(subNavigation).getByRole('link', { name: 'Personas' }))
+        .toHaveAttribute('href', '/admin/people');
       expect(screen.queryByText('Admin')).not.toBeInTheDocument();
       await screen.findByText('Beto Ruiz');
+    });
+
+    it.each([
+      ['/admin/people', 'Personas'],
+      ['/admin/subscriptions', 'Inscripciones'],
+      ['/admin/packages', 'Paquetes'],
+    ])('renders %s inside the admin frame with its entry marked', async (path, name) => {
+      renderAdmin(path, sessionOf());
+
+      expect(await heading(2, name)).toBeInTheDocument();
+      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
+      expect(within(subNavigation).getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+    });
+
+    it('renders the file of a person inside the admin frame, with Personas marked', async () => {
+      renderAdmin('/admin/people/00000000-0000-4000-8000-000000000001', sessionOf());
+
+      expect(await heading(1, 'Administración')).toBeInTheDocument();
+      expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
+      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
+      expect(within(subNavigation).getByRole('link', { name: 'Personas' }))
+        .toHaveAttribute('aria-current', 'page');
     });
 
     it('does not turn /admin on its own into an empty admin page', async () => {
