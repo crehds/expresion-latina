@@ -17,7 +17,7 @@ const SECTIONS = [
 ];
 
 // The page needs no provider at all, which is part of what these tests prove.
-const renderPrivacy = () => render(<Privacy />);
+const renderPrivacy = () => render(<Privacy />, { wrapper: MemoryRouter });
 
 // The part of the page under one level-2 heading.
 const section = (name) => within(
@@ -277,11 +277,11 @@ describe('Privacy', () => {
       expect(text).toMatch(/escribe a expresionlatina@gmail\.com\./);
     });
 
-    it('says the account can be deleted from "Mi cuenta", in plain text', () => {
+    it('says the account can be deleted from "Mi cuenta" and links there, as the mockup draws it', () => {
       renderPrivacy();
 
       expect(section('Tus derechos').getByText(/«Mi cuenta»/)).toBeInTheDocument();
-      expect(section('Tus derechos').queryByRole('link')).not.toBeInTheDocument();
+      expect(section('Tus derechos').getByRole('link', { name: 'Ir a Mi cuenta' })).toHaveAttribute('href', '/account');
     });
   });
 

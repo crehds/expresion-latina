@@ -44,3 +44,62 @@
 .privacy__list li + li {
   margin-top: var(--space-2xs);
 }
+
+/* The index is a way around a long page: it only earns its column on a wide screen. */
+.privacy__index {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .privacy__layout {
+    display: grid;
+    grid-template-columns: 22rem minmax(0, 72rem);
+    gap: var(--space-xl);
+    align-items: start;
+  }
+
+  .privacy__index {
+    display: block;
+    position: sticky;
+    top: var(--space-xl);
+  }
+
+  .privacy__index-title {
+    margin: 0 0 var(--space-xs);
+    font-size: 1.2rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+
+  .privacy__index-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin: 0;
+    padding: 0;
+  }
+
+  .privacy__index-link {
+    color: var(--text-primary);
+    text-decoration: none;
+  }
+
+  .privacy__index-link:hover,
+  .privacy__index-link:focus-visible {
+    color: var(--accent);
+  }
+
+  .privacy__section {
+    scroll-margin-top: var(--space-xl);
+  }
+}
+
+/* "Ir a Mi cuenta" under the rights section, as the mockup draws it. */
+.privacy__account-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 4.4rem;
+  color: #e3d3f7;
+}

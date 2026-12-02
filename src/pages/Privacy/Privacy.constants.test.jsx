@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import Privacy from './Privacy';
 
 // Figures nobody would write by hand, with the singular on two of them, so the
@@ -26,14 +27,14 @@ const retentionItems = () => within(
 
 describe('Privacy, rendered from its constants modules', () => {
   it('shows the notice version of the notice version module', () => {
-    render(<Privacy />);
+    render(<Privacy />, { wrapper: MemoryRouter });
 
     expect(screen.getByText('Versión 2031-07-09')).toBeInTheDocument();
     expect(screen.queryByText(/2026-01-01/)).not.toBeInTheDocument();
   });
 
   it('shows every retention term with the figure of the retention terms module', () => {
-    render(<Privacy />);
+    render(<Privacy />, { wrapper: MemoryRouter });
 
     const items = retentionItems();
 
@@ -45,7 +46,7 @@ describe('Privacy, rendered from its constants modules', () => {
   });
 
   it('names the controller and the contact of the privacy contacts module', () => {
-    render(<Privacy />);
+    render(<Privacy />, { wrapper: MemoryRouter });
 
     const text = screen.getByRole('main').textContent;
 
@@ -56,13 +57,13 @@ describe('Privacy, rendered from its constants modules', () => {
   });
 
   it('writes the singular and the plural right: never "1 horas" or "1 días"', () => {
-    render(<Privacy />);
+    render(<Privacy />, { wrapper: MemoryRouter });
 
     expect(screen.getByRole('main').textContent).not.toMatch(/\b1 (horas|días|años)/);
   });
 
   it('does not leave a real figure written by hand anywhere on the page', () => {
-    render(<Privacy />);
+    render(<Privacy />, { wrapper: MemoryRouter });
 
     expect(screen.getByRole('main').textContent).not.toMatch(/24 horas|\b7 días|\b2 años|30 días/);
   });

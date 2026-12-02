@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import { Link } from 'react-router-dom';
 
 import { Page } from '../../components';
 import { CURRENT_NOTICE_VERSION } from '../../features/accounts/domain/noticeVersion';
@@ -75,17 +76,30 @@ const RETENTION = [
   'Tus inscripciones y sus pagos no se borran: quedan sin tu nombre ni ningún otro dato tuyo. Lo mismo pasa cuando se elimina a una persona registrada sin cuenta.',
 ];
 
-function Section({ title, children }) {
+// The index links to these ids, so they stay fixed when a title is reworded.
+const SECTIONS = [
+  ['responsable', 'Quién es responsable'],
+  ['datos', 'Qué datos guardamos'],
+  ['usos', 'Para qué los usamos'],
+  ['acceso', 'Quién puede verlos'],
+  ['ubicacion', 'Dónde se guardan'],
+  ['conservacion', 'Cuánto tiempo los conservamos'],
+  ['derechos', 'Tus derechos'],
+  ['cambios', 'Cambios en este aviso'],
+];
+const TITLES = Object.fromEntries(SECTIONS.map(([id, title]) => [id, title]));
+
+function Section({ id, children }) {
   return (
-    <section className="privacy__section">
-      <h2 className="heading-sm privacy__heading">{title}</h2>
+    <section className="privacy__section" aria-labelledby={`privacy-${id}`}>
+      <h2 className="heading-sm privacy__heading" id={`privacy-${id}`}>{TITLES[id]}</h2>
       {children}
     </section>
   );
 }
 
 Section.propTypes = {
-  title: PropTypes.string.isRequired,
+  id: PropTypes.string.isRequired,
   children: PropTypes.node.isRequired,
 };
 
@@ -122,50 +136,63 @@ Bullets.propTypes = {
 export default function Privacy() {
   return (
     <Page title="Aviso de privacidad" lead={`Versión ${CURRENT_NOTICE_VERSION}`} className="privacy">
-      <div className="privacy__body">
-        <Section title="Quién es responsable">
-          <Paragraph>{sentence(`Responsable de tus datos: ${CONTROLLER}`)}</Paragraph>
-          <Paragraph>{sentence(`Contacto: ${CONTACT}`)}</Paragraph>
-        </Section>
+      <div className="privacy__layout">
+        <nav className="privacy__index" aria-label="En este aviso">
+          <p className="privacy__index-title">En este aviso</p>
+          <ul className="privacy__index-list">
+            {SECTIONS.map(([id, title]) => (
+              <li key={id}><a className="text-sm privacy__index-link" href={`#privacy-${id}`}>{title}</a></li>
+            ))}
+          </ul>
+        </nav>
+        <div className="privacy__body">
+          <Section id="responsable">
+            <Paragraph>{sentence(`Responsable de tus datos: ${CONTROLLER}`)}</Paragraph>
+            <Paragraph>{sentence(`Contacto: ${CONTACT}`)}</Paragraph>
+          </Section>
 
-        <Section title="Qué datos guardamos">
-          <Paragraph>Cuando creas una cuenta y la usas, guardamos:</Paragraph>
-          <Bullets items={DATA_KEPT} />
-          <Paragraph>
-            La academia también puede registrarte sin cuenta, por ejemplo si te inscribes en
-            persona. Entonces guarda:
-          </Paragraph>
-          <Bullets items={PERSON_DATA_KEPT} />
-        </Section>
+          <Section id="datos">
+            <Paragraph>Cuando creas una cuenta y la usas, guardamos:</Paragraph>
+            <Bullets items={DATA_KEPT} />
+            <Paragraph>
+              La academia también puede registrarte sin cuenta, por ejemplo si te inscribes en
+              persona. Entonces guarda:
+            </Paragraph>
+            <Bullets items={PERSON_DATA_KEPT} />
+          </Section>
 
-        <Section title="Para qué los usamos">
-          <Paragraph>Usamos tus datos para:</Paragraph>
-          <Bullets items={PURPOSES} />
-        </Section>
+          <Section id="usos">
+            <Paragraph>Usamos tus datos para:</Paragraph>
+            <Bullets items={PURPOSES} />
+          </Section>
 
-        <Section title="Quién puede verlos">
-          <Bullets items={WHO_SEES} />
-        </Section>
+          <Section id="acceso">
+            <Bullets items={WHO_SEES} />
+          </Section>
 
-        <Section title="Dónde se guardan">
-          <Bullets items={WHERE_KEPT} />
-        </Section>
+          <Section id="ubicacion">
+            <Bullets items={WHERE_KEPT} />
+          </Section>
 
-        <Section title="Cuánto tiempo los conservamos">
-          <Bullets items={RETENTION} />
-        </Section>
+          <Section id="conservacion">
+            <Bullets items={RETENTION} />
+          </Section>
 
-        <Section title="Tus derechos">
-          <Paragraph>{sentence(`Tienes derecho de acceso, rectificación, cancelación y oposición sobre tus datos. Para ejercerlos, escribe a ${CONTACT}`)}</Paragraph>
-          <Paragraph>También puedes eliminar tu cuenta cuando quieras desde «Mi cuenta».</Paragraph>
-        </Section>
+          <Section id="derechos">
+            <Paragraph>{sentence(`Tienes derecho de acceso, rectificación, cancelación y oposición sobre tus datos. Para ejercerlos, escribe a ${CONTACT}`)}</Paragraph>
+            <Paragraph>
+              También puedes eliminar tu cuenta cuando quieras desde «Mi cuenta».
+            </Paragraph>
+            <Link className="privacy__account-link" to="/account">Ir a Mi cuenta</Link>
+          </Section>
 
-        <Section title="Cambios en este aviso">
-          <Paragraph>
-            Si cambiamos este aviso, te pediremos que lo aceptes de nuevo cuando ingreses. Si no lo
-            aceptas, eliminaremos tu cuenta.
-          </Paragraph>
-        </Section>
+          <Section id="cambios">
+            <Paragraph>
+              Si cambiamos este aviso, te pediremos que lo aceptes de nuevo cuando ingreses.
+              Si no lo aceptas, eliminaremos tu cuenta.
+            </Paragraph>
+          </Section>
+        </div>
       </div>
     </Page>
   );

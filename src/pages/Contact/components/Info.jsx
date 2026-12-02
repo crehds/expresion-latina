@@ -1,6 +1,22 @@
+import PropTypes from 'prop-types';
+
 import { studio, whatsappLink } from '../../../data';
 
 import '../css/info.css';
+
+function Row({ label, children }) {
+  return (
+    <li className="info__detail">
+      <span className="info__label">{label}</span>
+      {children}
+    </li>
+  );
+}
+
+Row.propTypes = {
+  label: PropTypes.string.isRequired,
+  children: PropTypes.node.isRequired,
+};
 
 function Info() {
   const {
@@ -8,57 +24,54 @@ function Info() {
   } = studio;
 
   return (
-    <div className="info">
-      <div className="info__content">
-        <ul className="info__menu">
-          {whatsappLink && (
-            /*
-             * Gated on the link, not on the raw cell. A cell can be non-empty
-             * and still carry no number, and this row used to render an anchor
-             * with no href for exactly those values: it looks like a link, and
-             * is neither focusable, announced as one, nor tappable. The footer
-             * and the hero already branch on the link; this was the call site
-             * the module comment claimed they all did.
-             */
-            <li className="info__detail">
-              <i className="icon-whatsapp" />
-              {/* A tappable link beats a number to copy out by hand. */}
-              <a className="text-sm info__link" href={whatsappLink} target="_blank" rel="noreferrer">
-                {whatsapp}
-              </a>
-            </li>
-          )}
-          {email && (
-            <li className="info__detail">
-              <i className="icon-envelope" />
-              <a className="text-sm info__link" href={`mailto:${email}`}>{email}</a>
-            </li>
-          )}
-          {address && (
-            // No location glyph exists in this icon set, so the line carries none.
-            <li className="info__detail info__detail--address">
-              <p className="text-sm">{address}</p>
-            </li>
-          )}
-          {social?.instagram && (
-            <li className="info__detail">
-              <i className="icon-instagram" />
-              <a className="text-sm info__link" href={social.instagram} target="_blank" rel="noreferrer">
-                expresionlatina.peru
-              </a>
-            </li>
-          )}
-          {social?.facebook && (
-            <li className="info__detail">
-              <i className="icon-facebook-square" />
-              <a className="text-sm info__link" href={social.facebook} target="_blank" rel="noreferrer">
-                expresionlatina.peru
-              </a>
-            </li>
-          )}
-        </ul>
-      </div>
-    </div>
+    <section className="info" aria-labelledby="contact-info">
+      <h2 className="heading-sm info__title" id="contact-info">Info</h2>
+      <ul className="info__menu">
+        {whatsappLink && (
+          /*
+           * Gated on the link, not on the raw cell: a cell can be non-empty and
+           * still carry no number, and that rendered an anchor with no href.
+           */
+          <Row label="WhatsApp">
+            <a className="text-md info__link" href={whatsappLink} target="_blank" rel="noreferrer">
+              {whatsapp}
+            </a>
+          </Row>
+        )}
+        {email && (
+          <Row label="Correo">
+            <a className="text-md info__link" href={`mailto:${email}`}>{email}</a>
+          </Row>
+        )}
+        {address && (
+          <Row label="Dirección"><p className="text-md">{address}</p></Row>
+        )}
+        {social?.instagram && (
+          <Row label="Instagram">
+            <a className="text-md info__link" href={social.instagram} target="_blank" rel="noreferrer">
+              expresionlatina.peru
+            </a>
+          </Row>
+        )}
+        {social?.facebook && (
+          <Row label="Facebook">
+            <a className="text-md info__link" href={social.facebook} target="_blank" rel="noreferrer">
+              expresionlatina.peru
+            </a>
+          </Row>
+        )}
+      </ul>
+      {whatsappLink && (
+        <a
+          className="button button--primary button--md info__cta"
+          href={whatsappLink}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Escribir por WhatsApp
+        </a>
+      )}
+    </section>
   );
 }
 
