@@ -5,8 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 
-import { AdminPage, Button } from '../../../components';
-import PageState from './PageState';
+import { AdminPage, Button, PageState } from '../../../components';
 import RoomAgenda from './RoomAgenda';
 import RoomWeek from './RoomWeek';
 import { useRentalsWorkspace } from './RentalsWorkspace';

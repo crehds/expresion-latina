@@ -8,10 +8,9 @@ import PropTypes from 'prop-types';
 import { useState } from 'react';
 
 import {
-  AdminPage, Button, DataTable, Field, RowActions, SlideOver, SlideOverActions,
+  AdminPage, Button, DataTable, Field, PageState, RowActions, SlideOver, SlideOverActions,
 } from '../../../components';
 import { toMinutes } from '../domain/openingHours';
-import PageState from './PageState';
 import * as copy from './rentalsAdminCopy';
 import * as ratesCopy from './rentalsRatesCopy';
 

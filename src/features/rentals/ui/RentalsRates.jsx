@@ -4,12 +4,11 @@
  */
 import PropTypes from 'prop-types';
 
-import { AdminPage, DataTable } from '../../../components';
+import { AdminPage, DataTable, PageState } from '../../../components';
 import { days } from '../../../data';
 import { formatDateOnly } from '../../../shared/dateOnly';
 import { OPENING, toMinutes } from '../domain/openingHours';
 import { defaultRentCents, toCents } from '../domain/rent';
-import PageState from './PageState';
 import RatesCard from './RatesCard';
 import { useRentalsWorkspace } from './RentalsWorkspace';
 import * as copy from './rentalsAdminCopy';

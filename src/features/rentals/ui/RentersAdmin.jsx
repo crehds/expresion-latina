@@ -7,10 +7,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import {
-  AdminPage, Button, DataTable, RowActions, SlideOver,
+  AdminPage, Button, DataTable, PageState, RowActions, SlideOver,
 } from '../../../components';
 import useRentalsAdmin from '../composition/useRentalsAdmin';
-import PageState from './PageState';
 import RenterForm from './RenterForm';
 import * as copy from './rentalsAdminCopy';
 import * as renterCopy from './rentersCopy';

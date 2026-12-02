@@ -5,12 +5,12 @@
  */
 import PropTypes from 'prop-types';
 
-import { Button } from '../../../components';
-import * as copy from './rentalsAdminCopy';
+import Button from '../Button/Button';
 
 import './css/page-state.css';
 
 const PLACEHOLDER_ROWS = [0, 1, 2, 3];
+const RETRY = 'Reintentar';
 
 export default function PageState({
   kind, message, onRetry = undefined, action = undefined,
@@ -35,7 +35,7 @@ export default function PageState({
     return (
       <div className="page-state" role="alert">
         <p className="text-md">{message}</p>
-        <Button onClick={onRetry}>{copy.RETRY}</Button>
+        <Button onClick={onRetry}>{RETRY}</Button>
       </div>
     );
   }
