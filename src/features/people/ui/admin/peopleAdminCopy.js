@@ -46,6 +46,7 @@ export const PHONE = 'Teléfono';
 export const DNI = 'DNI';
 export const EMAIL = 'Correo';
 export const OPTIONAL = '(opcional)';
+export const REQUIRED = '(obligatorio)';
 export const FIRST_NAME_ERROR = 'Escribe el nombre.';
 export const LAST_NAME_ERROR = 'Escribe el apellido.';
 export const PHONE_ERROR = 'Escribe un teléfono válido.';
@@ -65,3 +66,7 @@ export const MATCH_TEXT = 'Esta cuenta tiene el mismo correo confirmado. Vincula
 export const NO_MATCHES = 'Ya no hay coincidencias para esta persona.';
 export const linkTo = (name) => `Vincular con ${name}`;
 export const confirmLink = (person, account) => `¿Vincular la ficha de ${person} con la cuenta de ${account}?`;
+
+export const SEARCH = 'Buscar';
+export const SEE_HEADER = 'Ver';
+export const see = (name) => `Ver a ${name}`;

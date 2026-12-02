@@ -149,7 +149,10 @@ export default function AdminFrame() {
               </ul>
             </div>
           ))}
-          <Link className="admin-frame__link admin-frame__back" to="/">Volver al sitio</Link>
+          <Link className="admin-frame__link admin-frame__back" to="/">
+            <i className="icon-arrow-left" aria-hidden="true" />
+            Volver al sitio
+          </Link>
         </nav>
       </div>
       <main ref={mainRef} className="admin-frame__main" tabIndex={-1} inert={inert}>

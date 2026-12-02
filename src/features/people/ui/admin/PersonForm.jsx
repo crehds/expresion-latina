@@ -6,16 +6,60 @@
  * result.
  */
 import PropTypes from 'prop-types';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import {
-  Button, Field, SlideOverActions,
-} from '../../../../components';
+import { Button, SlideOverActions } from '../../../../components';
 import * as copy from './peopleAdminCopy';
 import validatePerson from './personValidation';
 
 const text = (value) => value ?? '';
+
+// The mockup's field: a bold label with its "(obligatorio)" or "(opcional)" mark in gray, and the
+// error under the control with a warning icon. The shared Field has no optional mark.
+function WarnIcon() {
+  return (
+    <svg className="people-warn" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3l10 18H2z" />
+      <path d="M12 10v5" />
+      <path d="M12 18v.5" />
+    </svg>
+  );
+}
+
+function PersonField({
+  label, mark, error = undefined, children,
+}) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <div className="field people-field">
+      <label className="field__label people-field__label" htmlFor={id}>
+        {label}
+        {mark && (
+          <>
+            {' '}
+            <span className="field__required">{mark}</span>
+          </>
+        )}
+      </label>
+      {children({ id, describedBy: error ? errorId : undefined, invalid: Boolean(error) })}
+      {error && (
+        <p className="field__error people-field__error" id={errorId} role="alert">
+          <WarnIcon />
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+PersonField.propTypes = {
+  label: PropTypes.string.isRequired,
+  mark: PropTypes.string.isRequired,
+  error: PropTypes.string,
+  children: PropTypes.func.isRequired,
+};
 
 export default function PersonForm({
   person = undefined, findDuplicates, onSave, onCancel, onRemove = undefined,
@@ -74,40 +118,42 @@ export default function PersonForm({
     if (!saved.ok) setMessage(copy.errorMessage(saved.code));
   };
 
-  const optional = (label) => `${label} ${copy.OPTIONAL}`;
   return (
     <form className="people-form" noValidate onSubmit={submit}>
-      <p className="text-md">{hasAccount ? copy.ACCOUNT_HINT : copy.REQUIRED_HINT}</p>
+      <p className="text-md people-muted">{hasAccount ? copy.ACCOUNT_HINT : copy.REQUIRED_HINT}</p>
       {message && <p className="text-md" role="alert">{message}</p>}
-      <Field label={copy.FIRST_NAME} required={!hasAccount} error={errors.firstName}>
+      <PersonField label={copy.FIRST_NAME} mark={hasAccount ? '' : copy.REQUIRED} error={errors.firstName}>
         {({ id, describedBy, invalid }) => (
           <input className="field__control" id={id} aria-describedby={describedBy} aria-invalid={invalid} disabled={hasAccount} value={values.firstName} onChange={setField('firstName')} />
         )}
-      </Field>
-      <Field label={copy.LAST_NAME} required={!hasAccount} error={errors.lastName}>
+      </PersonField>
+      <PersonField label={copy.LAST_NAME} mark={hasAccount ? '' : copy.REQUIRED} error={errors.lastName}>
         {({ id, describedBy, invalid }) => (
           <input className="field__control" id={id} aria-describedby={describedBy} aria-invalid={invalid} disabled={hasAccount} value={values.lastName} onChange={setField('lastName')} />
         )}
-      </Field>
-      <Field label={optional(copy.PHONE)} error={errors.phone}>
+      </PersonField>
+      <PersonField label={copy.PHONE} mark={copy.OPTIONAL} error={errors.phone}>
         {({ id, describedBy, invalid }) => (
           <input className="field__control" id={id} aria-describedby={describedBy} aria-invalid={invalid} type="tel" value={values.phone} onChange={setField('phone')} />
         )}
-      </Field>
+      </PersonField>
       {duplicates.length > 0 && (
         <div className="people-form__duplicate" role="status">
-          <p className="text-md"><strong>{copy.DUPLICATE_TITLE}</strong></p>
-          <p className="text-md">{copy.DUPLICATE_TEXT}</p>
-          <ul>
+          <p className="people-form__duplicate-title">
+            <WarnIcon />
+            <strong>{copy.DUPLICATE_TITLE}</strong>
+          </p>
+          <p className="people-form__duplicate-text">{copy.DUPLICATE_TEXT}</p>
+          <ul className="people-form__duplicate-list">
             {duplicates.map((duplicate) => (
               <li key={duplicate.id}>
-                <Link to={`/admin/people/${duplicate.id}`}>{copy.seeFile(duplicate.fullName)}</Link>
+                <Link className="people-form__duplicate-link" to={`/admin/people/${duplicate.id}`}>{copy.seeFile(duplicate.fullName)}</Link>
               </li>
             ))}
           </ul>
         </div>
       )}
-      <Field label={optional(copy.DNI)} error={errors.dni}>
+      <PersonField label={copy.DNI} mark={copy.OPTIONAL} error={errors.dni}>
         {({ id, describedBy, invalid }) => (
           <input
             className="field__control"
@@ -119,8 +165,8 @@ export default function PersonForm({
             onChange={setField('dni')}
           />
         )}
-      </Field>
-      <Field label={optional(copy.EMAIL)} error={errors.email}>
+      </PersonField>
+      <PersonField label={copy.EMAIL} mark={copy.OPTIONAL} error={errors.email}>
         {({ id, describedBy, invalid }) => (
           <input
             className="field__control"
@@ -133,22 +179,22 @@ export default function PersonForm({
             onChange={setField('email')}
           />
         )}
-      </Field>
+      </PersonField>
       <div className="people-form__marketing">
-        <label className="people-form__check" htmlFor="people-marketing">
-          <input
-            id="people-marketing"
-            type="checkbox"
-            checked={values.marketing}
-            aria-describedby="people-marketing-hint"
-            onChange={(event) => setValues((previous) => ({
-              ...previous,
-              marketing: event.target.checked,
-            }))}
-          />
-          {copy.MARKETING_LABEL}
-        </label>
-        <p className="field__hint" id="people-marketing-hint">{copy.MARKETING_HINT}</p>
+        <input
+          id="people-marketing"
+          type="checkbox"
+          checked={values.marketing}
+          aria-describedby="people-marketing-hint"
+          onChange={(event) => setValues((previous) => ({
+            ...previous,
+            marketing: event.target.checked,
+          }))}
+        />
+        <div className="people-form__marketing-text">
+          <label className="people-form__check" htmlFor="people-marketing">{copy.MARKETING_LABEL}</label>
+          <p className="field__hint" id="people-marketing-hint">{copy.MARKETING_HINT}</p>
+        </div>
       </div>
       <SlideOverActions>
         <Button type="submit" variant="primary" disabled={saving}>{copy.SAVE}</Button>

@@ -5,14 +5,17 @@
  * list is read again.
  */
 import {
-  useCallback, useEffect, useRef, useState,
+  useCallback, useEffect, useId, useRef, useState,
 } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import {
-  AdminPage, Button, DataTable, PageState, RowActions, SearchField, SlideOver,
+  Button, DataTable, PageState, SlideOver,
 } from '../../../../components';
 import usePeopleAdmin from '../../composition/usePeopleAdmin';
+import formatPhone from '../../domain/phone';
+import { STATE_LABEL } from '../../../subscriptions/ui/subscriptionsCopy';
+import usePeopleSubscriptions from './usePeopleSubscriptions';
 import PersonForm from './PersonForm';
 import PersonMatches from './PersonMatches';
 import * as copy from './peopleAdminCopy';
@@ -31,6 +34,11 @@ export default function PeopleAdmin() {
   // The panel keeps its content while it slides out.
   const [panel, setPanel] = useState({ open: false, kind: 'form', person: undefined });
   const [message, setMessage] = useState(null);
+  // What the box holds is searched as the administrator types; "Buscar" searches it right away.
+  const [typed, setTyped] = useState('');
+  const subscriptions = usePeopleSubscriptions();
+  const titleId = useId();
+  const searchId = useId();
   const queryRef = useRef(query);
   queryRef.current = query;
 
@@ -98,6 +106,23 @@ export default function PeopleAdmin() {
     return result;
   };
 
+  const nowOf = (person) => {
+    const held = subscriptions?.get(person.id) ?? [];
+    if (!subscriptions) return person.isActive ? copy.PASS_ACTIVE : copy.NOTHING_ACTIVE;
+    if (held.length === 0 && !person.isActive) return <span className="people-muted">{copy.NOTHING_ACTIVE}</span>;
+    return (
+      <span className="people-now">
+        {held.map((sub) => (
+          <span key={sub.id} className="people-now__line">
+            {sub.label}
+            <span className={`people-pill people-pill--${sub.state}`}>{STATE_LABEL[sub.state]}</span>
+          </span>
+        ))}
+        {person.isActive && <span className="people-now__pass">{copy.PASS_ACTIVE}</span>}
+      </span>
+    );
+  };
+
   const columns = [
     {
       key: 'person',
@@ -105,27 +130,39 @@ export default function PeopleAdmin() {
       render: (person) => (
         <span className="people-name">
           <span className="people-name__avatar" aria-hidden="true">{initials(person.fullName)}</span>
-          <Link to={`/admin/people/${person.id}`}>{person.fullName}</Link>
+          <span className="people-name__text">
+            <Link className="people-name__link" to={`/admin/people/${person.id}`}>{person.fullName}</Link>
+            {person.hasMatch && (
+              <button type="button" className="people-name__match" onClick={() => open('match', person)} aria-label={copy.matchButton(person.fullName)}>
+                {copy.MATCH_TITLE}
+                : vincular
+              </button>
+            )}
+          </span>
         </span>
       ),
     },
-    { key: 'contact', header: copy.CONTACT_HEADER, render: (person) => person.email ?? person.phone ?? copy.NO_CONTACT },
-    { key: 'account', header: copy.ACCOUNT_HEADER, render: (person) => (person.accountId ? copy.WITH_ACCOUNT : copy.WITHOUT_ACCOUNT) },
-    { key: 'now', header: copy.NOW_HEADER, render: (person) => (person.isActive ? copy.PASS_ACTIVE : copy.NOTHING_ACTIVE) },
     {
-      key: 'actions',
-      header: copy.ACTIONS_HEADER,
+      key: 'contact',
+      header: copy.CONTACT_HEADER,
+      render: (person) => (person.email ?? formatPhone(person.phone) ?? copy.NO_CONTACT),
+    },
+    {
+      key: 'account',
+      header: copy.ACCOUNT_HEADER,
+      render: (person) => (person.accountId
+        ? <span className="people-pill people-pill--account">{copy.WITH_ACCOUNT}</span>
+        : <span className="people-pill people-pill--none">{copy.WITHOUT_ACCOUNT}</span>),
+    },
+    { key: 'now', header: copy.NOW_HEADER, render: nowOf },
+    {
+      key: 'see',
+      header: <span className="sr-only">{copy.SEE_HEADER}</span>,
       align: 'end',
       render: (person) => (
-        <RowActions>
-          <Button size="sm" onClick={() => open('form', person)} aria-label={`${copy.EDIT} ${person.fullName}`}>{copy.EDIT}</Button>
-          {person.hasMatch && (
-            <Button size="sm" variant="primary" onClick={() => open('match', person)} aria-label={copy.matchButton(person.fullName)}>
-              {copy.MATCH_TITLE}
-              : vincular
-            </Button>
-          )}
-        </RowActions>
+        <Link className="people-see" to={`/admin/people/${person.id}`} aria-label={copy.see(person.fullName)}>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
+        </Link>
       ),
     },
   ];
@@ -152,12 +189,35 @@ export default function PeopleAdmin() {
   if (kind === 'match') title = copy.MATCH_TITLE;
   else if (person) title = copy.editTitle(person.fullName);
   return (
-    <AdminPage
-      title={copy.TITLE}
-      description={people ? `${copy.peopleCount(people.length)}. ${copy.DESCRIPTION}` : copy.DESCRIPTION}
-      actions={newButton}
-    >
-      <SearchField label={copy.SEARCH_LABEL} value={query} onChange={setQuery} />
+    <section className="admin-page people-page" aria-labelledby={titleId}>
+      <div className="people-page__head">
+        <div className="people-page__text">
+          <div className="people-page__title">
+            <h2 className="heading-sm" id={titleId}>{copy.TITLE}</h2>
+            {people && <span className="people-muted">{copy.peopleCount(people.length)}</span>}
+          </div>
+          <p className="people-muted">{copy.DESCRIPTION}</p>
+        </div>
+        {newButton}
+      </div>
+      <form
+        className="people-search"
+        role="search"
+        onSubmit={(event) => { event.preventDefault(); load(typed); }}
+      >
+        <label className="people-search__label" htmlFor={searchId}>{copy.SEARCH_LABEL}</label>
+        <div className="people-search__row">
+          <input
+            id={searchId}
+            className="field__control"
+            type="search"
+            autoComplete="off"
+            value={typed}
+            onChange={(event) => { setTyped(event.target.value); setQuery(event.target.value); }}
+          />
+          <Button type="submit">{copy.SEARCH}</Button>
+        </div>
+      </form>
       {!panel.open && message && <p className="text-md" role="alert">{message}</p>}
       {content}
       <SlideOver open={panel.open} title={title} onClose={close}>
@@ -182,6 +242,6 @@ export default function PeopleAdmin() {
           />
         )}
       </SlideOver>
-    </AdminPage>
+    </section>
   );
 }

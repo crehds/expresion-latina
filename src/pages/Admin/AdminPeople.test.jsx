@@ -1,11 +1,15 @@
 import {
-  render, screen, waitFor, within,
+  cleanup, render, screen, waitFor, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminPeople from './AdminPeople';
+
+vi.mock('../../features/subscriptions/ui/admin/useCoursesCatalog', () => ({
+  default: () => ({ status: 'ready', courses: [{ id: 'c1', name: 'Bachata · Intermedio' }], holidays: [] }),
+}));
 
 const person = (over) => ({
   id: 'p1',
@@ -37,7 +41,7 @@ const HUGO = person({
   id: 'p3', fullName: 'Hugo Campos Tello', firstName: 'Hugo', lastName: 'Campos Tello', hasMatch: true, email: 'hugo@example.test',
 });
 
-function renderPage(over = {}, path = '/admin/people') {
+function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = undefined) {
   const peopleAdmin = {
     search: vi.fn(async () => ({ ok: true, data: [ROSA, ANA, HUGO] })),
     get: vi.fn(async (id) => ({ ok: true, data: [ROSA, ANA, HUGO].find((p) => p.id === id) })),
@@ -54,7 +58,9 @@ function renderPage(over = {}, path = '/admin/people') {
     ...over,
   };
   render(
-    <BackendContext.Provider value={{ enabled: true, services: { peopleAdmin } }}>
+    <BackendContext.Provider
+      value={{ enabled: true, services: { peopleAdmin, subscriptionsAdmin } }}
+    >
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/admin/people" element={<AdminPeople />} />
@@ -82,9 +88,57 @@ describe('AdminPeople', () => {
     expect(row).toHaveTextContent('Con cuenta');
     expect(row).toHaveTextContent('Pase libre vigente');
     expect(within(section).getByText('Rosa Huamán Torres').closest('tr')).toHaveTextContent('Sin cuenta');
-    expect(within(section).getByText('Rosa Huamán Torres').closest('tr')).toHaveTextContent('+51987654321');
+    expect(within(section).getByText('Rosa Huamán Torres').closest('tr')).toHaveTextContent('+51 987 654 321');
     expect(within(section).getByText('Rosa Huamán Torres').closest('tr')).toHaveTextContent('Sin suscripciones activas');
     expect(within(section).getByRole('link', { name: 'Ana Quispe Mamani' })).toHaveAttribute('href', '/admin/people/p2');
+  });
+
+  it('shows what each person has now: pending and confirmed subscriptions, then the pass', async () => {
+    const ok = (data) => Promise.resolve({ ok: true, data });
+    renderPage({}, '/admin/people', {
+      list: vi.fn(() => ok([
+        {
+          id: 's1', personId: 'p2', status: 'confirmed', origin: 'course', packageName: null,
+        },
+        {
+          id: 's2', personId: 'p2', status: 'pending', origin: 'package', packageName: 'Salsa + Bachata',
+        },
+        {
+          id: 's3', personId: 'p1', status: 'rejected', origin: 'course', packageName: null,
+        },
+      ])),
+      listDetails: vi.fn(() => ok([
+        { id: 's1', expiresAt: null, plans: [{ courseId: 'c1' }] },
+        { id: 's2', expiresAt: null, plans: [] },
+        { id: 's3', expiresAt: null, plans: [{ courseId: 'c1' }] },
+      ])),
+    });
+
+    const row = (await screen.findByText('Bachata · Intermedio')).closest('tr');
+    expect(row).toHaveTextContent('Bachata · IntermedioConfirmada');
+    expect(row).toHaveTextContent('Salsa + BachataPendiente');
+    expect(row).toHaveTextContent('Pase libre vigente');
+    expect(screen.getByText('Rosa Huamán Torres').closest('tr')).toHaveTextContent('Sin suscripciones activas');
+  });
+
+  it('keeps the plain column when the subscriptions cannot be read', async () => {
+    renderPage({}, '/admin/people', {
+      list: vi.fn(() => Promise.reject(new Error('down'))),
+      listDetails: vi.fn(() => Promise.reject(new Error('down'))),
+    });
+
+    expect((await screen.findByText('Ana Quispe Mamani')).closest('tr')).toHaveTextContent('Pase libre vigente');
+  });
+
+  it('searches right away with the Buscar button', async () => {
+    const user = userEvent.setup();
+    const admin = renderPage();
+    await screen.findByText('Ana Quispe Mamani');
+    admin.search.mockClear();
+
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+
+    await waitFor(() => expect(admin.search).toHaveBeenCalledWith(''));
   });
 
   it('shows the rows as cards on a phone', async () => {
@@ -186,10 +240,9 @@ describe('AdminPeople', () => {
 
   it('edits a person with an id, and an account person only changes phone, DNI and consent', async () => {
     const user = userEvent.setup();
-    const admin = renderPage();
-    await screen.findByText('Ana Quispe Mamani');
+    const admin = renderPage({}, '/admin/people?edit=p2');
+    await screen.findByRole('dialog', { name: 'Editar Ana Quispe Mamani' });
 
-    await user.click(screen.getByRole('button', { name: 'Editar Ana Quispe Mamani' }));
     expect(within(dialog()).getByLabelText(/^Nombre/)).toBeDisabled();
     await user.type(within(dialog()).getByLabelText(/^Teléfono/), '987654321');
     await user.click(within(dialog()).getByRole('button', { name: 'Guardar persona' }));
@@ -202,19 +255,20 @@ describe('AdminPeople', () => {
 
   it('grants, withdraws or leaves the marketing consent, by what changed', async () => {
     const user = userEvent.setup();
-    const admin = renderPage();
-    await screen.findByText('Ana Quispe Mamani');
+    let admin = renderPage({}, '/admin/people?edit=p1');
+    await screen.findByRole('dialog', { name: 'Editar Rosa Huamán Torres' });
     const box = () => within(dialog()).getByRole('checkbox', {
       name: 'Acepta recibir novedades y promociones de la academia por WhatsApp o correo.',
     });
 
-    await user.click(screen.getByRole('button', { name: 'Editar Rosa Huamán Torres' }));
     expect(box()).not.toBeChecked();
     await user.click(box());
     await user.click(within(dialog()).getByRole('button', { name: 'Guardar persona' }));
     await waitFor(() => expect(admin.save).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'p1', marketing: true })));
 
-    await user.click(screen.getByRole('button', { name: 'Editar Ana Quispe Mamani' }));
+    cleanup();
+    admin = renderPage({}, '/admin/people?edit=p2');
+    await screen.findByRole('dialog', { name: 'Editar Ana Quispe Mamani' });
     expect(box()).toBeChecked();
     await user.click(box());
     await user.click(within(dialog()).getByRole('button', { name: 'Guardar persona' }));
@@ -223,14 +277,13 @@ describe('AdminPeople', () => {
 
   it('deletes a person without an account after a confirmation, and only then', async () => {
     const user = userEvent.setup();
-    const admin = renderPage();
-    await screen.findByText('Ana Quispe Mamani');
-
-    await user.click(screen.getByRole('button', { name: 'Editar Ana Quispe Mamani' }));
+    renderPage({}, '/admin/people?edit=p2');
+    await screen.findByRole('dialog', { name: 'Editar Ana Quispe Mamani' });
     expect(within(dialog()).queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument();
-    await user.click(within(dialog()).getByRole('button', { name: 'Cancelar' }));
 
-    await user.click(screen.getByRole('button', { name: 'Editar Rosa Huamán Torres' }));
+    cleanup();
+    const admin = renderPage({}, '/admin/people?edit=p1');
+    await screen.findByRole('dialog', { name: 'Editar Rosa Huamán Torres' });
     window.confirm.mockReturnValueOnce(false);
     await user.click(within(dialog()).getByRole('button', { name: 'Eliminar' }));
     expect(admin.remove).not.toHaveBeenCalled();
