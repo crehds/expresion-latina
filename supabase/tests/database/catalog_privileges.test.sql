@@ -296,7 +296,10 @@ select is(
         ('public', 'class_cancellation_reasons', 'authenticated', 'SELECT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),
-        ('public', 'class_cancellation_reasons', 'authenticated', 'DELETE')
+        ('public', 'class_cancellation_reasons', 'authenticated', 'DELETE'),
+        -- People (20261203120000_people.sql): read only, filtered by RLS to the
+        -- caller's own row or, for the admin, every row; writes go through functions.
+        ('public', 'people', 'authenticated', 'SELECT')
     )
     select count(*)::int
     from pg_temp.__catalog_table_grants() g
@@ -366,7 +369,16 @@ select is(
         ('private', 'has_consent', 'authenticated'),
         ('private', 'can_confirm', 'authenticated'),
         ('private', 'has_confirmed_email', 'authenticated'),
-        ('public', 'keepalive', 'anon')
+        ('public', 'keepalive', 'anon'),
+        -- People (20261203120000_people.sql): the admin's directory and writes
+        -- (each checks private.is_admin ()) and a member's own phone and consent.
+        ('public', 'admin_search_people', 'authenticated'),
+        ('public', 'admin_get_person', 'authenticated'),
+        ('public', 'admin_find_duplicate_people', 'authenticated'),
+        ('public', 'admin_save_person', 'authenticated'),
+        ('public', 'admin_delete_person', 'authenticated'),
+        ('public', 'set_my_phone', 'authenticated'),
+        ('public', 'set_my_marketing', 'authenticated')
     )
     select count(*)::int
     from pg_temp.__catalog_function_grants() g

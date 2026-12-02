@@ -151,6 +151,51 @@ empty catalog that the admin fills in from the admin panel. The public
 pages read the catalog with no session (anon), so the public site depends
 on the project being up.
 
+## People
+
+`20261203120000_people.sql` adds `public.people`: one row per person, with or
+without an account. A person without an account is registered by the admin
+with a first and a last name; phone, DNI (8 digits) and email are optional.
+Input is normalized on write: trimmed, the email in lower case, the phone in
+E.164 (a Peruvian mobile may be typed with or without 51 or +51; any other
+number must be typed with + and its country code, a Peruvian landline as +51
+and its eight digits). The person of an account is the same kind of row with
+`profile_id` set; its name is the account's `profiles.full_name` and its email
+the account's, so the row holds neither and they cannot drift apart.
+
+- **How an account gets its person.** When it enters the directory: consent
+  recorded and email confirmed, the same gates as `admin_search_members`. For
+  an email sign-up that is the email confirmation, for a Google sign-up the
+  acceptance of the notice, for an account created with both (the seed) its
+  creation. Existing accounts got theirs from the migration's backfill. An
+  account that never enters the directory has no person.
+- **The link by confirmed email.** At that moment, if exactly one person
+  without an account has the account's email, that person becomes the
+  account's person (their phone, DNI and marketing consent stay; their name
+  and email give way to the account's). Never by name, never for an
+  unconfirmed email, never when two registered people share the email (the
+  account gets a new person), and never later: someone registered after the
+  account entered the directory stays separate, and the admin sees "Posible
+  duplicado". Deleting an account deletes its person, linked or not.
+- **Marketing consent.** One box (WhatsApp or email): `marketing_granted_at`,
+  `marketing_granted_by` (`self` or `admin`) and `marketing_withdrawn_at`.
+  The email sign-up carries it as `marketing_consent: true` in its metadata,
+  recorded as `self` when the account's person is created; a Google account
+  grants it from Mi cuenta.
+- **The directory.** `admin_search_people(q, lim)` and `admin_get_person(id)`
+  list the people without an account and the accounts with consent and a
+  confirmed email, each with its pase libre (`paid_until`, `is_active`), and
+  search the name, the email and the digits of the phone.
+  `admin_find_duplicate_people(email, phone, exclude)` lists who shares an
+  email or a phone. `admin_save_person` registers or edits, and
+  `admin_delete_person` deletes, a person without an account. A member reads
+  their own row and changes only their phone (`set_my_phone`) and their box
+  (`set_my_marketing`). `admin_search_members` and `admin_get_member` are
+  unchanged.
+
+Pending before production: the privacy notice must cover people without an
+account and the marketing consent (T3c bumps its version).
+
 ## Email sign-up requires a consent version
 
 `private.handle_new_user` (the `auth.users` trigger, see
