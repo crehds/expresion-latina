@@ -348,6 +348,11 @@ The contract (tables, functions, codes) is at the end of the migration.
   `src/features/accounts/domain/retentionTerms.js`, which a test ties to the
   newest definition of the purge. The migration also adds the privacy notice
   version `2026-12-02` for the new text of the notice.
+- Delivery 4 (`20261208120000_course_attendance.sql`) keeps an account linked
+  to a teacher (`teacher_accounts`) out of the dormant-account purge while the
+  link lasts, and counts a person's absences and make-ups as activity.
+  `20261208130000_privacy_notice_teachers.sql` adds the notice version
+  `2026-12-03` for that text and for what the academy's teachers see.
 
 ## Email sign-up requires a consent version
 
@@ -847,14 +852,14 @@ applies only the ones it has not recorded, so after the first push a change
 to one of these values is a new migration file, not an edit. Decide these now,
 while editing in place is still free:
 
-| Value                                        | Today                                          | Where it lives                                                                                                                                                                       |
-| -------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Purge of email sign-ups that never confirmed | 7 days                                         | `migrations/20260924160000_account_lifecycle.sql` and `UNCONFIRMED_EMAIL_DAYS` in `src/features/accounts/domain/retentionTerms.js`                                                   |
-| Purge of accounts with no recorded consent   | 23 hours (hourly job, so gone within 24 hours) | the same migration and `PENDING_CONSENT_PURGE_AFTER_HOURS`                                                                                                                           |
-| Purge of dormant accounts                    | 2 years                                        | the same migration and `DORMANT_ACCOUNT_YEARS`                                                                                                                                       |
-| Purge of attendance confirmations            | 30 days past the class date                    | the same migration and `ATTENDANCE_CONFIRMATION_DAYS`                                                                                                                                |
-| The purge schedules                          | see "Checking the scheduled purges"            | the `cron.schedule(...)` calls in the same migration                                                                                                                                 |
-| The privacy notice version                   | `2026-12-02`                                   | the last `insert into public.privacy_notice_versions`, in `migrations/20261206120000_retention.sql`, and `CURRENT_NOTICE_VERSION` in `src/features/accounts/domain/noticeVersion.js` |
+| Value                                        | Today                                          | Where it lives                                                                                                                                                                                     |
+| -------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Purge of email sign-ups that never confirmed | 7 days                                         | `migrations/20260924160000_account_lifecycle.sql` and `UNCONFIRMED_EMAIL_DAYS` in `src/features/accounts/domain/retentionTerms.js`                                                                 |
+| Purge of accounts with no recorded consent   | 23 hours (hourly job, so gone within 24 hours) | the same migration and `PENDING_CONSENT_PURGE_AFTER_HOURS`                                                                                                                                         |
+| Purge of dormant accounts                    | 2 years                                        | the same migration and `DORMANT_ACCOUNT_YEARS`                                                                                                                                                     |
+| Purge of attendance confirmations            | 30 days past the class date                    | the same migration and `ATTENDANCE_CONFIRMATION_DAYS`                                                                                                                                              |
+| The purge schedules                          | see "Checking the scheduled purges"            | the `cron.schedule(...)` calls in the same migration                                                                                                                                               |
+| The privacy notice version                   | `2026-12-03`                                   | the last `insert into public.privacy_notice_versions`, in `migrations/20261208130000_privacy_notice_teachers.sql`, and `CURRENT_NOTICE_VERSION` in `src/features/accounts/domain/noticeVersion.js` |
 
 The privacy notice states the retention figures to members, so they are
 written once in `retentionTerms.js`, and

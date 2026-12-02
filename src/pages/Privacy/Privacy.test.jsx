@@ -121,6 +121,15 @@ describe('Privacy', () => {
       expect(accountItem).toMatch(/no la contraseña/);
     });
 
+    it('lists the absences and make-ups the academy records, for members and for people without an account', () => {
+      renderPrivacy();
+
+      const items = itemsOf('Qué datos guardamos');
+
+      // One item in the account list and one in the list of people without an account (S8).
+      expect(items.filter((item) => /faltas a clase y tus recuperaciones/.test(item))).toHaveLength(2);
+    });
+
     it('names the sign-in and session dates the two-year rule looks at', () => {
       renderPrivacy();
 
@@ -174,6 +183,7 @@ describe('Privacy', () => {
       expect(text).toMatch(/pagos/);
       expect(text).toMatch(/membresía/);
       expect(text).toMatch(/cuántas personas asisten a cada clase/);
+      expect(text).toMatch(/faltas y tus recuperaciones en las clases de tus cursos/);
     });
 
     it('sends novelties and promotions by WhatsApp or email only with the marketing consent, which can be withdrawn', () => {
@@ -201,15 +211,19 @@ describe('Privacy', () => {
       expect(text).toMatch(/inscripciones y sus pagos/);
       expect(text).toMatch(/periodos pagados/);
       expect(text).toMatch(/listas de asistentes/);
+      expect(text).toMatch(/faltas y recuperaciones/);
     });
 
-    it('says nobody else sees them and that the teachers have no access', () => {
+    it('says the academy teachers see only the names and the attendance of their own students, and nobody else sees them', () => {
       renderPrivacy();
 
       const text = itemsOf('Quién puede verlos').join('\n');
 
+      // S6: names and attendance, read-only, no contact data.
+      expect(text).toMatch(/profesores de la academia ven solo los nombres de los alumnos de sus clases y su asistencia/);
+      expect(text).toMatch(/No ven tu correo, tu teléfono ni tu DNI/);
+      expect(text).not.toMatch(/profesores no tienen acceso/);
       expect(text).toMatch(/Ninguna otra persona que use el sitio/);
-      expect(text).toMatch(/profesores no tienen acceso/);
     });
   });
 
@@ -245,9 +259,11 @@ describe('Privacy', () => {
       expect(items[2]).toMatch(/2 años/);
       expect(items[2]).toMatch(/ingreses/);
       expect(items[2]).toMatch(/renueves tu sesión/);
-      expect(items[2]).toMatch(/pagos o inscripciones/);
+      expect(items[2]).toMatch(/pagos, inscripciones ni asistencia registrados/);
+      // S8: a linked teacher's account is kept while the link lasts.
+      expect(items[2]).toMatch(/vinculada a un profesor de la academia, no se elimina por inactividad mientras siga vinculada/);
       expect(items[3]).toMatch(/sin cuenta/);
-      expect(items[3]).toMatch(/2 años sin inscripciones, pagos ni cambios en tus datos/);
+      expect(items[3]).toMatch(/2 años sin inscripciones, pagos, asistencia ni cambios en tus datos/);
       expect(items[4]).toMatch(/confirmaciones de asistencia/);
       expect(items[4]).toMatch(/30 días después de la fecha de la clase/);
     });
@@ -261,7 +277,7 @@ describe('Privacy', () => {
       expect(items[5]).toMatch(/periodos pagados/);
       expect(items[5]).toMatch(/confirmaciones de asistencia/);
       expect(items[5]).not.toMatch(/tus pagos/);
-      expect(items[6]).toMatch(/inscripciones y sus pagos no se borran/);
+      expect(items[6]).toMatch(/inscripciones, sus pagos y su asistencia no se borran/);
       expect(items[6]).toMatch(/sin tu nombre ni ningún otro dato tuyo/);
       expect(items[6]).toMatch(/persona registrada sin cuenta/);
     });

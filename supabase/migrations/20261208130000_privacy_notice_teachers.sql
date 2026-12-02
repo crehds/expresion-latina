@@ -1,0 +1,15 @@
+-- ============================================================
+-- Delivery 4: the privacy notice version for the teachers' view and the
+-- teacher accounts kept while linked (odd/tasks/business-model-d4-attendance S6, S8).
+--
+-- The notice now says that the academy's teachers see only the names of the
+-- students of their classes and their attendance (never their email, phone or
+-- DNI), that absences and make-ups are recorded and count as activity, and
+-- that an account linked to a teacher is not deleted for dormancy while the
+-- link lasts (20261208120000_course_attendance.sql). Members accept the new
+-- version at their next visit (ConsentGate compares the accepted version).
+--
+-- Contract:
+--   privacy_notice_versions gains '2026-12-03'.
+-- ============================================================
+insert into public.privacy_notice_versions (version) values ('2026-12-03');

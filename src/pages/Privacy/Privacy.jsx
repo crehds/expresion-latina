@@ -31,6 +31,7 @@ const DATA_KEPT = [
   'Los periodos pagados que la academia registra en tu cuenta.',
   'Tus inscripciones a cursos y paquetes: el ciclo, las clases que incluyen, el monto acordado y su estado.',
   'Los pagos de tus inscripciones: monto, medio de pago y fecha.',
+  'Tus faltas a clase y tus recuperaciones, que registra la academia.',
   'Tus confirmaciones de asistencia a clases.',
   'Las fechas de tus ingresos y de la renovación de tu sesión, para saber si tu cuenta sigue en uso.',
 ];
@@ -40,6 +41,7 @@ const PERSON_DATA_KEPT = [
   'Tu nombre y apellido.',
   'Si los das, tu teléfono, tu DNI y tu correo.',
   'Tus inscripciones y sus pagos.',
+  'Tus faltas a clase y tus recuperaciones, que registra la academia.',
   'Si aceptas recibir novedades y promociones, la fecha en que la academia lo registró y, si lo retiras, la fecha del retiro.',
   'La fecha en que se registró o cambió tu información.',
   'Si luego creas una cuenta con el mismo correo, la academia puede unir ese registro a tu cuenta, después de revisarlo.',
@@ -49,13 +51,15 @@ const PURPOSES = [
   'Administrar tu cuenta.',
   'Registrar tus inscripciones, tus pagos y el estado de tu membresía.',
   'Saber cuántas personas asisten a cada clase.',
+  'Registrar tus faltas y tus recuperaciones en las clases de tus cursos.',
   'Enviarte novedades y promociones de la academia por WhatsApp o correo, solo si lo aceptaste. Puedes retirar ese permiso cuando quieras.',
 ];
 
 const WHO_SEES = [
   'Tú ves tus propios datos.',
-  'Los administradores de la academia ven el directorio de personas, con y sin cuenta (nombre, correo, teléfono y DNI), las inscripciones y sus pagos, los periodos pagados, el registro de consentimiento y las listas de asistentes de cada clase.',
-  'Ninguna otra persona que use el sitio puede verlos. Los profesores no tienen acceso.',
+  'Los administradores de la academia ven el directorio de personas, con y sin cuenta (nombre, correo, teléfono y DNI), las inscripciones y sus pagos, las faltas y recuperaciones, los periodos pagados, el registro de consentimiento y las listas de asistentes de cada clase.',
+  'Los profesores de la academia ven solo los nombres de los alumnos de sus clases y su asistencia. No ven tu correo, tu teléfono ni tu DNI.',
+  'Ninguna otra persona que use el sitio puede verlos.',
 ];
 
 const WHERE_KEPT = [
@@ -69,11 +73,11 @@ const WHERE_KEPT = [
 const RETENTION = [
   `Si no se registra tu consentimiento, la cuenta se elimina en un plazo máximo de ${amount(PENDING_CONSENT_DELETED_WITHIN_HOURS, 'hora', 'horas')} desde su creación.`,
   `Si no confirmas tu correo, la cuenta se elimina después de ${amount(UNCONFIRMED_EMAIL_DAYS, 'día', 'días')}.`,
-  `Después de ${amount(DORMANT_ACCOUNT_YEARS, 'año', 'años')} sin que ingreses, renueves tu sesión ni tengas pagos o inscripciones registrados, eliminamos la cuenta.`,
-  `Si la academia te registró sin cuenta, eliminamos tus datos después de ${amount(DORMANT_PERSON_YEARS, 'año', 'años')} sin inscripciones, pagos ni cambios en tus datos.`,
+  `Después de ${amount(DORMANT_ACCOUNT_YEARS, 'año', 'años')} sin que ingreses, renueves tu sesión ni tengas pagos, inscripciones ni asistencia registrados, eliminamos la cuenta. Si tu cuenta está vinculada a un profesor de la academia, no se elimina por inactividad mientras siga vinculada.`,
+  `Si la academia te registró sin cuenta, eliminamos tus datos después de ${amount(DORMANT_PERSON_YEARS, 'año', 'años')} sin inscripciones, pagos, asistencia ni cambios en tus datos.`,
   `Las confirmaciones de asistencia se eliminan ${amount(ATTENDANCE_CONFIRMATION_DAYS, 'día', 'días')} después de la fecha de la clase.`,
   'Si eliminas tu cuenta, se borra de inmediato junto con tus periodos pagados y tus confirmaciones de asistencia.',
-  'Tus inscripciones y sus pagos no se borran: quedan sin tu nombre ni ningún otro dato tuyo. Lo mismo pasa cuando se elimina a una persona registrada sin cuenta.',
+  'Tus inscripciones, sus pagos y su asistencia no se borran: quedan sin tu nombre ni ningún otro dato tuyo. Lo mismo pasa cuando se elimina a una persona registrada sin cuenta.',
 ];
 
 // The index links to these ids, so they stay fixed when a title is reworded.

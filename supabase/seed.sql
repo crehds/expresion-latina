@@ -15,7 +15,8 @@ insert into
   public.privacy_notice_versions (version)
 values
   ('2026-01-01'),
-  ('2026-12-02')
+  ('2026-12-02'),
+  ('2026-12-03')
 on conflict (version) do nothing;
 
 -- One fake member, so a fresh local stack has something to look at (e.g.
