@@ -118,14 +118,19 @@ export function createAuthAdapter(getClient, { fetchSettings = null } = {}) {
     // The result says only whether the member still has to confirm the address;
     // with confirmations on, no session comes back.
     signUp: ({
-      email, password, fullName, consentVersion, redirectTo,
+      email, password, fullName, consentVersion, redirectTo, marketing = false,
     }) => run(
       async (client) => {
         const result = await client.auth.signUp({
           email,
           password,
           options: {
-            data: { full_name: fullName, consent_version: consentVersion },
+            data: {
+              full_name: fullName,
+              consent_version: consentVersion,
+              // Recorded as 'self' by the database when the person is created at confirmation.
+              ...(marketing === true && { marketing_consent: true }),
+            },
             emailRedirectTo: redirectTo,
           },
         });

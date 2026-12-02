@@ -160,6 +160,9 @@ describe('Login', () => {
       await user.tab();
       await user.tab();
       expect(screen.getByLabelText('Contraseña')).toHaveFocus();
+      // The optional marketing box comes before the consent box.
+      await user.tab();
+      expect(screen.getByRole('checkbox', { name: /novedades y promociones/ })).toHaveFocus();
       await user.tab();
       expect(consent()).toHaveFocus();
       await user.keyboard(' ');

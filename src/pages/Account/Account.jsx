@@ -7,6 +7,10 @@ import DeleteAccount from '../../features/accounts/ui/DeleteAccount';
 import NewPassword from '../../features/accounts/ui/NewPassword';
 import { SIGN_OUT_FAILED } from '../../features/accounts/ui/authCopy';
 import startSession from '../../features/accounts/ui/startSession';
+import MyContact from '../../features/people/ui/account/MyContact';
+import useAccountPerson from '../../features/people/ui/account/useAccountPerson';
+import MyEnrollments from '../../features/subscriptions/ui/account/MyEnrollments';
+import MyPass from './MyPass';
 
 import './css/account.css';
 
@@ -50,6 +54,7 @@ export default function Account() {
   const leavingRef = useRef(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const mine = useAccountPerson(session.session?.userId);
 
   useEffect(() => {
     startSession({ start });
@@ -119,6 +124,9 @@ export default function Account() {
   return (
     <Page title="Mi cuenta" className="account">
       <div className="account__body">
+        <MyEnrollments person={mine.person} loading={mine.status === 'loading'} />
+        <MyPass userId={session.session.userId} />
+
         <section
           className="account__card account__section"
           aria-labelledby="account-profile-title"
@@ -134,6 +142,9 @@ export default function Account() {
               <dd>{session.session.email}</dd>
             </div>
           </dl>
+          {mine.enabled && mine.status === 'ready' && (
+            <MyContact person={mine.person} reload={mine.reload} />
+          )}
           {profile.consentAt && (
             <p className="text-md account__text">{consentLine(profile)}</p>
           )}
