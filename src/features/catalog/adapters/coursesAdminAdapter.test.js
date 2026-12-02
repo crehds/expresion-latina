@@ -285,6 +285,20 @@ describe('createCoursesAdminAdapter', () => {
     expect(await adapterWith([NONE]).adapter.removeCycle('y-1')).toEqual(gone);
   });
 
+  it('returns the lock detail of a sold cycle or course, and a bare IN_USE without one', async () => {
+    const locked = (details) => ({ data: null, error: { code: '23503', message: 'x', details: JSON.stringify(details) } });
+    const cycle = { confirmed: 2, pending: 1 };
+    const inUse = (detail) => ({ ok: false, code: 'IN_USE', detail });
+    expect(await adapterWith([locked(cycle)]).adapter.updateCycle('y-1', CYCLE)).toEqual(inUse(cycle));
+    expect(await adapterWith([locked(cycle)]).adapter.removeCycle('y-1')).toEqual(inUse(cycle));
+    expect(await adapterWith([locked({ subscriptions: 3 })]).adapter.updateCourse('c-1', FIELDS))
+      .toEqual(inUse({ subscriptions: 3 }));
+    expect(await adapterWith([locked({ packages: 1 })]).adapter.removeCourse('c-1'))
+      .toEqual(inUse({ packages: 1 }));
+    expect(await adapterWith([withCode('23503')]).adapter.removeCourse('c-1'))
+      .toEqual({ ok: false, code: 'IN_USE' });
+  });
+
   it('stops a slot save at the first statement that matched no row', async () => {
     const stored = { data: [{ id: 's-1' }, { id: 's-2' }], error: null };
     const slot = { weekday: 5, startsAt: '19:00', endsAt: '20:00' };

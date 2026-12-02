@@ -1,0 +1,196 @@
+/**
+ * Inscripciones (S8): the requests people make on the web, filtered by state (`?status=`
+ * pending | confirmed | rejected | expired; `?person=` limits them to one person). A pending one
+ * is confirmed (with the payment and, if agreed, a plan adjustment) or rejected, with an optional
+ * reason. Expired is computed from the stored expiry, so that filter merges `list` with
+ * `listDetails`. After every write the list is read again.
+ */
+import {
+  useCallback, useEffect, useMemo, useState,
+} from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+
+import {
+  AdminPage, Button, DataTable, PageState, RowActions, SegmentedControl,
+} from '../../../../components';
+import { formatDateOnlyOrNull } from '../../../../shared/dateOnly';
+import { todayInLima } from '../../../../shared/limaCalendar';
+import useSubscriptionsAdmin from '../../composition/useSubscriptionsAdmin';
+import { METHOD_LABEL, STATE_LABEL, formatSoles } from '../subscriptionsCopy';
+import ConfirmPanel from './ConfirmPanel';
+import RejectPanel from './RejectPanel';
+import {
+  ALL_PEOPLE, COLUMNS, CONFIRM, EXPIRED_TEXT, FILTERS, FILTER_LEGEND, LOADING, LOAD_ERROR,
+  NO_PRICE, ONLY_PERSON, REJECT, SUBSCRIPTIONS_DESCRIPTION, SUBSCRIPTIONS_TITLE,
+} from './adminCopy';
+import { askedOf, mergeSubscriptions } from './subscriptionRowsView';
+import useCoursesCatalog from './useCoursesCatalog';
+
+import '../../../../pages/Admin/css/admin-subscriptions.css';
+
+const limaDate = (instant) => formatDateOnlyOrNull(todayInLima(new Date(instant)));
+
+// What the Estado column says once a request is decided or over.
+function decision(row) {
+  if (row.state === 'confirmed') {
+    const paid = row.payments[0];
+    return paid
+      ? `Pagó ${formatSoles(paid.amount)} por ${METHOD_LABEL[paid.method].toLowerCase()} el ${formatDateOnlyOrNull(paid.paidOn)}`
+      : null;
+  }
+  if (row.state === 'rejected') return row.rejectionReason;
+  return row.state === 'expired' ? EXPIRED_TEXT : null;
+}
+
+export default function SubscriptionsAdmin() {
+  const admin = useSubscriptionsAdmin();
+  const catalog = useCoursesCatalog();
+  const [params, setParams] = useSearchParams();
+  const person = params.get('person');
+  const status = FILTERS.some((f) => f.value === params.get('status')) ? params.get('status') : 'pending';
+  const [rows, setRows] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [confirming, setConfirming] = useState(null);
+  const [rejecting, setRejecting] = useState(null);
+
+  const load = useCallback(async () => {
+    setFailed(false);
+    const query = person ? { personId: person } : {};
+    const [list, details] = await Promise.all([admin.list(query), admin.listDetails(query)]);
+    if (list.ok && details.ok) setRows(mergeSubscriptions(list.data, details.data, new Date()));
+    else setFailed(true);
+  }, [admin, person]);
+
+  useEffect(() => {
+    if (admin) load();
+  }, [admin, load]);
+
+  const asked = useMemo(() => (row) => askedOf(row, catalog.courses, catalog.holidays), [catalog]);
+
+  if (!admin) return null;
+  if (failed || catalog.status === 'error' || !rows || catalog.status === 'loading') {
+    return (
+      <AdminPage title={SUBSCRIPTIONS_TITLE}>
+        {failed || catalog.status === 'error'
+          ? <PageState kind="error" message={LOAD_ERROR} onRetry={() => { load(); catalog.reload(); }} />
+          : <PageState kind="loading" message={LOADING} />}
+      </AdminPage>
+    );
+  }
+
+  const current = FILTERS.find((f) => f.value === status);
+  const shown = rows.filter((row) => row.state === status);
+  const reload = async () => { await load(); };
+  const setStatus = (value) => {
+    const next = new URLSearchParams(params);
+    next.set('status', value);
+    setParams(next, { replace: true });
+  };
+
+  const onConfirm = async (request) => {
+    const result = await admin.confirm(request);
+    // A request that expired meanwhile is no longer pending: show the list as it is.
+    if (result.ok || result.code === 'EXPIRED') await reload();
+    if (result.ok) setConfirming(null);
+    return result;
+  };
+  const onReject = async (row, reason) => {
+    const result = await admin.reject(row.id, reason);
+    if (result.ok) {
+      setRejecting(null);
+      await reload();
+    }
+    return result;
+  };
+
+  const columns = [
+    {
+      key: 'who',
+      header: COLUMNS.who,
+      render: (row) => <Link to={`/admin/people/${row.personId}`}>{row.personFullName}</Link>,
+    },
+    {
+      key: 'asked',
+      header: COLUMNS.asked,
+      render: (row) => {
+        const { title, plan } = asked(row);
+        return (
+          <span className="admin-subscriptions__asked">
+            <span>{title}</span>
+            {plan && <span className="field__hint">{plan}</span>}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'price',
+      header: COLUMNS.price,
+      align: 'end',
+      render: (row) => (row.amount === null ? NO_PRICE : formatSoles(row.amount)),
+    },
+    status === 'pending'
+      ? { key: 'since', header: COLUMNS.since, render: (row) => limaDate(row.createdAt) }
+      : {
+        key: 'state',
+        header: COLUMNS.state,
+        render: (row) => (
+          <span className="admin-subscriptions__asked">
+            <span>{STATE_LABEL[row.state]}</span>
+            {decision(row) && <span className="field__hint">{decision(row)}</span>}
+          </span>
+        ),
+      },
+    ...(status === 'pending' ? [{
+      key: 'actions',
+      header: COLUMNS.actions,
+      align: 'end',
+      render: (row) => (
+        <RowActions>
+          <Button size="sm" variant="primary" aria-label={`${CONFIRM} ${row.personFullName}`} onClick={() => setConfirming(row)}>{CONFIRM}</Button>
+          <Button size="sm" variant="danger" aria-label={`${REJECT} ${row.personFullName}`} onClick={() => setRejecting(row)}>{REJECT}</Button>
+        </RowActions>
+      ),
+    }] : []),
+  ];
+
+  return (
+    <AdminPage title={SUBSCRIPTIONS_TITLE} description={SUBSCRIPTIONS_DESCRIPTION}>
+      <SegmentedControl
+        legend={FILTER_LEGEND}
+        options={FILTERS.map(({ value, label }) => ({ value, label }))}
+        value={status}
+        onChange={setStatus}
+      />
+      {person && (
+        <p className="text-md">
+          {`${ONLY_PERSON} ${rows[0]?.personFullName ?? ''}. `}
+          <Link to={`/admin/subscriptions?status=${status}`}>{ALL_PEOPLE}</Link>
+        </p>
+      )}
+      {shown.length === 0
+        ? <PageState kind="empty" message={current.empty} />
+        : (
+          <DataTable
+            stacked
+            caption={current.title}
+            columns={columns}
+            rows={shown}
+            rowKey={(row) => row.id}
+            emptyMessage={current.empty}
+          />
+        )}
+      <ConfirmPanel
+        row={confirming}
+        asked={confirming ? asked(confirming) : undefined}
+        onConfirm={onConfirm}
+        onClose={() => setConfirming(null)}
+      />
+      <RejectPanel
+        row={rejecting}
+        asked={rejecting ? asked(rejecting) : undefined}
+        onReject={onReject}
+        onClose={() => setRejecting(null)}
+      />
+    </AdminPage>
+  );
+}

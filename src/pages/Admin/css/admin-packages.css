@@ -1,0 +1,32 @@
+.admin-packages__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.admin-packages__courses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  border: 0;
+  padding: 0;
+}
+
+.admin-packages__course {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: flex-start;
+}
+
+.admin-packages__course .field__hint {
+  display: block;
+}
+
+.admin-packages__courses-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-packages__alert {
+  color: var(--error, inherit);
+}

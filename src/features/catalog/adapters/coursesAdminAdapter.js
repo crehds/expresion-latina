@@ -24,7 +24,7 @@
  * violation (23505) has no result code of its own.
  */
 import { RESULT_CODES, fail, ok } from '../../../shared/backend/resultCodes';
-import { createRequestRunner } from '../../../shared/backend/requestRunner';
+import { createDetailedRunner } from '../../../shared/backend/lockDetail';
 import requireRows from './requireRows';
 
 const COURSE_COLUMNS = 'id, genre_id, teacher_id, room_id, level, note, course_price, starts_on, ends_on';
@@ -74,7 +74,7 @@ const toSlotRow = (slot) => ({
 const hasRepeat = (slots) => new Set(slots.map((s) => `${s.weekday}|${s.startsAt}`)).size !== slots.length;
 
 export function createCoursesAdminAdapter(getClient) {
-  const run = createRequestRunner(getClient);
+  const run = createDetailedRunner(getClient);
   const done = () => null;
 
   // Statements run in order and stop at the first error.

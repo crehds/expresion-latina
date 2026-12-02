@@ -1,0 +1,15 @@
+.admin-subscriptions__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.admin-subscriptions__asked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs, 0.2rem);
+}
+
+.admin-subscriptions__alert {
+  color: var(--error, inherit);
+}
