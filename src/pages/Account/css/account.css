@@ -399,3 +399,55 @@
     width: 100%;
   }
 }
+
+/* The member's classes of a confirmed plan (attendance by course). */
+.account__attendance {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: 100%;
+  margin-top: 0.6rem;
+}
+
+.account__attendance-title {
+  font-weight: 600;
+}
+
+.account__attendance-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account__attendance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1.2rem;
+  min-height: 4.4rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--surface-border);
+}
+
+.account__attendance-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+
+.account__chip--attended {
+  background: #302241;
+  color: #e3d3f7;
+}
+
+.account__chip--absent {
+  color: var(--mustard-100);
+}
+
+.account__attendance-usage {
+  margin: 0.6rem 0 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--surface-border);
+}
