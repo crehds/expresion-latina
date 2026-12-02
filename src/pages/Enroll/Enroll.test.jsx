@@ -140,7 +140,7 @@ describe('a visitor', () => {
     expect(await screen.findByText('Para inscribirte necesitas una cuenta')).toBeInTheDocument();
     expect(screen.getByText('Lo que elegiste')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ingresar' })).toHaveAttribute('href', '/login');
-    expect(screen.getByRole('link', { name: 'Crear una cuenta' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Crear una cuenta' })).toHaveAttribute('href', '/login?vista=registro');
     expect(screen.queryByRole('button', { name: 'Enviar solicitud' })).not.toBeInTheDocument();
     expect(screen.getByText(/Al volver, elige de nuevo/)).toBeInTheDocument();
     expect(screen.queryByText(/se queda aquí/)).not.toBeInTheDocument();
@@ -209,7 +209,7 @@ describe('the phone layout', () => {
   it('is one column by default and two only from 768px', () => {
     const [phone, wide] = css.split('@media (min-width: 768px)');
     expect(phone).toMatch(/\.enroll__layout \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
-    expect(wide).toMatch(/\.enroll__layout \{[^}]*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\)/);
+    expect(wide).toMatch(/\.enroll__layout \{[^}]*grid-template-columns: minmax\(0, 1\.8fr\) minmax\(0, 1fr\)/);
   });
 
   it('keeps the touch targets at 44px or more', () => {

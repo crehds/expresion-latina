@@ -1,29 +1,29 @@
 /*
- * The frame comes from .page. What is left is the message, marked like the
- * messages of the sign-in forms, and one link out, drawn as the buttons are.
+ * The frame comes from .page; the messages are the boxed ones of the sign-in
+ * forms (.auth-form__alert, .auth-form__done). What is left is the waiting line
+ * and the link out, drawn as the mockup's "Ir a ingresar".
  */
-.auth-callback__message {
-  max-width: 44rem;
+.auth-callback__checking {
   margin: 0;
-  padding-left: var(--space-xs);
-  border-left: 3px solid var(--accent);
-  color: var(--text-primary);
-}
-
-.auth-callback__link {
-  align-self: flex-start;
-  display: inline-block;
-  padding: 1.2rem 2rem;
-  border: 1px solid var(--surface-border-strong);
-  border-radius: var(--radius-pill);
-  color: var(--text-primary);
+  color: var(--text-secondary);
   font-size: 1.6rem;
   line-height: 2.4rem;
 }
 
+.auth-callback__link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 4.4rem;
+  padding: 0 0.4rem;
+  color: #e3d3f7;
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+  text-decoration: underline;
+}
+
 .auth-callback__link:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 .auth-callback__link:focus-visible {

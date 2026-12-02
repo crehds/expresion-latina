@@ -1,6 +1,8 @@
 /*
- * The frame comes from .page. What is left is the one button, the message
- * marked like the messages of the sign-in forms, and the forms' own measure.
+ * The frame comes from .page; the messages are the boxed ones of the sign-in
+ * forms (.auth-form__alert, .auth-form__done). What is left is the one button
+ * and the link out, drawn as the mockup's "Confirmar mi correo" and "Ir a
+ * ingresar".
  */
 .auth-confirm {
   display: flex;
@@ -14,32 +16,20 @@
   max-width: 44rem;
 }
 
-.auth-confirm__message {
+.auth-confirm__button {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 44rem;
-  margin: 0;
-  padding-left: var(--space-xs);
-  border-left: 3px solid var(--accent);
-  color: var(--text-primary);
-}
-
-.auth-confirm__button,
-.auth-confirm__link {
-  display: inline-block;
   min-height: 4.4rem;
-  padding: 1.2rem 2rem;
-  border: 1px solid var(--surface-border-strong);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-primary);
+  padding: 0 2rem;
+  border: 1px solid var(--accent-strong);
+  border-radius: var(--radius-md);
+  background: var(--accent-strong);
+  color: var(--text-on-accent);
   font-size: 1.6rem;
+  font-weight: 600;
   line-height: 2.4rem;
   cursor: pointer;
-}
-
-.auth-confirm__button {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--text-on-accent);
 }
 
 .auth-confirm__button:disabled {
@@ -47,9 +37,19 @@
   opacity: 0.6;
 }
 
+.auth-confirm__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 4.4rem;
+  padding: 0 0.4rem;
+  color: #e3d3f7;
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+  text-decoration: underline;
+}
+
 .auth-confirm__link:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 .auth-confirm__button:focus-visible,

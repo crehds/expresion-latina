@@ -175,7 +175,7 @@ export default function Enroll() {
           </p>
           <div className="enroll__actions">
             <Link className="enroll__button" to="/login">Ingresar</Link>
-            <Link className="enroll__button enroll__button--ghost" to="/login">Crear una cuenta</Link>
+            <Link className="enroll__button enroll__button--ghost" to="/login?vista=registro">Crear una cuenta</Link>
           </div>
         </div>
         <aside className="enroll__aside" aria-labelledby="enroll-chosen">

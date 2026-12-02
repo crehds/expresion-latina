@@ -142,7 +142,7 @@ describe('SignUpForm', () => {
 
       expect(screen.queryByRole('checkbox', { name: 'Acepto' })).toBeNull();
       expect(submit().previousElementSibling).toBe(
-        screen.getByRole('checkbox', { name: /Quiero recibir novedades/ }).closest('.auth-field'),
+        screen.getByRole('checkbox', { name: /Quiero recibir novedades/ }).closest('.auth-marketing'),
       );
     });
   });

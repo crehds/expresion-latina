@@ -25,24 +25,52 @@
   max-width: 44rem;
 }
 
+/* The Google block and the resend form hang under a rule, as in the mockup. */
+.auth-google,
+.auth-form--resend {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--surface-border);
+}
+
+.auth-google {
+  gap: 1rem;
+}
+
 /* Consent checkbox */
 .auth-consent {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-xs);
   min-height: 4.4rem;
-  padding: var(--space-2xs) 0;
   color: var(--text-primary);
   cursor: pointer;
 }
 
 .auth-consent__box {
   flex: none;
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.2rem;
+  height: 2.2rem;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-strong);
   cursor: pointer;
+}
+
+/* The optional marketing box: under a rule, its hint indented under the text. */
+.auth-marketing {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--surface-border);
+}
+
+.auth-marketing .auth-consent {
+  align-items: flex-start;
+  padding: var(--space-2xs) 0;
+}
+
+.auth-marketing .auth-field__hint {
+  padding-left: 3.4rem;
 }
 
 .auth-consent__box:focus-visible {
@@ -53,42 +81,48 @@
 /* The line under the Google button; the flex gap of .auth-google spaces it. */
 .auth-google__notice {
   margin: 0;
-  color: var(--text-primary);
+  color: var(--text-secondary);
+  font-size: 1.4rem;
+  line-height: 2rem;
 }
 
-/* Links on this site are underlined text; the accent is reserved for hover. */
+/* Links in these forms are the mockup's pale violet, white on hover. */
 .auth-consent__link {
-  color: var(--text-primary);
+  color: #e3d3f7;
   text-decoration: underline;
 }
 
 .auth-consent__link:hover,
 .auth-consent__link:focus-visible {
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 /* Fields */
 .auth-field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3xs);
+  gap: 0.6rem;
 }
 
 .auth-field__label {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3xs);
-  color: var(--text-primary);
+  gap: 0.6rem;
+  color: var(--neutral-200);
+  font-size: 1.4rem;
+  line-height: 2rem;
   font-weight: 600;
 }
 
 .auth-field__input {
   min-height: 4.4rem;
-  padding: 1.2rem 1.6rem;
+  padding: 0 var(--space-xs);
   border: 1px solid var(--surface-border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--surface-raised);
   color: var(--text-primary);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
   font-weight: 400;
 }
 
@@ -112,26 +146,53 @@
   line-height: 2rem;
 }
 
-.auth-field__error,
-.auth-form__alert {
+/* A field's own message: a line under the field, marked on the left. */
+.auth-field__error {
   margin: 0;
   padding-left: var(--space-xs);
   border-left: 3px solid var(--accent);
   color: var(--text-primary);
-}
-
-.auth-field__error {
   font-size: 1.4rem;
   line-height: 2rem;
 }
 
-/* The message that takes the place of the sign-up form. */
+/*
+ * A message of the page, boxed with its icon as the mockup draws it: a warning
+ * triangle for an alert, a check for a status that replaces a form. The pages
+ * of the link (/auth/callback, /auth/confirm) reuse these two classes.
+ */
+.auth-form__alert,
 .auth-form__done {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  box-sizing: border-box;
   max-width: 44rem;
   margin: 0;
-  padding-left: var(--space-xs);
-  border-left: 3px solid var(--accent);
+  padding: var(--space-xs) 1.4rem;
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
   color: var(--text-primary);
+}
+
+.auth-form__alert::before,
+.auth-form__done::before {
+  content: "";
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  margin-top: 0.2rem;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+.auth-form__alert::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2ad0f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5L2.5 20h19L12 3.5z'/%3E%3Cpath d='M12 10v4.5'/%3E%3Cpath d='M12 17.2v.3'/%3E%3C/svg%3E");
+}
+
+.auth-form__done::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e3d3f7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E");
 }
 
 .auth-form__done:focus {
@@ -141,17 +202,19 @@
 /* Buttons */
 .auth-button {
   min-height: 4.4rem;
-  padding: 1.2rem 2rem;
+  padding: 0 2rem;
   border: 1px solid var(--surface-border-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-primary);
+  font-size: 1.6rem;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .auth-button--primary {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
   color: var(--text-on-accent);
 }
 

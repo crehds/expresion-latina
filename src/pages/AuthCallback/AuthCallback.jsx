@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Page } from '../../components';
 import { useSession } from '../../features/accounts/composition/SessionProvider';
 
+import '../../features/accounts/ui/css/auth-forms.css';
 import './css/auth-callback.css';
 
 // Auth reports a failed return as `error` in the query (the PKCE flow) or in the
@@ -47,14 +48,14 @@ export default function AuthCallback() {
 
   return (
     <Page title="Ingresar" className="auth-callback">
-      {checking && <p className="text-md" role="status">Verificando tu acceso…</p>}
+      {checking && <p className="auth-callback__checking" role="status">Verificando tu acceso…</p>}
       {!checking && failed && (
-        <p className="text-md auth-callback__message" role="alert">
+        <p className="auth-form__alert" role="alert">
           No pudimos completar el ingreso. Inténtalo de nuevo.
         </p>
       )}
       {!checking && !failed && (
-        <p className="text-md auth-callback__message" role="status">
+        <p className="auth-form__done" role="status">
           Tu correo está confirmado. Ingresa con tu correo y contraseña.
         </p>
       )}

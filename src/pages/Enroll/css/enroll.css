@@ -8,7 +8,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--space-md);
-  max-width: 96rem;
+  max-width: 126.4rem;
   font-size: 1.6rem;
   line-height: 1.5;
 }
@@ -296,9 +296,13 @@
 .enroll__back {
   display: inline-flex;
   align-items: center;
+  gap: 0.8rem;
   min-height: 4.4rem;
-  margin-bottom: 1.6rem;
-  color: var(--text-secondary);
+  /* Above the title, as the mockup draws it: the header comes first in the DOM. */
+  order: -1;
+  margin-bottom: calc(-1 * var(--space-sm));
+  color: var(--neutral-200);
+  font-size: 1.6rem;
   text-decoration: none;
 }
 
@@ -350,7 +354,7 @@
 
 @media (min-width: 768px) {
   .enroll__layout {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
     gap: 3.2rem;
   }
 
