@@ -22,7 +22,7 @@
 -- X, V and NP meet every day (X at 23:00, V at 00:00, NP at 21:00).
 begin;
 
-select plan(111);
+select plan(122);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -38,7 +38,10 @@ insert into auth.users (
    '{"full_name":"Noe Member","consent_version":"2026-01-01"}', now(), now()),
   ('dddd0000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'uri@subs.test', null, '{"provider":"email","providers":["email"]}',
-   '{"full_name":"Uri Unconfirmed","consent_version":"2026-01-01"}', now(), now());
+   '{"full_name":"Uri Unconfirmed","consent_version":"2026-01-01"}', now(), now()),
+  ('dddd0000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'eva@subs.test', now(), '{"provider":"email","providers":["email"]}',
+   '{"full_name":"Eva Expired","consent_version":"2026-01-01"}', now(), now());
 
 update public.profiles set is_admin = true where id = 'dddd0000-0000-0000-0000-0000000000a1';
 
@@ -57,7 +60,8 @@ insert into public.courses (id, genre_id, room_id, starts_on) values
   ('dddd0000-0000-0000-0000-000000000103', 'subs-genre', 'sala-subs', '2026-01-01'),
   ('dddd0000-0000-0000-0000-000000000104', 'subs-genre', 'sala-subs', '2026-01-01'),
   ('dddd0000-0000-0000-0000-000000000105', 'subs-genre', 'sala-subs', '2026-01-01'),
-  ('dddd0000-0000-0000-0000-000000000106', 'subs-genre', 'sala-subs', '2026-01-01');
+  ('dddd0000-0000-0000-0000-000000000106', 'subs-genre', 'sala-subs', '2026-01-01'),
+  ('dddd0000-0000-0000-0000-000000000107', 'subs-genre', 'sala-subs', '2026-01-01');
 
 insert into public.course_cycles (id, course_id, starts_on, ends_on, monthly_price) values
   ('dddd0000-0000-0000-0000-000000000111', 'dddd0000-0000-0000-0000-000000000101', '2026-12-01', '2026-12-31', 160),
@@ -72,7 +76,10 @@ insert into public.course_cycles (id, course_id, starts_on, ends_on, monthly_pri
   ('dddd0000-0000-0000-0000-000000000152', 'dddd0000-0000-0000-0000-000000000105',
    private.lima_today () + 11, private.lima_today () + 40, 145),
   ('dddd0000-0000-0000-0000-000000000161', 'dddd0000-0000-0000-0000-000000000106',
-   private.lima_today () + 11, private.lima_today () + 40, null);
+   private.lima_today () + 11, private.lima_today () + 40, null),
+  -- PAST: only a cycle that is over (its last class ended 20 days ago).
+  ('dddd0000-0000-0000-0000-000000000171', 'dddd0000-0000-0000-0000-000000000107',
+   private.lima_today () - 40, private.lima_today () - 20, 90);
 
 insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
 select c.id::uuid, w.weekday, '19:00'::time, '20:30'::time
@@ -91,9 +98,19 @@ from (
     ('dddd0000-0000-0000-0000-000000000141', '23:00', '23:30'),
     ('dddd0000-0000-0000-0000-000000000151', '00:00', '00:30'),
     ('dddd0000-0000-0000-0000-000000000152', '00:00', '00:30'),
-    ('dddd0000-0000-0000-0000-000000000161', '21:00', '21:30')
+    ('dddd0000-0000-0000-0000-000000000161', '21:00', '21:30'),
+    ('dddd0000-0000-0000-0000-000000000171', '00:00', '00:30')
 ) as c (id, starts_at, ends_at)
 cross join generate_series(0, 6) as w (weekday);
+
+-- Eva's web request for PAST's cycle, still pending after the cycle ended:
+-- "Vencida" (written as postgres, as if made before the cycle started).
+insert into public.subscriptions (id, person_id, origin, source, status, amount, created_at)
+select 'dddd0000-0000-0000-0000-0000000000e1', pe.id, 'course', 'web', 'pending', 90, now() - interval '50 days'
+from public.people pe where pe.profile_id = 'dddd0000-0000-0000-0000-0000000000b4';
+insert into public.subscription_plans (subscription_id, course_id, cycle_id)
+values ('dddd0000-0000-0000-0000-0000000000e1', 'dddd0000-0000-0000-0000-000000000107',
+        'dddd0000-0000-0000-0000-000000000171');
 
 do $$
 begin
@@ -183,6 +200,14 @@ begin
   perform set_config('t.pack_xv', public.admin_save_package(
     null, 'X + V', 250,
     array['dddd0000-0000-0000-0000-000000000104', 'dddd0000-0000-0000-0000-000000000105']::uuid[])::text, true);
+  -- PAST has only a cycle that is over: this package is never offered.
+  perform set_config('t.pack_past', public.admin_save_package(
+    null, 'X + Past', 200,
+    array['dddd0000-0000-0000-0000-000000000104', 'dddd0000-0000-0000-0000-000000000107']::uuid[])::text, true);
+  -- OPEN and NP have no subscriptions: only this package holds them.
+  perform set_config('t.pack_on', public.admin_save_package(
+    null, 'Open + NP', 120,
+    array['dddd0000-0000-0000-0000-000000000103', 'dddd0000-0000-0000-0000-000000000106']::uuid[])::text, true);
 end;
 $$;
 
@@ -257,6 +282,11 @@ select throws_ok(
   $$select public.admin_delete_package(current_setting('t.pack_tmp')::uuid)$$,
   'P0002', null,
   'an unknown package cannot be deleted'
+);
+select throws_ok(
+  $$delete from public.courses where id = 'dddd0000-0000-0000-0000-000000000103'$$,
+  '23503', 'the course is in 1 packages',
+  'a course in a package cannot be deleted, with a reason the screen can say'
 );
 
 reset role;
@@ -518,6 +548,25 @@ select throws_ok(
   'P0002', null,
   'an unknown package cannot be requested'
 );
+select throws_ok(
+  $$select public.request_package_subscription(current_setting('t.pack_past')::uuid)$$,
+  'P0002', null,
+  'a package with a course whose cycles are all over is not offered'
+);
+
+-- The package's price changes after the request: the request keeps its own.
+set local request.jwt.claims to '{"sub":"dddd0000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+
+select lives_ok(
+  $$select public.admin_save_package(current_setting('t.pack_xv')::uuid, 'X + V', 270,
+      array['dddd0000-0000-0000-0000-000000000104', 'dddd0000-0000-0000-0000-000000000105']::uuid[])$$,
+  'the admin raises a package''s price after a request'
+);
+select is(
+  (select amount from public.subscriptions where id = current_setting('t.noe_pack')::uuid),
+  250.00::numeric,
+  'the pending request keeps the price it was made at'
+);
 
 set local request.jwt.claims to '{"sub":"dddd0000-0000-0000-0000-0000000000b3","role":"authenticated"}';
 
@@ -676,6 +725,38 @@ $$;
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"dddd0000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
+-- An expired request ("Vencida": pending, its cycle over) is not pending any
+-- more for anyone (S8).
+select throws_ok(
+  $$select public.admin_confirm_subscription('dddd0000-0000-0000-0000-0000000000e1', 90, 'cash', '2026-12-02')$$,
+  '23514', 'the request expired: its cycle is over',
+  'an expired request cannot be confirmed'
+);
+select throws_ok(
+  $$select public.admin_reject_subscription('dddd0000-0000-0000-0000-0000000000e1', 'tarde')$$,
+  '23514', 'the request expired: its cycle is over',
+  'an expired request cannot be rejected'
+);
+
+set local request.jwt.claims to '{"sub":"dddd0000-0000-0000-0000-0000000000b4","role":"authenticated"}';
+
+select throws_ok(
+  $$select public.cancel_my_subscription('dddd0000-0000-0000-0000-0000000000e1')$$,
+  '23514', 'the request expired: its cycle is over',
+  'an expired request cannot be cancelled by its member'
+);
+
+reset role;
+
+select results_eq(
+  $$select status, decided_at from public.subscriptions where id = 'dddd0000-0000-0000-0000-0000000000e1'$$,
+  $$values ('pending'::text, null::timestamptz)$$,
+  'the expired request stays as it was: pending in the table, "Vencida" on the screen'
+);
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"dddd0000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+
 select lives_ok(
   $$select public.admin_confirm_subscription(current_setting('t.mia_x')::uuid, 100, 'qr', '2026-12-02')$$,
   'the admin confirms a request with its first payment'
@@ -717,6 +798,12 @@ select results_eq(
     where s.id = current_setting('t.noe_pack')::uuid and p.cycle_id = 'dddd0000-0000-0000-0000-000000000141'$$,
   $$values ('confirmed'::text, 200.00::numeric, current_setting('t.x_first')::date, 5)$$,
   'the plan becomes a partial and the amount is the one agreed'
+);
+select is(
+  (select string_agg(coalesce(p.first_class::text || 'x' || p.class_count, 'full'), ',' order by p.course_id)
+   from public.subscription_plans p where p.subscription_id = current_setting('t.noe_pack')::uuid),
+  current_setting('t.x_first') || 'x5,full',
+  'the plan not named in the confirm stays full'
 );
 select throws_ok(
   $$select public.admin_confirm_subscription(current_setting('t.mia_v2')::uuid, 100, 'cash', '2026-12-02', 100,
@@ -849,6 +936,20 @@ select is(
   (select person_id from public.subscriptions where id = current_setting('t.noe_pack')::uuid),
   null::uuid,
   'the subscription of a deleted account stays, with no person'
+);
+select is(
+  (select count(*)::int from public.subscription_payments where subscription_id = current_setting('t.noe_pack')::uuid),
+  1,
+  'and its payment stays'
+);
+
+-- The same when the auth user is deleted directly (a purge does that).
+delete from auth.users where id = 'dddd0000-0000-0000-0000-0000000000b4';
+
+select is(
+  (select person_id from public.subscriptions where id = 'dddd0000-0000-0000-0000-0000000000e1'),
+  null::uuid,
+  'deleting the auth user directly leaves its subscription with no person'
 );
 
 set local role authenticated;

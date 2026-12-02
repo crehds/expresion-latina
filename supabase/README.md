@@ -257,13 +257,20 @@ package, with a full or partial plan, and its payments.
   for a package, the first month in which every one of its courses has such
   a cycle. A second pending or confirmed request for a cycle is refused
   (23505). The member cancels their own pending request
-  (`cancel_my_subscription`); nothing else.
+  (`cancel_my_subscription`); nothing else. A pending request whose cycle is
+  over ("Vencida": the end of the cycle's last class has passed in Lima time,
+  the rule of the screens' `subscriptionState`) can no longer be confirmed,
+  rejected or cancelled (23514, `20261205120000_subscriptions_review_fixes.sql`).
 - **The lock**: while a cycle has a pending or confirmed subscription, its
   course, dates, price and slots cannot change and it cannot be deleted
   (23503, "the cycle has N confirmed and M pending subscriptions", with a
   JSON DETAIL of both numbers). Rejected and cancelled ones do not lock it;
   deleting such a cycle keeps their plans with their course. A course with
-  any subscription cannot be deleted.
+  any subscription cannot be deleted, nor can a course in a package (23503,
+  "the course is in N packages"). A sale locks its cycle rows (`FOR SHARE`)
+  and a slot write its cycle row before checking, so an edit and a sale at
+  the same time wait for each other: an edit that comes second is refused, a
+  sale that comes second sees the edited cycle.
 - **Who reads**: a member their own person's subscriptions, plans and
   payments; the admin all of them; anon only packages. Nobody writes these
   tables directly.

@@ -3,7 +3,7 @@
 -- Fixtures are inserted as postgres; roles are switched with `set local role`.
 begin;
 
-select plan(31);
+select plan(37);
 
 -- Without RLS the slot and cycle policies stop applying, and no other test notices.
 select ok(
@@ -180,6 +180,12 @@ values ('c2000000-0000-0000-0000-0000000000a1', 'c0000000-0000-0000-0000-0000000
 insert into public.subscription_plans (subscription_id, course_id, cycle_id)
 values ('c2000000-0000-0000-0000-0000000000a1', 'c1000000-0000-0000-0000-0000000000a1',
         'c1100000-0000-0000-0000-0000000000a1');
+-- A slot on the course's other, unsold cycle (October and November), on a
+-- Sunday morning, which no seeded rental uses.
+insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+select cc.id, 0, '08:00', '09:00'
+from public.course_cycles cc
+where cc.course_id = 'c1000000-0000-0000-0000-0000000000a1' and cc.starts_on = '2026-10-01';
 
 set local role authenticated;
 
@@ -213,6 +219,35 @@ select throws_ok(
   $$delete from public.courses where id = 'c1000000-0000-0000-0000-0000000000a1'$$,
   '23503', 'the course has 1 subscriptions',
   'a course with subscriptions cannot be deleted'
+);
+select lives_ok(
+  $$update public.course_cycles set monthly_price = monthly_price where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  'an update that changes nothing is allowed on a sold cycle'
+);
+select throws_ok(
+  $$update public.course_cycles set ends_on = null where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', null,
+  'a sold cycle cannot be opened (its end removed)'
+);
+select throws_ok(
+  $$update public.cycle_slots set cycle_id = 'c1100000-0000-0000-0000-0000000000a1', weekday = 5
+    where weekday = 0 and cycle_id = (
+      select cc.id from public.course_cycles cc
+      where cc.course_id = 'c1000000-0000-0000-0000-0000000000a1' and cc.starts_on = '2026-10-01')$$,
+  '23503', null,
+  'a slot of an unsold cycle cannot be moved into a sold one'
+);
+
+-- The person goes (as postgres: no client deletes people directly); the
+-- subscription stays with no person and still locks its cycle.
+reset role;
+delete from public.people where id = 'c0000000-0000-0000-0000-0000000000c1';
+set local role authenticated;
+
+select throws_ok(
+  $$update public.course_cycles set monthly_price = 1 where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', 'the cycle has 1 confirmed and 0 pending subscriptions',
+  'the subscription of a deleted person still locks its cycle'
 );
 
 reset role;
@@ -259,6 +294,28 @@ select throws_ok(
 );
 
 reset role;
+
+-- What one session can pin of the lock against concurrent sales: every path
+-- that writes a plan locks its cycle rows for share before reading them, and a
+-- slot write locks its cycle row, so a catalog edit and a sale wait for each
+-- other (seen with two sessions in the T3b correction).
+select ok(
+  coalesce(
+    position('for share' in lower(pg_get_functiondef(to_regprocedure('private.lock_cycles_for_sale(uuid[])')))) > 0
+    and position('lock_cycles_for_sale' in pg_get_functiondef(to_regprocedure('private.check_plan(uuid,date,integer)'))) > 0
+    and position('lock_cycles_for_sale' in pg_get_functiondef(to_regprocedure('public.request_course_subscription(uuid)'))) > 0
+    and position('lock_cycles_for_sale' in pg_get_functiondef(to_regprocedure('public.request_package_subscription(uuid)'))) > 0,
+    false
+  ),
+  'every sale locks its cycles for share before it writes a plan'
+);
+select ok(
+  coalesce(
+    position('for no key update' in lower(pg_get_functiondef(to_regprocedure('private.lock_sold_cycle_slots()')))) > 0,
+    false
+  ),
+  'a slot write locks its cycle row before it checks the cycle'
+);
 
 select * from finish();
 rollback;
