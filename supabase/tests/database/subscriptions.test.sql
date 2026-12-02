@@ -22,7 +22,7 @@
 -- X, V and NP meet every day (X at 23:00, V at 00:00, NP at 21:00).
 begin;
 
-select plan(124);
+select plan(138);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -61,7 +61,9 @@ insert into public.courses (id, genre_id, room_id, starts_on) values
   ('dddd0000-0000-0000-0000-000000000104', 'subs-genre', 'sala-subs', '2026-01-01'),
   ('dddd0000-0000-0000-0000-000000000105', 'subs-genre', 'sala-subs', '2026-01-01'),
   ('dddd0000-0000-0000-0000-000000000106', 'subs-genre', 'sala-subs', '2026-01-01'),
-  ('dddd0000-0000-0000-0000-000000000107', 'subs-genre', 'sala-subs', '2026-01-01');
+  ('dddd0000-0000-0000-0000-000000000107', 'subs-genre', 'sala-subs', '2026-01-01'),
+  ('dddd0000-0000-0000-0000-000000000108', 'subs-genre', 'sala-subs', '2026-01-01'),
+  ('dddd0000-0000-0000-0000-000000000109', 'subs-genre', 'sala-subs', '2026-01-01');
 
 insert into public.course_cycles (id, course_id, starts_on, ends_on, monthly_price) values
   ('dddd0000-0000-0000-0000-000000000111', 'dddd0000-0000-0000-0000-000000000101', '2026-12-01', '2026-12-31', 160),
@@ -79,6 +81,12 @@ insert into public.course_cycles (id, course_id, starts_on, ends_on, monthly_pri
    private.lima_today () + 11, private.lima_today () + 40, null),
   -- PAST: only a cycle that is over (its last class ended 20 days ago).
   ('dddd0000-0000-0000-0000-000000000171', 'dddd0000-0000-0000-0000-000000000107',
+   private.lima_today () - 40, private.lima_today () - 20, 90),
+  -- GONE and MOVED: an ended cycle each, the first to be deleted, the second
+  -- to have its end moved into the future.
+  ('dddd0000-0000-0000-0000-000000000181', 'dddd0000-0000-0000-0000-000000000108',
+   private.lima_today () - 40, private.lima_today () - 20, 90),
+  ('dddd0000-0000-0000-0000-000000000191', 'dddd0000-0000-0000-0000-000000000109',
    private.lima_today () - 40, private.lima_today () - 20, 90);
 
 insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
@@ -99,7 +107,9 @@ from (
     ('dddd0000-0000-0000-0000-000000000151', '00:00', '00:30'),
     ('dddd0000-0000-0000-0000-000000000152', '00:00', '00:30'),
     ('dddd0000-0000-0000-0000-000000000161', '21:00', '21:30'),
-    ('dddd0000-0000-0000-0000-000000000171', '00:00', '00:30')
+    ('dddd0000-0000-0000-0000-000000000171', '00:00', '00:30'),
+    ('dddd0000-0000-0000-0000-000000000181', '00:00', '00:30'),
+    ('dddd0000-0000-0000-0000-000000000191', '00:00', '00:30')
 ) as c (id, starts_at, ends_at)
 cross join generate_series(0, 6) as w (weekday);
 
@@ -111,6 +121,18 @@ from public.people pe where pe.profile_id = 'dddd0000-0000-0000-0000-0000000000b
 insert into public.subscription_plans (subscription_id, course_id, cycle_id)
 values ('dddd0000-0000-0000-0000-0000000000e1', 'dddd0000-0000-0000-0000-000000000107',
         'dddd0000-0000-0000-0000-000000000171');
+-- Two more of Eva's expired requests: on GONE's cycle (e2) and MOVED's (e3).
+insert into public.subscriptions (id, person_id, origin, source, status, amount, created_at)
+select v.id::uuid, pe.id, 'course', 'web', 'pending', 90, now() - interval '50 days'
+from (values ('dddd0000-0000-0000-0000-0000000000e2'), ('dddd0000-0000-0000-0000-0000000000e3')) as v (id)
+cross join public.people pe
+where pe.profile_id = 'dddd0000-0000-0000-0000-0000000000b4';
+insert into public.subscription_plans (subscription_id, course_id, cycle_id)
+values
+  ('dddd0000-0000-0000-0000-0000000000e2', 'dddd0000-0000-0000-0000-000000000108',
+   'dddd0000-0000-0000-0000-000000000181'),
+  ('dddd0000-0000-0000-0000-0000000000e3', 'dddd0000-0000-0000-0000-000000000109',
+   'dddd0000-0000-0000-0000-000000000191');
 
 do $$
 begin
@@ -315,7 +337,7 @@ begin
   perform set_config('t.gael_custom', public.admin_create_subscription(
     'dddd0000-0000-0000-0000-0000000000c1', 'custom', null,
     '[{"cycle_id":"dddd0000-0000-0000-0000-000000000112"},{"cycle_id":"dddd0000-0000-0000-0000-000000000122","first_class":"2027-01-05","class_count":2}]',
-    210, 210, 'transfer', '2026-12-20')::text, true);
+    210, 210, 'transfer', '2026-11-20')::text, true);
 end;
 $$;
 
@@ -520,6 +542,14 @@ select throws_ok(
   'a member cannot create a subscription as the admin'
 );
 
+set local request.jwt.claims to '{"sub":"dddd0000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+
+select throws_ok(
+  $$update public.course_cycles set monthly_price = 151 where id = 'dddd0000-0000-0000-0000-000000000141'$$,
+  '23503', 'the cycle has 0 confirmed and 1 pending subscriptions',
+  'a live pending request locks its cycle'
+);
+
 set local request.jwt.claims to '{"sub":"dddd0000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 
 do $$
@@ -604,6 +634,23 @@ select set_eq(
   $$select cycle_id from private.offered_package_cycles (current_setting('t.pack_sb')::uuid, '2026-12-01 20:00:00-05')$$,
   array['dddd0000-0000-0000-0000-000000000112', 'dddd0000-0000-0000-0000-000000000122']::uuid[],
   'once Bachata''s December started, the package is offered in January, for both courses'
+);
+
+-- A request's expiry is stored when it is made (the T3c correction): the end
+-- of the last class of its cycle in Lima time, the latest over a package's.
+select is(
+  (select expires_at from public.subscriptions where id = current_setting('t.mia_x')::uuid),
+  (select max((c.class_date + c.ends_at) at time zone 'America/Lima')
+   from private.cycle_classes ('dddd0000-0000-0000-0000-000000000141') c),
+  'a request expires at the end of the last class of its cycle'
+);
+select is(
+  (select expires_at from public.subscriptions where id = current_setting('t.noe_pack')::uuid),
+  (select max((c.class_date + c.ends_at) at time zone 'America/Lima')
+   from public.subscription_plans p
+   cross join lateral private.cycle_classes (p.cycle_id) c
+   where p.subscription_id = current_setting('t.noe_pack')::uuid),
+  'a package request expires at the end of the last class over all its cycles'
 );
 
 -- ------------------------------------------------------------
@@ -777,6 +824,53 @@ select throws_ok(
   'a confirmed subscription still locks a cycle that has ended'
 );
 
+-- The expiry does not depend on the cycle any more: Eva's expired requests on
+-- GONE (e2) and MOVED (e3) stay expired when their cycles are deleted or
+-- moved (T3c correction).
+select lives_ok(
+  $$delete from public.course_cycles where id = 'dddd0000-0000-0000-0000-000000000181'$$,
+  'a cycle whose only request expired can be deleted'
+);
+select throws_ok(
+  $$select public.admin_confirm_subscription('dddd0000-0000-0000-0000-0000000000e2', 90, 'cash', '2026-12-01')$$,
+  '23514', 'the request expired: its cycle is over',
+  'once its cycle is deleted, the expired request still cannot be confirmed'
+);
+select throws_ok(
+  $$select public.admin_reject_subscription('dddd0000-0000-0000-0000-0000000000e2')$$,
+  '23514', 'the request expired: its cycle is over',
+  'nor rejected'
+);
+select lives_ok(
+  $$update public.course_cycles set ends_on = (now() at time zone 'America/Lima')::date + 30
+    where id = 'dddd0000-0000-0000-0000-000000000191'$$,
+  'the end of an ended cycle whose only request expired can be moved into the future'
+);
+select throws_ok(
+  $$select public.admin_confirm_subscription('dddd0000-0000-0000-0000-0000000000e3', 90, 'cash', '2026-12-01')$$,
+  '23514', 'the request expired: its cycle is over',
+  'moving its cycle''s end into the future does not revive an expired request'
+);
+
+set local request.jwt.claims to '{"sub":"dddd0000-0000-0000-0000-0000000000b4","role":"authenticated"}';
+
+select throws_ok(
+  $$select public.cancel_my_subscription('dddd0000-0000-0000-0000-0000000000e2')$$,
+  '23514', 'the request expired: its cycle is over',
+  'nor cancelled by its member once its cycle is gone'
+);
+
+reset role;
+
+select ok(
+  (select private.subscription_expired ('dddd0000-0000-0000-0000-0000000000e2', now()) and p.cycle_id is null
+   from public.subscription_plans p where p.subscription_id = 'dddd0000-0000-0000-0000-0000000000e2'),
+  'the request keeps its plan, with no cycle, and stays expired'
+);
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"dddd0000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+
 select lives_ok(
   $$select public.admin_confirm_subscription(current_setting('t.mia_x')::uuid, 100, 'qr', '2026-12-02')$$,
   'the admin confirms a request with its first payment'
@@ -851,8 +945,21 @@ select throws_ok(
   'an unknown request cannot be rejected'
 );
 select lives_ok(
-  $$select public.admin_record_payment(current_setting('t.mia_x')::uuid, 50, 'transfer', '2026-12-10')$$,
+  $$select public.admin_record_payment(current_setting('t.mia_x')::uuid, 50, 'transfer', '2026-11-10')$$,
   'the admin records a second payment'
+);
+select throws_ok(
+  $$select public.admin_record_payment(current_setting('t.mia_x')::uuid, 10, 'cash',
+      (now() at time zone 'America/Lima')::date + 1)$$,
+  '22023', null,
+  'a payment cannot be dated after today in Lima'
+);
+select throws_ok(
+  $$select public.admin_create_subscription('dddd0000-0000-0000-0000-0000000000c1', 'course', null,
+      '[{"cycle_id":"dddd0000-0000-0000-0000-000000000111"}]', null, 10, 'cash',
+      (now() at time zone 'America/Lima')::date + 1)$$,
+  '22023', null,
+  'nor the first payment of the admin''s subscription'
 );
 select is(
   (select sum(amount) from public.subscription_payments where subscription_id = current_setting('t.mia_x')::uuid),
@@ -860,7 +967,7 @@ select is(
   'several payments add up to the amount'
 );
 select throws_ok(
-  $$select public.admin_record_payment(current_setting('t.mia_v2')::uuid, 50, 'cash', '2026-12-10')$$,
+  $$select public.admin_record_payment(current_setting('t.mia_v2')::uuid, 50, 'cash', '2026-11-10')$$,
   '23514', null,
   'a payment needs a confirmed subscription'
 );
@@ -943,6 +1050,25 @@ select is(
    where subscription_id in (current_setting('t.gael_full')::uuid, current_setting('t.gael_custom')::uuid)),
   2,
   'and so do their payments'
+);
+
+-- Mia deletes her account, and with it her person (c2, linked above): the
+-- admin's reason for rejecting one of her requests was free text about her,
+-- so it goes with her.
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"dddd0000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+
+select lives_ok(
+  $$select public.delete_my_account()$$,
+  'a member whose request was rejected deletes their account'
+);
+
+reset role;
+
+select results_eq(
+  $$select person_id, status, rejection_reason from public.subscriptions where id = current_setting('t.mia_v2')::uuid$$,
+  $$values (null::uuid, 'rejected'::text, null::text)$$,
+  'deleting a person clears the rejection reason of their subscriptions'
 );
 
 set local role authenticated;

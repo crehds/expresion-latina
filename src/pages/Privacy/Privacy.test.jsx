@@ -157,6 +157,7 @@ describe('Privacy', () => {
       expect(text).toMatch(/teléfono, tu DNI y tu correo/);
       expect(text).toMatch(/inscripciones y sus pagos/);
       expect(text).toMatch(/novedades y promociones/);
+      expect(text).toMatch(/si lo retiras, la fecha del retiro/);
       expect(text).toMatch(/fecha en que se registró o cambió/);
       expect(text).toMatch(/mismo correo/);
     });

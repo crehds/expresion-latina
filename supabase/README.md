@@ -230,8 +230,8 @@ package, with a full or partial plan, and its payments.
   decided and when, and a rejection reason. One plan per course
   (`subscription_plans`): the cycle, and for a partial plan its first class
   and number of classes. Payments (`subscription_payments`): amount, method
-  (cash, QR, transfer, card), date and who recorded it; several add up to the
-  amount.
+  (cash, QR, transfer, card), date (never after today in Lima) and who
+  recorded it; several add up to the amount.
 - **Classes are computed**: a cycle's classes are its slot days with no
   holiday among them (`private.cycle_classes`), as the screens'
   `cycleSessions` computes them; a partial plan takes N of them from its
@@ -258,9 +258,13 @@ package, with a full or partial plan, and its payments.
   a cycle. A second pending or confirmed request for a cycle is refused
   (23505). The member cancels their own pending request
   (`cancel_my_subscription`); nothing else. A pending request whose cycle is
-  over ("Vencida": the end of the cycle's last class has passed in Lima time,
-  the rule of the screens' `subscriptionState`) can no longer be confirmed,
-  rejected or cancelled (23514, `20261205120000_subscriptions_review_fixes.sql`).
+  over ("Vencida") can no longer be confirmed, rejected or cancelled (23514),
+  and no longer locks its cycle. When it expires is stored with it
+  (`subscriptions.expires_at`, `20261206130000_subscriptions_expiry.sql`): the
+  end of the last class of its cycles in Lima time, the rule of the screens'
+  `subscriptionState`, fixed when its plans are made, so deleting the cycle or
+  moving its end never revives it. A subscription is expired when it is
+  pending and `expires_at` has passed.
 - **The lock**: while a cycle has a pending or confirmed subscription, its
   course, dates, price and slots cannot change and it cannot be deleted
   (23503, "the cycle has N confirmed and M pending subscriptions", with a
@@ -297,7 +301,8 @@ The contract (tables, functions, codes) is at the end of the migration.
   never signs in keeps the account.
 - **What stays**: deleting a person, by this purge, by the admin, or with
   their account, never deletes their subscriptions or payments; they stay
-  with no person ("persona eliminada"). Deleting an account still deletes its
+  with no person ("persona eliminada"), and the admin's rejection reason, free
+  text about the person, is cleared with them. Deleting an account still deletes its
   delivery 1 paid periods and attendance confirmations (they reference the
   profile, on delete cascade).
 - The figure is `DORMANT_PERSON_YEARS` in

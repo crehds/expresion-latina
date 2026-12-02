@@ -251,7 +251,8 @@ select throws_ok(
 );
 
 reset role;
-update public.subscriptions set status = 'pending', decided_at = null where id = 'c2000000-0000-0000-0000-0000000000a1';
+update public.subscriptions set status = 'pending', decided_at = null, expires_at = now() + interval '30 days'
+where id = 'c2000000-0000-0000-0000-0000000000a1';
 set local role authenticated;
 
 select throws_ok(

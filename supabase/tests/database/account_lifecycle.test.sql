@@ -26,7 +26,7 @@
 -- "merely hidden from me" (pgTAP cross-member-write lesson).
 begin;
 
-select plan(68);
+select plan(70);
 
 -- ============================================================
 -- Fixtures, Group A: member_self owns one row in every table that must
@@ -924,6 +924,12 @@ values
   ('c3000000-0000-0000-0000-000000000032', 100, 'cash', (now() - interval '10 days')::date, now() - interval '10 days'),
   ('c3000000-0000-0000-0000-000000000033', 100, 'cash', (now() - interval '3 years')::date, now() - interval '3 years');
 
+-- K3 also had a request the admin rejected, with a reason about them.
+insert into public.subscriptions (id, person_id, origin, source, status, amount, created_at, decided_at, rejection_reason)
+select 'c3000000-0000-0000-0000-0000000000a3', pe.id, 'course', 'web', 'rejected', 100,
+  now() - interval '3 years', now() - interval '3 years', 'Motivo sobre la persona'
+from public.people pe where pe.profile_id = 'c0000000-0000-0000-0000-000000000033';
+
 select is(private.purge_dormant_accounts (), 1, 'the dormant purge deletes only the account whose subscriptions are old too');
 select is(
   (select count(*)::int from auth.users where id = 'c0000000-0000-0000-0000-000000000031'),
@@ -945,6 +951,11 @@ select results_eq(
     from public.subscriptions s where s.id = 'c3000000-0000-0000-0000-000000000033'$$,
   $$values (null::uuid, 1)$$,
   'the deleted account''s subscription and payment stay, with no person'
+);
+select results_eq(
+  $$select person_id, status, rejection_reason from public.subscriptions where id = 'c3000000-0000-0000-0000-0000000000a3'$$,
+  $$values (null::uuid, 'rejected'::text, null::text)$$,
+  'purging an account clears the rejection reason of its subscriptions'
 );
 
 -- ============================================================
@@ -986,6 +997,11 @@ values
   ('c5000000-0000-0000-0000-0000000000d6', 'c4000000-0000-0000-0000-0000000000d6', 'course', 'admin', 'confirmed', 100,
    now() - interval '3 years', now() - interval '3 years');
 
+-- L1 had a request the admin rejected long ago, with a reason about them.
+insert into public.subscriptions (id, person_id, origin, source, status, amount, created_at, decided_at, rejection_reason)
+values ('c5000000-0000-0000-0000-0000000000d1', 'c4000000-0000-0000-0000-0000000000d1', 'course', 'web', 'rejected', 100,
+        now() - interval '3 years', now() - interval '3 years', 'Motivo sobre la persona');
+
 insert into public.subscription_payments (subscription_id, amount, method, paid_on, created_at)
 values
   ('c5000000-0000-0000-0000-0000000000d5', 100, 'qr', (now() - interval '10 days')::date, now() - interval '3 years'),
@@ -1022,6 +1038,11 @@ select results_eq(
     from public.subscriptions s where s.id = 'c5000000-0000-0000-0000-0000000000d6'$$,
   $$values (null::uuid, 1)$$,
   'the deleted person''s subscription and payment stay, with no person ("persona eliminada")'
+);
+select results_eq(
+  $$select person_id, status, rejection_reason from public.subscriptions where id = 'c5000000-0000-0000-0000-0000000000d1'$$,
+  $$values (null::uuid, 'rejected'::text, null::text)$$,
+  'purging a person without an account clears the rejection reason of their subscriptions'
 );
 select lives_ok($$select private.purge_dormant_people ()$$, 'a second run finds nothing more to delete');
 select is(

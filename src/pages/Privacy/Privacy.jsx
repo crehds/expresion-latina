@@ -39,7 +39,7 @@ const PERSON_DATA_KEPT = [
   'Tu nombre y apellido.',
   'Si los das, tu teléfono, tu DNI y tu correo.',
   'Tus inscripciones y sus pagos.',
-  'Si aceptas recibir novedades y promociones, la fecha en que la academia lo registró.',
+  'Si aceptas recibir novedades y promociones, la fecha en que la academia lo registró y, si lo retiras, la fecha del retiro.',
   'La fecha en que se registró o cambió tu información.',
   'Si luego creas una cuenta con el mismo correo, la academia puede unir ese registro a tu cuenta, después de revisarlo.',
 ];
