@@ -1805,7 +1805,7 @@ async function main() {
     + 'administrador sin ningún pago, resumen de asistencia de la semana '
     + 'con lo que ya no coincide con el horario, '
     + `${absenceChecked ? 'falta marcada y quitada en la lista de una clase, ' : ''}`
-    + 'y sin ella para quien deja de ser administrador), página de la cuenta, cierre de sesión, cuenta '
+    + 'y sin acceso a la asistencia para quien deja de ser administrador), página de la cuenta, cierre de sesión, cuenta '
     + 'eliminada, "Mis clases" de la profesora de la semilla y ninguna violación de la política de seguridad.',
   );
 }
