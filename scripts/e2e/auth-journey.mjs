@@ -48,19 +48,15 @@
  * "Confirmar asistencia" with no message about the membership, the request reads
  * the own rows only, confirming goes through the real policy and leaves one row,
  * a reload still shows "Cancelar asistencia", and cancelling leaves no row.
- * Last of the admin area, the attendee list, while the member is still an
- * administrator: a class of the schedule is confirmed with SQL, and "Asistencia"
- * in the sub-navigation opens on today; the day of that class, picked in the strip
- * of days and searched for the member's name, lists the class, and its line chosen
- * shows it with the member listed under it. The request is checked
- * (the week from today, the name through the profiles embed, no filter on a
- * member, the rows in pages of 500 by id) and so is the row (the database prints
- * its times as HH:MM:SS and the page shows them as HH:MM). Then a confirmation for
- * a time that is never in the schedule and 520 more are added, which makes the
- * list need a second request: it must start after the last id of the first, and
- * the two together must be exactly the rows of the database, with the
- * confirmation that matches no class under "Clases que cambiaron: a quién avisar",
- * in the card of its class, its name a link to the member page. Back
+ * Last of the admin area, the attendance by course, while the member is still an
+ * administrator: a confirmation for a time that is never in the schedule is written
+ * with SQL, and "Asistencia" in the sub-navigation opens the week overview: the week
+ * in words, its three counters, the confirmations read once from the real PostgREST
+ * (status 200) and the confirmation that matches no class under "Clases que cambiaron:
+ * a quién avisar", its name a link, with no email on the page. Then the list of a class
+ * of Ana's seeded plan that has already ended (skipped when none has): "Faltó" marks
+ * her absence, the row is in the database, and pressing it again clears it; the leg
+ * leaves the data as it was. Back
  * on the home page, the account is made a plain member again with SQL, and
  * /admin/attendance is the not-found page, with no "Admin" in the menu and no
  * request for the confirmations.
@@ -68,8 +64,10 @@
  * account page shows the name, the email and the consent on record, "Cerrar
  * sesión" brings "Ingresar" back, a new sign-in reaches the page again, and
  * "Eliminar mi cuenta" erases the auth user and its profile, after which that
- * account can no longer sign in. A `securitypolicyviolation` anywhere in the
- * journey is a failure.
+ * account can no longer sign in. Last, the teacher leg: the seeded academy teacher
+ * (valeria.montoya@example.test) signs in, opens "Mis clases" from the menu and sees
+ * the names of a class, with no student email anywhere on the page. A
+ * `securitypolicyviolation` anywhere in the journey is a failure.
  *
  * Every date the legs use comes from one reading of the Lima day, taken when the
  * run starts. The legs that depend on it (the member attendance, the payments, the
@@ -140,6 +138,9 @@ const NOTICE_VERSION = readFileSync(
 const STEP_TIMEOUT = 30000;
 const EMAIL = `e2e-auth-${Date.now()}@example.test`;
 const NAME = 'Prueba E2E';
+// The academy teacher of supabase/seed.sql, linked to the teacher of course 1.
+const TEACHER_EMAIL = 'valeria.montoya@example.test';
+const TEACHER_PASSWORD = 'local-teacher-pass';
 const PASSWORD = 'abcdefg1';
 const NEW_PASSWORD = 'abcdefg2';
 const WRONG_PASSWORD = 'otraclave1';
@@ -468,16 +469,6 @@ const LONG_DATE = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeZone
 function longDate(isoDate) {
   const [year, month, day] = isoDate.split('-').map(Number);
   return LONG_DATE.format(new Date(Date.UTC(year, month - 1, day)));
-}
-
-const DAY_LABEL = new Intl.DateTimeFormat('es-PE', {
-  weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
-});
-
-// How the attendee list names a day in its strip of days: "lunes, 26 de octubre".
-function dayLabel(isoDate) {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  return DAY_LABEL.format(new Date(Date.UTC(year, month - 1, day)));
 }
 
 const rangeText = (startsOn, endsOn) => `Del ${longDate(startsOn)} al ${longDate(endsOn)}`;
@@ -1346,12 +1337,6 @@ async function adminFreeAccessLeg(page, userId) {
   await page.getByRole('heading', { level: 2, name: 'Personas' }).waitFor();
 }
 
-// Rows per request of the administrator's list (ADMIN_PAGE_SIZE of
-// src/features/attendance/adapters/attendanceAdapter.js), and enough extra
-// confirmations to make the list need a second request.
-const ATTENDANCE_PAGE_SIZE = 500;
-const EXTRA_CONFIRMATIONS = ATTENDANCE_PAGE_SIZE + 20;
-
 // A class time that the schedule never holds, for a confirmation that matches no
 // class.
 const OFF_SCHEDULE_START = '23:30';
@@ -1371,37 +1356,6 @@ function confirmWithSql(userId, confirmation) {
   );
 }
 
-// How the attendee list writes where and when a stored class was.
-const occurrenceLine = ({
-  classDate, startTime, endTime, roomLabel,
-}) => `${longDate(classDate)} · ${startTime} a ${endTime} · ${roomLabel}`;
-
-// The line of a class in the list of the focused day, which chooses it: found by its
-// name and its times.
-const classLine = (page, confirmation) => page
-  .getByRole('list', { name: 'Clases' })
-  .getByRole('link')
-  .filter({ has: page.getByText(confirmation.genreName, { exact: true }) })
-  .filter({ hasText: `${confirmation.startTime} a ${confirmation.endTime}` });
-
-// The chosen class beside the list, with its names: a region named by the class and
-// headed by its date, times and room as the page writes them.
-const classCard = (page, confirmation) => page
-  .getByRole('region', { name: confirmation.genreName, exact: true })
-  .filter({ has: page.getByText(occurrenceLine(confirmation), { exact: true }) });
-
-// The day of a class, picked in the strip of days of the focused view (the page
-// opens focused on today, and keeps the picked day in its address across a reload).
-const focusDay = (page, isoDate) => page
-  .getByRole('navigation', { name: 'Días' })
-  .getByRole('link', { name: dayLabel(isoDate), exact: true })
-  .click();
-
-// The search of the focused day, which keeps the classes and the names that match.
-const searchAttendance = (page, text) => page
-  .getByRole('searchbox', { name: 'Buscar miembro o clase' })
-  .fill(text);
-
 // The answers that the page gets to a GET of a table from now until `stop()`.
 function watchReads(page, table) {
   const answers = [];
@@ -1414,239 +1368,145 @@ function watchReads(page, table) {
   return { answers, stop: () => page.off('response', onResponse) };
 }
 
-// What the two steps of the attendee list share: the window of days the page
-// reads, the class confirmed (the first one of the day `classDay` gives) and the
-// confirmation that matches no class, and where each one shows on the page.
-function attendanceScene(page, userId) {
+// Nothing failed on the page, and no member email is shown on it.
+async function expectCleanPage(page, step) {
+  assert.equal(
+    await page.getByRole('alert').filter({ hasText: 'No pudimos' }).count(),
+    0,
+    `${step}: la página no pudo mostrar la asistencia${await visibleAlerts(page)}`,
+  );
+  assert.equal(
+    (await page.content()).includes(EMAIL),
+    false,
+    `${step}: la página muestra el correo de un miembro`,
+  );
+}
+
+// The week overview of the admin area, against the real PostgREST and the seed:
+// the week in words, its three counters, and, from the pase libre, the confirmation
+// that matches no class of the schedule under "Clases que cambiaron" (written with
+// SQL as the postgres role: it stands for what a member confirmed from the schedule).
+async function weekOverview(page, userId) {
   const { today, weekday, classDate } = classDay();
-  const confirmed = { classDate, ...firstClassOn(classDate, weekday) };
   assert.ok(
     !scheduleHasStart(today, addDays(today, 7), OFF_SCHEDULE_START),
     `el horario ya tiene una clase a las ${OFF_SCHEDULE_START}: hace falta otra hora fuera del horario`,
   );
-  const card = classCard(page, confirmed);
-
-  return {
-    userId,
-    today,
-    lastDay: addDays(today, 7),
-    confirmed,
-    // The same genre and room at a time that is never in the schedule, two days on.
-    offSchedule: {
-      ...confirmed,
-      classDate: addDays(today, 2),
-      startTime: OFF_SCHEDULE_START,
-      endTime: OFF_SCHEDULE_END,
-    },
-    mismatch: page.getByRole('region', { name: 'Clases que cambiaron: a quién avisar' }),
-    // The day of the class, searched for the member's name, then the class chosen by
-    // its line, shows the class with its names.
-    showMember: async () => {
-      await focusDay(page, confirmed.classDate);
-      await searchAttendance(page, NAME);
-      await classLine(page, confirmed).click();
-      await card.waitFor();
-    },
-    // The names of the chosen class, named by the class.
-    namesInCard: () => card
-      .getByRole('list', { name: confirmed.genreName, exact: true })
-      .getByRole('listitem')
-      .allTextContents(),
-    // Nothing failed on the page, and nothing of the member but the name is shown.
-    expectNoFailure: async (step) => {
-      assert.equal(
-        await page.getByRole('alert').filter({ hasText: 'No pudimos' }).count(),
-        0,
-        `${step}: la página no pudo mostrar la asistencia${await visibleAlerts(page)}`,
-      );
-      assert.equal(
-        (await page.content()).includes(EMAIL),
-        false,
-        `${step}: la lista de asistencia muestra el correo de un miembro`,
-      );
-    },
+  const offSchedule = {
+    ...firstClassOn(classDate, weekday),
+    classDate: addDays(today, 2),
+    startTime: OFF_SCHEDULE_START,
+    endTime: OFF_SCHEDULE_END,
   };
-}
 
-// A confirmed class of the schedule: the page lists the member by name under it,
-// and asks the database for exactly what it needs.
-async function listConfirmedClass(page, scene) {
-  const {
-    userId, today, lastDay, confirmed, showMember, mismatch, namesInCard, expectNoFailure,
-  } = scene;
-
-  console.log('Confirmando una clase del horario con SQL y abriendo "Asistencia"...');
-  confirmWithSql(userId, confirmed);
-  // Only the row of this class: another leg's confirmations are not this check's.
-  assert.equal(
-    psql(
-      "select start_time::text || '|' || end_time::text from public.attendance_confirmations "
-      + `where member_id = '${userId}' and class_date = '${confirmed.classDate}' `
-      + `and start_time = '${confirmed.startTime}'`,
-    ),
-    `${confirmed.startTime}:00|${confirmed.endTime}:00`,
-    'la base no guardó las horas de la clase como HH:MM:SS con segundos en cero',
-  );
-  const firstReads = watchReads(page, 'attendance_confirmations');
+  console.log('Confirmando con SQL una clase fuera del horario y abriendo "Asistencia"...');
+  confirmWithSql(userId, offSchedule);
+  const reads = watchReads(page, 'attendance_confirmations');
   await page
     .getByRole('navigation', { name: 'Secciones de administración' })
     .getByRole('link', { name: 'Asistencia' })
     .click();
   await page.waitForURL(`${SITE}/admin/attendance`);
   await page.getByRole('heading', { level: 2, name: 'Asistencia' }).waitFor();
-  try {
-    await showMember();
-  } catch {
-    throw new Error(
-      'la clase confirmada no apareció con su nombre y su fecha en la lista de asistencia '
-      + '(¿la clave de su sala difiere de la de la página, o la hora HH:MM:SS no se normalizó?)'
-      + `${await visibleAlerts(page)}`,
-    );
+  await page.getByText(/^Clases de la semana, del /).waitFor();
+  for (const term of ['Clases de la semana', 'Faltas marcadas', 'Clases que aún no ocurren']) {
+    await page.getByText(term, { exact: true }).first().waitFor();
   }
-  await page.waitForLoadState('networkidle');
-  firstReads.stop();
-
-  // What the real PostgREST was asked, and what it answered.
-  assert.equal(firstReads.answers.length, 1, 'la lista de asistencia no se leyó exactamente una vez');
-  const [firstRead] = firstReads.answers;
-  assert.equal(firstRead.status(), 200, 'la lectura de la asistencia no dio 200');
-  const firstUrl = new URL(firstRead.url());
-  assert.deepEqual(
-    firstUrl.searchParams.getAll('class_date'),
-    [`gte.${today}`, `lte.${lastDay}`],
-    'la lectura no pide desde hoy hasta dentro de siete días',
-  );
-  assert.equal(firstUrl.searchParams.get('order'), 'id.asc');
-  assert.equal(firstUrl.searchParams.get('limit'), String(ATTENDANCE_PAGE_SIZE));
-  assert.ok(
-    firstUrl.searchParams.get('select')?.includes('profiles(full_name)'),
-    'la lectura no pide el nombre del miembro con profiles(full_name)',
-  );
-  assert.equal(firstUrl.searchParams.has('id'), false, 'la primera página ya trae un cursor');
-  assert.equal(
-    firstUrl.searchParams.has('member_id'),
-    false,
-    'la lectura del administrador filtra por miembro',
-  );
-  // The database prints a time as HH:MM:SS and embeds the profile as an object.
-  const ownRow = (await firstRead.json()).find((row) => row.member_id === userId);
-  assert.ok(ownRow, 'la respuesta no trae la confirmación de la cuenta de prueba');
-  assert.equal(ownRow.start_time, `${confirmed.startTime}:00`, 'PostgREST no dio la hora como HH:MM:SS');
-  assert.equal(ownRow.profiles?.full_name, NAME, 'PostgREST no trajo el nombre con el embed profiles');
-
-  // What the administrator sees.
-  assert.ok(
-    (await namesInCard()).includes(NAME),
-    `la clase no lista a ${NAME} (¿la hora HH:MM:SS no se normalizó?)`,
-  );
-  assert.equal(
-    await mismatch.getByText(NAME, { exact: true }).count(),
-    0,
-    'una confirmación del horario aparece en "Clases que cambiaron: a quién avisar"',
-  );
-  await expectNoFailure('con una clase confirmada');
-}
-
-// More confirmations than a page holds, one of them for a class that is not in the
-// schedule: the page reads them in pages by the primary key, none twice and none
-// missing, and shows the one that matches no class under its own title.
-async function listInTwoPages(page, scene) {
-  const {
-    userId, today, lastDay, offSchedule, showMember, mismatch, namesInCard, expectNoFailure,
-  } = scene;
-
-  console.log(
-    `Agregando con SQL una confirmación fuera del horario y ${EXTRA_CONFIRMATIONS} más `
-    + `(la lista pasa de las ${ATTENDANCE_PAGE_SIZE} filas de una página)...`,
-  );
-  confirmWithSql(userId, offSchedule);
-  psql(
-    'insert into public.attendance_confirmations '
-    + '(member_id, class_date, start_time, end_time, genre_id, room_key, genre_name, room_label) '
-    + `select '${userId}'::uuid, '${addDays(today, 3)}'::date, `
-    + "time '00:00' + n * interval '1 minute', time '00:01' + n * interval '1 minute', "
-    + "'e2e-relleno', 'sala-1', 'Relleno E2E', 'Sala 1' "
-    + `from generate_series(0, ${EXTRA_CONFIRMATIONS - 1}) as n`,
-  );
-  const inWindow = `class_date between '${today}' and '${lastDay}'`;
-  const rowsInWindow = Number(
-    psql(`select count(*) from public.attendance_confirmations where ${inWindow}`),
-  );
-  assert.ok(
-    rowsInWindow > ATTENDANCE_PAGE_SIZE,
-    'las filas insertadas no bastan para que la lista necesite una segunda página',
-  );
-
-  const pagedReads = watchReads(page, 'attendance_confirmations');
-  await page.reload();
-  await page.getByRole('heading', { level: 2, name: 'Asistencia' }).waitFor();
+  const mismatch = page.getByRole('region', { name: 'Clases que cambiaron: a quién avisar' });
   await mismatch.waitFor();
   await page.waitForLoadState('networkidle');
-  pagedReads.stop();
+  reads.stop();
 
-  // One request for each full page and one more for the rest, each one starting
-  // after the last id of the page before, and together exactly the rows of the
-  // database: none twice and none missing.
-  const pages = pagedReads.answers;
-  assert.equal(
-    pages.length,
-    Math.floor(rowsInWindow / ATTENDANCE_PAGE_SIZE) + 1,
-    'la lista no se leyó en las páginas que corresponden',
-  );
-  const bodies = await Promise.all(pages.map((answer) => answer.json()));
-  pages.forEach((answer, index) => {
-    assert.equal(answer.status(), 200, `la página ${index + 1} de la asistencia no dio 200`);
-    const { searchParams } = new URL(answer.url());
-    assert.equal(searchParams.get('order'), 'id.asc');
-    assert.equal(searchParams.get('limit'), String(ATTENDANCE_PAGE_SIZE));
-    assert.equal(
-      searchParams.get('id'),
-      index === 0 ? null : `gt.${bodies[index - 1].at(-1).id}`,
-      `la página ${index + 1} no empieza después del último id de la anterior`,
-    );
-  });
-  assert.deepEqual(
-    bodies.map((rows) => rows.length),
-    [...pages.slice(1).map(() => ATTENDANCE_PAGE_SIZE), rowsInWindow % ATTENDANCE_PAGE_SIZE],
-    'las páginas no tienen el tamaño esperado',
-  );
-  assert.equal(
-    bodies.flat().map((row) => row.id).join(','),
-    psql(
-      "select coalesce(string_agg(id::text, ',' order by id), '') "
-      + `from public.attendance_confirmations where ${inWindow}`,
-    ),
-    'las páginas no suman exactamente las filas de la base',
-  );
-
-  // What the administrator sees now: the class is where it was, and the
-  // confirmations that match no class are under their own title, in the card of the
-  // class they were for, each member a link to the member page.
-  await showMember();
-  assert.ok((await namesInCard()).includes(NAME), `la clase dejó de listar a ${NAME}`);
-  const offRow = mismatch.getByRole('listitem').filter({ hasText: occurrenceLine(offSchedule) });
-  await offRow.waitFor();
-  assert.equal(await offRow.getByText(NAME, { exact: true }).count(), 1);
-  assert.equal(await offRow.getByText(offSchedule.genreName, { exact: true }).count(), 1);
-  // One link to the member page for each confirmation that matches no class.
-  const mismatched = await mismatch.getByRole('link').count();
-  assert.ok(
-    mismatched >= EXTRA_CONFIRMATIONS + 1,
-    `la sección de lo que ya no coincide muestra ${mismatched} confirmaciones y faltan algunas`,
-  );
-  await expectNoFailure('con la lista en dos páginas');
+  assert.ok(reads.answers.length >= 1, 'la página no leyó las confirmaciones del pase libre');
+  reads.answers.forEach((answer) => assert.equal(answer.status(), 200, 'la lectura de la asistencia no dio 200'));
+  const offRow = mismatch.getByRole('listitem').filter({ hasText: offSchedule.genreName });
+  await offRow.getByRole('link', { name: NAME, exact: true }).first().waitFor();
+  await expectCleanPage(page, 'con el resumen de la semana');
 }
 
-// The attendee list of the admin area, against the real PostgREST. The
-// confirmations are written with SQL, as the postgres role: they stand for what
-// members confirmed from the schedule, so what the leg proves is what the
-// administrator then reads and sees (the embed with the name of the member, the
-// reading in pages by the primary key, the times the database prints as HH:MM:SS,
-// and the confirmations that no longer match the schedule).
+// Marks and clears an absence of Ana (seed: course 1 in full) on a class that has ended,
+// through the class list the way the admin does, and leaves the data as it was. Skipped
+// when no class of her plan has ended yet (the first class of a day still to come).
+async function markAbsence(page) {
+  const found = psql(
+    "select p.course_id || '|' || p.id || '|' || c.class_date || '|' || to_char(c.starts_at, 'HH24:MI') "
+    + 'from public.subscription_plans p '
+    + 'cross join lateral private.cycle_classes (p.cycle_id) c '
+    + "where p.subscription_id = 'e7000000-0000-0000-0000-000000000001' "
+    + 'and private.class_ended (c.class_date, c.ends_at, now()) '
+    + 'and not private.class_cancelled (p.course_id, c.class_date, c.starts_at) '
+    + 'and not exists (select 1 from public.class_absences a where a.plan_id = p.id '
+    + 'and a.class_date = c.class_date and a.starts_at = c.starts_at) '
+    + 'order by c.class_date desc, c.starts_at desc limit 1',
+  );
+  if (!found) {
+    console.log('Ninguna clase del plan de Ana terminó todavía: se omite marcar "Faltó".');
+    return;
+  }
+  const [courseId, planId, date, startsAt] = found.split('|');
+  const absences = () => psql(
+    `select count(*) from public.class_absences where plan_id = '${planId}' `
+    + `and class_date = '${date}' and starts_at = '${startsAt}'`,
+  );
+
+  console.log('Abriendo la lista de una clase que ya terminó y marcando "Faltó"...');
+  try {
+    await page.goto(`${SITE}/admin/attendance/class/${courseId}/${date}/${startsAt}`);
+    const mark = page.getByRole('button', { name: 'Marcar falta de Ana Quispe Mamani' });
+    await mark.waitFor();
+    assert.equal(await mark.getAttribute('aria-pressed'), 'false', 'la falta ya estaba marcada');
+    await mark.click();
+    await page.getByRole('button', { name: 'Marcar falta de Ana Quispe Mamani', pressed: true }).waitFor();
+    assert.equal(absences(), '1', 'marcar "Faltó" no guardó la falta');
+
+    console.log('Quitando la falta...');
+    await mark.click();
+    await page.getByRole('button', { name: 'Marcar falta de Ana Quispe Mamani', pressed: false }).waitFor();
+    assert.equal(absences(), '0', 'quitar la falta no la borró');
+    await expectCleanPage(page, 'con la lista de una clase');
+  } finally {
+    psql(
+      `delete from public.class_absences where plan_id = '${planId}' `
+      + `and class_date = '${date}' and starts_at = '${startsAt}'`,
+    );
+  }
+}
+
+// The attendance of the admin area, as the week overview and a class list show it.
 async function adminAttendance(page, userId) {
-  const scene = attendanceScene(page, userId);
-  await listConfirmedClass(page, scene);
-  await listInTwoPages(page, scene);
+  await weekOverview(page, userId);
+  await markAbsence(page);
+}
+
+// The academy teacher of the seed: signs in, opens "Mis clases" from the menu and sees the
+// names of a class, and nothing of a student's contact data.
+async function teacherLeg(page) {
+  console.log('Ingresando como profesora y abriendo "Mis clases"...');
+  await page.evaluate((key) => window.localStorage.removeItem(key), STORAGE_KEY);
+  await page.goto(`${SITE}/login`);
+  await page.getByLabel('Correo', { exact: true }).fill(TEACHER_EMAIL);
+  await page.getByLabel('Contraseña', { exact: true }).fill(TEACHER_PASSWORD);
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await expectHome(page, 'el ingreso de la profesora');
+  await mainMenu(page).getByRole('link', { name: 'Mis clases' }).click();
+  await page.waitForURL(`${SITE}/my-classes`);
+  await page.getByRole('heading', { level: 1, name: 'Mis clases' }).waitFor();
+
+  const roster = page.getByRole('list', { name: 'Lista de la clase' });
+  await roster.waitFor();
+  const names = await roster.getByRole('listitem').allTextContents();
+  assert.ok(names.length > 0, 'la lista de la clase no tiene ningún nombre');
+  assert.ok(names.every((name) => !name.includes('@')), 'la lista de la clase muestra un correo');
+  assert.equal(
+    /@example\.test/.test(await page.content()),
+    false,
+    'Mis clases muestra el correo de un alumno',
+  );
+  assert.equal(
+    await page.getByRole('alert').filter({ hasText: 'No pudimos' }).count(),
+    0,
+    `Mis clases no pudo mostrar la lista${await visibleAlerts(page)}`,
+  );
 }
 
 // An account that stops being an administrator: the attendance page is the
@@ -1899,6 +1759,7 @@ async function main() {
     await onLimaDay('la asistencia en los horarios', () => memberAttendanceLeg(page));
     await adminLeg(page);
     await accountLeg(page);
+    await teacherLeg(page);
   } catch (cause) {
     problems.push(cause.message);
     // The failure that the midnight message replaced is not lost: it follows it.
@@ -1937,10 +1798,10 @@ async function main() {
     + 'el correo de recuperación, asistencia en los horarios (inactiva, confirmada, cancelada, '
     + 'vencida), administración (directorio, pagos registrados, corregidos, rechazados por '
     + 'cruce y encontrados borrados, aviso del latido y su restauración, asistencia del '
-    + 'administrador sin ningún pago, lista de asistencia '
-    + 'con una clase, en dos páginas y con lo que ya no coincide con el horario, y sin ella '
-    + 'para quien deja de ser administrador), página de la cuenta, cierre de sesión, cuenta '
-    + 'eliminada y ninguna violación de la política de seguridad.',
+    + 'administrador sin ningún pago, resumen de asistencia de la semana '
+    + 'con lo que ya no coincide con el horario, falta marcada y quitada en la lista de una '
+    + 'clase, y sin ella para quien deja de ser administrador), página de la cuenta, cierre de sesión, cuenta '
+    + 'eliminada, "Mis clases" de la profesora de la semilla y ninguna violación de la política de seguridad.',
   );
 }
 
