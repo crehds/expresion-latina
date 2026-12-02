@@ -1,57 +1,85 @@
+/* A row on a phone: initials in a circle, name and genres, a chevron. */
 .teacher {
-  /*
-   * A column, so the name has somewhere to be. The image used to take
-   * height: 100% of the card and push the name past the bottom edge, where
-   * the carousel clipped it — the top row of every page was unnamed.
-   */
   display: flex;
-  flex-direction: column;
-  border-radius: 0.5rem;
-  border: 1px solid var(--surface-border);
-  min-width: 16rem;
-  min-height: 25rem;
-  max-width: 40rem;
-  max-height: 48rem;
-  cursor: pointer;
+  align-items: center;
+  gap: 1.4rem;
+  min-height: 7.2rem;
+  box-sizing: border-box;
+  padding: 1.2rem 0;
+  color: var(--text-primary);
+  font-size: 1.5rem;
+  line-height: 1.5;
+  text-decoration: none;
 }
 
-.teacher__image {
-  width: 100%;
-  /* Takes the space the name does not, instead of all of it. */
-  flex: 1;
-  min-height: 0;
-  /* These are promotional posters carrying text, not portraits: cropping
-     them cuts the class name and the contact line off the edge. */
-  object-fit: contain;
-  border-radius: inherit;
-}
-
-.teacher__image:hover {
-  box-shadow: 0 0 0 3px var(--accent-strong);
-}
-
-/* Shown instead of a photo when the academy has none of this teacher yet. */
-.teacher__placeholder {
-  flex: 1;
-  min-height: 0;
+.teacher__tile {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--surface-sunken);
-  color: var(--text-primary);
-  font-size: 4rem;
-  letter-spacing: 0.1em;
+  width: 4.8rem;
+  height: 4.8rem;
+  box-sizing: border-box;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-overlay);
+  color: var(--neutral-200);
+  font-weight: 600;
+  object-fit: cover;
 }
 
-.teacher__placeholder:hover {
-  box-shadow: 0 0 0 3px var(--accent-strong);
+.teacher__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .teacher__name {
-  padding: 0.5rem;
-  text-align: center;
-  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.teacher__genres {
+  font-size: 1.4rem;
+  color: var(--text-secondary);
+}
+
+.teacher__chevron {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.teacher:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A tile on a wide screen: a square, then the name and genres under it. */
+@media (min-width: 768px) {
+  .teacher {
+    font-size: 1.6rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.2rem;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .teacher__tile {
+    width: auto;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    border-radius: var(--radius-md);
+    font-family: Lato, system-ui, sans-serif;
+    font-weight: 900;
+    font-size: 4rem;
+  }
+
+  .teacher:hover .teacher__tile {
+    border-color: var(--accent);
+  }
+
+  .teacher__chevron {
+    display: none;
+  }
 }

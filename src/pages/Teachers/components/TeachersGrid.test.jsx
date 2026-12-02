@@ -1,5 +1,8 @@
 import { render, screen } from '@testing-library/react';
 
+import { MemoryRouter } from 'react-router-dom';
+
+import { ContentTestProvider } from '../../../features/catalog/composition/contentTestUtils';
 import TeachersGrid from './TeachersGrid';
 
 /*
@@ -14,11 +17,11 @@ const LEFT = { id: 'izquierdo', name: 'Izquierdo', initials: 'IZ' };
 
 function renderGrid(activeIds) {
   return render(
-    <TeachersGrid
-      teachers={[TEACHING, LEFT]}
-      activeIds={new Set(activeIds)}
-      showProfile={() => {}}
-    />,
+    <MemoryRouter>
+      <ContentTestProvider>
+        <TeachersGrid teachers={[TEACHING, LEFT]} activeIds={new Set(activeIds)} />
+      </ContentTestProvider>
+    </MemoryRouter>,
   );
 }
 
