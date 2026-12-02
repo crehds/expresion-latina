@@ -11,6 +11,7 @@
 import { createAuthAdapter } from '../features/accounts/adapters/authAdapter';
 import { createAttendanceAdapter } from '../features/attendance/adapters/attendanceAdapter';
 import { createCatalogAdapter } from '../features/catalog/adapters/catalogAdapter';
+import { createCourseAttendanceAdapter } from '../features/courseAttendance/adapters/courseAttendanceAdapter';
 import { createCoursesAdminAdapter } from '../features/catalog/adapters/coursesAdminAdapter';
 import { createGenresAdminAdapter } from '../features/catalog/adapters/genresAdminAdapter';
 import { createHolidaysAdminAdapter } from '../features/catalog/adapters/holidaysAdminAdapter';
@@ -38,5 +39,6 @@ export default function createServices(getClient) {
     myPerson: createMyPersonAdapter(getClient),
     mySubscriptions: createMySubscriptionsAdapter(getClient),
     subscriptionsAdmin: createSubscriptionsAdminAdapter(getClient),
+    courseAttendance: createCourseAttendanceAdapter(getClient),
   };
 }

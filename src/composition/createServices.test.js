@@ -27,6 +27,7 @@ describe('createServices', () => {
       'myPerson',
       'mySubscriptions',
       'subscriptionsAdmin',
+      'courseAttendance',
     ]);
     expect(typeof services.genresAdmin.create).toBe('function');
     expect(typeof services.holidaysAdmin.add).toBe('function');
@@ -45,6 +46,8 @@ describe('createServices', () => {
     expect(typeof services.myPerson.setMarketing).toBe('function');
     expect(typeof services.mySubscriptions.requestCourse).toBe('function');
     expect(typeof services.subscriptionsAdmin.confirm).toBe('function');
+    expect(typeof services.courseAttendance.markAbsence).toBe('function');
+    expect(typeof services.courseAttendance.roster).toBe('function');
   });
 
   it('does not load the client while building the services', () => {

@@ -21,6 +21,21 @@ describe('classEnded', () => {
   });
 });
 
+describe('planClassStates with a cancelled class', () => {
+  // The database leaves a cancelled class out of the lists and refuses an absence on it.
+  it('reads a cancelled class of the plan as cancelled, never as attended', () => {
+    const states = planClassStates({
+      classes: rosaPlan,
+      absences: [],
+      makeups: [],
+      cancelled: [{ date: '2026-12-14', startsAt: '19:00' }],
+      now: at('2026-12-20T12:00:00Z'),
+    });
+
+    expect(states.map((s) => s.state)).toEqual(['attended', 'attended', 'cancelled', 'attended']);
+  });
+});
+
 describe('planClassStates', () => {
   const now = at('2026-12-15T12:00:00Z'); // after the 14th, before the 16th
   const states = planClassStates({

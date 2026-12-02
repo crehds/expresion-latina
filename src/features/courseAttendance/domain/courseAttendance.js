@@ -19,19 +19,22 @@ export function classEnded({ date, endsAt, now }) {
 }
 
 /**
- * Each class with `state` ('enrolled' before it ends, 'absent' when marked, 'attended' after it
- * ends unmarked: attendance is assumed) and `recoveredOn` (`{ date, startsAt }` or null).
+ * Each class with `state` ('cancelled' when the course cancelled it, 'enrolled' before it ends,
+ * 'absent' when marked, 'attended' after it ends unmarked: attendance is assumed) and
+ * `recoveredOn` (`{ date, startsAt }` or null). `cancelled` is `[{ date, startsAt }]`.
  */
 export function planClassStates({
-  classes, absences, makeups, now,
+  classes, absences, makeups, cancelled = [], now,
 }) {
   const absent = new Set(absences.map((a) => key(a.classDate, a.startsAt)));
+  const off = new Set(cancelled.map((c) => key(c.date, c.startsAt)));
   const recovered = new Map(makeups.map((m) => [key(m.missedDate, m.missedStartsAt),
     { date: m.makeupDate, startsAt: m.makeupStartsAt }]));
   return classes.map((c) => {
     const k = key(c.date, c.startsAt);
     let state = 'enrolled';
-    if (absent.has(k)) state = 'absent';
+    if (off.has(k)) state = 'cancelled';
+    else if (absent.has(k)) state = 'absent';
     else if (classEnded({ date: c.date, endsAt: c.endsAt, now })) state = 'attended';
     return { ...c, state, recoveredOn: state === 'absent' ? recovered.get(k) ?? null : null };
   });
