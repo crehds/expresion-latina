@@ -22,7 +22,7 @@
 -- X, V and NP meet every day (X at 23:00, V at 00:00, NP at 21:00).
 begin;
 
-select plan(122);
+select plan(124);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -756,6 +756,26 @@ select results_eq(
 
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"dddd0000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+
+-- An expired request can never leave pending, so it does not lock its cycle;
+-- a confirmed subscription on a cycle that has ended still does.
+select lives_ok(
+  $$update public.course_cycles set monthly_price = 91 where id = 'dddd0000-0000-0000-0000-000000000171'$$,
+  'an expired request does not lock its cycle'
+);
+
+do $$
+begin
+  perform public.admin_create_subscription(
+    'dddd0000-0000-0000-0000-0000000000c1', 'course', null, '[{"cycle_id":"dddd0000-0000-0000-0000-000000000171"}]', 90);
+end;
+$$;
+
+select throws_ok(
+  $$update public.course_cycles set monthly_price = 92 where id = 'dddd0000-0000-0000-0000-000000000171'$$,
+  '23503', 'the cycle has 1 confirmed and 0 pending subscriptions',
+  'a confirmed subscription still locks a cycle that has ended'
+);
 
 select lives_ok(
   $$select public.admin_confirm_subscription(current_setting('t.mia_x')::uuid, 100, 'qr', '2026-12-02')$$,

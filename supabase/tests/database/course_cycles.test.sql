@@ -3,7 +3,7 @@
 -- Fixtures are inserted as postgres; roles are switched with `set local role`.
 begin;
 
-select plan(37);
+select plan(38);
 
 -- Without RLS the slot and cycle policies stop applying, and no other test notices.
 select ok(
@@ -315,6 +315,20 @@ select ok(
     false
   ),
   'a slot write locks its cycle row before it checks the cycle'
+);
+-- A write with several plans locks all their cycles at once, in id order (as
+-- the slot trigger does), before it checks any plan: never one by one in the
+-- order of the JSON, which could deadlock (40P01) against a slot write.
+select ok(
+  coalesce(
+    position('lock_cycles_for_sale' in pg_get_functiondef(to_regprocedure('private.insert_plans(uuid,jsonb)')))
+      between 1 and position('check_plan' in pg_get_functiondef(to_regprocedure('private.insert_plans(uuid,jsonb)'))) - 1
+    and position('lock_cycles_for_sale' in pg_get_functiondef(to_regprocedure('public.admin_confirm_subscription(uuid,numeric,text,date,numeric,jsonb)')))
+      between 1 and position('check_plan' in pg_get_functiondef(to_regprocedure('public.admin_confirm_subscription(uuid,numeric,text,date,numeric,jsonb)'))) - 1
+    and position('order by cc.id' in pg_get_functiondef(to_regprocedure('private.lock_cycles_for_sale(uuid[])'))) > 0,
+    false
+  ),
+  'a write with several plans locks all their cycles, sorted by id, before checking any'
 );
 
 select * from finish();
