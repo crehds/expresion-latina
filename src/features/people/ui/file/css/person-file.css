@@ -1,0 +1,40 @@
+.person-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.person-file__details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.person-file__details dt {
+  font-weight: 600;
+}
+
+.person-file__details dd {
+  margin: 0;
+}
+
+.person-file__tabs {
+  display: flex;
+  gap: var(--space-xs);
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.person-file__tab[aria-selected="true"] {
+  font-weight: 700;
+}
+
+.person-file__classes,
+.person-file__course {
+  display: block;
+  color: var(--text-muted, inherit);
+}
+
+.person-file__course {
+  font-weight: 600;
+}

@@ -1,0 +1,94 @@
+/**
+ * What the person's file shows about each subscription (S4, S5): the plan in words with the classes
+ * it covers (holidays are not classes), the cycle, the state and what is paid. Pure, so the tables
+ * only draw it. `ctx` is `{ courses: Map id -> name, cycles: Map id -> cycle with slots and
+ * courseId, holidays, now }`.
+ */
+import { todayInLima } from '../../../../shared/limaCalendar';
+import { cycleSessions } from '../../../catalog/domain/cycles';
+import { cycleDates, monthLabel } from '../../../catalog/ui/coursesAdminCopy';
+import {
+  holidaysOnClassDays, paymentTotals, planClasses, subscriptionState,
+} from '../../../subscriptions/domain/subscriptions';
+import {
+  classesText, dayOf, monthName, planText, shortDate,
+} from '../../../subscriptions/ui/person/personCopy';
+import { ORIGIN_LABEL, formatSoles } from '../../../subscriptions/ui/subscriptionsCopy';
+
+const isPartial = (plan) => Boolean(plan.firstClass);
+const soles = (cents) => formatSoles(cents / 100);
+
+function classesLine(plan, cycle, holidays) {
+  const slots = cycle.slots ?? [];
+  const classes = cycleSessions({ cycle, slots, holidays });
+  const covered = planClasses({
+    classes, plan: { kind: 'partial', from: plan.firstClass, count: plan.classCount },
+  });
+  if (!covered.ok) return null;
+  const dates = [...new Set(covered.classes.map((c) => c.date))];
+  const held = holidaysOnClassDays({ cycle, slots, holidays })
+    .filter((h) => h.day > dates[0] && h.day < dates[dates.length - 1]).map((h) => dayOf(h.day));
+  if (!held.length) return classesText(dates);
+  const noun = held.length > 1 ? 'son feriados' : 'es feriado';
+  return `${classesText(dates)} (el ${held.join(' y el ')} ${noun})`;
+}
+
+function paidLine({ amount, payments, status }) {
+  if (!payments.length) return 'Sin pago registrado';
+  const { paidCents, remainingCents, extraCents } = paymentTotals({ amount, payments });
+  if (extraCents > 0) {
+    return `Pagada de más · ${soles(paidCents)} de ${formatSoles(amount)} (${soles(extraCents)} de más)`;
+  }
+  if (remainingCents === 0) return `Pagada · ${soles(paidCents)}`;
+  return `${status === 'confirmed' ? 'Pagado' : 'Pagó'} ${soles(paidCents)} de ${formatSoles(amount)} · falta ${soles(remainingCents)}`;
+}
+
+/** What a subscription is, as a title: the course, the package or "Paquete personalizado". */
+export const subjectOf = (sub, ctx) => {
+  if (sub.origin === 'course') return ctx.courses.get(sub.plans[0]?.courseId) ?? ORIGIN_LABEL.course;
+  return sub.origin === 'package' ? (sub.packageName ?? ORIGIN_LABEL.package) : ORIGIN_LABEL.custom;
+};
+
+/** "Salsa · Principiantes, diciembre, parcial de 4 clases". */
+export function paidFor(sub, ctx) {
+  const first = ctx.cycles.get(sub.plans[0]?.cycleId);
+  const partial = sub.plans.find(isPartial);
+  const how = partial ? `parcial de ${partial.classCount} clases` : 'completo';
+  return [subjectOf(sub, ctx), first && monthName(first.startsOn), how].filter(Boolean).join(', ');
+}
+
+export function describeSubscription(sub, ctx) {
+  const names = sub.plans.map((p) => ctx.courses.get(p.courseId)).filter(Boolean);
+  const web = sub.source === 'web';
+  const state = subscriptionState({ status: sub.status, expiresAt: sub.expiresAt, now: ctx.now });
+  let origin = ORIGIN_LABEL.course;
+  if (sub.origin === 'package') origin = `${ORIGIN_LABEL.package} · ${web ? 'solicitud hecha en la web' : names.join(' y ')}`;
+  if (sub.origin === 'custom') origin = names.join(' y ');
+  return {
+    id: sub.id,
+    name: subjectOf(sub, ctx),
+    origin,
+    state,
+    since: sub.status === 'pending' ? `desde el ${shortDate(todayInLima(new Date(sub.createdAt)))}` : null,
+    plans: sub.plans.map((plan) => {
+      const cycle = ctx.cycles.get(plan.cycleId);
+      return {
+        id: plan.id,
+        course: ctx.courses.get(plan.courseId) ?? '',
+        text: planText(plan),
+        classes: isPartial(plan) && cycle ? classesLine(plan, cycle, ctx.holidays) : null,
+        cycle: cycle ? monthLabel(cycle.startsOn.slice(0, 7)) : '',
+        dates: cycle ? cycleDates(cycle) : '',
+      };
+    }),
+    paid: paidLine(sub),
+    remaining: paymentTotals({ amount: sub.amount, payments: sub.payments }).remainingCents ?? 0,
+    canPay: sub.status === 'confirmed',
+    reviewable: sub.status === 'pending' && web,
+  };
+}
+
+/** Every payment of every subscription, newest first (a tie keeps the subscriptions' order). */
+export const paymentRows = (subscriptions, ctx) => subscriptions
+  .flatMap((sub) => sub.payments.map((p) => ({ ...p, what: paidFor(sub, ctx) })))
+  .sort((a, b) => b.paidOn.localeCompare(a.paidOn));
