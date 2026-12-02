@@ -3,7 +3,7 @@
 -- Fixtures are inserted as postgres; roles are switched with `set local role`.
 begin;
 
-select plan(19);
+select plan(31);
 
 -- Without RLS the slot and cycle policies stop applying, and no other test notices.
 select ok(
@@ -169,6 +169,96 @@ select results_eq(
   $$values (4::smallint)$$,
   'an admin can add one cycle slot and delete another'
 );
+
+-- ---- the lock (20261204120000_subscriptions.sql, S9) ----
+-- A confirmed subscription on the cycle, written as postgres.
+insert into public.people (id, first_name, last_name)
+values ('c0000000-0000-0000-0000-0000000000c1', 'Lock', 'Person');
+insert into public.subscriptions (id, person_id, origin, source, status, amount, decided_at)
+values ('c2000000-0000-0000-0000-0000000000a1', 'c0000000-0000-0000-0000-0000000000c1', 'course', 'admin',
+        'confirmed', 130, now());
+insert into public.subscription_plans (subscription_id, course_id, cycle_id)
+values ('c2000000-0000-0000-0000-0000000000a1', 'c1000000-0000-0000-0000-0000000000a1',
+        'c1100000-0000-0000-0000-0000000000a1');
+
+set local role authenticated;
+
+select throws_ok(
+  $$update public.course_cycles set monthly_price = 140 where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', 'the cycle has 1 confirmed and 0 pending subscriptions',
+  'a cycle with a confirmed subscription keeps its price'
+);
+select throws_ok(
+  $$update public.course_cycles set ends_on = '2026-12-30' where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', null,
+  'a cycle with a confirmed subscription keeps its dates'
+);
+select throws_ok(
+  $$delete from public.course_cycles where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', null,
+  'a cycle with a confirmed subscription cannot be deleted'
+);
+select throws_ok(
+  $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+    values ('c1100000-0000-0000-0000-0000000000a1', 1, '08:00', '09:00')$$,
+  '23503', null,
+  'a cycle with a confirmed subscription gets no new slot'
+);
+select throws_ok(
+  $$delete from public.cycle_slots where cycle_id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', null,
+  'a cycle with a confirmed subscription keeps its slots'
+);
+select throws_ok(
+  $$delete from public.courses where id = 'c1000000-0000-0000-0000-0000000000a1'$$,
+  '23503', 'the course has 1 subscriptions',
+  'a course with subscriptions cannot be deleted'
+);
+
+reset role;
+update public.subscriptions set status = 'pending', decided_at = null where id = 'c2000000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+
+select throws_ok(
+  $$update public.course_cycles set monthly_price = 140 where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', 'the cycle has 0 confirmed and 1 pending subscriptions',
+  'a pending request locks the cycle too'
+);
+
+reset role;
+update public.subscriptions set status = 'cancelled', decided_at = now() where id = 'c2000000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+
+select lives_ok(
+  $$update public.course_cycles set monthly_price = 140 where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  'a cancelled subscription does not lock its cycle'
+);
+select lives_ok(
+  $$delete from public.cycle_slots where cycle_id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  'nor its slots'
+);
+select lives_ok(
+  $$delete from public.course_cycles where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  'a cycle whose subscriptions are all cancelled or rejected can be deleted'
+);
+
+reset role;
+
+select results_eq(
+  $$select course_id, cycle_id from public.subscription_plans where subscription_id = 'c2000000-0000-0000-0000-0000000000a1'$$,
+  $$values ('c1000000-0000-0000-0000-0000000000a1'::uuid, null::uuid)$$,
+  'the plan of a deleted cycle keeps its course and loses the cycle'
+);
+
+set local role authenticated;
+
+select throws_ok(
+  $$delete from public.courses where id = 'c1000000-0000-0000-0000-0000000000a1'$$,
+  '23503', null,
+  'a course keeps even a cancelled subscription: it cannot be deleted'
+);
+
+reset role;
 
 select * from finish();
 rollback;

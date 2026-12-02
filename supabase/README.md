@@ -202,13 +202,75 @@ the account's, so the row holds neither and they cannot drift apart.
   shares an email or a phone. `admin_save_person` registers a person without
   an account and edits any person: every field of a person without an
   account, only the phone, DNI and marketing of an account's person (its
-  name and email are the account's). `admin_delete_person` deletes a person
+  name and email are the account's); a null marketing value leaves the
+  consent as it is (`20261204100000_people_marketing_unchanged.sql`), so an
+  edit of a phone never overwrites the member's own decision.
+  `admin_delete_person` deletes a person
   without an account. A member reads their own row and changes only their
   phone (`set_my_phone`) and their box (`set_my_marketing`).
   `admin_search_members` and `admin_get_member` are unchanged.
 
 Pending before production: the privacy notice must cover people without an
 account and the marketing consent (T3c bumps its version).
+
+## Subscriptions
+
+`20261204120000_subscriptions.sql` adds what a person buys: a course or a
+package, with a full or partial plan, and its payments.
+
+- **Packages** (`packages`, `package_courses`): a name, two or more courses
+  and a monthly price; anyone reads them, the admin writes them with
+  `admin_save_package` and `admin_delete_package` (refused while a
+  subscription refers to one).
+- **Subscriptions**: a person (none once the person is deleted: the
+  subscription and its payments stay, "persona eliminada"), an origin
+  (`course`, `package` or `custom`, the "Paquete personalizado"), the source
+  (`web` or `admin`), the state (`pending`, `confirmed`, `rejected`,
+  `cancelled`; "Vencida" is computed, never stored), the agreed amount, who
+  decided and when, and a rejection reason. One plan per course
+  (`subscription_plans`): the cycle, and for a partial plan its first class
+  and number of classes. Payments (`subscription_payments`): amount, method
+  (cash, QR, transfer, card), date and who recorded it; several add up to the
+  amount.
+- **Classes are computed**: a cycle's classes are its slot days with no
+  holiday among them (`private.cycle_classes`), as the screens'
+  `cycleSessions` computes them; a partial plan takes N of them from its
+  first class, skipping holidays. Salsa in December 2026 (Monday and
+  Wednesday, holidays on the 8th, 9th and 25th) has 8 classes, and a partial
+  of 4 from the 2nd is the 2nd, 7th, 14th and 16th. An open cycle (no end) is
+  never sold.
+- **The amount**: full plans of a course cost the cycle's monthly price, of a
+  package the package's; anything else (a partial, a "Paquete
+  personalizado") is the amount the admin types.
+- **The admin** creates confirmed subscriptions with their plans and an
+  optional first payment in one call (`admin_create_subscription`), confirms
+  a request with its first payment and possibly a partial plan and a new
+  amount (`admin_confirm_subscription`), rejects it with an optional reason
+  (`admin_reject_subscription`), records more payments
+  (`admin_record_payment`) and lists them (`admin_list_subscriptions`).
+- **The web request** (`request_course_subscription`,
+  `request_package_subscription`): a signed-in member with a person asks for
+  the full cycle the web offers, at its price now, pending. The database
+  picks the cycle: the course's first cycle whose first class has not
+  started in Lima time, so a started cycle is never sold on the web (Bachata
+  started on 1 December 2026 at 19:00: at 20:00 the request gets January);
+  for a package, the first month in which every one of its courses has such
+  a cycle. A second pending or confirmed request for a cycle is refused
+  (23505). The member cancels their own pending request
+  (`cancel_my_subscription`); nothing else.
+- **The lock**: while a cycle has a pending or confirmed subscription, its
+  course, dates, price and slots cannot change and it cannot be deleted
+  (23503, "the cycle has N confirmed and M pending subscriptions", with a
+  JSON DETAIL of both numbers). Rejected and cancelled ones do not lock it;
+  deleting such a cycle keeps their plans with their course. A course with
+  any subscription cannot be deleted.
+- **Who reads**: a member their own person's subscriptions, plans and
+  payments; the admin all of them; anon only packages. Nobody writes these
+  tables directly.
+- **The link** (`admin_link_person`) moves the account's own subscriptions,
+  with their plans and payments, to the surviving person.
+
+The contract (tables, functions, codes) is at the end of the migration.
 
 ## Email sign-up requires a consent version
 
