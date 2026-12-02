@@ -82,9 +82,12 @@ function ConfirmForm({
 
   return (
     <form className="admin-subscriptions__form" noValidate aria-label={CONFIRM_TITLE} onSubmit={submit}>
-      <p>{`${row.personFullName} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`}</p>
-      <p>{`Pidió ${asked.title}`}</p>
-      <section aria-label="Plan">
+      <p className="field__hint">{`${row.personFullName} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`}</p>
+      <dl className="admin-subscriptions__facts">
+        <dt>Pidió</dt>
+        <dd>{asked.title}</dd>
+      </dl>
+      <section className="admin-subscriptions__section" aria-label="Plan">
         <h3 className="heading-xs">Plan</h3>
         <p className="field__hint">{PLAN_HINT}</p>
         {row.plans.map((plan, index) => (
@@ -99,7 +102,7 @@ function ConfirmForm({
           />
         ))}
       </section>
-      <section aria-label={PAYMENT_TITLE}>
+      <section className="admin-subscriptions__section" aria-label={PAYMENT_TITLE}>
         <h3 className="heading-xs">{PAYMENT_TITLE}</h3>
         {adjusted && <p className="field__hint">{AMOUNT_HINT}</p>}
         <PaymentFields value={payment} onChange={setPayment} errors={errors} />

@@ -28,6 +28,10 @@ import useCoursesCatalog from './useCoursesCatalog';
 
 import '../../../../pages/Admin/css/admin-subscriptions.css';
 
+const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2)
+  .map((w) => w[0])
+  .join('')
+  .toUpperCase();
 const limaDate = (instant) => formatDateOnlyOrNull(todayInLima(new Date(instant)));
 
 // What the Estado column says once a request is decided or over.
@@ -107,7 +111,12 @@ export default function SubscriptionsAdmin() {
     {
       key: 'who',
       header: COLUMNS.who,
-      render: (row) => <Link to={`/admin/people/${row.personId}`}>{row.personFullName}</Link>,
+      render: (row) => (
+        <span className="admin-subscriptions__who">
+          <span className="admin-subscriptions__avatar" aria-hidden="true">{initials(row.personFullName)}</span>
+          <Link className="admin-subscriptions__name" to={`/admin/people/${row.personId}`}>{row.personFullName}</Link>
+        </span>
+      ),
     },
     {
       key: 'asked',
@@ -116,7 +125,7 @@ export default function SubscriptionsAdmin() {
         const { title, plan } = asked(row);
         return (
           <span className="admin-subscriptions__asked">
-            <span>{title}</span>
+            <span className="admin-subscriptions__strong">{title}</span>
             {plan && <span className="field__hint">{plan}</span>}
           </span>
         );
@@ -126,16 +135,27 @@ export default function SubscriptionsAdmin() {
       key: 'price',
       header: COLUMNS.price,
       align: 'end',
-      render: (row) => (row.amount === null ? NO_PRICE : formatSoles(row.amount)),
+      render: (row) => (row.amount === null
+        ? <span className="field__hint">{NO_PRICE}</span>
+        : <span className="admin-subscriptions__price">{formatSoles(row.amount)}</span>),
     },
     status === 'pending'
-      ? { key: 'since', header: COLUMNS.since, render: (row) => limaDate(row.createdAt) }
+      ? {
+        key: 'since',
+        header: COLUMNS.since,
+        render: (row) => (
+          <span className="admin-subscriptions__asked">
+            <span>{limaDate(row.createdAt)}</span>
+            <span className="admin-subscriptions__chip admin-subscriptions__chip--pending">{STATE_LABEL.pending}</span>
+          </span>
+        ),
+      }
       : {
         key: 'state',
         header: COLUMNS.state,
         render: (row) => (
           <span className="admin-subscriptions__asked">
-            <span>{STATE_LABEL[row.state]}</span>
+            <span className={`admin-subscriptions__chip admin-subscriptions__chip--${row.state}`}>{STATE_LABEL[row.state]}</span>
             {decision(row) && <span className="field__hint">{decision(row)}</span>}
           </span>
         ),
@@ -146,8 +166,8 @@ export default function SubscriptionsAdmin() {
       align: 'end',
       render: (row) => (
         <RowActions>
-          <Button size="sm" variant="primary" aria-label={`${CONFIRM} ${row.personFullName}`} onClick={() => setConfirming(row)}>{CONFIRM}</Button>
-          <Button size="sm" variant="danger" aria-label={`${REJECT} ${row.personFullName}`} onClick={() => setRejecting(row)}>{REJECT}</Button>
+          <Button size="sm" aria-label={`${CONFIRM} ${row.personFullName}`} onClick={() => setConfirming(row)}>{CONFIRM}</Button>
+          <Button size="sm" variant="ghost" className="admin-subscriptions__reject" aria-label={`${REJECT} ${row.personFullName}`} onClick={() => setRejecting(row)}>{REJECT}</Button>
         </RowActions>
       ),
     }] : []),
@@ -155,12 +175,14 @@ export default function SubscriptionsAdmin() {
 
   return (
     <AdminPage title={SUBSCRIPTIONS_TITLE} description={SUBSCRIPTIONS_DESCRIPTION}>
-      <SegmentedControl
-        legend={FILTER_LEGEND}
-        options={FILTERS.map(({ value, label }) => ({ value, label }))}
-        value={status}
-        onChange={setStatus}
-      />
+      <div className="admin-subscriptions__filter">
+        <SegmentedControl
+          legend={FILTER_LEGEND}
+          options={FILTERS.map(({ value, label }) => ({ value, label }))}
+          value={status}
+          onChange={setStatus}
+        />
+      </div>
       {person && (
         <p className="text-md">
           {`${ONLY_PERSON} ${rows[0]?.personFullName ?? ''}. `}

@@ -68,3 +68,8 @@
 .course-classes {
   grid-column: 1 / -1;
 }
+
+/* The lock notice stands in for the edit and delete buttons the database refuses. */
+.course-cycles__actions--locked {
+  display: none;
+}

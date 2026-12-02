@@ -48,6 +48,31 @@ const withIds = (slots, stored) => slots.map((slot) => {
   return existing ? { id: existing.id, ...slot } : slot;
 });
 
+/** A lock notice with the padlock the mockup draws before it. */
+export function LockNote({ children }) {
+  return (
+    <p className="courses-admin__lock" role="status">
+      <svg
+        aria-hidden="true"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="5" y="11" width="14" height="9" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </svg>
+      {children}
+    </p>
+  );
+}
+
+LockNote.propTypes = { children: PropTypes.node.isRequired };
+
 const listShape = PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string }));
 const holidaysShape = PropTypes.arrayOf(PropTypes.shape({ day: PropTypes.string }));
 
@@ -252,16 +277,19 @@ export default function CourseCycles({
         <div key={cycle.id}>
           <div className="course-cycles__header">
             <p className="text-md courses-admin__preview">{cycleDates(cycle)}</p>
-            <RowActions>
-              <Button size="sm" disabled={Boolean(locks[cycle.id])} aria-label={`${EDIT_CYCLE} del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => setOpen({ kind: 'edit', cycle })}>
-                {EDIT_COURSE}
-              </Button>
-              <Button size="sm" variant="danger" disabled={Boolean(locks[cycle.id])} aria-label={`Eliminar ciclo del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => remove(cycle)}>
-                {DELETE_COURSE}
-              </Button>
-            </RowActions>
+            {locks[cycle.id] && <LockNote>{lockText(locks[cycle.id])}</LockNote>}
+            {/* A locked cycle shows its notice, not the buttons the database refuses. */}
+            <div className={locks[cycle.id] ? 'course-cycles__actions--locked' : undefined}>
+              <RowActions>
+                <Button size="sm" disabled={Boolean(locks[cycle.id])} aria-label={`${EDIT_CYCLE} del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => setOpen({ kind: 'edit', cycle })}>
+                  {EDIT_COURSE}
+                </Button>
+                <Button size="sm" variant="ghost" disabled={Boolean(locks[cycle.id])} aria-label={`Eliminar ciclo del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => remove(cycle)}>
+                  {DELETE_COURSE}
+                </Button>
+              </RowActions>
+            </div>
           </div>
-          {locks[cycle.id] && <p className="courses-admin__note" role="status">{lockText(locks[cycle.id])}</p>}
           <DataTable
             caption={`${CYCLE_MONTHS}: ${cycleDates(cycle)}`}
             rows={rowsOf(cycle, holidays, today)}

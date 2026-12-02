@@ -66,3 +66,17 @@
   align-items: flex-end;
   justify-content: space-between;
 }
+
+.courses-admin__lock {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin: 0;
+  color: var(--neutral-200);
+  font-size: 1.4rem;
+  line-height: 2rem;
+}
+
+.courses-admin__lock svg {
+  flex: none;
+}

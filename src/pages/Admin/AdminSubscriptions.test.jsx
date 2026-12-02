@@ -146,7 +146,7 @@ function setup({ admin = {}, path = '/admin/subscriptions' } = {}) {
   return { subscriptionsAdmin, user: userEvent.setup() };
 }
 
-const names = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent);
+const names = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('link')[0].textContent);
 const filter = (user, label) => user.click(screen.getByRole('radio', { name: label }));
 
 beforeEach(() => {
@@ -255,7 +255,7 @@ describe('AdminSubscriptions confirm', () => {
     const { user, subscriptionsAdmin } = setup();
     const dialog = await openConfirm(user);
     expect(dialog).toHaveTextContent('Carla Mendoza Ruiz');
-    expect(dialog).toHaveTextContent('Pidió Salsa · Principiantes');
+    expect(dialog).toHaveTextContent(/Pidió\s*Salsa · Principiantes/);
     expect(within(dialog).getByLabelText('Monto')).toHaveValue('160');
     pay(dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar inscripción' }));
@@ -324,7 +324,7 @@ describe('AdminSubscriptions reject', () => {
   it('rejects with a reason', async () => {
     const { user, subscriptionsAdmin } = setup();
     const dialog = await openReject(user);
-    expect(dialog).toHaveTextContent('Pidió Bachata · Intermedio');
+    expect(dialog).toHaveTextContent(/Pidió\s*Bachata · Intermedio/);
     await user.type(within(dialog).getByLabelText('Motivo'), 'No quedan cupos');
     await user.click(within(dialog).getByRole('button', { name: 'Rechazar inscripción' }));
     await waitFor(() => expect(subscriptionsAdmin.reject).toHaveBeenCalledWith('s1', 'No quedan cupos'));

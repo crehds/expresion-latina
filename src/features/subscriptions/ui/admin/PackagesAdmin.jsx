@@ -89,7 +89,7 @@ export default function PackagesAdmin() {
   };
 
   const columns = [
-    { key: 'name', header: PACKAGE_COLUMNS.name, render: (pack) => pack.name },
+    { key: 'name', header: PACKAGE_COLUMNS.name, render: (pack) => <span className="admin-packages__name">{pack.name}</span> },
     {
       key: 'courses',
       header: PACKAGE_COLUMNS.courses,
@@ -102,9 +102,10 @@ export default function PackagesAdmin() {
     {
       key: 'price',
       header: PACKAGE_COLUMNS.price,
+      align: 'end',
       render: (pack) => (
-        <span className="admin-packages__courses-list">
-          <span>{formatSoles(pack.monthlyPrice)}</span>
+        <span className="admin-packages__courses-list admin-packages__price">
+          <span className="admin-packages__name">{formatSoles(pack.monthlyPrice)}</span>
           <span className="field__hint">{separately(apart(pack))}</span>
         </span>
       ),
@@ -112,7 +113,11 @@ export default function PackagesAdmin() {
     {
       key: 'subscriptions',
       header: PACKAGE_COLUMNS.subscriptions,
-      render: (pack) => subscriptionsCount(activeCount(pack)),
+      render: (pack) => (
+        <span className={`admin-packages__chip${activeCount(pack) > 0 ? ' admin-packages__chip--active' : ''}`}>
+          {subscriptionsCount(activeCount(pack))}
+        </span>
+      ),
     },
     {
       key: 'actions',
@@ -121,7 +126,7 @@ export default function PackagesAdmin() {
       render: (pack) => (
         <RowActions>
           <Button size="sm" aria-label={`${EDIT} ${pack.name}`} onClick={() => open(pack.id)}>{EDIT}</Button>
-          <Button size="sm" variant="danger" aria-label={`${DELETE} ${pack.name}`} onClick={() => remove(pack)}>{DELETE}</Button>
+          <Button size="sm" variant="ghost" aria-label={`${DELETE} ${pack.name}`} onClick={() => remove(pack)}>{DELETE}</Button>
         </RowActions>
       ),
     },
@@ -133,7 +138,7 @@ export default function PackagesAdmin() {
       description={packagesSummary(data.packages.length)}
       actions={<Button variant="primary" onClick={() => open(null)}>{NEW_PACKAGE}</Button>}
     >
-      {message && <p className="text-md" role="alert">{message}</p>}
+      {message && <p className="admin-packages__hint" role="alert">{message}</p>}
       {data.packages.length === 0 ? (
         <PageState kind="empty" message={NO_PACKAGES} />
       ) : (
@@ -146,7 +151,7 @@ export default function PackagesAdmin() {
           emptyMessage={NO_PACKAGES}
         />
       )}
-      <p className="text-md">{PACKAGES_HINT}</p>
+      <p className="admin-packages__hint">{PACKAGES_HINT}</p>
       <SlideOver open={panel.open} title={editing ? EDIT_PACKAGE : NEW_PACKAGE} onClose={close}>
         <PackageForm
           key={panel.target ?? 'new'}

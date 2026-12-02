@@ -16,7 +16,7 @@ import BackendContext from '../../../shared/backend/BackendContext';
 import { todayInLima } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../composition/useCoursesAdmin';
 import CourseClassDates from './CourseClassDates';
-import CourseCycles from './CourseCycles';
+import CourseCycles, { LockNote } from './CourseCycles';
 import CourseDetailEditor from './CourseDetailEditor';
 import CourseDetailSummary from './CourseDetailSummary';
 import { loadCoursesData, namedCourses } from './CoursesAdminData';
@@ -96,7 +96,7 @@ export default function CourseDetail({ courseId }) {
         </>
       )}
     >
-      {lock && <p className="courses-admin__note" role="status">{lockText(lock)}</p>}
+      {lock && <LockNote>{lockText(lock)}</LockNote>}
       {confirming && !lock && (
         <div role="group" aria-label="Confirmar eliminación" className="course-detail__confirm">
           <p>{DELETE_QUESTION}</p>

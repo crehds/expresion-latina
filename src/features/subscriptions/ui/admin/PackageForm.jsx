@@ -81,8 +81,8 @@ export default function PackageForm({
                 checked={courseIds.includes(course.id)}
                 onChange={() => toggle(course.id)}
               />
-              <span>
-                {course.name}
+              <span className="admin-packages__course-text">
+                <span className="admin-packages__name">{course.name}</span>
                 <span className="field__hint">
                   {[summarizeSlots(slots, days), priced === null ? null : formatSoles(priced)]
                     .filter(Boolean).join(' · ')}
