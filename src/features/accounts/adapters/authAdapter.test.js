@@ -424,6 +424,16 @@ describe('createAuthAdapter', () => {
       });
     });
 
+    it('adds marketing_consent to the sign-up data only when the member ticked the box', async () => {
+      const client = fakeClient();
+
+      await adapterFor(client).signUp({ ...SIGN_UP, marketing: true });
+
+      expect(client.calls.signUp.options.data).toStrictEqual({
+        full_name: 'Ana Perez', consent_version: '2026-01-01', marketing_consent: true,
+      });
+    });
+
     it('reports a pending confirmation when no session came back', async () => {
       const result = await adapterFor(fakeClient()).signUp(SIGN_UP);
 

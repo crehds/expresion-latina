@@ -14,6 +14,12 @@ import { FULL_NAME_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../domain/signupValid
 const PASSWORD_RULE = `${PASSWORD_MIN_LENGTH} caracteres, con letras y números.`;
 
 export const PASSWORD_HINT = `Mínimo ${PASSWORD_RULE}`;
+export const MARKETING_LABEL = 'Quiero recibir novedades y promociones de la academia '
+  + 'por WhatsApp o correo.';
+export const MARKETING_OPTIONAL = '(Opcional)';
+export const MARKETING_HINT = 'Te escribiremos por correo, o por WhatsApp si agregas tu teléfono en Mi cuenta, '
+  + 'para avisarte de clases nuevas y campañas. No es necesario para crear tu cuenta y '
+  + 'puedes retirar tu permiso cuando quieras desde Mi cuenta.';
 export const CONSENT_REQUIRED = 'Acepta el Aviso de privacidad para continuar.';
 export const CONFIRMATION_SENT = 'Te enviamos un correo para confirmar tu cuenta. Revisa tu bandeja de entrada.';
 // The same words whether or not the address has an account, so neither form can

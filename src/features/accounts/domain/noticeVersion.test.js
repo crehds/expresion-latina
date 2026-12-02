@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   CURRENT_NOTICE_VERSION,
@@ -7,10 +7,15 @@ import {
   storePendingConsentVersion,
 } from './noticeVersion';
 
-const MIGRATION = path.resolve(
-  __dirname,
-  '../../../../supabase/migrations/20260924130000_profiles_and_consent.sql',
-);
+const MIGRATIONS = path.resolve(__dirname, '../../../../supabase/migrations');
+
+// Every version a migration seeds, in the order the migrations apply.
+const seededVersions = () => readdirSync(MIGRATIONS)
+  .filter((file) => file.endsWith('.sql'))
+  .sort()
+  .flatMap((file) => [...readFileSync(path.join(MIGRATIONS, file), 'utf8')
+    .matchAll(/insert into public\.privacy_notice_versions \(version\) values \('([^']+)'\)/g)]
+    .map((match) => match[1]));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -18,12 +23,17 @@ afterEach(() => {
 });
 
 describe('CURRENT_NOTICE_VERSION', () => {
-  it('is a version the database accepts: the one the migration seeds', () => {
-    const sql = readFileSync(MIGRATION, 'utf8');
-    const seeded = sql.match(/insert into public\.privacy_notice_versions \(version\) values \('([^']+)'\)/);
+  it('is a version the database accepts: the newest one the migrations seed', () => {
+    const seeded = seededVersions();
 
-    expect(seeded).not.toBeNull();
-    expect(CURRENT_NOTICE_VERSION).toBe(seeded[1]);
+    expect(seeded.length).toBeGreaterThan(0);
+    expect(CURRENT_NOTICE_VERSION).toBe(seeded.at(-1));
+  });
+
+  it('sorts after every older version, so the consent gate asks for it again', () => {
+    seededVersions().slice(0, -1).forEach((older) => {
+      expect(older < CURRENT_NOTICE_VERSION).toBe(true);
+    });
   });
 });
 

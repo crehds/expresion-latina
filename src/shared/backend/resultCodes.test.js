@@ -19,6 +19,7 @@ describe('RESULT_CODES', () => {
       SAME_PASSWORD: 'SAME_PASSWORD',
       LINK_EXPIRED: 'LINK_EXPIRED',
       RATE_LIMITED: 'RATE_LIMITED',
+      EXPIRED: 'EXPIRED',
       UNKNOWN: 'UNKNOWN',
     });
     expect(Object.isFrozen(RESULT_CODES)).toBe(true);
@@ -113,6 +114,12 @@ describe('toResultCode', () => {
 
   it.each(['22023', '23514', '22P02'])('maps %s to INVALID', (code) => {
     expect(toResultCode({ code, message: 'x' })).toBe('INVALID');
+  });
+
+  it('maps the refusal of an expired request (23514) to EXPIRED, other 23514 stay INVALID', () => {
+    expect(toResultCode({ code: '23514', message: 'the request expired: its cycle is over' })).toBe('EXPIRED');
+    expect(toResultCode({ code: '23514', message: 'the request is not pending' })).toBe('INVALID');
+    expect(toResultCode({ code: '22023', message: 'the request expired: its cycle is over' })).toBe('INVALID');
   });
 
   it('maps 23503 (a restricted delete) to IN_USE', () => {

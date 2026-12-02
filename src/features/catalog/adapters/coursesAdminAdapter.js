@@ -14,17 +14,17 @@
  *   ones, and stops at the first failure, so a class refused by the database
  *   (a rental holds the time) leaves the cycle as it was. A new slot with the
  *   weekday and start of a removed one updates that row instead (the unique
- *   key). A failure part way leaves the earlier statements applied; the screen
- *   reloads the slots to show what is stored.
- *   shortcut: a changed slot moved onto a removed slot's weekday and start is
- *   refused by the unique key; upgrade with a transactional RPC if it matters.
+ *   key). A removed slot whose weekday and start a changed slot moves onto is
+ *   deleted first, so the unique key lets the move through. A failure part way
+ *   leaves the earlier statements applied; the screen reloads the slots to show
+ *   what is stored.
  * - `cancelClassDate` inserts the cancellation, then its reason when given; a
  *   reason that cannot be stored removes the cancellation just inserted.
  * A repeated weekday and start is refused here with INVALID, because the unique
  * violation (23505) has no result code of its own.
  */
 import { RESULT_CODES, fail, ok } from '../../../shared/backend/resultCodes';
-import { createRequestRunner } from '../../../shared/backend/requestRunner';
+import { createDetailedRunner } from '../../../shared/backend/lockDetail';
 import requireRows from './requireRows';
 
 const COURSE_COLUMNS = 'id, genre_id, teacher_id, room_id, level, note, course_price, starts_on, ends_on';
@@ -74,7 +74,7 @@ const toSlotRow = (slot) => ({
 const hasRepeat = (slots) => new Set(slots.map((s) => `${s.weekday}|${s.startsAt}`)).size !== slots.length;
 
 export function createCoursesAdminAdapter(getClient) {
-  const run = createRequestRunner(getClient);
+  const run = createDetailedRunner(getClient);
   const done = () => null;
 
   // Statements run in order and stop at the first error.
@@ -147,13 +147,19 @@ export function createCoursesAdminAdapter(getClient) {
           const fresh = slots.filter((s) => !s.id);
           const reused = fresh.filter(reuse).map((s) => ({ ...s, id: reuse(s).id }));
           const reusedIds = reused.map((s) => s.id);
-          const removed = gone.map((row) => row.id).filter((id) => !reusedIds.includes(id));
+          const removed = gone.filter((row) => !reusedIds.includes(row.id));
           const changed = [...slots.filter((s) => s.id), ...reused];
           const added = fresh.filter((s) => !reuse(s));
+          const movedOnto = new Set(slots.filter((s) => s.id).map((s) => `${s.weekday} ${s.startsAt}`));
+          const freesAMove = (row) => movedOnto.has(`${row.weekday} ${row.starts_at?.slice(0, 5)}`);
+          const deleting = (rows) => (rows.length
+            ? [touching((c) => c.from('cycle_slots').delete().in('id', rows.map((row) => row.id)))]
+            : []);
           return inOrder([
+            ...deleting(removed.filter(freesAMove)),
             ...changed.map((s) => touching((c) => c.from('cycle_slots').update(toSlotRow(s)).eq('id', s.id))),
             ...(added.length ? [insertSlots(cycleId, added)] : []),
-            ...(removed.length ? [touching((c) => c.from('cycle_slots').delete().in('id', removed))] : []),
+            ...deleting(removed.filter((row) => !freesAMove(row))),
           ])(client);
         },
         done,

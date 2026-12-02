@@ -40,6 +40,11 @@ const AdminRentalsRates = lazy(() => import('./pages/Admin/AdminRentalsRates'));
 const AdminRenters = lazy(() => import('./pages/Admin/AdminRenters'));
 const AdminGenres = lazy(() => import('./pages/Admin/AdminGenres'));
 const AdminHolidays = lazy(() => import('./pages/Admin/AdminHolidays'));
+const AdminPeople = lazy(() => import('./pages/Admin/AdminPeople'));
+const AdminPersonDetail = lazy(() => import('./pages/Admin/AdminPersonDetail'));
+const AdminSubscriptions = lazy(() => import('./pages/Admin/AdminSubscriptions'));
+const AdminPackages = lazy(() => import('./pages/Admin/AdminPackages'));
+const Enroll = lazy(() => import('./pages/Enroll/Enroll'));
 const NotFound = lazy(() => import('./pages/NotFound/NotFound'));
 
 export default function App() {
@@ -70,6 +75,7 @@ export default function App() {
                 element={<BackendRoute><AuthConfirm /></BackendRoute>}
               />
               <Route path="/account" element={<BackendRoute><Account /></BackendRoute>} />
+              <Route path="/enroll" element={<BackendRoute><Enroll /></BackendRoute>} />
               {/*
               * The notice is static and the consent gate lets it through, so a
               * member whose consent is pending can read what they are asked to
@@ -87,6 +93,11 @@ export default function App() {
               <Route
                 element={<BackendRoute><AdminRoute><AdminFrame /></AdminRoute></BackendRoute>}
               >
+                <Route path="/admin/people" element={<AdminPeople />} />
+                <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
+                <Route path="/admin/subscriptions" element={<AdminSubscriptions />} />
+                <Route path="/admin/packages" element={<AdminPackages />} />
+                {/* Off the menu since Personas; attendance still links a member's page. */}
                 <Route path="/admin/members" element={<AdminMembers />} />
                 <Route path="/admin/members/:memberId" element={<AdminMemberDetail />} />
                 <Route

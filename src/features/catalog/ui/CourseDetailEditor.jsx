@@ -14,13 +14,13 @@ import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
 import CourseForm, { initialValues, toFields, validateCourse } from './CourseForm';
 import {
-  COURSE_START, COURSE_START_HINT, DATA_TITLE, SAVE_CHANGES, SAVED, SAVING, errorMessage,
+  COURSE_START, COURSE_START_HINT, DATA_TITLE, SAVE_CHANGES, SAVED, SAVING, failureMessage,
 } from './coursesAdminCopy';
 
 import './css/course-detail.css';
 
 export default function CourseDetailEditor({
-  course, genres, teachers, rooms, coursesAdmin, onSaved,
+  course, genres, teachers, rooms, coursesAdmin, onSaved, onLocked,
 }) {
   const [values, setValues] = useState(() => initialValues(course, rooms));
   const [errors, setErrors] = useState({});
@@ -43,10 +43,11 @@ export default function CourseDetailEditor({
         await onSaved();
         setSaved(true);
       } else {
-        setFailure(errorMessage(result.code || RESULT_CODES.UNKNOWN));
+        if (result.detail) onLocked(result.detail);
+        setFailure(failureMessage({ ...result, code: result.code || RESULT_CODES.UNKNOWN }));
       }
     } catch {
-      setFailure(errorMessage(RESULT_CODES.UNKNOWN));
+      setFailure(failureMessage({ code: RESULT_CODES.UNKNOWN }));
     } finally {
       setSaving(false);
     }
@@ -103,4 +104,6 @@ CourseDetailEditor.propTypes = {
   rooms: namedList.isRequired,
   coursesAdmin: PropTypes.shape({ updateCourse: PropTypes.func }).isRequired,
   onSaved: PropTypes.func.isRequired,
+  /** Called with the lock counts when the database refuses the save as in use. */
+  onLocked: PropTypes.func.isRequired,
 };

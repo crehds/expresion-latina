@@ -7,9 +7,8 @@
 import { useState } from 'react';
 
 import {
-  AdminPage, Button, DataTable, SegmentedControl,
+  AdminPage, Button, DataTable, PageState, SegmentedControl,
 } from '../../../components';
-import PageState from './PageState';
 import { useRentalsWorkspace } from './RentalsWorkspace';
 import * as copy from './rentalsAdminCopy';
 import * as listCopy from './rentalsListCopy';

@@ -1,0 +1,450 @@
+import {
+  fireEvent, render, screen, waitFor, within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  MemoryRouter, Route, Routes, useLocation,
+} from 'react-router-dom';
+
+import BackendContext from '../../shared/backend/BackendContext';
+import { catalogServices } from '../../features/subscriptions/ui/planFixtures.testutil';
+import AdminPersonDetail from './AdminPersonDetail';
+
+const ok = (data = null) => ({ ok: true, data });
+const fail = (code) => ({ ok: false, code });
+
+const ROSA = {
+  id: 'p-1',
+  accountId: 'a-1',
+  fullName: 'Rosa Huamán Torres',
+  email: 'rosa@example.com',
+  phone: '999 111 222',
+  dni: '12345678',
+  marketingGranted: true,
+  paidUntil: '2026-11-15',
+  isActive: false,
+};
+const BRUNO = {
+  ...ROSA, id: 'p-2', accountId: null, fullName: 'Bruno Díaz', email: 'bruno@example.com', paidUntil: null,
+};
+
+const plan = (id, courseId, cycleId, firstClass = null, classCount = null) => ({
+  id, courseId, cycleId, firstClass, classCount,
+});
+const payment = (id, amount, method, paidOn) => ({
+  id, amount, method, paidOn,
+});
+const subscription = (id, extra) => ({
+  id,
+  personId: 'p-1',
+  origin: 'course',
+  packageId: null,
+  packageName: null,
+  source: 'admin',
+  status: 'confirmed',
+  amount: 0,
+  createdAt: '2026-12-01T15:00:00Z',
+  decidedAt: null,
+  rejectionReason: null,
+  expiresAt: null,
+  plans: [],
+  payments: [],
+  ...extra,
+});
+
+const SUBSCRIPTIONS = [
+  subscription('s-1', {
+    amount: 80, plans: [plan('l-1', 'c-1', 'y-1', '2026-12-02', 4)], payments: [payment('m-1', 80, 'cash', '2026-12-01')],
+  }),
+  subscription('s-2', {
+    origin: 'package',
+    packageId: 'k-1',
+    packageName: 'Salsa + Bachata',
+    amount: 300,
+    plans: [plan('l-2', 'c-1', 'y-1'), plan('l-3', 'c-2', 'y-2')],
+    payments: [payment('m-2', 100, 'transfer', '2026-11-30')],
+  }),
+  subscription('s-3', {
+    origin: 'package',
+    packageName: 'Pendiente web',
+    source: 'web',
+    status: 'pending',
+    amount: 300,
+    expiresAt: '2026-12-31T15:00:00Z',
+    plans: [plan('l-4', 'c-1', 'y-1')],
+  }),
+  subscription('s-4', {
+    origin: 'package', packageName: 'Vencida web', status: 'pending', source: 'web', amount: 300, expiresAt: '2026-11-30T15:00:00Z', plans: [plan('l-5', 'c-2', 'y-2')],
+  }),
+  subscription('s-5', { origin: 'custom', status: 'rejected', plans: [plan('l-6', 'c-1', 'y-1')] }),
+  subscription('s-6', { status: 'cancelled', plans: [plan('l-7', 'c-2', 'y-2')] }),
+  subscription('s-7', {
+    amount: 160, plans: [plan('l-8', 'c-1', 'y-1')], payments: [payment('m-3', 200, 'qr', '2026-12-01')],
+  }),
+];
+const PACKAGES = [{
+  id: 'k-1', name: 'Salsa + Bachata', monthlyPrice: 300, courseIds: ['c-1', 'c-2'],
+}];
+const PERIODS = [{
+  id: 'q-1', memberId: 'a-1', startsOn: '2026-10-15', endsOn: '2026-11-15',
+}];
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <p data-testid="where">{`${pathname}${search}`}</p>;
+}
+
+function setup({
+  path = '/admin/people/p-1', person = ROSA, subscriptions = SUBSCRIPTIONS, overrides = {},
+} = {}) {
+  const subscriptionsAdmin = {
+    listDetails: vi.fn(async () => ok(subscriptions)),
+    listPackages: vi.fn(async () => ok(PACKAGES)),
+    create: vi.fn(async () => ok({ id: 'new' })),
+    recordPayment: vi.fn(async () => ok({ id: 'pay' })),
+    ...overrides,
+  };
+  const peopleAdmin = { get: vi.fn(async () => (person ? ok(person) : fail('NOT_FOUND'))) };
+  const membership = {
+    listPeriods: vi.fn(async () => ok(PERIODS)),
+    createPeriod: vi.fn(async () => ok()),
+    updatePeriod: vi.fn(async () => ok()),
+    deletePeriod: vi.fn(async () => ok()),
+  };
+  const services = {
+    ...catalogServices(), subscriptionsAdmin, peopleAdmin, membership,
+  };
+  render(
+    <BackendContext.Provider value={{ enabled: true, services }}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
+          <Route path="/admin/people" element={<p>Lista de personas</p>} />
+        </Routes>
+        <Where />
+      </MemoryRouter>
+    </BackendContext.Provider>,
+  );
+  return {
+    subscriptionsAdmin, peopleAdmin, membership, user: userEvent.setup(),
+  };
+}
+
+const rowOf = (text) => screen.getAllByRole('row').find((r) => within(r).queryByText(text));
+const where = () => screen.getByTestId('where').textContent;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-02T15:00:00Z'));
+});
+afterEach(() => vi.useRealTimers());
+
+describe('AdminPersonDetail: the file', () => {
+  it('shows the person, a way to edit them and the three tabs', async () => {
+    setup();
+    expect(await screen.findByRole('heading', { name: 'Rosa Huamán Torres' })).toBeInTheDocument();
+    expect(screen.getByText('rosa@example.com')).toBeInTheDocument();
+    expect(screen.getByText('999 111 222')).toBeInTheDocument();
+    expect(screen.getByText('12345678')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver a personas' })).toHaveAttribute('href', '/admin/people');
+    expect(screen.getByRole('link', { name: 'Editar' })).toHaveAttribute('href', '/admin/people?edit=p-1&from=file');
+    expect(screen.getAllByRole('tab').map((t) => t.textContent))
+      .toEqual(['Suscripciones', 'Pagos', 'Pase libre']);
+    expect(screen.getByRole('tab', { name: 'Suscripciones' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('a person without an account has no Pase libre, even asked by address', async () => {
+    const { membership } = setup({ person: BRUNO, path: '/admin/people/p-2?tab=pass' });
+    await screen.findByRole('heading', { name: 'Bruno Díaz' });
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Suscripciones', 'Pagos']);
+    expect(screen.getByRole('tab', { name: 'Suscripciones' })).toHaveAttribute('aria-selected', 'true');
+    expect(membership.listPeriods).not.toHaveBeenCalled();
+  });
+
+  it('says so when the person is not there', async () => {
+    setup({ person: null });
+    expect(await screen.findByText('No encontramos a esa persona.')).toBeInTheDocument();
+  });
+
+  it('keeps the tab in the address', async () => {
+    const { user } = setup();
+    await screen.findByRole('tab', { name: 'Pagos' });
+    await user.click(screen.getByRole('tab', { name: 'Pagos' }));
+    expect(where()).toBe('/admin/people/p-1?tab=payments');
+    await user.click(screen.getByRole('tab', { name: 'Pase libre' }));
+    expect(where()).toBe('/admin/people/p-1?tab=pass');
+  });
+});
+
+describe('AdminPersonDetail: Suscripciones', () => {
+  it('shows what each subscription is: course, plan, classes, cycle', async () => {
+    setup();
+    await screen.findByRole('tab', { name: 'Pagos' });
+    const first = rowOf('Parcial: 4 clases desde el 2 de diciembre');
+    expect(within(first).getByText('Salsa · Principiantes')).toBeInTheDocument();
+    expect(within(first).getByText('Curso · lunes y miércoles, 19:00 a 20:30')).toBeInTheDocument();
+    expect(within(first).getByText('2, 7, 14 y 16 de diciembre (el 9 es feriado)')).toBeInTheDocument();
+    expect(within(first).getByText('Diciembre de 2026')).toBeInTheDocument();
+    const pack = rowOf('Salsa + Bachata');
+    expect(within(pack).getAllByText('Completo')).toHaveLength(2);
+    expect(within(pack).getByText(/Paquete · Salsa · Principiantes y Bachata · Intermedio/)).toBeInTheDocument();
+  });
+
+  it('shows the state of each: pending, confirmed, expired, rejected, cancelled', async () => {
+    setup();
+    await screen.findByRole('tab', { name: 'Pagos' });
+    expect(within(rowOf('Pendiente web')).getByText('Pendiente')).toBeInTheDocument();
+    expect(within(rowOf('Pendiente web')).getByText('desde el 1 de diciembre')).toBeInTheDocument();
+    expect(within(rowOf('Vencida web')).getByText('Vencida')).toBeInTheDocument();
+    expect(within(rowOf('Parcial: 4 clases desde el 2 de diciembre')).getByText('Confirmada')).toBeInTheDocument();
+    expect(within(rowOf('Paquete personalizado')).getByText('Rechazada')).toBeInTheDocument();
+    expect(screen.getAllByText('Anulada')).toHaveLength(1);
+  });
+
+  it('links a web request to Inscripciones, where it is confirmed or rejected', async () => {
+    setup();
+    await screen.findByRole('tab', { name: 'Pagos' });
+    expect(within(rowOf('Pendiente web')).getByText(/solicitud hecha en la web/)).toBeInTheDocument();
+    expect(within(rowOf('Pendiente web')).getByRole('link', { name: 'Revisar solicitud' }))
+      .toHaveAttribute('href', '/admin/subscriptions?status=pending&person=p-1');
+  });
+
+  it('shows what is paid and what is left', async () => {
+    setup();
+    await screen.findByRole('tab', { name: 'Pagos' });
+    expect(within(rowOf('Parcial: 4 clases desde el 2 de diciembre')).getByText('Pagada · S/ 80.00')).toBeInTheDocument();
+    expect(within(rowOf('Paquete · Salsa · Principiantes y Bachata · Intermedio')).getByText('Pagada S/ 100.00 de S/ 300.00 · falta S/ 200.00')).toBeInTheDocument();
+    expect(within(rowOf('Pendiente web')).getByText('Sin pago registrado')).toBeInTheDocument();
+    expect(screen.getByText('Pagada de más · S/ 200.00 de S/ 160.00 (S/ 40.00 de más)')).toBeInTheDocument();
+  });
+
+  it('draws its tables as cards on a phone', async () => {
+    setup();
+    await screen.findByRole('tab', { name: 'Pagos' });
+    expect(screen.getByRole('table').closest('.data-table')).toHaveClass('data-table--stacked');
+    expect(within(rowOf('Pendiente web')).getAllByRole('cell')[3]).toHaveAttribute('data-label', 'Estado');
+  });
+});
+
+describe('AdminPersonDetail: Pagos', () => {
+  it('lists every payment, newest first, with what it paid', async () => {
+    setup({ path: '/admin/people/p-1?tab=payments' });
+    await screen.findByRole('tab', { name: 'Pagos' });
+    const rows = screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
+    expect(rows).toEqual([
+      ['S/ 80.00', 'Efectivo', '1 de diciembre de 2026', 'Salsa · Principiantes, diciembre, parcial de 4 clases'],
+      ['S/ 200.00', 'QR', '1 de diciembre de 2026', 'Salsa · Principiantes, diciembre, completo'],
+      ['S/ 100.00', 'Transferencia', '30 de noviembre de 2026', 'Salsa + Bachata, diciembre, completo'],
+    ]);
+  });
+
+  it('says so when there are no payments', async () => {
+    setup({ path: '/admin/people/p-1?tab=payments', subscriptions: [] });
+    expect(await screen.findByText('Todavía no hay pagos registrados.')).toBeInTheDocument();
+  });
+});
+
+describe('AdminPersonDetail: Pase libre', () => {
+  it('shows the pase libre of the account with its periods', async () => {
+    const { membership } = setup({ path: '/admin/people/p-1?tab=pass' });
+    expect(await screen.findByText('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).toBeInTheDocument();
+    expect(membership.listPeriods).toHaveBeenCalledWith('a-1');
+    expect(screen.getByText('Inactivo')).toBeInTheDocument();
+  });
+});
+
+describe('AdminPersonDetail: recording a payment', () => {
+  it('asks for the three fields at once, then records the payment and reads again', async () => {
+    const { user, subscriptionsAdmin } = setup();
+    await screen.findByRole('tab', { name: 'Pagos' });
+    await user.click(within(rowOf('Paquete · Salsa · Principiantes y Bachata · Intermedio')).getByRole('button', { name: 'Registrar pago' }));
+    const dialog = screen.getByRole('dialog', { name: 'Registrar pago' });
+    expect(within(dialog).getByLabelText('Monto')).toHaveValue(200);
+    await user.clear(within(dialog).getByLabelText('Monto'));
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar pago' }));
+    expect(within(dialog).getAllByRole('alert').map((a) => a.textContent)).toEqual([
+      'Escribe el monto como un número mayor que cero.',
+      'Elige el medio de pago.',
+    ]);
+    expect(within(dialog).getByLabelText('Fecha del pago')).toHaveValue('2026-12-02');
+    expect(subscriptionsAdmin.recordPayment).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByLabelText('Monto'), '200');
+    await user.selectOptions(within(dialog).getByLabelText('Medio'), 'cash');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar pago' }));
+    expect(subscriptionsAdmin.recordPayment).toHaveBeenCalledWith({
+      subscriptionId: 's-2', amount: 200, method: 'cash', paidOn: '2026-12-02',
+    });
+    await waitFor(() => expect(subscriptionsAdmin.listDetails).toHaveBeenCalledTimes(2));
+  });
+
+  it('refuses a date after today in Lima', async () => {
+    const { user, subscriptionsAdmin } = setup();
+    await screen.findByRole('tab', { name: 'Pagos' });
+    await user.click(within(rowOf('Paquete · Salsa · Principiantes y Bachata · Intermedio')).getByRole('button', { name: 'Registrar pago' }));
+    const dialog = screen.getByRole('dialog', { name: 'Registrar pago' });
+    await user.selectOptions(within(dialog).getByLabelText('Medio'), 'cash');
+    fireEvent.change(within(dialog).getByLabelText('Fecha del pago'), { target: { value: '2026-12-03' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar pago' }));
+    expect(within(dialog).getByText('La fecha del pago no puede ser posterior a hoy.')).toBeInTheDocument();
+    expect(subscriptionsAdmin.recordPayment).not.toHaveBeenCalled();
+  });
+
+  it('shows the refusal of the service', async () => {
+    const { user } = setup({ overrides: { recordPayment: vi.fn(async () => fail('INVALID')) } });
+    await screen.findByRole('tab', { name: 'Pagos' });
+    await user.click(within(rowOf('Paquete · Salsa · Principiantes y Bachata · Intermedio')).getByRole('button', { name: 'Registrar pago' }));
+    const dialog = screen.getByRole('dialog', { name: 'Registrar pago' });
+    await user.selectOptions(within(dialog).getByLabelText('Medio'), 'cash');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar pago' }));
+    expect(await within(dialog).findByText('Revisa los datos: alguno no es válido.')).toBeInTheDocument();
+  });
+
+  it('only a confirmed subscription takes a payment', async () => {
+    setup();
+    await screen.findByRole('tab', { name: 'Pagos' });
+    expect(within(rowOf('Pendiente web')).queryByRole('button', { name: 'Registrar pago' })).toBeNull();
+    expect(within(rowOf('Vencida web')).queryByRole('button', { name: 'Registrar pago' })).toBeNull();
+  });
+});
+
+describe('AdminPersonDetail: the new subscription', () => {
+  const open = async (user) => {
+    await screen.findByRole('tab', { name: 'Pagos' });
+    await user.click(screen.getByRole('button', { name: 'Nueva suscripción' }));
+    return screen.getByRole('dialog', { name: 'Nueva suscripción' });
+  };
+
+  it('opens from the address and keeps it there until it is closed', async () => {
+    const { user } = setup({ path: '/admin/people/p-1?tab=payments&subscribe=1' });
+    const dialog = await screen.findByRole('dialog', { name: 'Nueva suscripción' });
+    expect(dialog).toHaveAttribute('open');
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(where()).toBe('/admin/people/p-1?tab=payments'));
+  });
+
+  it('the button puts it in the address', async () => {
+    const { user } = setup();
+    await open(user);
+    expect(where()).toBe('/admin/people/p-1?subscribe=1');
+  });
+
+  it('creates a course subscription at the cycle price, with its first payment', async () => {
+    const { user, subscriptionsAdmin } = setup();
+    const dialog = await open(user);
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Curso' }), 'c-1');
+    await user.selectOptions(await within(dialog).findByLabelText('Ciclo'), 'y-1');
+    expect(within(dialog).getByText('El ciclo completo cuesta S/ 160.00.')).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Monto acordado')).toBeNull();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Registrar el primer pago ahora' }));
+    expect(within(dialog).getByLabelText('Monto')).toHaveValue(160);
+    await user.selectOptions(within(dialog).getByLabelText('Medio'), 'qr');
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.create).toHaveBeenCalledWith({
+      personId: 'p-1',
+      origin: 'course',
+      plans: [{ cycleId: 'y-1' }],
+      payment: { amount: 160, method: 'qr', paidOn: '2026-12-02' },
+    }));
+    await waitFor(() => expect(where()).toBe('/admin/people/p-1'));
+    expect(subscriptionsAdmin.listDetails).toHaveBeenCalledTimes(2);
+  });
+
+  it('a partial plan asks for the amount and sends its first class and N', async () => {
+    const { user, subscriptionsAdmin } = setup();
+    const dialog = await open(user);
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Curso' }), 'c-1');
+    await user.selectOptions(await within(dialog).findByLabelText('Ciclo'), 'y-1');
+    await user.click(within(dialog).getByRole('radio', { name: 'Parcial' }));
+    await user.selectOptions(within(dialog).getByLabelText('Primera clase'), '2026-12-02');
+    await user.type(within(dialog).getByLabelText('Número de clases'), '4');
+    await user.type(within(dialog).getByLabelText('Monto acordado'), '80');
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.create).toHaveBeenCalledWith({
+      personId: 'p-1',
+      origin: 'course',
+      plans: [{ cycleId: 'y-1', firstClass: '2026-12-02', classCount: 4 }],
+      amount: 80,
+    }));
+  });
+
+  it('a package brings its courses, one plan each, at the package price', async () => {
+    const { user, subscriptionsAdmin } = setup();
+    const dialog = await open(user);
+    await user.click(within(dialog).getByRole('radio', { name: 'Paquete' }));
+    await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Paquete' }), 'k-1');
+    expect(within(dialog).getByText('Cursos del paquete')).toBeInTheDocument();
+    const cycles = await within(dialog).findAllByLabelText('Ciclo');
+    expect(cycles).toHaveLength(2);
+    await user.selectOptions(cycles[0], 'y-1');
+    await user.selectOptions(cycles[1], 'y-2');
+    expect(within(dialog).getByText(/Precio mensual del paquete.*S\/ 300\.00/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.create).toHaveBeenCalledWith({
+      personId: 'p-1', origin: 'package', packageId: 'k-1', plans: [{ cycleId: 'y-1' }, { cycleId: 'y-2' }],
+    }));
+  });
+
+  it('a custom package takes two or more courses and a typed amount', async () => {
+    const { user, subscriptionsAdmin } = setup();
+    const dialog = await open(user);
+    await user.click(within(dialog).getByRole('radio', { name: 'Paquete personalizado' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Salsa · Principiantes' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    expect(within(dialog).getByText('Elige al menos dos cursos.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Bachata · Intermedio' }));
+    const cycles = await within(dialog).findAllByLabelText('Ciclo');
+    await user.selectOptions(cycles[0], 'y-1');
+    await user.selectOptions(cycles[1], 'y-2');
+    await user.type(within(dialog).getByLabelText('Monto acordado'), '250');
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.create).toHaveBeenCalledWith({
+      personId: 'p-1', origin: 'custom', plans: [{ cycleId: 'y-1' }, { cycleId: 'y-2' }], amount: 250,
+    }));
+  });
+
+  it('shows every error at once and sends nothing', async () => {
+    const { user, subscriptionsAdmin } = setup();
+    const dialog = await open(user);
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Curso' }), 'c-1');
+    await user.selectOptions(await within(dialog).findByLabelText('Ciclo'), 'y-1');
+    await user.click(within(dialog).getByRole('radio', { name: 'Parcial' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Registrar el primer pago ahora' }));
+    await user.clear(within(dialog).getByLabelText('Monto'));
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    const messages = within(dialog).getAllByRole('alert').map((a) => a.textContent);
+    expect(messages).toEqual(expect.arrayContaining([
+      'Elige la primera clase.',
+      'Escribe cuántas clases, de 1 hasta las que tiene el ciclo.',
+      'Escribe el monto como un número de cero en adelante.',
+      'Escribe el monto como un número mayor que cero.',
+      'Elige el medio de pago.',
+    ]));
+    expect(within(dialog).getByLabelText('Fecha del pago')).toHaveValue('2026-12-02');
+    expect(subscriptionsAdmin.create).not.toHaveBeenCalled();
+  });
+
+  it('asks for the course and the cycle when nothing is chosen', async () => {
+    const { user } = setup();
+    const dialog = await open(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    expect(within(dialog).getByText('Elige el curso.')).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Curso' }), 'c-1');
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    expect(within(dialog).getByText('Elige el ciclo.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['INVALID', 'Revisa los datos: alguno no es válido.'],
+    ['NOT_FOUND', 'No encontramos ese registro. Puede que otra persona lo haya cambiado. Recarga la página.'],
+    ['FORBIDDEN', 'No tienes permiso para esta acción o tu sesión venció. Vuelve a ingresar.'],
+    ['DUPLICATE', 'Dos planes son del mismo curso. Deja un solo plan por curso.'],
+  ])('says in Spanish what a %s refusal means and keeps the panel open', async (code, message) => {
+    const { user } = setup({ overrides: { create: vi.fn(async () => fail(code)) } });
+    const dialog = await open(user);
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Curso' }), 'c-1');
+    await user.selectOptions(await within(dialog).findByLabelText('Ciclo'), 'y-1');
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    expect(await within(dialog).findByText(message)).toBeInTheDocument();
+    expect(where()).toBe('/admin/people/p-1?subscribe=1');
+  });
+});

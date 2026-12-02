@@ -409,6 +409,71 @@ describe('AdminCourseDetail cycles', () => {
   });
 });
 
+describe('AdminCourseDetail lock (S9)', () => {
+  const locked = (detail) => ({ ok: false, code: 'IN_USE', detail });
+
+  it('says why a sold cycle cannot be deleted, and disables its Editar and Eliminar', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user, coursesAdmin } = setup({
+      cycles: [DECEMBER, NOVEMBER],
+      admin: { removeCycle: vi.fn(async () => locked({ confirmed: 2, pending: 0 })) },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Eliminar ciclo del 1 de diciembre de 2026' }));
+    expect(await screen.findByText('Tiene 2 suscripciones confirmadas: no se puede editar ni eliminar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eliminar ciclo del 1 de diciembre de 2026' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Editar ciclo del 1 de diciembre de 2026' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Editar ciclo del 2 de noviembre de 2026' })).toBeEnabled();
+    expect(coursesAdmin.removeCycle).toHaveBeenCalledTimes(1);
+    window.confirm.mockRestore();
+  });
+
+  it('closes the cycle panel and shows the lock when saving a sold cycle is refused', async () => {
+    const { user } = setup({
+      cycles: [DECEMBER],
+      admin: { updateCycle: vi.fn(async () => locked({ confirmed: 1, pending: 1 })) },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Editar ciclo del 1 de diciembre de 2026' }));
+    await user.click(await screen.findByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Tiene 1 suscripción confirmada: no se puede editar ni eliminar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Editar ciclo del 1 de diciembre de 2026' })).toBeDisabled();
+  });
+
+  it('says a cycle with only pending requests has them', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user } = setup({
+      cycles: [DECEMBER],
+      admin: { removeCycle: vi.fn(async () => locked({ confirmed: 0, pending: 3 })) },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Eliminar ciclo del 1 de diciembre de 2026' }));
+    expect(await screen.findByText('Tiene 3 solicitudes pendientes: no se puede editar ni eliminar')).toBeInTheDocument();
+    window.confirm.mockRestore();
+  });
+
+  it('keeps the course page when a course with subscriptions is refused, and disables Eliminar curso', async () => {
+    const removeCourse = vi.fn(async () => locked({ subscriptions: 2 }));
+    const { user } = setup({ admin: { removeCourse } });
+    await user.click(await screen.findByRole('button', { name: 'Eliminar curso' }));
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar' }));
+    expect(await screen.findByText('Tiene 2 suscripciones: no se puede eliminar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eliminar curso' })).toBeDisabled();
+    expect(screen.queryByText('Lista de cursos')).not.toBeInTheDocument();
+  });
+
+  it('says a course in packages cannot be deleted', async () => {
+    const { user } = setup({ admin: { removeCourse: vi.fn(async () => locked({ packages: 1 })) } });
+    await user.click(await screen.findByRole('button', { name: 'Eliminar curso' }));
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar' }));
+    expect(await screen.findByText('Está en 1 paquete: no se puede eliminar')).toBeInTheDocument();
+  });
+
+  it('shows the lock when saving the identity of a course is refused with counts', async () => {
+    const updateCourse = vi.fn(async () => locked({ subscriptions: 2 }));
+    const { user } = setup({ admin: { updateCourse } });
+    await user.click(await screen.findByRole('button', { name: 'Guardar cambios' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tiene 2 suscripciones: no se puede eliminar');
+  });
+});
+
 describe('AdminCourseDetail delete', () => {
   it('asks first, then deletes the course and goes back to the list', async () => {
     const { user, coursesAdmin } = setup();

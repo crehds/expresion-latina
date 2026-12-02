@@ -670,11 +670,15 @@ async function adminAccess(page) {
 
 // From the menu to the page of the member.
 async function adminMemberPage(page, userId) {
-  console.log('Abriendo el directorio desde el menú, buscando a la cuenta y abriendo su página...');
+  console.log('Abriendo Personas desde el menú y el directorio de miembros, buscando a la cuenta y abriendo su página...');
   await page.getByRole('link', { name: 'Volver al sitio' }).click();
   await expectHome(page, 'la vuelta al inicio con el menú de administrador');
   await mainMenu(page).getByRole('link', { name: 'Admin', exact: true }).click();
-  await page.waitForURL(`${SITE}/admin/members`);
+  await page.waitForURL(`${SITE}/admin/people`);
+  await page.getByRole('heading', { level: 2, name: 'Personas' }).waitFor();
+  // Since delivery 3 the menu opens Personas; the members directory, where this leg records
+  // paid periods, stays at its address off the menu.
+  await page.goto(`${SITE}/admin/members`);
   await page.getByRole('heading', { level: 2, name: 'Miembros' }).waitFor();
 
   await page.getByLabel('Buscar por nombre o correo').fill(EMAIL);
@@ -1338,8 +1342,8 @@ async function adminFreeAccessLeg(page, userId) {
 
   // Back to the admin area, where the attendee list starts from.
   await mainMenu(page).getByRole('link', { name: 'Admin', exact: true }).click();
-  await page.waitForURL(`${SITE}/admin/members`);
-  await page.getByRole('heading', { level: 2, name: 'Miembros' }).waitFor();
+  await page.waitForURL(`${SITE}/admin/people`);
+  await page.getByRole('heading', { level: 2, name: 'Personas' }).waitFor();
 }
 
 // Rows per request of the administrator's list (ADMIN_PAGE_SIZE of

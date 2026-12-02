@@ -105,6 +105,41 @@ it never resets). It holds:
   next month with an agreed monthly rent, unpaid, one upcoming date
   cancelled; Mondays cancelled from last week). Whatever the reset weekday,
   the public week shows a block with a text and one without.
+- people, packages and subscriptions (delivery 3), relative to the reset day,
+  written the way the guarded functions write them (plans through
+  `private.insert_plans`, so the triggers set each expiry; payments through
+  `private.insert_payment`):
+  - six people without an account: Marisol Tapia, Renzo Aguirre and Mariela
+    Ccori have a phone, a DNI and the marketing box ticked; Paola Cusi has only
+    an email. "Renzo Aguirre" and "Renso Aguirre" share a phone, so the form
+    shows "Posible duplicado". "Elena Paredes" has the confirmed email of the
+    account `elena.paredes@`, so Personas shows "Posible coincidencia:
+    vincular" for her and for that account;
+  - three packages of two courses with a monthly price: Salsa + Bachata
+    (courses 1 and 3, S/ 290.00), Ritmos tropicales (5 and 6, S/ 230.00) and
+    Parejas suaves (7 and 8, S/ 260.00);
+  - ten subscriptions, on the current cycles unless noted:
+    - confirmed: `ana.quispe@`, course 1 in full, paid in full (S/ 160.00);
+      Marisol, a partial of 4 classes of course 2 at an agreed S/ 90.00, in two
+      payments; `bruno.salas@`, the package Salsa + Bachata, overpaid
+      (S/ 300.00 of S/ 290.00); Renzo, course 5, partly paid (S/ 70.00 of
+      S/ 120.00); Paola, a custom package of courses 6 and 8 at an agreed
+      S/ 280.00, paid in full; `dario.huaman@`, course 7, no payment yet;
+    - pending web requests: `ines.valdez@`, for the cycle the web offers of
+      course 2 (live; the e2e journey confirms it), and `joaquin.mejia@`, for
+      last month's cycle of course 19, which shows as "Vencida";
+    - rejected, with a reason: `carla.mendoza@`; cancelled by the member:
+      `elena.paredes@`;
+  - `hugo.campos@` holds nothing, so he can ask to enroll from Clases.
+    Every seeded account, the admin included, records the current notice
+    version, so signing in goes straight in with no consent screen.
+
+`npm run test:e2e:subscriptions` walks these pages against the local stack and
+this seed (port 3000 must be free). As the admin it searches Personas, opens a
+person's file, creates a subscription with a first payment and confirms the
+pending request of `ines.valdez@` in Inscripciones. As `hugo.campos@` it follows
+"Inscribirme" from Clases to `/enroll`, sends the request and finds it pending
+in Mi cuenta. It puts the seed back when it ends.
 
 The catalog schema (rooms, genres, teachers, teacher_genres, teacher_accounts,
 holidays, courses, course_cycles) is created by
@@ -150,6 +185,169 @@ rentals are used in production. No migration loads catalog content: production s
 empty catalog that the admin fills in from the admin panel. The public
 pages read the catalog with no session (anon), so the public site depends
 on the project being up.
+
+## People
+
+`20261203120000_people.sql` adds `public.people`: one row per person, with or
+without an account. A person without an account is registered by the admin
+with a first and a last name; phone, DNI (8 digits) and email are optional.
+Input is normalized on write: trimmed of any whitespace (spaces, tabs, line
+breaks), the email in lower case, the phone in
+E.164 (a Peruvian mobile may be typed with or without 51 or +51; any other
+number must be typed with + and its country code, a Peruvian landline as +51
+and its eight digits). The person of an account is the same kind of row with
+`profile_id` set; its name is the account's `profiles.full_name` and its email
+the account's, so the row holds neither and they cannot drift apart.
+
+- **How an account gets its person.** When it enters the directory: consent
+  recorded and email confirmed, the same gates as `admin_search_members`. For
+  an email sign-up that is the email confirmation, for a Google sign-up the
+  acceptance of the notice, for an account created with both (the seed) its
+  creation. Existing accounts got theirs from the migration's backfill. An
+  account that never enters the directory has no person. It is always a new
+  row of its own: nothing is linked automatically, so an account never reads
+  a person the admin registered.
+- **The link the admin confirms** (`20261203130000_people_admin_link.sql`).
+  A possible match is an account whose person was not linked yet and a
+  person without an account whose email equals the account's confirmed
+  email; never by name, never for an unconfirmed email. The admin sees them
+  ("Posible coincidencia: vincular") and links one with
+  `admin_link_person(person, account's person)`: the registered person
+  survives, linked to the account (`linked_at`), keeping their phone and DNI
+  (the account's own row fills what they lack) and the more recent of the
+  two marketing decisions; their name and email give way to the account's,
+  and the account's own row goes away. Once linked, other people with that
+  email are no longer a match (joining them is the merge of delivery 5).
+  Deleting an account deletes its person, linked or not. The link locks the
+  account's profile before the people rows, the order an account's deletion
+  takes them, so the two never deadlock
+  (`20261203140000_people_review_fixes.sql`).
+- **Marketing consent.** One box (WhatsApp or email): `marketing_granted_at`,
+  `marketing_granted_by` (`self` or `admin`) and `marketing_withdrawn_at`.
+  The email sign-up carries it as `marketing_consent: true` in its metadata,
+  recorded as `self` when the account's person is created; a Google account
+  grants it from Mi cuenta.
+- **The directory.** `admin_search_people(q, lim)` and `admin_get_person(id)`
+  list the people without an account and the accounts with consent and a
+  confirmed email, each with its pase libre (`paid_until`, `is_active`) and
+  whether it has a possible match (`has_match`), and search the name, the
+  email and the digits of the phone; an account with a blank name is shown
+  under its email. `admin_list_person_matches(id)` lists the possible
+  matches. `admin_find_duplicate_people(email, phone, exclude)` lists who
+  shares an email or a phone. `admin_save_person` registers a person without
+  an account and edits any person: every field of a person without an
+  account, only the phone, DNI and marketing of an account's person (its
+  name and email are the account's); a null marketing value leaves the
+  consent as it is (`20261204100000_people_marketing_unchanged.sql`), so an
+  edit of a phone never overwrites the member's own decision.
+  `admin_delete_person` deletes a person
+  without an account. A member reads their own row and changes only their
+  phone (`set_my_phone`) and their box (`set_my_marketing`).
+  `admin_search_members` and `admin_get_member` are unchanged.
+
+Pending before production: the privacy notice must cover people without an
+account and the marketing consent (T3c bumps its version).
+
+## Subscriptions
+
+`20261204120000_subscriptions.sql` adds what a person buys: a course or a
+package, with a full or partial plan, and its payments.
+
+- **Packages** (`packages`, `package_courses`): a name, two or more courses
+  and a monthly price; anyone reads them, the admin writes them with
+  `admin_save_package` and `admin_delete_package` (refused while a
+  subscription refers to one).
+- **Subscriptions**: a person (none once the person is deleted: the
+  subscription and its payments stay, "persona eliminada"), an origin
+  (`course`, `package` or `custom`, the "Paquete personalizado"), the source
+  (`web` or `admin`), the state (`pending`, `confirmed`, `rejected`,
+  `cancelled`; "Vencida" is computed, never stored), the agreed amount, who
+  decided and when, and a rejection reason. One plan per course
+  (`subscription_plans`): the cycle, and for a partial plan its first class
+  and number of classes. Payments (`subscription_payments`): amount, method
+  (cash, QR, transfer, card), date (never after today in Lima) and who
+  recorded it; several add up to the amount.
+- **Classes are computed**: a cycle's classes are its slot days with no
+  holiday among them (`private.cycle_classes`), as the screens'
+  `cycleSessions` computes them; a partial plan takes N of them from its
+  first class, skipping holidays. Salsa in December 2026 (Monday and
+  Wednesday, holidays on the 8th, 9th and 25th) has 8 classes, and a partial
+  of 4 from the 2nd is the 2nd, 7th, 14th and 16th. An open cycle (no end) is
+  never sold.
+- **The amount**: full plans of a course cost the cycle's monthly price, of a
+  package the package's; anything else (a partial, a "Paquete
+  personalizado") is the amount the admin types.
+- **The admin** creates confirmed subscriptions with their plans and an
+  optional first payment in one call (`admin_create_subscription`), confirms
+  a request with its first payment and possibly a partial plan and a new
+  amount (`admin_confirm_subscription`), rejects it with an optional reason
+  (`admin_reject_subscription`), records more payments
+  (`admin_record_payment`) and lists them (`admin_list_subscriptions`).
+- **The web request** (`request_course_subscription`,
+  `request_package_subscription`): a signed-in member with a person asks for
+  the full cycle the web offers, at its price now, pending. The database
+  picks the cycle: the course's first cycle whose first class has not
+  started in Lima time, so a started cycle is never sold on the web (Bachata
+  started on 1 December 2026 at 19:00: at 20:00 the request gets January);
+  for a package, the first month in which every one of its courses has such
+  a cycle counting in that month. A cycle counts in the catalog's month
+  (`private.cycle_month`, the fold of `monthRows.js`): a first stretch shorter
+  than 7 days counts with the next month, so a cycle from 28 December to 31
+  January is January (`20261207120000_package_cycle_month.sql`). A second
+  pending or confirmed request for a cycle is refused
+  (23505). The member cancels their own pending request
+  (`cancel_my_subscription`); nothing else. A pending request whose cycle is
+  over ("Vencida") can no longer be confirmed, rejected or cancelled (23514),
+  and no longer locks its cycle. When it expires is stored with it
+  (`subscriptions.expires_at`, `20261206130000_subscriptions_expiry.sql`): the
+  end of the last class of its cycles in Lima time, the rule of the screens'
+  `subscriptionState`, fixed when its plans are made, so deleting the cycle or
+  moving its end never revives it. A subscription is expired when it is
+  pending and `expires_at` has passed.
+- **The lock**: while a cycle has a pending or confirmed subscription, its
+  course, dates, price and slots cannot change and it cannot be deleted
+  (23503, "the cycle has N confirmed and M pending subscriptions", with a
+  JSON DETAIL of both numbers). Rejected and cancelled ones do not lock it;
+  deleting such a cycle keeps their plans with their course. A course with
+  any subscription cannot be deleted, nor can a course in a package (23503,
+  "the course is in N packages"). A sale locks its cycle rows (`FOR SHARE`)
+  and a slot write its cycle row before checking, so an edit and a sale at
+  the same time wait for each other: an edit that comes second is refused, a
+  sale that comes second sees the edited cycle.
+- **Who reads**: a member their own person's subscriptions, plans and
+  payments; the admin all of them; anon only packages. Nobody writes these
+  tables directly.
+- **The link** (`admin_link_person`) moves the account's own subscriptions,
+  with their plans and payments, to the surviving person.
+
+The contract (tables, functions, codes) is at the end of the migration.
+
+## Retention of people and subscriptions
+
+`20261206120000_retention.sql` (S12) adds the fifth purge and widens one:
+
+- **People without an account** (`private.purge_dormant_people`, its own
+  pg_cron job at minute 37, a `raise log` of the count, like the account
+  purges): a person the academy registered is deleted after 2 years with no
+  activity. Activity is their registration and their last edit
+  (`people.updated_at`, which a trigger dates on every change), the
+  creation and the decision of their subscriptions, and the date and the
+  recording of their payments. Attendance joins in delivery 4. The person of
+  an account is never touched by it: accounts have their own purges.
+- **Dormant accounts** (`private.purge_dormant_accounts`): besides the five
+  signals of delivery 1, the subscriptions and payments of the account's
+  person (`people.profile_id`) count, so a member who pays at the desk and
+  never signs in keeps the account.
+- **What stays**: deleting a person, by this purge, by the admin, or with
+  their account, never deletes their subscriptions or payments; they stay
+  with no person ("persona eliminada"), and the admin's rejection reason, free
+  text about the person, is cleared with them. Deleting an account still deletes its
+  delivery 1 paid periods and attendance confirmations (they reference the
+  profile, on delete cascade).
+- The figure is `DORMANT_PERSON_YEARS` in
+  `src/features/accounts/domain/retentionTerms.js`, which a test ties to the
+  newest definition of the purge. The migration also adds the privacy notice
+  version `2026-12-02` for the new text of the notice.
 
 ## Email sign-up requires a consent version
 
@@ -649,14 +847,14 @@ applies only the ones it has not recorded, so after the first push a change
 to one of these values is a new migration file, not an edit. Decide these now,
 while editing in place is still free:
 
-| Value                                        | Today                                          | Where it lives                                                                                                                                                                            |
-| -------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Purge of email sign-ups that never confirmed | 7 days                                         | `migrations/20260924160000_account_lifecycle.sql` and `UNCONFIRMED_EMAIL_DAYS` in `src/features/accounts/domain/retentionTerms.js`                                                        |
-| Purge of accounts with no recorded consent   | 23 hours (hourly job, so gone within 24 hours) | the same migration and `PENDING_CONSENT_PURGE_AFTER_HOURS`                                                                                                                                |
-| Purge of dormant accounts                    | 2 years                                        | the same migration and `DORMANT_ACCOUNT_YEARS`                                                                                                                                            |
-| Purge of attendance confirmations            | 30 days past the class date                    | the same migration and `ATTENDANCE_CONFIRMATION_DAYS`                                                                                                                                     |
-| The purge schedules                          | see "Checking the scheduled purges"            | the `cron.schedule(...)` calls in the same migration                                                                                                                                      |
-| The privacy notice version                   | `2026-01-01`                                   | the `insert into public.privacy_notice_versions` in `migrations/20260924130000_profiles_and_consent.sql`, and `CURRENT_NOTICE_VERSION` in `src/features/accounts/domain/noticeVersion.js` |
+| Value                                        | Today                                          | Where it lives                                                                                                                                                                       |
+| -------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Purge of email sign-ups that never confirmed | 7 days                                         | `migrations/20260924160000_account_lifecycle.sql` and `UNCONFIRMED_EMAIL_DAYS` in `src/features/accounts/domain/retentionTerms.js`                                                   |
+| Purge of accounts with no recorded consent   | 23 hours (hourly job, so gone within 24 hours) | the same migration and `PENDING_CONSENT_PURGE_AFTER_HOURS`                                                                                                                           |
+| Purge of dormant accounts                    | 2 years                                        | the same migration and `DORMANT_ACCOUNT_YEARS`                                                                                                                                       |
+| Purge of attendance confirmations            | 30 days past the class date                    | the same migration and `ATTENDANCE_CONFIRMATION_DAYS`                                                                                                                                |
+| The purge schedules                          | see "Checking the scheduled purges"            | the `cron.schedule(...)` calls in the same migration                                                                                                                                 |
+| The privacy notice version                   | `2026-12-02`                                   | the last `insert into public.privacy_notice_versions`, in `migrations/20261206120000_retention.sql`, and `CURRENT_NOTICE_VERSION` in `src/features/accounts/domain/noticeVersion.js` |
 
 The privacy notice states the retention figures to members, so they are
 written once in `retentionTerms.js`, and

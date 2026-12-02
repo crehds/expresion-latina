@@ -17,5 +17,6 @@ export { default as SearchField } from './SearchField/SearchField';
 export { default as SegmentedControl } from './SegmentedControl/SegmentedControl';
 export { default as OverviewTiles } from './OverviewTiles/OverviewTiles';
 export { default as FocusBar } from './FocusBar/FocusBar';
+export { default as PageState } from './PageState/PageState';
 export { default as useGroupedView } from './FocusBar/useGroupedView';
 export { SlideOverActions } from './SlideOver/SlideOver';

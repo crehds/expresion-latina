@@ -16,13 +16,13 @@ import BackendContext from '../../../shared/backend/BackendContext';
 import { todayInLima } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../composition/useCoursesAdmin';
 import CourseClassDates from './CourseClassDates';
-import CourseCycles from './CourseCycles';
+import CourseCycles, { LockNote } from './CourseCycles';
 import CourseDetailEditor from './CourseDetailEditor';
 import CourseDetailSummary from './CourseDetailSummary';
 import { loadCoursesData, namedCourses } from './CoursesAdminData';
 import {
   BACK_TO_COURSES, CONFIRM_DELETE, DELETE_QUESTION, DELETE_THIS_COURSE, LOAD_ERROR, LOADING,
-  NOT_FOUND_COURSE, TITLE_DETAIL, errorMessage,
+  NOT_FOUND_COURSE, TITLE_DETAIL, failureMessage, lockText,
 } from './coursesAdminCopy';
 
 import './css/course-detail.css';
@@ -43,7 +43,9 @@ export default function CourseDetail({ courseId }) {
   const [cancellations, setCancellations] = useState([]);
   const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [deleteCode, setDeleteCode] = useState(null);
+  const [deleteFailure, setDeleteFailure] = useState(null);
+  // The counts of the refusal of a course with subscriptions or in packages (S9).
+  const [lock, setLock] = useState(null);
 
   const load = useCallback(async () => {
     const [result, cancelled] = await Promise.all([
@@ -79,7 +81,8 @@ export default function CourseDetail({ courseId }) {
   const now = new Date();
   const remove = async () => {
     const result = await coursesAdmin.removeCourse(course.id);
-    setDeleteCode(result.ok ? null : result.code);
+    setDeleteFailure(result.ok ? null : result);
+    if (result.detail) setLock(result.detail);
     if (result.ok) navigate(LIST_PATH);
   };
 
@@ -89,14 +92,15 @@ export default function CourseDetail({ courseId }) {
       actions={(
         <>
           <BackLink />
-          <Button variant="danger" onClick={() => setConfirming(true)}>{DELETE_THIS_COURSE}</Button>
+          <Button variant="danger" disabled={Boolean(lock)} onClick={() => setConfirming(true)}>{DELETE_THIS_COURSE}</Button>
         </>
       )}
     >
-      {confirming && (
+      {lock && <LockNote>{lockText(lock)}</LockNote>}
+      {confirming && !lock && (
         <div role="group" aria-label="Confirmar eliminación" className="course-detail__confirm">
           <p>{DELETE_QUESTION}</p>
-          {deleteCode && <p role="alert">{errorMessage(deleteCode)}</p>}
+          {deleteFailure && <p role="alert">{failureMessage(deleteFailure)}</p>}
           <Button variant="danger" onClick={remove}>{CONFIRM_DELETE}</Button>
         </div>
       )}
@@ -109,6 +113,7 @@ export default function CourseDetail({ courseId }) {
           rooms={data.rooms}
           coursesAdmin={coursesAdmin}
           onSaved={load}
+          onLocked={setLock}
         />
         <CourseDetailSummary
           cycles={course.cycles}

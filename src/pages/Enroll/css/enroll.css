@@ -1,0 +1,365 @@
+/*
+ * One column on a phone; from 768px the choice and the cycle sit beside the summary, which
+ * stays in view. No inline style: the CSP has no 'unsafe-inline' for styles. The root font is
+ * 62.5%, so every size here is set in rem.
+ */
+.enroll__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-md);
+  max-width: 96rem;
+  font-size: 1.6rem;
+  line-height: 1.5;
+}
+
+.enroll__main {
+  display: flex;
+  flex-direction: column;
+  gap: 4rem;
+  min-width: 0;
+}
+
+.enroll__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.enroll__card,
+.enroll__aside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-md);
+  border: 1px solid var(--surface-border);
+  border-radius: 1rem;
+  background: var(--surface-raised);
+}
+
+.enroll__aside {
+  align-items: stretch;
+}
+
+.enroll__card {
+  margin-bottom: 3.2rem;
+}
+
+.enroll__main > .enroll__card {
+  margin-bottom: 0;
+}
+
+.enroll__heading {
+  margin: 0;
+  padding: 0;
+  color: var(--text-primary);
+  font-family: var(--font-heading, inherit);
+  font-size: 2.4rem;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.enroll__picker > .enroll__heading {
+  margin-bottom: var(--space-sm);
+}
+
+.enroll__heading--sm {
+  font-size: 2rem;
+}
+
+.enroll__text,
+.enroll__small,
+.enroll__note,
+.enroll__faint {
+  margin: 0;
+  color: #d6d6dd;
+}
+
+.enroll__small,
+.enroll__note,
+.enroll__faint {
+  font-size: 1.4rem;
+}
+
+.enroll__faint {
+  color: var(--text-secondary);
+}
+
+.enroll__strong {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.enroll__chip {
+  padding: 0.2rem 1rem;
+  border-radius: var(--radius-pill);
+  background: #302241;
+  color: #e3d3f7;
+  font-size: 1.4rem;
+}
+
+/* A choice drawn as a segmented control; the radio stays in the page, hidden but focusable. */
+.enroll__kinds {
+  display: flex;
+  align-self: flex-start;
+  gap: 0.4rem;
+  padding: 0.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 1rem;
+  background: var(--surface-raised);
+}
+
+.enroll__kind {
+  position: relative;
+  cursor: pointer;
+}
+
+.enroll__kind input,
+.enroll__option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.enroll__kind span {
+  display: flex;
+  align-items: center;
+  min-height: 4.4rem;
+  padding: 0 2rem;
+  border-radius: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.enroll__kind:has(input:checked) span {
+  background: #2a2a31;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.enroll__kind:has(input:focus-visible),
+.enroll__option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.enroll__options {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.enroll__cycle,
+.enroll__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  min-height: 7.2rem;
+  box-sizing: border-box;
+  padding: 1.2rem 1.6rem;
+  border: 1px solid var(--surface-border-strong);
+  border-radius: 1rem;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.enroll__option--on,
+.enroll__cycle {
+  border-color: var(--accent);
+  background: #302241;
+}
+
+.enroll__cycle {
+  cursor: default;
+}
+
+.enroll__dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--surface-border-strong);
+  border-radius: 999px;
+}
+
+.enroll__option--on .enroll__dot {
+  border-color: var(--accent);
+  background: var(--accent-strong);
+}
+
+.enroll__option-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.enroll__option-name {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.enroll__option-price {
+  flex: none;
+  white-space: nowrap;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.enroll__notice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.4rem 1.6rem;
+  border: 1px solid var(--accent);
+  border-radius: 1rem;
+  background: rgba(149, 83, 214, 0.12);
+}
+
+.enroll__notice .enroll__strong {
+  color: #e3d3f7;
+}
+
+.enroll__blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.enroll__dates-title {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.enroll__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+}
+
+.enroll__summary-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.6rem;
+}
+
+.enroll__summary dt {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.enroll__summary dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.enroll__summary dd.enroll__strong {
+  color: var(--text-primary);
+}
+
+.enroll__error {
+  margin: 0;
+  padding-left: var(--space-xs);
+  border-left: 3px solid var(--accent);
+  color: var(--text-primary);
+}
+
+.enroll__visitor {
+  align-items: flex-start;
+  padding: 3.2rem;
+}
+
+.enroll__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+}
+
+.enroll__back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 4.4rem;
+  margin-bottom: 1.6rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.enroll__link {
+  color: var(--accent);
+}
+
+.enroll__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 4.8rem;
+  padding: 0 2.4rem;
+  border: 1px solid transparent;
+  border-radius: 1rem;
+  background: var(--accent-strong);
+  color: var(--text-on-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.enroll__button--ghost {
+  border-color: var(--surface-border-strong);
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.enroll__button:focus-visible,
+.enroll__link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.enroll__how {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.enroll__how li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+@media (min-width: 768px) {
+  .enroll__layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 3.2rem;
+  }
+
+  .enroll__aside {
+    position: sticky;
+    top: var(--space-md);
+  }
+
+  .enroll__card {
+    margin-bottom: 0;
+  }
+}

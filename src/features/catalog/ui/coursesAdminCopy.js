@@ -109,6 +109,31 @@ const CODE_MESSAGES = new Map([
 
 export const errorMessage = (code) => CODE_MESSAGES.get(code) ?? 'No pudimos guardar los cambios. Inténtalo de nuevo.';
 
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Why a cycle or a course is locked (odd/tasks/business-model-d3-people S9), from the counts the
+ * database refusal carries: `{confirmed, pending}` (a cycle), `{subscriptions}` or `{packages}`
+ * (a course). A cycle cannot be edited or deleted; a course cannot be deleted.
+ */
+export function lockText(detail) {
+  if (detail.confirmed > 0) {
+    return `Tiene ${plural(detail.confirmed, 'suscripción confirmada', 'suscripciones confirmadas')}: no se puede editar ni eliminar`;
+  }
+  if (detail.pending > 0) {
+    return `Tiene ${plural(detail.pending, 'solicitud pendiente', 'solicitudes pendientes')}: no se puede editar ni eliminar`;
+  }
+  if (detail.subscriptions > 0) {
+    return `Tiene ${plural(detail.subscriptions, 'suscripción', 'suscripciones')}: no se puede eliminar`;
+  }
+  return `Está en ${plural(detail.packages, 'paquete', 'paquetes')}: no se puede eliminar`;
+}
+
+/** The message of a failed write: the lock's reason when the refusal carries counts. */
+export const failureMessage = (result) => (
+  result.detail ? lockText(result.detail) : errorMessage(result.code)
+);
+
 /** "Del 1 de diciembre de 2026 al 31 de diciembre de 2026", or "Desde el …, sin fin" when open. */
 export const cycleDates = (cycle) => (cycle.endsOn
   ? `Del ${formatDateOnlyOrNull(cycle.startsOn)} al ${formatDateOnlyOrNull(cycle.endsOn)}`

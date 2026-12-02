@@ -5,6 +5,10 @@ import {
 } from 'react-router-dom';
 
 import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
+import {
+  BEFORE, packages, rows,
+} from '../../features/subscriptions/ui/public/offersFixture.testutil';
+import BackendContext from '../../shared/backend/BackendContext';
 import DanceGenres from './DanceGenres';
 
 function Where() {
@@ -40,6 +44,37 @@ describe('DanceGenres', () => {
 
     expect(screen.getByText('Latin Urban').closest('a'))
       .toHaveAttribute('href', '/dances/latin-urban/videos');
+  });
+
+  describe('enrolling from the page of a genre', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('offers "Inscribirme" for its course and leads to the enrollment of that course', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(BEFORE);
+      const backend = {
+        enabled: true,
+        services: {
+          catalog: { loadCatalog: async () => ({ ok: true, data: rows }) },
+          mySubscriptions: { listPackages: async () => ({ ok: true, data: packages }) },
+        },
+      };
+      render(
+        <MemoryRouter initialEntries={['/dances/salsa/videos']}>
+          <BackendContext.Provider value={backend}>
+            <ContentTestProvider>
+              <Routes>
+                <Route path="/dances/*" element={<DanceGenres />} />
+              </Routes>
+            </ContentTestProvider>
+          </BackendContext.Provider>
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByRole('link', { name: 'Inscribirme en Salsa · Principiantes' }))
+        .toHaveAttribute('href', '/enroll?course=c-salsa');
+      expect(screen.getByRole('heading', { name: 'Salsa' })).toBeInTheDocument();
+    });
   });
 
   describe('the videos of a genre', () => {

@@ -6,6 +6,7 @@ import { CONTACT, CONTROLLER } from '../../features/accounts/domain/privacyConta
 import {
   ATTENDANCE_CONFIRMATION_DAYS,
   DORMANT_ACCOUNT_YEARS,
+  DORMANT_PERSON_YEARS,
   PENDING_CONSENT_DELETED_WITHIN_HOURS,
   UNCONFIRMED_EMAIL_DAYS,
 } from '../../features/accounts/domain/retentionTerms';
@@ -22,22 +23,37 @@ const sentence = (text) => (text.endsWith('.') ? text : `${text}.`);
 const DATA_KEPT = [
   'Tu correo y tu contraseña. De la contraseña, Supabase guarda solo una versión protegida (un hash), no la contraseña tal cual.',
   'Tu nombre completo.',
+  'Tu teléfono, si lo agregas, y tu DNI, si se lo das a la academia.',
   'El registro de tu consentimiento: la versión de este aviso que aceptaste y la fecha.',
+  'Si aceptas recibir novedades y promociones: la fecha, quién lo registró (tú o la academia) y la fecha en que lo retiras, si lo haces.',
   'Si ingresas con Google, la identidad de tu cuenta de Google (por ejemplo, tu correo y tu nombre).',
   'Los periodos pagados que la academia registra en tu cuenta.',
+  'Tus inscripciones a cursos y paquetes: el ciclo, las clases que incluyen, el monto acordado y su estado.',
+  'Los pagos de tus inscripciones: monto, medio de pago y fecha.',
   'Tus confirmaciones de asistencia a clases.',
   'Las fechas de tus ingresos y de la renovación de tu sesión, para saber si tu cuenta sigue en uso.',
 ];
 
+// What the academy keeps of someone it registers itself, without an account.
+const PERSON_DATA_KEPT = [
+  'Tu nombre y apellido.',
+  'Si los das, tu teléfono, tu DNI y tu correo.',
+  'Tus inscripciones y sus pagos.',
+  'Si aceptas recibir novedades y promociones, la fecha en que la academia lo registró y, si lo retiras, la fecha del retiro.',
+  'La fecha en que se registró o cambió tu información.',
+  'Si luego creas una cuenta con el mismo correo, la academia puede unir ese registro a tu cuenta, después de revisarlo.',
+];
+
 const PURPOSES = [
   'Administrar tu cuenta.',
-  'Registrar tus pagos y el estado de tu membresía.',
+  'Registrar tus inscripciones, tus pagos y el estado de tu membresía.',
   'Saber cuántas personas asisten a cada clase.',
+  'Enviarte novedades y promociones de la academia por WhatsApp o correo, solo si lo aceptaste. Puedes retirar ese permiso cuando quieras.',
 ];
 
 const WHO_SEES = [
   'Tú ves tus propios datos.',
-  'Los administradores de la academia ven el directorio de miembros (nombre y correo), los periodos pagados, el registro de consentimiento y las listas de asistentes de cada clase.',
+  'Los administradores de la academia ven el directorio de personas, con y sin cuenta (nombre, correo, teléfono y DNI), las inscripciones y sus pagos, los periodos pagados, el registro de consentimiento y las listas de asistentes de cada clase.',
   'Ninguna otra persona que use el sitio puede verlos. Los profesores no tienen acceso.',
 ];
 
@@ -52,9 +68,11 @@ const WHERE_KEPT = [
 const RETENTION = [
   `Si no se registra tu consentimiento, la cuenta se elimina en un plazo máximo de ${amount(PENDING_CONSENT_DELETED_WITHIN_HOURS, 'hora', 'horas')} desde su creación.`,
   `Si no confirmas tu correo, la cuenta se elimina después de ${amount(UNCONFIRMED_EMAIL_DAYS, 'día', 'días')}.`,
-  `Después de ${amount(DORMANT_ACCOUNT_YEARS, 'año', 'años')} sin que ingreses, renueves tu sesión ni tengas pagos registrados, eliminamos la cuenta.`,
+  `Después de ${amount(DORMANT_ACCOUNT_YEARS, 'año', 'años')} sin que ingreses, renueves tu sesión ni tengas pagos o inscripciones registrados, eliminamos la cuenta.`,
+  `Si la academia te registró sin cuenta, eliminamos tus datos después de ${amount(DORMANT_PERSON_YEARS, 'año', 'años')} sin inscripciones, pagos ni cambios en tus datos.`,
   `Las confirmaciones de asistencia se eliminan ${amount(ATTENDANCE_CONFIRMATION_DAYS, 'día', 'días')} después de la fecha de la clase.`,
-  'Si eliminas tu cuenta, se borra de inmediato junto con tus pagos y tus confirmaciones de asistencia.',
+  'Si eliminas tu cuenta, se borra de inmediato junto con tus periodos pagados y tus confirmaciones de asistencia.',
+  'Tus inscripciones y sus pagos no se borran: quedan sin tu nombre ni ningún otro dato tuyo. Lo mismo pasa cuando se elimina a una persona registrada sin cuenta.',
 ];
 
 function Section({ title, children }) {
@@ -113,6 +131,11 @@ export default function Privacy() {
         <Section title="Qué datos guardamos">
           <Paragraph>Cuando creas una cuenta y la usas, guardamos:</Paragraph>
           <Bullets items={DATA_KEPT} />
+          <Paragraph>
+            La academia también puede registrarte sin cuenta, por ejemplo si te inscribes en
+            persona. Entonces guarda:
+          </Paragraph>
+          <Bullets items={PERSON_DATA_KEPT} />
         </Section>
 
         <Section title="Para qué los usamos">

@@ -296,7 +296,20 @@ select is(
         ('public', 'class_cancellation_reasons', 'authenticated', 'SELECT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),
-        ('public', 'class_cancellation_reasons', 'authenticated', 'DELETE')
+        ('public', 'class_cancellation_reasons', 'authenticated', 'DELETE'),
+        -- People (20261203120000_people.sql): read only, filtered by RLS to the
+        -- caller's own row or, for the admin, every row; writes go through functions.
+        ('public', 'people', 'authenticated', 'SELECT'),
+        -- Subscriptions (20261204120000_subscriptions.sql): packages are public;
+        -- subscriptions, plans and payments are read only, filtered by RLS to the
+        -- caller's own person or, for the admin, every row; writes go through functions.
+        ('public', 'packages', 'anon', 'SELECT'),
+        ('public', 'packages', 'authenticated', 'SELECT'),
+        ('public', 'package_courses', 'anon', 'SELECT'),
+        ('public', 'package_courses', 'authenticated', 'SELECT'),
+        ('public', 'subscriptions', 'authenticated', 'SELECT'),
+        ('public', 'subscription_plans', 'authenticated', 'SELECT'),
+        ('public', 'subscription_payments', 'authenticated', 'SELECT')
     )
     select count(*)::int
     from pg_temp.__catalog_table_grants() g
@@ -366,7 +379,31 @@ select is(
         ('private', 'has_consent', 'authenticated'),
         ('private', 'can_confirm', 'authenticated'),
         ('private', 'has_confirmed_email', 'authenticated'),
-        ('public', 'keepalive', 'anon')
+        ('public', 'keepalive', 'anon'),
+        -- People (20261203120000_people.sql): the admin's directory and writes
+        -- (each checks private.is_admin ()) and a member's own phone and consent.
+        ('public', 'admin_search_people', 'authenticated'),
+        ('public', 'admin_get_person', 'authenticated'),
+        ('public', 'admin_find_duplicate_people', 'authenticated'),
+        ('public', 'admin_save_person', 'authenticated'),
+        ('public', 'admin_delete_person', 'authenticated'),
+        ('public', 'set_my_phone', 'authenticated'),
+        ('public', 'set_my_marketing', 'authenticated'),
+        -- The link the admin confirms (20261203130000_people_admin_link.sql).
+        ('public', 'admin_list_person_matches', 'authenticated'),
+        ('public', 'admin_link_person', 'authenticated'),
+        -- Subscriptions (20261204120000_subscriptions.sql): the admin's functions
+        -- check private.is_admin (); a member's request and cancel act on their own person.
+        ('public', 'admin_save_package', 'authenticated'),
+        ('public', 'admin_delete_package', 'authenticated'),
+        ('public', 'admin_create_subscription', 'authenticated'),
+        ('public', 'admin_confirm_subscription', 'authenticated'),
+        ('public', 'admin_reject_subscription', 'authenticated'),
+        ('public', 'admin_record_payment', 'authenticated'),
+        ('public', 'admin_list_subscriptions', 'authenticated'),
+        ('public', 'request_course_subscription', 'authenticated'),
+        ('public', 'request_package_subscription', 'authenticated'),
+        ('public', 'cancel_my_subscription', 'authenticated')
     )
     select count(*)::int
     from pg_temp.__catalog_function_grants() g

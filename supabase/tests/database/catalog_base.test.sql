@@ -109,9 +109,11 @@ select lives_ok(
   'an admin can create a cycle whose start is moved before the month (S4)'
 );
 
+-- Sunday at 08:00: the seed puts its rentals on dates relative to the reset day,
+-- and none of them uses this hour, so the slot never clashes with one.
 select lives_ok(
   $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
-    values ('c1100000-0000-0000-0000-000000000001', 1, '19:00', '20:30')$$,
+    values ('c1100000-0000-0000-0000-000000000001', 0, '08:00', '09:30')$$,
   'an admin can add a weekly slot to a cycle'
 );
 
@@ -213,7 +215,7 @@ select throws_ok(
 
 select throws_ok(
   $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
-    values ('c1100000-0000-0000-0000-000000000001', 1, '19:00', '20:30')$$,
+    values ('c1100000-0000-0000-0000-000000000001', 0, '08:00', '09:30')$$,
   '23505',
   null,
   'a cycle cannot have the same weekday and start time twice'
@@ -441,7 +443,7 @@ reset role;
 
 select results_eq(
   $$select weekday, starts_at from public.cycle_slots where cycle_id = 'c1100000-0000-0000-0000-000000000001'$$,
-  $$values (1::smallint, '19:00'::time)$$,
+  $$values (0::smallint, '08:00'::time)$$,
   'a member cannot change or remove a cycle slot'
 );
 

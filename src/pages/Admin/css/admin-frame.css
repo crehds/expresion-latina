@@ -107,8 +107,11 @@
 
 .admin-frame__group-title {
   margin: 0 0 var(--space-2xs);
+  padding: 0 var(--space-xs);
   color: var(--text-secondary);
-  font-weight: 700;
+  font-size: 1.3rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .admin-frame__links {
@@ -126,13 +129,13 @@
   min-height: 4.4rem;
   padding: 0 var(--space-sm);
   border-radius: var(--radius-sm);
-  color: var(--text-primary);
+  color: var(--text-secondary);
   font-size: 1.6rem;
   line-height: 2.4rem;
 }
 
 .admin-frame__link:hover {
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 .admin-frame__link:focus-visible {
@@ -142,14 +145,18 @@
 
 .admin-frame__link--active,
 .admin-frame__link--active:hover {
-  background: var(--accent);
-  color: var(--text-on-accent);
+  background: var(--neutral-700);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.admin-frame__back .icon-arrow-left {
+  font-size: 1.6rem;
 }
 
 .admin-frame__back {
-  border-top: 1px solid var(--surface-border);
-  border-radius: 0;
-  color: var(--text-secondary);
+  gap: var(--space-2xs);
+  margin-top: var(--space-md);
 }
 
 /* The admin screens are work surfaces: they use the full width, and may be narrower than their content. */

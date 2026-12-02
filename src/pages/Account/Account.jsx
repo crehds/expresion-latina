@@ -7,10 +7,18 @@ import DeleteAccount from '../../features/accounts/ui/DeleteAccount';
 import NewPassword from '../../features/accounts/ui/NewPassword';
 import { SIGN_OUT_FAILED } from '../../features/accounts/ui/authCopy';
 import startSession from '../../features/accounts/ui/startSession';
+import MyContact from '../../features/people/ui/account/MyContact';
+import useAccountPerson from '../../features/people/ui/account/useAccountPerson';
+import MyEnrollments from '../../features/subscriptions/ui/account/MyEnrollments';
+import MyPass from './MyPass';
 
 import './css/account.css';
 
 const dateFormat = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeZone: 'America/Lima' });
+
+const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2)
+  .map((word) => word[0].toUpperCase())
+  .join('');
 
 const consentLine = ({ consentVersion, consentAt }) => (
   `Aceptaste el aviso de privacidad versión ${consentVersion} el ${dateFormat.format(new Date(consentAt))}.`
@@ -50,6 +58,7 @@ export default function Account() {
   const leavingRef = useRef(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const mine = useAccountPerson(session.session?.userId);
 
   useEffect(() => {
     startSession({ start });
@@ -119,58 +128,67 @@ export default function Account() {
   return (
     <Page title="Mi cuenta" className="account">
       <div className="account__body">
-        <section
-          className="account__card account__section"
-          aria-labelledby="account-profile-title"
-        >
-          <h2 className="heading-sm account__heading" id="account-profile-title">Mis datos</h2>
-          <dl className="text-md account__details">
-            <div>
-              <dt>Nombre</dt>
-              <dd>{profile.fullName}</dd>
+        <div className="account__grid">
+          <MyEnrollments person={mine.person} loading={mine.status === 'loading'} />
+        </div>
+        <div className="account__grid">
+          <MyPass userId={session.session.userId} />
+
+          <section
+            className="account__card account__section"
+            aria-labelledby="account-profile-title"
+          >
+            <h2 className="heading-sm account__heading" id="account-profile-title">Mis datos</h2>
+            <div className="account__who">
+              <span className="account__avatar" aria-hidden="true">{initials(profile.fullName)}</span>
+              <dl className="account__details">
+                <dt>Nombre</dt>
+                <dd className="account__name">{profile.fullName}</dd>
+                <dt>Correo</dt>
+                <dd>{session.session.email}</dd>
+              </dl>
             </div>
-            <div>
-              <dt>Correo</dt>
-              <dd>{session.session.email}</dd>
-            </div>
-          </dl>
-          {profile.consentAt && (
-            <p className="text-md account__text">{consentLine(profile)}</p>
-          )}
-          {signOutFailed && (
+            {profile.consentAt && (
+            <p className="account__line">{consentLine(profile)}</p>
+            )}
+            {mine.enabled && mine.status === 'ready' && (
+            <MyContact person={mine.person} reload={mine.reload} />
+            )}
+            {signOutFailed && (
             <p className="text-md account__message" role="alert">{SIGN_OUT_FAILED}</p>
-          )}
-          <div className="account__actions">
-            <Link className="account__link" to="/privacy">Ver el aviso de privacidad</Link>
-            <button
-              type="button"
-              className="auth-button account__button"
-              onClick={signOut}
-              disabled={signingOut}
-            >
-              Cerrar sesión
-            </button>
-          </div>
-        </section>
+            )}
+            <div className="account__actions">
+              <Link className="account__link" to="/privacy">Ver el aviso de privacidad</Link>
+              <button
+                type="button"
+                className="auth-button account__button account__button--end"
+                onClick={signOut}
+                disabled={signingOut}
+              >
+                Cerrar sesión
+              </button>
+            </div>
+          </section>
 
-        <section
-          className="account__card account__section account__section--form"
-          aria-labelledby="account-password-title"
-        >
-          <h2 className="heading-sm account__heading" id="account-password-title">
-            Cambiar contraseña
-          </h2>
-          {passwordChanged ? (
-            <p className="text-md account__message" role="status">Tu contraseña se actualizó.</p>
-          ) : (
-            <NewPassword onDone={() => setPasswordChanged(true)} />
-          )}
-        </section>
+          <section
+            className="account__card account__section account__section--form"
+            aria-labelledby="account-password-title"
+          >
+            <h2 className="heading-sm account__heading" id="account-password-title">
+              Cambiar contraseña
+            </h2>
+            {passwordChanged ? (
+              <p className="text-md account__message" role="status">Tu contraseña se actualizó.</p>
+            ) : (
+              <NewPassword onDone={() => setPasswordChanged(true)} />
+            )}
+          </section>
 
-        <DeleteAccount
-          className="account__card account__card--wide"
-          onDeleted={() => setDeleted(true)}
-        />
+          <DeleteAccount
+            className="account__card account__card--wide"
+            onDeleted={() => setDeleted(true)}
+          />
+        </div>
       </div>
     </Page>
   );

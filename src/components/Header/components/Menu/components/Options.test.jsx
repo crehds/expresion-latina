@@ -87,13 +87,13 @@ describe('Options', () => {
     expect(screen.getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('href', '/account');
   });
 
-  it('adds "Admin" to /admin/members for a signed-in admin', () => {
+  it('adds "Admin" to /admin/people for a signed-in admin', () => {
     renderOptions({
       session: { status: 'signed-in', session: {}, profile: { ...PROFILE, isAdmin: true } },
     });
 
     expect(labels()).toEqual([...FIVE, 'Mi cuenta', 'Admin']);
-    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin/members');
+    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin/people');
   });
 
   it('marks the entry of the current route as active, the new ones included', () => {

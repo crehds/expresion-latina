@@ -186,6 +186,26 @@ describe('createCoursesAdminAdapter', () => {
     ]);
   });
 
+  it('deletes a removed slot first when a changed slot moves onto its weekday and start', async () => {
+    const { adapter, statements } = adapterWith([
+      {
+        data: [{ id: 's-1', weekday: 1, starts_at: '19:00:00' }, { id: 's-2', weekday: 2, starts_at: '19:00:00' }],
+        error: null,
+      },
+      ROWS,
+      ROWS,
+    ]);
+    const result = await adapter.saveSlots('y-1', [{
+      id: 's-2', weekday: 1, startsAt: '19:00', endsAt: '20:30',
+    }]);
+    expect(result.ok).toBe(true);
+    expect(statements).toHaveLength(3);
+    expect(statements[1].calls).toEqual([['delete'], ['in', 'id', ['s-1']], ['select', 'id']]);
+    expect(statements[2].calls).toEqual([
+      ['update', { weekday: 1, starts_at: '19:00', ends_at: '20:30' }], ['eq', 'id', 's-2'], ['select', 'id'],
+    ]);
+  });
+
   it('stops at the first failing statement of a slot save', async () => {
     const { adapter, statements } = adapterWith([
       { data: [{ id: 's-1' }], error: null },
@@ -263,6 +283,20 @@ describe('createCoursesAdminAdapter', () => {
     expect(await adapterWith([NONE]).adapter.removeCourse('c-1')).toEqual(gone);
     expect(await adapterWith([NONE]).adapter.updateCycle('y-1', CYCLE)).toEqual(gone);
     expect(await adapterWith([NONE]).adapter.removeCycle('y-1')).toEqual(gone);
+  });
+
+  it('returns the lock detail of a sold cycle or course, and a bare IN_USE without one', async () => {
+    const locked = (details) => ({ data: null, error: { code: '23503', message: 'x', details: JSON.stringify(details) } });
+    const cycle = { confirmed: 2, pending: 1 };
+    const inUse = (detail) => ({ ok: false, code: 'IN_USE', detail });
+    expect(await adapterWith([locked(cycle)]).adapter.updateCycle('y-1', CYCLE)).toEqual(inUse(cycle));
+    expect(await adapterWith([locked(cycle)]).adapter.removeCycle('y-1')).toEqual(inUse(cycle));
+    expect(await adapterWith([locked({ subscriptions: 3 })]).adapter.updateCourse('c-1', FIELDS))
+      .toEqual(inUse({ subscriptions: 3 }));
+    expect(await adapterWith([locked({ packages: 1 })]).adapter.removeCourse('c-1'))
+      .toEqual(inUse({ packages: 1 }));
+    expect(await adapterWith([withCode('23503')]).adapter.removeCourse('c-1'))
+      .toEqual({ ok: false, code: 'IN_USE' });
   });
 
   it('stops a slot save at the first statement that matched no row', async () => {

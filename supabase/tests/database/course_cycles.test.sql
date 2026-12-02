@@ -3,7 +3,7 @@
 -- Fixtures are inserted as postgres; roles are switched with `set local role`.
 begin;
 
-select plan(19);
+select plan(38);
 
 -- Without RLS the slot and cycle policies stop applying, and no other test notices.
 select ok(
@@ -168,6 +168,168 @@ select results_eq(
   $$select weekday from public.cycle_slots where cycle_id = 'c1100000-0000-0000-0000-0000000000a1'$$,
   $$values (4::smallint)$$,
   'an admin can add one cycle slot and delete another'
+);
+
+-- ---- the lock (20261204120000_subscriptions.sql, S9) ----
+-- A confirmed subscription on the cycle, written as postgres.
+insert into public.people (id, first_name, last_name)
+values ('c0000000-0000-0000-0000-0000000000c1', 'Lock', 'Person');
+insert into public.subscriptions (id, person_id, origin, source, status, amount, decided_at)
+values ('c2000000-0000-0000-0000-0000000000a1', 'c0000000-0000-0000-0000-0000000000c1', 'course', 'admin',
+        'confirmed', 130, now());
+insert into public.subscription_plans (subscription_id, course_id, cycle_id)
+values ('c2000000-0000-0000-0000-0000000000a1', 'c1000000-0000-0000-0000-0000000000a1',
+        'c1100000-0000-0000-0000-0000000000a1');
+-- A slot on the course's other, unsold cycle (October and November), on a
+-- Sunday morning, which no seeded rental uses.
+insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+select cc.id, 0, '08:00', '09:00'
+from public.course_cycles cc
+where cc.course_id = 'c1000000-0000-0000-0000-0000000000a1' and cc.starts_on = '2026-10-01';
+
+set local role authenticated;
+
+select throws_ok(
+  $$update public.course_cycles set monthly_price = 140 where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', 'the cycle has 1 confirmed and 0 pending subscriptions',
+  'a cycle with a confirmed subscription keeps its price'
+);
+select throws_ok(
+  $$update public.course_cycles set ends_on = '2026-12-30' where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', null,
+  'a cycle with a confirmed subscription keeps its dates'
+);
+select throws_ok(
+  $$delete from public.course_cycles where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', null,
+  'a cycle with a confirmed subscription cannot be deleted'
+);
+select throws_ok(
+  $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
+    values ('c1100000-0000-0000-0000-0000000000a1', 1, '08:00', '09:00')$$,
+  '23503', null,
+  'a cycle with a confirmed subscription gets no new slot'
+);
+select throws_ok(
+  $$delete from public.cycle_slots where cycle_id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', null,
+  'a cycle with a confirmed subscription keeps its slots'
+);
+select throws_ok(
+  $$delete from public.courses where id = 'c1000000-0000-0000-0000-0000000000a1'$$,
+  '23503', 'the course has 1 subscriptions',
+  'a course with subscriptions cannot be deleted'
+);
+select lives_ok(
+  $$update public.course_cycles set monthly_price = monthly_price where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  'an update that changes nothing is allowed on a sold cycle'
+);
+select throws_ok(
+  $$update public.course_cycles set ends_on = null where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', null,
+  'a sold cycle cannot be opened (its end removed)'
+);
+select throws_ok(
+  $$update public.cycle_slots set cycle_id = 'c1100000-0000-0000-0000-0000000000a1', weekday = 5
+    where weekday = 0 and cycle_id = (
+      select cc.id from public.course_cycles cc
+      where cc.course_id = 'c1000000-0000-0000-0000-0000000000a1' and cc.starts_on = '2026-10-01')$$,
+  '23503', null,
+  'a slot of an unsold cycle cannot be moved into a sold one'
+);
+
+-- The person goes (as postgres: no client deletes people directly); the
+-- subscription stays with no person and still locks its cycle.
+reset role;
+delete from public.people where id = 'c0000000-0000-0000-0000-0000000000c1';
+set local role authenticated;
+
+select throws_ok(
+  $$update public.course_cycles set monthly_price = 1 where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', 'the cycle has 1 confirmed and 0 pending subscriptions',
+  'the subscription of a deleted person still locks its cycle'
+);
+
+reset role;
+update public.subscriptions set status = 'pending', decided_at = null, expires_at = now() + interval '30 days'
+where id = 'c2000000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+
+select throws_ok(
+  $$update public.course_cycles set monthly_price = 140 where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  '23503', 'the cycle has 0 confirmed and 1 pending subscriptions',
+  'a pending request locks the cycle too'
+);
+
+reset role;
+update public.subscriptions set status = 'cancelled', decided_at = now() where id = 'c2000000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+
+select lives_ok(
+  $$update public.course_cycles set monthly_price = 140 where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  'a cancelled subscription does not lock its cycle'
+);
+select lives_ok(
+  $$delete from public.cycle_slots where cycle_id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  'nor its slots'
+);
+select lives_ok(
+  $$delete from public.course_cycles where id = 'c1100000-0000-0000-0000-0000000000a1'$$,
+  'a cycle whose subscriptions are all cancelled or rejected can be deleted'
+);
+
+reset role;
+
+select results_eq(
+  $$select course_id, cycle_id from public.subscription_plans where subscription_id = 'c2000000-0000-0000-0000-0000000000a1'$$,
+  $$values ('c1000000-0000-0000-0000-0000000000a1'::uuid, null::uuid)$$,
+  'the plan of a deleted cycle keeps its course and loses the cycle'
+);
+
+set local role authenticated;
+
+select throws_ok(
+  $$delete from public.courses where id = 'c1000000-0000-0000-0000-0000000000a1'$$,
+  '23503', null,
+  'a course keeps even a cancelled subscription: it cannot be deleted'
+);
+
+reset role;
+
+-- What one session can pin of the lock against concurrent sales: every path
+-- that writes a plan locks its cycle rows for share before reading them, and a
+-- slot write locks its cycle row, so a catalog edit and a sale wait for each
+-- other (seen with two sessions in the T3b correction).
+select ok(
+  coalesce(
+    position('for share' in lower(pg_get_functiondef(to_regprocedure('private.lock_cycles_for_sale(uuid[])')))) > 0
+    and position('lock_cycles_for_sale' in pg_get_functiondef(to_regprocedure('private.check_plan(uuid,date,integer)'))) > 0
+    and position('lock_cycles_for_sale' in pg_get_functiondef(to_regprocedure('public.request_course_subscription(uuid)'))) > 0
+    and position('lock_cycles_for_sale' in pg_get_functiondef(to_regprocedure('public.request_package_subscription(uuid)'))) > 0,
+    false
+  ),
+  'every sale locks its cycles for share before it writes a plan'
+);
+select ok(
+  coalesce(
+    position('for no key update' in lower(pg_get_functiondef(to_regprocedure('private.lock_sold_cycle_slots()')))) > 0,
+    false
+  ),
+  'a slot write locks its cycle row before it checks the cycle'
+);
+-- A write with several plans locks all their cycles at once, in id order (as
+-- the slot trigger does), before it checks any plan: never one by one in the
+-- order of the JSON, which could deadlock (40P01) against a slot write.
+select ok(
+  coalesce(
+    position('lock_cycles_for_sale' in pg_get_functiondef(to_regprocedure('private.insert_plans(uuid,jsonb)')))
+      between 1 and position('check_plan' in pg_get_functiondef(to_regprocedure('private.insert_plans(uuid,jsonb)'))) - 1
+    and position('lock_cycles_for_sale' in pg_get_functiondef(to_regprocedure('public.admin_confirm_subscription(uuid,numeric,text,date,numeric,jsonb)')))
+      between 1 and position('check_plan' in pg_get_functiondef(to_regprocedure('public.admin_confirm_subscription(uuid,numeric,text,date,numeric,jsonb)'))) - 1
+    and position('order by cc.id' in pg_get_functiondef(to_regprocedure('private.lock_cycles_for_sale(uuid[])'))) > 0,
+    false
+  ),
+  'a write with several plans locks all their cycles, sorted by id, before checking any'
 );
 
 select * from finish();

@@ -7,6 +7,7 @@ import withRouter from '../../../hocs/withRouter';
 import TeacherProfileOverlay, { teacherProfileLink } from '../../Teachers/components/TeacherProfileOverlay';
 
 import '../css/dance-videos.css';
+import GenreCourses from './GenreCourses';
 
 /**
  * One dance style: what it looks like, and who teaches it.
@@ -77,6 +78,8 @@ function DanceVideos(props) {
           </ul>
         </section>
         )}
+
+        {genre && <GenreCourses genreId={genre.id} />}
 
         {videos.length > 0 && (
         <ul className="dance-videos__container">

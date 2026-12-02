@@ -62,15 +62,16 @@ describe('createCatalogAdapter', () => {
     expect(columnsOf('courses')).not.toMatch(/rented/);
   });
 
-  it('reads the cycles with their dates and slots, never a price (D1)', async () => {
+  it('reads the cycles with their dates, monthly price and slots, and no other price', async () => {
     const { fetchRows, requests } = fakeFetchRows();
 
     await createCatalogAdapter(fetchRows).loadCatalog();
 
     const columnsOf = (table) => requests.find((request) => request.table === table).columns;
-    expect(columnsOf('course_cycles')).toBe('id, course_id, starts_on, ends_on');
+    expect(columnsOf('course_cycles')).toBe('id, course_id, starts_on, ends_on, monthly_price');
     expect(columnsOf('cycle_slots')).toBe('id, cycle_id, weekday, starts_at, ends_at');
-    expect(requests.map(({ columns }) => columns).join(',')).not.toMatch(/price/);
+    const others = requests.filter(({ table }) => table !== 'course_cycles');
+    expect(others.map(({ columns }) => columns).join(',')).not.toMatch(/price/);
   });
 
   it('reads only the cancelled course, date and start', async () => {

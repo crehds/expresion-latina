@@ -29,8 +29,8 @@ import {
   ADD_CYCLE, ADD_RANGE, CANCEL, CLASH_WARNING, COLUMN_PRICE, COLUMN_SLOTS, CONFIRM_DELETE_CYCLE,
   CYCLE_CLASSES, CYCLE_HOLIDAYS, CYCLE_MONTH, CYCLE_MONTHS, CYCLES_TITLE, DELETE_COURSE,
   EDIT_COURSE, EDIT_CYCLE, ERRORS, HOLIDAYS_IN_CYCLE, MUST_CLOSE_CYCLE, NEW_CYCLE, NO_CYCLES,
-  NO_HOLIDAYS, SAVE, classCount, clashText, cycleDates, errorMessage, formatPrice, holidaysText,
-  monthLabel, summarizeSlots,
+  NO_HOLIDAYS, SAVE, classCount, clashText, cycleDates, errorMessage, formatPrice,
+  holidaysText, lockText, monthLabel, summarizeSlots,
 } from './coursesAdminCopy';
 
 import './css/courses-admin.css';
@@ -47,6 +47,31 @@ const withIds = (slots, stored) => slots.map((slot) => {
   const existing = stored.find((s) => s.weekday === slot.weekday && s.startsAt === slot.startsAt);
   return existing ? { id: existing.id, ...slot } : slot;
 });
+
+/** A lock notice with the padlock the mockup draws before it. */
+export function LockNote({ children }) {
+  return (
+    <p className="courses-admin__lock" role="status">
+      <svg
+        aria-hidden="true"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="5" y="11" width="14" height="9" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </svg>
+      {children}
+    </p>
+  );
+}
+
+LockNote.propTypes = { children: PropTypes.node.isRequired };
 
 const listShape = PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string }));
 const holidaysShape = PropTypes.arrayOf(PropTypes.shape({ day: PropTypes.string }));
@@ -177,7 +202,9 @@ export default function CourseCycles({
 }) {
   const [open, setOpen] = useState(null); // null | { kind: 'new' | 'edit', cycle }
   const [mustClose, setMustClose] = useState(false);
-  const [deleteCode, setDeleteCode] = useState(null);
+  const [deleteFailure, setDeleteFailure] = useState(null);
+  // The counts of each cycle the database refused to touch, by cycle id (S9).
+  const [locks, setLocks] = useState({});
   const { cycles } = course;
 
   const add = () => {
@@ -198,6 +225,10 @@ export default function CourseCycles({
       result = await coursesAdmin.saveSlots(open.cycle.id, withIds(slots, open.cycle.slots));
     }
     if (result.ok) setOpen(null);
+    if (result.code === RESULT_CODES.IN_USE && result.detail) {
+      setLocks((previous) => ({ ...previous, [open.cycle.id]: result.detail }));
+      setOpen(null);
+    }
     // A partial edit leaves earlier statements applied, so show what is stored.
     if (result.ok || editing) await onChanged();
     return result;
@@ -207,7 +238,10 @@ export default function CourseCycles({
     // eslint-disable-next-line no-alert -- the same confirmation as the teachers screen
     if (!window.confirm(CONFIRM_DELETE_CYCLE)) return;
     const result = await coursesAdmin.removeCycle(cycle.id);
-    setDeleteCode(result.ok ? null : result.code);
+    setDeleteFailure(result.ok ? null : result);
+    if (result.code === RESULT_CODES.IN_USE && result.detail) {
+      setLocks((previous) => ({ ...previous, [cycle.id]: result.detail }));
+    }
     if (result.ok) await onChanged();
   };
 
@@ -235,20 +269,26 @@ export default function CourseCycles({
         <Button variant="primary" onClick={add}>{ADD_CYCLE}</Button>
       </div>
       {mustClose && <p className="courses-admin__note" role="status">{MUST_CLOSE_CYCLE}</p>}
-      {deleteCode && <p className="courses-admin__alert" role="alert">{errorMessage(deleteCode)}</p>}
+      {deleteFailure && !deleteFailure.detail && (
+        <p className="courses-admin__alert" role="alert">{errorMessage(deleteFailure.code)}</p>
+      )}
       {cycles.length === 0 && <p>{NO_CYCLES}</p>}
       {cycles.map((cycle) => (
         <div key={cycle.id}>
           <div className="course-cycles__header">
             <p className="text-md courses-admin__preview">{cycleDates(cycle)}</p>
-            <RowActions>
-              <Button size="sm" aria-label={`${EDIT_CYCLE} del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => setOpen({ kind: 'edit', cycle })}>
-                {EDIT_COURSE}
-              </Button>
-              <Button size="sm" variant="danger" aria-label={`Eliminar ciclo del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => remove(cycle)}>
-                {DELETE_COURSE}
-              </Button>
-            </RowActions>
+            {locks[cycle.id] && <LockNote>{lockText(locks[cycle.id])}</LockNote>}
+            {/* A locked cycle shows its notice, not the buttons the database refuses. */}
+            <div className={locks[cycle.id] ? 'course-cycles__actions--locked' : undefined}>
+              <RowActions>
+                <Button size="sm" disabled={Boolean(locks[cycle.id])} aria-label={`${EDIT_CYCLE} del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => setOpen({ kind: 'edit', cycle })}>
+                  {EDIT_COURSE}
+                </Button>
+                <Button size="sm" variant="ghost" disabled={Boolean(locks[cycle.id])} aria-label={`Eliminar ciclo del ${formatDateOnlyOrNull(cycle.startsOn)}`} onClick={() => remove(cycle)}>
+                  {DELETE_COURSE}
+                </Button>
+              </RowActions>
+            </div>
           </div>
           <DataTable
             caption={`${CYCLE_MONTHS}: ${cycleDates(cycle)}`}

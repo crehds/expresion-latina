@@ -31,7 +31,7 @@ describe('PageState', () => {
   });
 
   it('draws the placeholders in grey tokens without a red', () => {
-    const css = readFileSync('src/features/rentals/ui/css/page-state.css', 'utf8');
+    const css = readFileSync('src/components/PageState/css/page-state.css', 'utf8');
     expect(css).toMatch(/\.page-state__bar\s*\{[^}]*background:\s*var\(--surface-overlay\)/);
   });
 });

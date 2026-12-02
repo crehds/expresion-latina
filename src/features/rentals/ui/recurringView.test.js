@@ -35,6 +35,22 @@ describe('monthRowsOf', () => {
     expect(january.extraCents).toBe(25000);
   });
 
+  it('prices a month paid in advance beyond the usual horizon as a month of the rental', () => {
+    const rows = monthRowsOf({
+      recurring: { ...RECURRING, cancelledFrom: null },
+      own: [],
+      rates: [],
+      payments: [payment('2027-03', 300)],
+      today: '2026-12-01',
+    });
+
+    const march = rows.find((row) => row.month === '2027-03');
+    expect(march.dates).toEqual(['2027-03-02', '2027-03-09', '2027-03-16', '2027-03-23', '2027-03-30']);
+    expect(march.rentCents).toBe(30000);
+    expect(march.status).toBe('paid');
+    expect(march.extraCents).toBe(0);
+  });
+
   it('adds no month that has no payments after the rental was cancelled', () => {
     const rows = monthRowsOf({
       recurring: RECURRING, own: [], rates: [], payments: [], today: '2026-12-01',

@@ -23,6 +23,10 @@ describe('createServices', () => {
       'teachersAdmin',
       'coursesAdmin',
       'rentalsAdmin',
+      'peopleAdmin',
+      'myPerson',
+      'mySubscriptions',
+      'subscriptionsAdmin',
     ]);
     expect(typeof services.genresAdmin.create).toBe('function');
     expect(typeof services.holidaysAdmin.add).toBe('function');
@@ -37,6 +41,10 @@ describe('createServices', () => {
     expect(typeof services.attendance.confirm).toBe('function');
     expect(typeof services.attendance.cancel).toBe('function');
     expect(typeof services.catalog.loadCatalog).toBe('function');
+    expect(typeof services.peopleAdmin.search).toBe('function');
+    expect(typeof services.myPerson.setMarketing).toBe('function');
+    expect(typeof services.mySubscriptions.requestCourse).toBe('function');
+    expect(typeof services.subscriptionsAdmin.confirm).toBe('function');
   });
 
   it('does not load the client while building the services', () => {
@@ -74,6 +82,18 @@ describe('createServices', () => {
     expect(getClient).toHaveBeenCalledTimes(1);
     expect(client.rpc).toHaveBeenCalledWith('admin_search_members', { q: 'ana', lim: 50 });
     expect(result).toEqual({ ok: true, data: [] });
+  });
+
+  it('hands the getter to the new adapters, which call it when a method runs', async () => {
+    const client = { rpc: vi.fn(async () => ({ data: [], error: null })) };
+    const getClient = vi.fn(async () => client);
+    const services = createServices(getClient);
+
+    expect(await services.peopleAdmin.search('ana')).toEqual({ ok: true, data: [] });
+    expect(await services.subscriptionsAdmin.list()).toEqual({ ok: true, data: [] });
+    expect(client.rpc).toHaveBeenCalledWith('admin_search_people', { q: 'ana', lim: 50 });
+    expect(client.rpc).toHaveBeenCalledWith('admin_list_subscriptions', { p_status: null, p_person_id: null });
+    expect(getClient).toHaveBeenCalledTimes(2);
   });
 
   it('hands the adapter the shared settings reader, so it can tell which providers are on', async () => {
