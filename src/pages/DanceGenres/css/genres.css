@@ -1,14 +1,7 @@
-/*
- * The boxes the academy asked to keep: one per style, sized to the screen
- * rather than the screen paged to fit a fixed count. The gutter and the
- * measure come from .page.
- *
- * 14rem, not 15rem: at 360px the page keeps 32.8rem, and a 15rem floor leaves
- * the second column short, so a phone shows one box per row.
- */
+/* One row per style on a phone, three boxes across on a desktop (the mockup). */
 .dance-genres {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-xs);
   width: 100%;
   min-width: 0;
@@ -17,21 +10,47 @@
   list-style: none;
 }
 
-/*
- * The two groups on the page. The rhythm between them has to be larger than
- * the gap inside a grid, or the heading reads as belonging to the boxes above
- * it rather than the ones below.
- */
 .dance-genres__group + .dance-genres__group {
-  margin-top: var(--space-lg);
+  margin-top: var(--space-md);
 }
 
 .dance-genres__heading {
-  margin: 0 0 var(--space-2xs);
-  font-weight: 600;
+  margin: 0 0 var(--space-xs);
+  font-family: Lato, system-ui, sans-serif;
+  font-size: 2.4rem;
+  font-weight: 900;
+  line-height: 1.2;
 }
 
 .dance-genres__note {
+  font-size: 1.4rem;
   margin: 0 0 var(--space-xs);
-  color: var(--text-muted);
+  color: var(--neutral-200);
+}
+
+@media (min-width: 768px) {
+  .dance-genres {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-md);
+  }
+
+  .dance-genres__group + .dance-genres__group {
+    margin-top: var(--space-xl);
+  }
+
+  .dance-genres__heading {
+    margin-bottom: var(--space-md);
+    font-size: 3rem;
+  }
+
+  .dance-genres__heading + .dance-genres__note {
+    margin-top: calc(var(--space-2xs) - var(--space-md));
+    margin-bottom: var(--space-md);
+  }
+}
+
+@media (min-width: 1024px) {
+  .dance-genres {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

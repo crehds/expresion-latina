@@ -83,6 +83,8 @@ describe.each([
 
   async function pageHtml(contexts) {
     const view = await renderPage(contexts);
+    // The notice a visitor reads below the schedule is its own feature (VisitorNotice.test).
+    view.container.querySelector('.visitor-notice')?.remove();
     const html = view.container.innerHTML;
     view.unmount();
     return html;

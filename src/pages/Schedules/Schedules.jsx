@@ -9,9 +9,10 @@ import AttendanceReadError from '../../features/attendance/ui/AttendanceReadErro
 import MembershipRequiredModal from '../../features/attendance/ui/MembershipRequiredModal';
 import SessionAttendance from '../../features/attendance/ui/SessionAttendance';
 import { addDays, todayInLima, weekdayOf } from '../../shared/limaCalendar';
-import TeacherProfileOverlay, { teacherProfileLink } from '../Teachers/components/TeacherProfileOverlay';
+import { teacherProfileLink } from '../Teachers/components/TeacherProfileOverlay';
 import DayAgenda from './components/DayAgenda';
 import DayPicker from './components/DayPicker';
+import VisitorNotice from './components/VisitorNotice';
 import WeekColumns from './components/WeekColumns';
 
 import './css/schedules.css';
@@ -41,8 +42,7 @@ const renderSessionAction = (session) => (
   <SessionAttendance session={session} whatsappLink={whatsappLink} />
 );
 
-// Where a teacher's name goes: back to this page with that teacher in the address,
-// which opens the profile over the schedule (see Schedules below).
+// Where a teacher's name goes: the teacher's own page.
 const teacherLink = teacherProfileLink('/schedules');
 
 class ScheduleView extends Component {
@@ -106,6 +106,7 @@ class ScheduleView extends Component {
             renderSessionAction={renderSessionAction}
             teacherLink={teacherLink}
           />
+          <VisitorNotice whatsappLink={whatsappLink} />
         </Page>
       );
     }
@@ -119,17 +120,22 @@ class ScheduleView extends Component {
         <DayPicker
           days={this.days}
           selectedWeekday={selectedWeekday}
+          currentWeekday={currentWeekday}
           onSelect={this.handleSelectDay}
         />
         {selectedDay && (
-          <DayAgenda
-            day={selectedDay}
-            sessions={getSessionsForWeekday(selectedWeekday)}
-            rentalBlocks={getBlocksForWeekday(selectedWeekday)}
-            renderSessionAction={renderSessionAction}
-            teacherLink={teacherLink}
-          />
+          <>
+            <h2 className="schedules__day">{selectedDay.name}</h2>
+            <DayAgenda
+              day={selectedDay}
+              sessions={getSessionsForWeekday(selectedWeekday)}
+              rentalBlocks={getBlocksForWeekday(selectedWeekday)}
+              renderSessionAction={renderSessionAction}
+              teacherLink={teacherLink}
+            />
+          </>
         )}
+        <VisitorNotice whatsappLink={whatsappLink} />
       </Page>
     );
   }
@@ -139,15 +145,11 @@ ScheduleView.contextType = ContentContext;
 
 // The provider sits here, and not in App.jsx, so that it exists only on this page.
 // It is inert for anyone without a signed-in member and never starts the session.
-//
-// The profile of a teacher opens over the schedule (see TeacherProfileOverlay). It is a
-// sibling of the schedule, not a wrapper around it, so ScheduleView keeps its place in
-// the tree when the search changes and the chosen day stays put.
+
 function Schedules() {
   return (
     <AttendanceProvider>
       <ScheduleView />
-      <TeacherProfileOverlay />
       <MembershipRequiredModal whatsappLink={whatsappLink} />
     </AttendanceProvider>
   );

@@ -1,15 +1,15 @@
-/* A row per course: the name and its hours, and the button beside them, or below on a phone. */
+/* A card per course on a phone, a row with the button beside it from the tablet breakpoint. */
 .genre-courses {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
-  margin-block: var(--space-md);
+  margin-block: 0;
 }
 
 .genre-courses__heading {
-  margin: 0;
+  margin: 0 0 var(--space-sm);
   color: var(--text-primary);
-  font-size: 2rem;
+  font-family: Lato, system-ui, sans-serif;
+  font-size: 1.8rem;
   font-weight: 900;
   line-height: 1.2;
 }
@@ -17,23 +17,22 @@
 .genre-courses__list {
   display: flex;
   flex-direction: column;
+  gap: var(--space-xs);
   max-width: 72rem;
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--surface-border);
 }
 
 .genre-courses__item {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--space-xs);
-  min-height: 7.2rem;
   box-sizing: border-box;
-  padding: 1.2rem 0;
-  border-bottom: 1px solid var(--surface-border);
+  padding: var(--space-sm);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
 }
 
 .genre-courses__text {
@@ -56,10 +55,12 @@
 .genre-courses__enroll {
   display: inline-flex;
   align-items: center;
-  min-height: 4.4rem;
+  justify-content: center;
+  height: 4.4rem;
+  box-sizing: border-box;
   padding: 0 1.8rem;
   border: 1px solid var(--accent);
-  border-radius: 1rem;
+  border-radius: var(--radius-md);
   color: #e3d3f7;
   font-size: 1.6rem;
   font-weight: 600;
@@ -73,4 +74,28 @@
 .genre-courses__enroll:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+@media (min-width: 768px) {
+  .genre-courses__heading {
+    font-size: 2rem;
+  }
+
+  .genre-courses__list {
+    gap: 0;
+    border-top: 1px solid var(--surface-border);
+  }
+
+  .genre-courses__item {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 7.2rem;
+    padding: var(--space-xs) 0;
+    border: 0;
+    border-bottom: 1px solid var(--surface-border);
+    border-radius: 0;
+    background: transparent;
+  }
 }

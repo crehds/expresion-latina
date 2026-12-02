@@ -4,17 +4,12 @@
 
 .dance-genre__link {
   display: flex;
-  flex-direction: column;
-  /*
-   * Top-aligned, not bottom. Grid stretches every card in a row to the tallest
-   * of them, so bottom-aligning put the name of a card that has a teacher line
-   * higher than the name of one that does not, and a two-column phone read as
-   * fifteen boxes whose titles never lined up.
-   */
-  justify-content: flex-start;
-  min-height: 8rem;
+  align-items: center;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  min-height: 7.2rem;
   height: 100%;
-  padding: var(--space-sm);
+  padding: var(--space-xs) 1.4rem;
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-md);
   background: var(--surface-raised);
@@ -35,16 +30,48 @@
   outline-offset: 2px;
 }
 
-.dance-genre__name {
-  margin: 0;
+.dance-genre__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
 }
 
-/*
- * Who teaches it, under the name. The box used to carry the name alone, which
- * made every one of the fifteen identical and told a visitor nothing about
- * which to open.
- */
+.dance-genre__name {
+  margin: 0;
+  font-family: Lato, system-ui, sans-serif;
+  font-size: 1.8rem;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
 .dance-genre__meta {
-  margin: var(--space-3xs) 0 0;
+  margin: 0;
   color: var(--text-secondary);
+  font-size: 1.4rem;
+}
+
+/* The arrow marks a row as a way in on a phone; the desktop box needs none. */
+.dance-genre__chevron {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+@media (min-width: 768px) {
+  .dance-genre__link {
+    min-height: 9.6rem;
+    padding: 2rem;
+  }
+
+  .dance-genre__text {
+    gap: var(--space-3xs);
+  }
+
+  .dance-genre__name {
+    font-size: 2rem;
+  }
+
+  .dance-genre__chevron {
+    display: none;
+  }
 }

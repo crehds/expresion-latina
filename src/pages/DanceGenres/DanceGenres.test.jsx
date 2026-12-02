@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import {
   MemoryRouter, Route, Routes, useLocation,
 } from 'react-router-dom';
@@ -106,30 +105,15 @@ describe('DanceGenres', () => {
 
     describe('the teachers of a genre', () => {
       const teacherLinks = () => screen.getAllByRole('link', { name: /.+/ })
-        .filter((link) => link.getAttribute('href')?.includes('teacher='));
+        .filter((link) => link.getAttribute('href')?.startsWith('/teachers/'));
 
-      it('opens the profile over the genre page instead of leaving it', async () => {
-        const user = userEvent.setup();
-        renderAt('/dances/salsa/videos');
-        const [link] = teacherLinks();
-        const name = link.querySelector('.dance-videos__teacher-name').textContent;
-
-        await user.click(link);
-
-        expect(screen.getByRole('dialog', { name })).toBeInTheDocument();
-        expect(screen.getByTestId('where').textContent).toMatch(/^\/dances\/salsa\/videos\?teacher=/);
-        expect(screen.getByRole('heading', { name: 'Salsa' })).toBeInTheDocument();
-      });
-
-      it('closing the profile returns to the bare genre page', async () => {
-        const user = userEvent.setup();
+      it('links each teacher to their own page', () => {
         renderAt('/dances/salsa/videos');
 
-        await user.click(teacherLinks()[0]);
-        await user.click(screen.getByRole('button', { name: 'Cerrar' }));
-
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        expect(screen.getByTestId('where').textContent).toBe('/dances/salsa/videos');
+        expect(teacherLinks().length).toBeGreaterThan(0);
+        teacherLinks().forEach((link) => {
+          expect(link.getAttribute('href')).toMatch(/^\/teachers\/[\w-]+$/);
+        });
       });
 
       it('comes before the videos', () => {
