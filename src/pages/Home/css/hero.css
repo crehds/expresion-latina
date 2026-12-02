@@ -1,40 +1,26 @@
 .hero {
-  padding: 5.6rem var(--page-gutter) 4rem;
-  /*
-   * A trace of the brand at the very top and nothing more. The hero used to be
-   * a violet wash, which spent the brand colour on the largest surface on the
-   * site and left the buttons inside it with nothing to stand out against.
-   */
-  background:
-    radial-gradient(
-      70rem 40rem at 15% -10%,
-      rgba(149, 83, 214, 0.16) 0%,
-      transparent 70%
-    ),
-    var(--surface-page);
-  border-bottom: 1px solid var(--surface-border);
+  padding: 4.8rem var(--page-gutter) 4rem;
 }
 
 .hero__content {
-  max-width: 72rem;
+  max-width: 120rem;
   margin: 0 auto;
 }
 
 .hero__eyebrow {
-  color: var(--text-secondary);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: #d6d6dd;
 }
 
 .hero__title {
-  margin: 0.8rem 0 1.2rem;
+  margin: 0;
   color: var(--text-primary);
 }
 
 .hero__tagline {
   margin: 0;
-  max-width: 48rem;
-  color: var(--text-secondary);
+  max-width: 52rem;
+  font-size: 1.8rem;
+  color: #d6d6dd;
 }
 
 .hero__actions {
@@ -51,17 +37,17 @@
    */
   display: inline-flex;
   align-items: center;
-  min-height: 4.4rem;
-  padding: 0 2rem;
-  border-radius: var(--radius-pill);
+  min-height: 4.8rem;
+  padding: 0 2.4rem;
+  border-radius: 1rem;
   font-size: 1.6rem;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
 }
 
 .hero__cta--primary {
-  background: var(--accent);
-  color: var(--text-on-accent);
+  background: #7a1fd0;
+  color: #fff;
 }
 
 .hero__cta--primary:hover,
@@ -87,25 +73,53 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.8rem;
-  margin: 2.4rem 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .hero__genre {
   padding: 0.4rem 1.2rem;
-  border: 1px solid var(--surface-border);
   border-radius: var(--radius-pill);
-  color: var(--text-secondary);
+  background: #302241;
+  color: #e3d3f7;
+}
+
+.hero__content {
+  display: flex;
+  flex-direction: column;
+  gap: 2.4rem;
+}
+
+.hero__content > * {
+  margin: 0;
+}
+
+.hero__actions {
+  flex-direction: column;
 }
 
 @media (min-width: 768px) {
   .hero {
-    padding: 9.6rem var(--page-gutter) 7.2rem;
+    padding: 9.6rem var(--page-gutter) 8rem;
+  }
+
+  .hero__actions {
+    flex-direction: row;
   }
 
   .hero__title {
-    font-size: 6rem;
-    line-height: 6.4rem;
+    font-size: 4.8rem;
+    line-height: 1.1;
   }
+}
+
+.hero__eyebrow,
+.hero__genre {
+  font-size: 1.4rem;
+  line-height: 1.5;
+}
+
+.hero__title {
+  font-weight: 900;
 }
