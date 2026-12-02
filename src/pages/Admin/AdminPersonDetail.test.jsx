@@ -7,7 +7,7 @@ import {
 } from 'react-router-dom';
 
 import BackendContext from '../../shared/backend/BackendContext';
-import { catalogServices } from '../../features/subscriptions/ui/planFixtures.testutil';
+import { CATALOG, catalogServices } from '../../features/subscriptions/ui/planFixtures.testutil';
 import AdminPersonDetail from './AdminPersonDetail';
 
 const ok = (data = null) => ({ ok: true, data });
@@ -95,7 +95,7 @@ function Where() {
 }
 
 function setup({
-  path = '/admin/people/p-1', person = ROSA, subscriptions = SUBSCRIPTIONS, overrides = {}, courseAttendance = null,
+  path = '/admin/people/p-1', person = ROSA, subscriptions = SUBSCRIPTIONS, overrides = {}, courseAttendance = null, cancelledAll = false,
 } = {}) {
   const subscriptionsAdmin = {
     listDetails: vi.fn(async () => ok(subscriptions)),
@@ -118,6 +118,14 @@ function setup({
     membership,
     ...(courseAttendance && { courseAttendance }),
   };
+  if (cancelledAll) {
+    // Every class a make-up could take is cancelled.
+    const cancelled = ['2026-12-21', '2026-12-23', '2026-12-28', '2026-12-30']
+      .map((date) => ({ course_id: 'c-1', date, starts_at: '19:00:00' }));
+    services.catalog.loadCatalog = vi.fn(async () => ok({
+      ...CATALOG, classCancellations: cancelled,
+    }));
+  }
   render(
     <BackendContext.Provider value={{ enabled: true, services }}>
       <MemoryRouter initialEntries={[path]}>
@@ -487,6 +495,8 @@ describe('AdminPersonDetail: the Asistencia tab', () => {
     const table = await screen.findByRole('table', { name: 'Clases de la suscripción' });
     expect(within(rowOf('Lunes 7 de diciembre')).getByText('Recuperada el lunes 21 de diciembre')).toBeInTheDocument();
     expect(table).toBeInTheDocument();
+    expect(screen.getByText('Falta del lunes 7 recuperada el lunes 21 de diciembre.')).toBeInTheDocument();
+    expect(screen.getByText('No tiene faltas por recuperar.')).toBeInTheDocument();
     expect(screen.getByText('Recuperaciones: 1 de 2 usadas')).toBeInTheDocument();
   });
 
@@ -520,6 +530,9 @@ describe('AdminPersonDetail: the Asistencia tab', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Registrar recuperación' }));
     const panel = await screen.findByRole('dialog', { name: 'Registrar recuperación' });
+    // The panel opens filled in; clear both choices to see every error.
+    await user.selectOptions(within(panel).getByLabelText('Falta del plan'), 'Elige…');
+    await user.click(within(panel).getByRole('button', { name: /Lunes 21 de diciembre/ }));
     await user.click(within(panel).getByRole('button', { name: 'Registrar recuperación' }));
     expect(within(panel).getByText('Elige la clase que faltó.')).toBeInTheDocument();
     expect(within(panel).getByText('Elige la fecha de la recuperación.')).toBeInTheDocument();
@@ -533,13 +546,12 @@ describe('AdminPersonDetail: the Asistencia tab', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Registrar recuperación' }));
     const panel = await screen.findByRole('dialog', { name: 'Registrar recuperación' });
-    await user.selectOptions(within(panel).getByLabelText('Falta del plan'), 'Lunes 7 de diciembre');
-    await user.click(within(panel).getByRole('button', { name: /Lunes 21 de diciembre/ }));
+    await user.click(within(panel).getByRole('button', { name: /Miércoles 23 de diciembre/ }));
     await user.click(within(panel).getByRole('button', { name: 'Registrar recuperación' }));
     expect(courseAttendance.recordMakeup).toHaveBeenCalledWith({
       planId: 'l-1',
       missed: { date: '2026-12-07', startsAt: '19:00' },
-      makeup: { date: '2026-12-21', startsAt: '19:00' },
+      makeup: { date: '2026-12-23', startsAt: '19:00' },
     });
     await waitFor(() => expect(courseAttendance.forPlans).toHaveBeenCalledTimes(2));
   });
@@ -559,5 +571,18 @@ describe('AdminPersonDetail: the Asistencia tab', () => {
       .toBeInTheDocument();
     expect(screen.getByText(/^Bachata · Intermedio: \d+ clases inscritas, sin asistencias todavía\.$/))
       .toBeInTheDocument();
+  });
+
+  it('says upfront, in the panel, that no class is left to make up on', async () => {
+    const full = attendance();
+    const { user } = setup({
+      path: '/admin/people/p-1?tab=attendance',
+      subscriptions: ONLY_PARTIAL,
+      courseAttendance: full,
+      cancelledAll: true,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Registrar recuperación' }));
+    const panel = await screen.findByRole('dialog', { name: 'Registrar recuperación' });
+    expect(within(panel).getByText(/^No quedan clases de Salsa · Principiantes este mes/)).toBeInTheDocument();
   });
 });

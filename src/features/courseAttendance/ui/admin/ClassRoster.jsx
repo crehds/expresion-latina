@@ -87,7 +87,12 @@ export default function ClassRoster({ courseId, date, startsAt }) {
   }
   const course = catalog.courses.find((c) => c.id === courseId);
   const endsAt = endOf(course, date, startsAt);
-  const back = <Link className="class-roster__back" to="/admin/attendance">{BACK_TO_WEEK}</Link>;
+  const back = (
+    <Link className="class-roster__back" to="/admin/attendance">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+      {BACK_TO_WEEK}
+    </Link>
+  );
   if (!endsAt) {
     return (
       <>
@@ -122,11 +127,13 @@ export default function ClassRoster({ courseId, date, startsAt }) {
       {back}
       <div className="class-roster__head">
         <h2 className="heading-sm" id="class-roster-title">{course.name}</h2>
-        <p className="text-md">{dateLine(date, `${startsAt} a ${endsAt}`)}</p>
-        {teacher && <p className="text-md">{teacher}</p>}
+        <p className="class-roster__when">{dateLine(date, `${startsAt} a ${endsAt}`)}</p>
+        {teacher && <p className="class-roster__teacher">{teacher}</p>}
         <p className="class-roster__chips">
-          <span className="person-file__chip">{ended ? HAPPENED : NOT_YET_HAPPENED}</span>
-          <span className="person-file__chip">{ended ? absencesMarked(marked) : UNMARKED}</span>
+          <span className={`att-chip${ended ? '' : ' att-chip--violet'}`}>
+            {ended ? HAPPENED : NOT_YET_HAPPENED}
+          </span>
+          <span className="att-muted">{ended ? absencesMarked(marked) : UNMARKED}</span>
         </p>
       </div>
       {!ended && (
@@ -134,18 +141,18 @@ export default function ClassRoster({ courseId, date, startsAt }) {
           {notYetNote(classDay(date), endsAt)}
         </p>
       )}
-      {message && <p className="class-roster__note" role="alert">{message}</p>}
+      {message && <p className="class-roster__note class-roster__note--alert" role="alert">{message}</p>}
       <div className="class-roster__columns">
         <div className="class-roster__column">
           <section className="class-roster__section" aria-labelledby="class-roster-enrolled">
             <header className="class-roster__section-head">
               <h3 className="heading-xs" id="class-roster-enrolled">{ENROLLED_TITLE}</h3>
-              <span>{people(enrolled.length)}</span>
+              <span className="class-roster__count">{people(enrolled.length)}</span>
             </header>
-            {enrolled.length === 0 && <p className="text-md">{NOBODY_ENROLLED}</p>}
+            {enrolled.length === 0 && <p className="class-roster__empty">{NOBODY_ENROLLED}</p>}
             {enrolled.length > 0 && (
             <>
-              <p className="text-md">{ended ? ASSUMED_ATTENDED : MARK_AT_END}</p>
+              <p className="class-roster__help">{ended ? ASSUMED_ATTENDED : MARK_AT_END}</p>
               <ul className="class-roster__list">
                 {enrolled.map((row) => (
                   <Row key={row.planId} name={row.name}>
@@ -153,13 +160,12 @@ export default function ClassRoster({ courseId, date, startsAt }) {
                       <span>{row.name}</span>
                       <span className="class-roster__plan">{planLine(row)}</span>
                     </span>
-                    <span className="class-roster__state">
-                      {!ended && STATE_ENROLLED}
-                      {ended && (row.absent ? STATE_ABSENT : STATE_ATTENDED)}
-                    </span>
+                    {!ended && <span className="att-chip">{STATE_ENROLLED}</span>}
+                    {ended && row.absent && <span className="att-chip att-chip--amber">{STATE_ABSENT}</span>}
+                    {ended && !row.absent && <span className="att-chip att-chip--violet">{STATE_ATTENDED}</span>}
                     <button
                       type="button"
-                      className="button button--secondary button--md"
+                      className="class-roster__mark"
                       aria-pressed={row.absent}
                       aria-disabled={!ended}
                       aria-label={markLabel(row.name)}
@@ -176,9 +182,9 @@ export default function ClassRoster({ courseId, date, startsAt }) {
           <section className="class-roster__section" aria-labelledby="class-roster-makeups">
             <header className="class-roster__section-head">
               <h3 className="heading-xs" id="class-roster-makeups">{MAKEUPS_TITLE}</h3>
-              <span>{people(makeups.length)}</span>
+              <span className="class-roster__count">{people(makeups.length)}</span>
             </header>
-            {makeups.length === 0 && <p className="text-md">{NOBODY_MAKING_UP}</p>}
+            {makeups.length === 0 && <p className="class-roster__empty">{NOBODY_MAKING_UP}</p>}
             {makeups.length > 0 && (
             <ul className="class-roster__list">
               {makeups.map((row) => (
@@ -187,7 +193,7 @@ export default function ClassRoster({ courseId, date, startsAt }) {
                     <span>{row.name}</span>
                     <span className="class-roster__plan">{row.missed ? makeupOn(shortDate(row.missed.date)) : ''}</span>
                   </span>
-                  <span className="class-roster__state">{ended ? STATE_ATTENDED : MAKING_UP}</span>
+                  <span className="att-chip att-chip--violet">{ended ? STATE_ATTENDED : MAKING_UP}</span>
                 </Row>
               ))}
             </ul>
@@ -199,19 +205,21 @@ export default function ClassRoster({ courseId, date, startsAt }) {
             <section className="class-roster__section" aria-labelledby="class-roster-free-pass">
               <header className="class-roster__section-head">
                 <h3 className="heading-xs" id="class-roster-free-pass">{FREE_PASS_TITLE}</h3>
-                {libre && libre !== 'failed' && <span>{confirmedCount(confirmed.length)}</span>}
+                {libre && libre !== 'failed' && (
+                  <span className="class-roster__count">{confirmedCount(confirmed.length)}</span>
+                )}
               </header>
-              <p className="text-md">{FREE_PASS_NOTE}</p>
-              {libre === 'failed' && <p className="text-md" role="alert">{FREE_PASS_ERROR}</p>}
+              <p className="class-roster__help">{FREE_PASS_NOTE}</p>
+              {libre === 'failed' && <p className="class-roster__empty" role="alert">{FREE_PASS_ERROR}</p>}
               {Array.isArray(libre) && confirmed.length === 0 && (
-                <p className="text-md">{FREE_PASS_NOBODY}</p>
+                <p className="class-roster__empty">{FREE_PASS_NOBODY}</p>
               )}
               {confirmed.length > 0 && (
                 <ul className="class-roster__list">
                   {confirmed.map((r) => (
                     <Row key={r.memberId} name={r.fullName}>
                       <span className="class-roster__who">{r.fullName}</span>
-                      <span className="class-roster__state">{CONFIRMED_LABEL}</span>
+                      <span className="att-chip">{CONFIRMED_LABEL}</span>
                     </Row>
                   ))}
                 </ul>

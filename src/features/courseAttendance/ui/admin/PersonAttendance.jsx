@@ -13,7 +13,9 @@ import {
 import { Button, DataTable, PageState } from '../../../../components';
 import { cycleMonth } from '../../../catalog/domain/monthRows';
 import { monthLabel } from '../../../catalog/ui/coursesAdminCopy';
-import { classDateText, monthName, planText } from '../../../subscriptions/ui/person/personCopy';
+import {
+  classDateText, monthName, planText, scheduleText,
+} from '../../../subscriptions/ui/person/personCopy';
 import { subjectOf } from '../../../people/ui/file/personFileModel';
 import useCourseAttendance from '../../composition/useCourseAttendance';
 import planAttendance from '../../domain/planAttendance';
@@ -25,7 +27,7 @@ import {
   ATTENDANCE_ERROR, COLUMN_CLASS, COLUMN_SCHEDULE, COLUMN_STATE, CONFIRM_REMOVE, FULL_PLAN_NOTE,
   KEEP_MAKEUP, LOADING_ATTENDANCE, NO_MAKEUPS_LEFT, NO_PLANS, NO_UNRECOVERED, PLAN_TABLE,
   REGISTER_MAKEUP, REMOVE_MAKEUP, REMOVE_QUESTION, absenceLine, limitLine, planHeading,
-  recoverUntil, removeMakeupLabel, makeupRefusal, noAttendanceYet,
+  recoverUntil, removeMakeupLabel, makeupRefusal, noAttendanceYet, shortDay,
 } from './adminAttendanceCopy';
 
 import './css/course-attendance-admin.css';
@@ -47,9 +49,9 @@ function RecoveredState({ row, makeup, onRemove }) {
   };
 
   return (
-    <>
-      <span className="person-file__chip">{recoveredLine(row.recoveredOn)}</span>
-      {message && <p className="field__error" role="alert">{message}</p>}
+    <div className="person-attendance__state">
+      <span className="att-tag att-tag--violet">{recoveredLine(row.recoveredOn)}</span>
+      {message && <p className="person-attendance__error" role="alert">{message}</p>}
       {!asking && (
         <Button size="sm" onClick={() => setAsking(true)} aria-label={removeMakeupLabel(classDay(row.date))}>
           {REMOVE_MAKEUP}
@@ -57,12 +59,14 @@ function RecoveredState({ row, makeup, onRemove }) {
       )}
       {asking && (
         <div className="person-attendance__confirm" role="group" aria-label={REMOVE_QUESTION}>
-          <p className="text-md">{REMOVE_QUESTION}</p>
+          <p>{REMOVE_QUESTION}</p>
           <Button variant="primary" size="sm" disabled={busy} onClick={remove}>{CONFIRM_REMOVE}</Button>
-          <Button size="sm" disabled={busy} onClick={() => { setAsking(false); setMessage(''); }}>{KEEP_MAKEUP}</Button>
+          <Button size="sm" disabled={busy} onClick={() => { setAsking(false); setMessage(''); }}>
+            {KEEP_MAKEUP}
+          </Button>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -73,6 +77,8 @@ RecoveredState.propTypes = {
   makeup: PropTypes.shape({ id: PropTypes.string }).isRequired,
   onRemove: PropTypes.func.isRequired,
 };
+
+const TAG = { attended: ' att-tag--violet', absent: ' att-tag--amber' };
 
 function PlanBlock({
   entry, withCourse, onRemove, onRegister,
@@ -88,7 +94,9 @@ function PlanBlock({
       key: 'state',
       header: COLUMN_STATE,
       render: (row) => {
-        if (!row.recoveredOn) return <span className="person-file__chip">{CLASS_STATE_LABEL[row.state]}</span>;
+        if (!row.recoveredOn) {
+          return <span className={`att-tag${TAG[row.state] ?? ''}`}>{CLASS_STATE_LABEL[row.state]}</span>;
+        }
         const makeup = attendance.makeups.find((m) => (
           m.missedDate === row.date && m.missedStartsAt === row.startsAt));
         return <RecoveredState row={row} makeup={makeup} onRemove={onRemove} />;
@@ -98,38 +106,42 @@ function PlanBlock({
   const absences = classes.filter((c) => c.state === 'absent');
   const canRegister = usage.applies && unrecovered.length > 0 && usage.remaining > 0;
   const heading = planHeading(planText(plan), monthLabel(cycleMonth(cycle)));
+  const schedule = scheduleText(cycle.slots);
+  // The footer's sentences, as the mockup orders them: each absence, then the deadline or limit.
+  const sentences = usage.applies ? [
+    ...absences.map((row) => absenceLine(
+      shortDay(row.date),
+      row.recoveredOn && classDay(row.recoveredOn.date),
+    )),
+    ...(canRegister && cycle.endsOn ? [recoverUntil(cycle.endsOn)] : []),
+    ...(unrecovered.length > 0 && !canRegister
+      ? [limitLine(monthName(cycle.startsOn), shortDay(unrecovered[0].date))] : []),
+  ] : [FULL_PLAN_NOTE];
 
   return (
     <div className="person-attendance__block">
-      <span className="person-attendance__line">{withCourse ? `${heading} · ${name}` : heading}</span>
+      <span className="att-muted">{withCourse ? `${heading} · ${name}` : heading}</span>
+      {schedule && (
+        <span className="att-muted person-attendance__schedule">
+          {`${schedule.charAt(0).toUpperCase()}${schedule.slice(1)}`}
+        </span>
+      )}
       <DataTable
         caption={PLAN_TABLE}
         columns={columns}
         rows={classes}
         rowKey={(row) => `${row.date} ${row.startsAt}`}
         emptyMessage={NO_PLANS}
-        stacked
       />
       <div className="person-attendance__foot">
-        <span>{makeupUsageLine(usage)}</span>
-        {!usage.applies && <span className="person-attendance__line">{FULL_PLAN_NOTE}</span>}
-        {usage.applies && absences.map((row) => (
-          <span className="person-attendance__line" key={row.date + row.startsAt}>
-            {absenceLine(classDay(row.date), row.recoveredOn && classDay(row.recoveredOn.date))}
-          </span>
-        ))}
-        {usage.applies && absences.length === 0 && <span className="person-attendance__line">{NO_UNRECOVERED}</span>}
-        {canRegister && cycle.endsOn && (
-          <span className="person-attendance__line">{recoverUntil(cycle.endsOn)}</span>
-        )}
-        {canRegister && <Button onClick={() => onRegister(entry)}>{REGISTER_MAKEUP}</Button>}
+        <div className="person-attendance__foot-text">
+          <span className="person-attendance__usage">{makeupUsageLine(usage)}</span>
+          {sentences.length > 0 && <span className="att-muted">{sentences.join(' ')}</span>}
+        </div>
+        {canRegister && <Button variant="primary" onClick={() => onRegister(entry)}>{REGISTER_MAKEUP}</Button>}
+        {usage.applies && unrecovered.length === 0 && <span className="att-muted">{NO_UNRECOVERED}</span>}
         {usage.applies && unrecovered.length > 0 && !canRegister && (
-          <>
-            <span className="person-attendance__line">
-              {limitLine(monthName(cycle.startsOn), classDay(unrecovered[0].date))}
-            </span>
-            <span>{NO_MAKEUPS_LEFT}</span>
-          </>
+          <span className="att-muted">{NO_MAKEUPS_LEFT}</span>
         )}
       </div>
     </div>
@@ -143,7 +155,9 @@ function SubscriptionCard({
 }) {
   return (
     <section className="person-attendance__plan" aria-label={title}>
-      <h3 className="heading-xs">{title}</h3>
+      <div className="person-attendance__head">
+        <h3 className="heading-xs">{title}</h3>
+      </div>
       {entries.map((entry) => (
         entry.hasAttendance ? (
           <PlanBlock
@@ -154,7 +168,7 @@ function SubscriptionCard({
             onRegister={onRegister}
           />
         ) : (
-          <span className="person-attendance__line" key={entry.plan.id}>
+          <span className="att-muted person-attendance__none" key={entry.plan.id}>
             {noAttendanceYet(entry.name, entry.attendance.classes.length)}
           </span>
         )
@@ -166,7 +180,11 @@ function SubscriptionCard({
 const entryShape = PropTypes.shape({
   plan: PropTypes.shape({ id: PropTypes.string }),
   name: PropTypes.string,
-  cycle: PropTypes.shape({ startsOn: PropTypes.string, endsOn: PropTypes.string }),
+  cycle: PropTypes.shape({
+    startsOn: PropTypes.string,
+    endsOn: PropTypes.string,
+    slots: PropTypes.arrayOf(PropTypes.shape({})),
+  }),
   attendance: PropTypes.shape({
     usage: PropTypes.shape({ applies: PropTypes.bool, remaining: PropTypes.number }),
     unrecovered: PropTypes.arrayOf(PropTypes.shape({ date: PropTypes.string })),

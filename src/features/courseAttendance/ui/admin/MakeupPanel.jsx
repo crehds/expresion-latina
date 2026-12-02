@@ -27,16 +27,41 @@ import './css/course-attendance-admin.css';
 const keyOf = (c) => `${c.date}|${c.startsAt}`;
 const find = (list, key) => list.find((c) => keyOf(c) === key) ?? null;
 
+function Warning() {
+  return (
+    <svg className="makeup-panel__icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3.5L2.5 20h19L12 3.5z" />
+      <path d="M12 10v4.5" />
+      <path d="M12 17.2v.3" />
+    </svg>
+  );
+}
+
+function ErrorLine({ id = undefined, children }) {
+  return (
+    <p className="makeup-panel__error" id={id} role="alert">
+      <Warning />
+      {children}
+    </p>
+  );
+}
+
+ErrorLine.propTypes = { id: PropTypes.string, children: PropTypes.node.isRequired };
+
 function Form({ target, onClose, onSaved }) {
   const service = useCourseAttendance();
-  const [missedKey, setMissedKey] = useState('');
-  const [makeupKey, setMakeupKey] = useState('');
+  // Filled from the start: the only absence there is, and the first class offered.
+  const [missedKey, setMissedKey] = useState(
+    target.unrecovered.length === 1 ? keyOf(target.unrecovered[0]) : '',
+  );
+  const [makeupKey, setMakeupKey] = useState(target.options[0] ? keyOf(target.options[0]) : '');
   const [errors, setErrors] = useState([]);
   const [refusal, setRefusal] = useState('');
   const [saving, setSaving] = useState(false);
   const { usage } = target;
   const missed = find(target.unrecovered, missedKey);
   const makeup = find(target.options, makeupKey);
+  const missedError = errors.includes('missed-required');
 
   const submit = async (event) => {
     event.preventDefault();
@@ -62,30 +87,29 @@ function Form({ target, onClose, onSaved }) {
 
   return (
     <form className="makeup-panel" onSubmit={submit} noValidate>
-      <p className="text-md">{makeupSubject(target.person, target.course)}</p>
+      <p className="makeup-panel__subject">{makeupSubject(target.person, target.course)}</p>
       {limit && (
         <div className="makeup-panel__alert" role="alert">
-          <p className="text-md">{limit.title}</p>
-          <p className="text-md">{limit.detail}</p>
+          <Warning />
+          <span>
+            <strong>{limit.title}</strong>
+            {limit.detail}
+          </span>
         </div>
       )}
-      <div>
-        <p className="text-md">{usageHeadline(target.month, usage.used, usage.limit)}</p>
-        <p className="person-attendance__line">{usageRemaining(usage.remaining)}</p>
+      <div className="makeup-panel__usage">
+        <strong>{usageHeadline(target.month, usage.used, usage.limit)}</strong>
+        <span>{usageRemaining(usage.remaining)}</span>
       </div>
       <section>
-        <h3 className="heading-xs">{MISSED_SECTION}</h3>
-        <Field
-          label={MISSED_LABEL}
-          hint={MISSED_HINT}
-          error={errors.includes('missed-required') ? MAKEUP_ERRORS['missed-required'] : undefined}
-        >
+        <h3>{MISSED_SECTION}</h3>
+        <Field label={MISSED_LABEL} hint={MISSED_HINT}>
           {({ id, describedBy, invalid }) => (
             <select
               id={id}
               className="field__control"
-              aria-describedby={describedBy}
-              aria-invalid={invalid || undefined}
+              aria-describedby={[describedBy, missedError && `${id}-err`].filter(Boolean).join(' ') || undefined}
+              aria-invalid={missedError || invalid || undefined}
               value={missedKey}
               onChange={(e) => setMissedKey(e.target.value)}
             >
@@ -96,29 +120,35 @@ function Form({ target, onClose, onSaved }) {
             </select>
           )}
         </Field>
+        {missedError && <ErrorLine>{MAKEUP_ERRORS['missed-required']}</ErrorLine>}
       </section>
       <section>
-        <h3 className="heading-xs">{DATE_SECTION}</h3>
-        <div className="makeup-panel__dates" role="group" aria-label={DATE_SECTION}>
-          {target.options.map((c) => (
-            <button
-              key={keyOf(c)}
-              type="button"
-              className="makeup-panel__date"
-              aria-pressed={makeupKey === keyOf(c)}
-              onClick={() => setMakeupKey(keyOf(c))}
-            >
-              {classDateText(c.date)}
-              <span>{`${c.startsAt} a ${c.endsAt}`}</span>
-            </button>
-          ))}
-        </div>
-        <p className="person-attendance__line">{makeupDateHint(target.course)}</p>
-        {errors.includes('no-classes-left') && (
-          <p className="field__error" role="alert">{noClassesLeft(target.course)}</p>
+        <h3>{DATE_SECTION}</h3>
+        {target.options.length === 0 && (
+          <p className="makeup-panel__notice">
+            <Warning />
+            <span>{noClassesLeft(target.course)}</span>
+          </p>
         )}
+        {target.options.length > 0 && (
+          <div className="makeup-panel__dates" role="group" aria-label={DATE_SECTION}>
+            {target.options.map((c) => (
+              <button
+                key={keyOf(c)}
+                type="button"
+                className="makeup-panel__date"
+                aria-pressed={makeupKey === keyOf(c)}
+                onClick={() => setMakeupKey(makeupKey === keyOf(c) ? '' : keyOf(c))}
+              >
+                {classDateText(c.date)}
+                <span>{`${c.startsAt} a ${c.endsAt}`}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <span className="att-muted">{makeupDateHint(target.course)}</span>
         {dateErrors.map((code) => (
-          <p className="field__error" role="alert" key={code}>{MAKEUP_ERRORS[code]}</p>
+          <ErrorLine key={code}>{MAKEUP_ERRORS[code]}</ErrorLine>
         ))}
       </section>
       {missed && makeup && (
@@ -126,7 +156,7 @@ function Form({ target, onClose, onSaved }) {
           {makeupPreview(classDay(missed.date), classDay(makeup.date), usage.used + 1, usage.limit)}
         </p>
       )}
-      {refusal && <p className="text-md" role="alert">{refusal}</p>}
+      {refusal && <ErrorLine>{refusal}</ErrorLine>}
       <SlideOverActions>
         <Button variant="primary" type="submit" disabled={saving}>{MAKEUP_TITLE}</Button>
         <Button onClick={onClose}>{CANCEL}</Button>

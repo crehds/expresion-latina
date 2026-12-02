@@ -18,7 +18,7 @@ import courseClassKey from './classKey';
 import {
   COURSE_CLASSES_ERROR, ENROLLED, FREE_PASS_CONFIRMED, HAPPENED, MAKING_UP_HERE, MARKED_ABSENCES,
   NOT_YET, NOT_YET_HAPPENED, OPEN_LIST, TODAY, UPCOMING_CLASSES, WEEK_CLASSES, holidayNote,
-  openListLabel, weekLine,
+  CHANGED_SHEET, openListLabel, summaryLine, weekLine,
 } from './adminAttendanceCopy';
 
 import './css/course-attendance-admin.css';
@@ -38,7 +38,7 @@ Counter.propTypes = {
 };
 
 export default function CourseClasses({
-  from, to, today, libre = null,
+  from, to, today, libre = null, changedCount = 0, onOpenChanged = undefined,
 }) {
   const service = useCourseAttendance();
   const catalog = useCoursesCatalog();
@@ -91,7 +91,9 @@ export default function CourseClasses({
                     <span className="course-classes__what">
                       <span className="course-classes__name">{`${range} · ${name}`}</span>
                       <span className="course-classes__teacher">{teachers.get(course?.teacherId)}</span>
-                      <span className="person-file__chip">{c.ended ? HAPPENED : NOT_YET_HAPPENED}</span>
+                      <span className={`att-chip${c.ended ? '' : ' att-chip--violet'}`}>
+                        {c.ended ? HAPPENED : NOT_YET_HAPPENED}
+                      </span>
                     </span>
                     <dl>
                       <Counter term={ENROLLED} value={c.enrolled} />
@@ -114,6 +116,16 @@ export default function CourseClasses({
         );
       })}
       {holidays.length > 0 && <p className="course-classes__note">{holidayNote(holidays)}</p>}
+      <div className="course-classes__bar">
+        <p>{summaryLine(classes.length, absences, classes.filter((c) => !c.ended).length)}</p>
+        {changedCount > 0 && (
+          <button type="button" className="attendance-changed__open" onClick={onOpenChanged}>
+            {CHANGED_SHEET}
+            <span className="attendance-changed__count">{changedCount}</span>
+            <span aria-hidden="true">›</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -123,4 +135,6 @@ CourseClasses.propTypes = {
   to: PropTypes.string.isRequired,
   today: PropTypes.string.isRequired,
   libre: PropTypes.instanceOf(Map),
+  changedCount: PropTypes.number,
+  onOpenChanged: PropTypes.func,
 };

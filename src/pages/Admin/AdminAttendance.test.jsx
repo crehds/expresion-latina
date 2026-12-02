@@ -278,7 +278,7 @@ describe('AdminAttendance', () => {
 
       expect(await screen.findByRole('alert'))
         .toHaveTextContent('No pudimos comparar las confirmaciones con el horario actual.');
-      expect(screen.queryByText(CHANGED)).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: CHANGED })).not.toBeInTheDocument();
     });
 
     it('does not echo the bad value', async () => {

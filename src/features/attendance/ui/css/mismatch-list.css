@@ -85,3 +85,91 @@
 .mismatch-list__status {
   color: var(--text-secondary);
 }
+
+/* The mockup's rows: the class on the left, its copy button on the right. Sizes are explicit
+ * because `html` is 62.5%. */
+.mismatch-list {
+  border-style: solid;
+  border-color: var(--surface-border);
+  background: var(--surface-raised);
+}
+
+.mismatch-list__intro {
+  font-size: 1.5rem;
+}
+
+.mismatch-list__classes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.mismatch-list__class {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-sm);
+  padding: var(--space-2xs) 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 1.5rem;
+  line-height: 2.2rem;
+}
+
+.mismatch-list__class > * {
+  grid-column: 1;
+}
+
+.mismatch-list__class > .mismatch-list__copy {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.mismatch-list__genre {
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+.mismatch-list__when {
+  font-variant-numeric: tabular-nums;
+}
+
+.mismatch-list__class .mismatch-list__gone {
+  color: #f2ad0f;
+  font-weight: 600;
+}
+
+.mismatch-list__members {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.4rem 2rem;
+}
+
+.mismatch-list__name {
+  display: flex;
+  align-items: center;
+  min-height: 4.4rem;
+  color: #e3d3f7;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+.mismatch-list__status {
+  min-height: 2rem;
+  font-size: 1.3rem;
+}
+
+@media (max-width: 899.98px) {
+  .mismatch-list__class {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mismatch-list__class > .mismatch-list__copy {
+    grid-column: 1;
+    grid-row: auto;
+    align-items: stretch;
+  }
+}

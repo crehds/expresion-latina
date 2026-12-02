@@ -37,6 +37,14 @@ export function holidayNote(days) {
   const text = `${joined}${sameMonth ? ` de ${monthName(days[0])}` : ''}`;
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}: feriado, no hay clases.`;
 }
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/** The phone's summary bar: "4 clases · 1 falta marcada · 2 clases aún no ocurren". */
+export const summaryLine = (classes, absences, upcoming) => [
+  plural(classes, 'clase', 'clases'),
+  plural(absences, 'falta marcada', 'faltas marcadas'),
+  `${plural(upcoming, 'clase', 'clases')} aún no ${upcoming === 1 ? 'ocurre' : 'ocurren'}`,
+].join(' · ');
+export const CHANGED_SHEET = 'Clases que cambiaron: a quién avisar';
 export const noAttendanceYet = (name, count) => (count === 1
   ? `${name}: 1 clase inscrita, sin asistencias todavía.`
   : `${name}: ${count} clases inscritas, sin asistencias todavía.`);
@@ -105,6 +113,8 @@ export const NO_UNRECOVERED = 'No tiene faltas por recuperar.';
 export const NO_MAKEUPS_LEFT = 'Sin recuperaciones disponibles.';
 export const FULL_PLAN_NOTE = 'El plan completo no recupera clases, porque el ciclo termina con el mes.';
 export const REGISTER_MAKEUP = 'Registrar recuperación';
+/** "lunes 7", the way the mockup names a missed class. */
+export const shortDay = (iso) => `${dayName(iso)} ${dayNumber(iso)}`;
 export const absenceLine = (day, recoveredDay) => (recoveredDay
   ? `Falta del ${day} recuperada el ${recoveredDay}.` : `Falta del ${day} sin recuperar.`);
 export const recoverUntil = (endsOn) => `Se puede recuperar hasta el ${Number(endsOn.slice(8))} de ${monthName(endsOn)}.`;

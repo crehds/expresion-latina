@@ -16,6 +16,7 @@ import {
   useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
 } from 'react';
 
+import { SlideOver } from '../../components';
 import { useContent } from '../../features/catalog/composition/ContentProvider';
 import { occurrenceKey } from '../../features/attendance/domain/occurrences';
 import { flagScheduleMismatch, scheduledOccurrences } from '../../features/attendance/domain/scheduleMatch';
@@ -23,6 +24,7 @@ import {
   ADMIN_ATTENDANCE_TITLE,
   ADMIN_READ_ERROR,
   LOADING_ATTENDEES,
+  MISMATCH_TITLE,
   RETRY,
   SCHEDULE_COMPARE_ERROR,
 } from '../../features/attendance/ui/attendanceCopy';
@@ -72,6 +74,7 @@ export default function AdminAttendance() {
   const { getSessionsForDate } = useContent();
   const titleId = useId();
   const [state, setState] = useState(LOADING);
+  const [sheet, setSheet] = useState(false);
   // Counts the reads, so that only the latest one may write its answer, and an
   // unmounted page writes none.
   const latestRef = useRef(0);
@@ -135,8 +138,21 @@ export default function AdminAttendance() {
       {view?.degraded && (
         <p className="text-md admin-attendance__alert" role="alert">{SCHEDULE_COMPARE_ERROR}</p>
       )}
-      <CourseClasses from={week.from} to={week.to} today={today} libre={libre} />
-      {view && <MismatchList rows={view.mismatched} />}
+      <CourseClasses
+        from={week.from}
+        to={week.to}
+        today={today}
+        libre={libre}
+        changedCount={view ? new Set(view.mismatched.map(occurrenceKey)).size : 0}
+        onOpenChanged={() => setSheet(true)}
+      />
+      {/* The phone shows it in a sheet from the summary bar; the desktop, in the page. */}
+      {view && (
+        <div className="attendance-changed__inline"><MismatchList rows={view.mismatched} /></div>
+      )}
+      <SlideOver open={sheet} title={MISMATCH_TITLE} onClose={() => setSheet(false)}>
+        {view && <MismatchList rows={view.mismatched} />}
+      </SlideOver>
     </section>
   );
 }
