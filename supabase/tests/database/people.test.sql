@@ -1,9 +1,11 @@
 -- People (business model delivery 3, odd/tasks/business-model-d3-people T3a:
 -- S2, S3 and the people side of S12). Proves
--- supabase/migrations/20261203120000_people.sql: a person with or without an
--- account, how an account gets its person, the link by confirmed email, the
--- marketing consent, the admin's directory and possible duplicates, who reads
--- and who writes, and what goes with a deleted account.
+-- supabase/migrations/20261203120000_people.sql and
+-- 20261203130000_people_admin_link.sql: a person with or without an account,
+-- how an account gets its person, the possible matches by confirmed email and
+-- the link the admin confirms, the marketing consent, the admin's directory and
+-- possible duplicates, who reads and who writes, and what goes with a deleted
+-- account.
 --
 -- Same conventions as the other files here: every auth user is inserted up
 -- front as postgres, before any `set local role` (the PR2a2 gotcha); the ones a
@@ -14,7 +16,7 @@
 -- here ends in @people.test, so no seeded person ever matches a search.
 begin;
 
-select plan(120);
+select plan(145);
 
 -- Accounts:
 --   01 Adela Admin   the admin (consent, email confirmed);
@@ -23,7 +25,7 @@ select plan(120);
 --   04 Uma Ugarte    email sign-up never confirmed (ticked the box);
 --   05 Gina          Google: email confirmed by Google, notice not accepted yet;
 --   06 Linda         email sign-up, confirmed later, with the email of a person
---                    the admin registers (ticked the box);
+--                    the admin registers;
 --   07 Tina Twin     confirmed later, with an email two registered people share;
 --   08 Pedro Ruiz    confirmed later, with the name of a registered person.
 insert into auth.users (
@@ -46,7 +48,7 @@ insert into auth.users (
    '{"full_name":"Gina Google","marketing_consent":true}', now(), now()),
   ('aaaa0000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'linda@people.test', null, '{"provider":"email","providers":["email"]}',
-   '{"full_name":"Linda Paz Ortiz","consent_version":"2026-01-01","marketing_consent":true}', now(), now()),
+   '{"full_name":"Linda Paz Ortiz","consent_version":"2026-01-01"}', now(), now()),
   ('aaaa0000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'twin@people.test', null, '{"provider":"email","providers":["email"]}',
    '{"full_name":"Tina Twin","consent_version":"2026-01-01"}', now(), now()),
@@ -202,6 +204,16 @@ select throws_ok(
   $$select * from public.admin_find_duplicate_people('a@b.pe', null)$$,
   '42501', null,
   'a member cannot look for duplicates'
+);
+select throws_ok(
+  $$select * from public.admin_list_person_matches()$$,
+  '42501', null,
+  'a member cannot list possible matches'
+);
+select throws_ok(
+  $$select public.admin_link_person(current_setting('t.nico')::uuid, current_setting('t.nico')::uuid)$$,
+  '42501', null,
+  'a member cannot link people'
 );
 
 reset role;
@@ -497,14 +509,15 @@ select throws_ok($$select public.set_my_marketing(true)$$, '42501', null, 'a cal
 reset role;
 
 -- ------------------------------------------------------------
--- 10. The link by confirmed email, and only by it.
+-- 10. No link without the admin: possible matches by confirmed email, and the
+--     link the admin confirms.
 -- ------------------------------------------------------------
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}';
 
 select lives_ok(
-  $$select public.admin_save_person(null, 'Linda', 'Paz', '999 888 777', null, ' LINDA@people.test', false)$$,
-  'the admin registers Linda with her email'
+  $$select public.admin_save_person(null, 'Linda', 'Paz', '999 888 777', '87654321', ' LINDA@people.test', true)$$,
+  'the admin registers Linda with her email, a DNI and the marketing box'
 );
 select lives_ok(
   $$select public.admin_save_person(null, 'Gina', 'Gómez', null, null, 'gina@people.test', false)$$,
@@ -529,11 +542,14 @@ do $$
 begin
   perform set_config('t.linda', (select id::text from public.people where email = 'linda@people.test'), true);
   perform set_config('t.gina', (select id::text from public.people where email = 'gina@people.test'), true);
+  perform set_config('t.tomas', (select id::text from public.people where first_name = 'Tomás' and last_name = 'Twin'), true);
+  perform set_config('t.teresa', (select id::text from public.people where first_name = 'Teresa' and last_name = 'Twin'), true);
+  perform set_config('t.pedro', (select id::text from public.people where first_name = 'Pedro' and last_name = 'Ruiz'), true);
 end;
 $$;
 
--- Linda's account accepts the notice again while its email is unconfirmed:
--- the same moment that links, refused for an unconfirmed email.
+-- Linda's account accepts the notice again while its email is unconfirmed: one
+-- of the moments an account gets its person, refused for an unconfirmed email.
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-000000000006","role":"authenticated"}';
 select lives_ok($$select public.record_consent('2026-01-01')$$, 'an account with an unconfirmed email accepts the notice again');
@@ -541,7 +557,7 @@ reset role;
 
 select ok(
   (select profile_id is null from public.people where id = current_setting('t.linda')::uuid),
-  'an account with an unconfirmed email is never linked to the person registered with that email'
+  'an account with an unconfirmed email is not linked to the person registered with that email'
 );
 select is(
   (select count(*)::int from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000006'),
@@ -551,35 +567,32 @@ select is(
 
 update auth.users set email_confirmed_at = now() where id = 'aaaa0000-0000-0000-0000-000000000006';
 
-select is(
-  (select profile_id from public.people where id = current_setting('t.linda')::uuid),
-  'aaaa0000-0000-0000-0000-000000000006'::uuid,
-  'confirming the email links the person registered with it to the account'
-);
+do $$
+begin
+  perform set_config('t.linda_account', (select id::text from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000006'), true);
+end;
+$$;
+
 select ok(
-  (select first_name is null and last_name is null and email is null and phone = '+51999888777'
+  (select profile_id is null and first_name = 'Linda' and email = 'linda@people.test'
    from public.people where id = current_setting('t.linda')::uuid),
-  'the linked person takes the account''s name and email and keeps their phone'
+  'confirming the email links nothing: the registered person stays without an account, with their own name and email'
 );
-select is(
-  (select count(*)::int from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000006'),
-  1,
-  'the account has that one person'
-);
-select is(
-  (select marketing_granted_by from public.people where id = current_setting('t.linda')::uuid),
-  'self',
-  'the box ticked at the sign-up is recorded on the linked person'
+select isnt(
+  current_setting('t.linda_account')::uuid,
+  current_setting('t.linda')::uuid,
+  'the account gets a new person of its own'
 );
 
 set local role authenticated;
-set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-000000000006","role":"authenticated"}';
 
 select results_eq(
-  $$select id, account_id, full_name from public.admin_search_people('linda@people.test')$$,
-  $$values (current_setting('t.linda')::uuid, 'aaaa0000-0000-0000-0000-000000000006'::uuid, 'Linda Paz Ortiz'::text)$$,
-  'the directory lists the linked person once, with the account''s name'
+  $$select id from public.people$$,
+  $$values (current_setting('t.linda_account')::uuid)$$,
+  'the account reads its own person and nothing of the registered one'
 );
+select lives_ok($$select public.set_my_phone('955 000 111')$$, 'the account adds a phone of its own');
 
 reset role;
 
@@ -595,13 +608,12 @@ select lives_ok($$select public.record_consent('2026-01-01')$$, 'the Google acco
 
 reset role;
 
-select is(
-  (select profile_id from public.people where id = current_setting('t.gina')::uuid),
-  'aaaa0000-0000-0000-0000-000000000005'::uuid,
-  'accepting the notice links the person registered with the Google account''s email'
+select ok(
+  (select profile_id is null from public.people where id = current_setting('t.gina')::uuid),
+  'accepting the notice links nothing either'
 );
 select ok(
-  (select marketing_granted_at is null from public.people where id = current_setting('t.gina')::uuid),
+  (select marketing_granted_at is null from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000005'),
   'a marketing flag in Google''s metadata grants nothing: a Google account grants it from Mi cuenta'
 );
 
@@ -625,6 +637,177 @@ select is(
   (select count(*)::int from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000008'),
   1,
   'the account with the same name gets its own person'
+);
+
+do $$
+begin
+  perform set_config('t.tina_account', (select id::text from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000007'), true);
+  perform set_config('t.pedro_account', (select id::text from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000008'), true);
+end;
+$$;
+
+-- A match needs the account's email confirmed. Uma's is not: her account gets a
+-- person by hand here, and someone is registered with her email.
+insert into public.people (profile_id) values ('aaaa0000-0000-0000-0000-000000000004');
+insert into public.people (first_name, last_name, email) values ('Uma', 'Registrada', 'uma@people.test');
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}';
+
+select is_empty(
+  $$select * from public.admin_list_person_matches() where email = 'uma@people.test'$$,
+  'an account whose email is not confirmed is never a possible match'
+);
+
+reset role;
+delete from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000004' or email = 'uma@people.test';
+set local role authenticated;
+
+select results_eq(
+  $$select person_id, person_full_name, account_person_id, account_id, account_full_name, email
+    from public.admin_list_person_matches(current_setting('t.linda')::uuid)$$,
+  $$values (current_setting('t.linda')::uuid, 'Linda Paz'::text, current_setting('t.linda_account')::uuid,
+            'aaaa0000-0000-0000-0000-000000000006'::uuid, 'Linda Paz Ortiz'::text, 'linda@people.test'::text)$$,
+  'a registered person and the account with the same confirmed email are a possible match'
+);
+select results_eq(
+  $$select person_id from public.admin_list_person_matches(current_setting('t.linda_account')::uuid)$$,
+  $$values (current_setting('t.linda')::uuid)$$,
+  'the match is found from the account''s side too'
+);
+select set_eq(
+  $$select person_id from public.admin_list_person_matches(current_setting('t.tina_account')::uuid)$$,
+  $$values (current_setting('t.tomas')::uuid), (current_setting('t.teresa')::uuid)$$,
+  'every registered person with the account''s email is a possible match'
+);
+select is(
+  (select count(*)::int from public.admin_list_person_matches() where email like '%@people.test'),
+  4,
+  'the whole list holds Linda, Gina and the two Twins'
+);
+select results_eq(
+  $$select id, has_match from public.admin_search_people('linda@people.test')$$,
+  $$values (current_setting('t.linda')::uuid, true), (current_setting('t.linda_account')::uuid, true)$$,
+  'the directory lists both, each with its possible match'
+);
+select is(
+  (select has_match from public.admin_get_person(current_setting('t.rosa')::uuid)),
+  false,
+  'a person with no possible match says so'
+);
+
+select throws_ok(
+  $$select public.admin_link_person(current_setting('t.pedro')::uuid, current_setting('t.pedro_account')::uuid)$$,
+  '23514', null,
+  'a link is refused when the emails do not match'
+);
+select throws_ok(
+  $$select public.admin_link_person('00000000-0000-0000-0000-000000000000', current_setting('t.linda_account')::uuid)$$,
+  'P0002', null,
+  'a link to a registered person who is gone is refused'
+);
+select throws_ok(
+  $$select public.admin_link_person(current_setting('t.linda')::uuid, '00000000-0000-0000-0000-000000000000')$$,
+  'P0002', null,
+  'a link to an account''s person who is gone is refused'
+);
+select throws_ok(
+  $$select public.admin_link_person(current_setting('t.linda')::uuid, current_setting('t.rosa')::uuid)$$,
+  'P0002', null,
+  'the account side of a link must be the person of an account'
+);
+
+select is(
+  public.admin_link_person(current_setting('t.linda')::uuid, current_setting('t.linda_account')::uuid),
+  current_setting('t.linda')::uuid,
+  'the admin links the registered person to the account'
+);
+
+reset role;
+
+select is(
+  (select profile_id from public.people where id = current_setting('t.linda')::uuid),
+  'aaaa0000-0000-0000-0000-000000000006'::uuid,
+  'the registered person is now the account''s person'
+);
+select is(
+  (select count(*)::int from public.people where id = current_setting('t.linda_account')::uuid),
+  0,
+  'the account''s own row goes away'
+);
+select is(
+  (select count(*)::int from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000006'),
+  1,
+  'the account has one person'
+);
+select ok(
+  (select first_name is null and last_name is null and email is null
+     and phone = '+51999888777' and dni = '87654321'
+     and marketing_granted_by = 'admin' and marketing_withdrawn_at is null and linked_at = now()
+   from public.people where id = current_setting('t.linda')::uuid),
+  'the linked person keeps the registered phone, DNI and marketing, takes the account''s name and email, and is dated'
+);
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-000000000006","role":"authenticated"}';
+
+select results_eq(
+  $$select id from public.people$$,
+  $$values (current_setting('t.linda')::uuid)$$,
+  'after the link the account reads the linked person'
+);
+
+set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}';
+
+select results_eq(
+  $$select id, account_id, full_name, has_match from public.admin_search_people('linda@people.test')$$,
+  $$values (current_setting('t.linda')::uuid, 'aaaa0000-0000-0000-0000-000000000006'::uuid, 'Linda Paz Ortiz'::text, false)$$,
+  'the directory lists the linked person once, with the account''s name and no match left'
+);
+select throws_ok(
+  $$select public.admin_link_person(current_setting('t.linda')::uuid, current_setting('t.linda_account')::uuid)$$,
+  'P0002', null,
+  'linking again is refused: the account''s own row is gone'
+);
+select throws_ok(
+  $$select public.admin_link_person(current_setting('t.linda')::uuid, current_setting('t.tina_account')::uuid)$$,
+  '23505', null,
+  'a registered person who already has an account cannot be linked again'
+);
+
+-- Tina's own row has a phone and a withdrawal more recent than the grant the
+-- admin recorded for Tomás.
+reset role;
+update public.people
+set phone = '+51955222333', marketing_granted_at = '2020-01-01 00:00:00+00', marketing_granted_by = 'self',
+  marketing_withdrawn_at = '2022-01-01 00:00:00+00'
+where profile_id = 'aaaa0000-0000-0000-0000-000000000007';
+update public.people
+set marketing_granted_at = '2021-01-01 00:00:00+00', marketing_granted_by = 'admin'
+where id = current_setting('t.tomas')::uuid;
+set local role authenticated;
+
+select lives_ok(
+  $$select public.admin_link_person(current_setting('t.tomas')::uuid, current_setting('t.tina_account')::uuid)$$,
+  'the admin links one of the two people who share the email'
+);
+select is_empty(
+  $$select * from public.admin_list_person_matches(current_setting('t.teresa')::uuid)$$,
+  'once the account has a linked person, the other person with its email is no longer a match'
+);
+
+reset role;
+
+select is(
+  (select phone from public.people where id = current_setting('t.tomas')::uuid),
+  '+51955222333',
+  'a phone the registered person lacks comes from the account''s own row'
+);
+select ok(
+  (select marketing_granted_by = 'self' and marketing_granted_at = '2020-01-01 00:00:00+00'
+     and marketing_withdrawn_at = '2022-01-01 00:00:00+00'
+   from public.people where id = current_setting('t.tomas')::uuid),
+  'the more recent marketing decision of the two is kept: the account''s withdrawal is not lost'
 );
 
 -- private.ensure_account_person is what the migration's backfill runs for
@@ -665,7 +848,7 @@ select is(
   0,
   'deleting an account deletes its person'
 );
-select is(private.delete_account ('aaaa0000-0000-0000-0000-000000000006'), 1, 'a purge deletes an account that took over a registered person');
+select is(private.delete_account ('aaaa0000-0000-0000-0000-000000000006'), 1, 'a purge deletes an account linked to a registered person');
 select is(
   (select count(*)::int from public.people where id = current_setting('t.linda')::uuid),
   0,

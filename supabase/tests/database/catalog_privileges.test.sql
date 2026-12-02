@@ -378,7 +378,10 @@ select is(
         ('public', 'admin_save_person', 'authenticated'),
         ('public', 'admin_delete_person', 'authenticated'),
         ('public', 'set_my_phone', 'authenticated'),
-        ('public', 'set_my_marketing', 'authenticated')
+        ('public', 'set_my_marketing', 'authenticated'),
+        -- The link the admin confirms (20261203130000_people_admin_link.sql).
+        ('public', 'admin_list_person_matches', 'authenticated'),
+        ('public', 'admin_link_person', 'authenticated')
     )
     select count(*)::int
     from pg_temp.__catalog_function_grants() g

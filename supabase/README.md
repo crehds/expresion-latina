@@ -168,15 +168,21 @@ the account's, so the row holds neither and they cannot drift apart.
   an email sign-up that is the email confirmation, for a Google sign-up the
   acceptance of the notice, for an account created with both (the seed) its
   creation. Existing accounts got theirs from the migration's backfill. An
-  account that never enters the directory has no person.
-- **The link by confirmed email.** At that moment, if exactly one person
-  without an account has the account's email, that person becomes the
-  account's person (their phone, DNI and marketing consent stay; their name
-  and email give way to the account's). Never by name, never for an
-  unconfirmed email, never when two registered people share the email (the
-  account gets a new person), and never later: someone registered after the
-  account entered the directory stays separate, and the admin sees "Posible
-  duplicado". Deleting an account deletes its person, linked or not.
+  account that never enters the directory has no person. It is always a new
+  row of its own: nothing is linked automatically, so an account never reads
+  a person the admin registered.
+- **The link the admin confirms** (`20261203130000_people_admin_link.sql`).
+  A possible match is an account whose person was not linked yet and a
+  person without an account whose email equals the account's confirmed
+  email; never by name, never for an unconfirmed email. The admin sees them
+  ("Posible coincidencia: vincular") and links one with
+  `admin_link_person(person, account's person)`: the registered person
+  survives, linked to the account (`linked_at`), keeping their phone and DNI
+  (the account's own row fills what they lack) and the more recent of the
+  two marketing decisions; their name and email give way to the account's,
+  and the account's own row goes away. Once linked, other people with that
+  email are no longer a match (joining them is the merge of delivery 5).
+  Deleting an account deletes its person, linked or not.
 - **Marketing consent.** One box (WhatsApp or email): `marketing_granted_at`,
   `marketing_granted_by` (`self` or `admin`) and `marketing_withdrawn_at`.
   The email sign-up carries it as `marketing_consent: true` in its metadata,
@@ -184,9 +190,11 @@ the account's, so the row holds neither and they cannot drift apart.
   grants it from Mi cuenta.
 - **The directory.** `admin_search_people(q, lim)` and `admin_get_person(id)`
   list the people without an account and the accounts with consent and a
-  confirmed email, each with its pase libre (`paid_until`, `is_active`), and
-  search the name, the email and the digits of the phone.
-  `admin_find_duplicate_people(email, phone, exclude)` lists who shares an
+  confirmed email, each with its pase libre (`paid_until`, `is_active`) and
+  whether it has a possible match (`has_match`), and search the name, the
+  email and the digits of the phone. `admin_list_person_matches(id)` lists
+  the possible matches. `admin_find_duplicate_people(email, phone, exclude)`
+  lists who shares an
   email or a phone. `admin_save_person` registers or edits, and
   `admin_delete_person` deletes, a person without an account. A member reads
   their own row and changes only their phone (`set_my_phone`) and their box
