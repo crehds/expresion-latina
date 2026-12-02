@@ -468,7 +468,7 @@ select is(
 );
 
 select is(
-  (select count(*)::int from public.teacher_accounts),
+  (select count(*)::int from public.teacher_accounts where teacher_id = 'test-teacher'),
   1,
   'a member cannot remove a teacher account link'
 );

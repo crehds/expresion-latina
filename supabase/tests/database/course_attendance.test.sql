@@ -448,7 +448,9 @@ select throws_ok($$select * from public.class_summaries('2026-11-30', '2026-11-0
 -- ------------------------------------------------------------
 -- 8. RLS reads.
 -- ------------------------------------------------------------
-select is((select count(*)::int from public.class_absences), 5, 'the admin reads every absence');
+-- Only this file's plans: the local seed adds absences of its own.
+select is((select count(*)::int from public.class_absences where plan_id::text like 'eeee0000-%'), 5,
+  'the admin reads every absence');
 set local request.jwt.claims to '{"sub":"eeee0000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select results_eq(
   $$select class_date from public.class_absences order by class_date$$,

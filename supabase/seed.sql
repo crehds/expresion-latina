@@ -51,7 +51,7 @@ values
     'seed-member@example.test',
     now(),
     '{"provider":"email","providers":["email"]}',
-    '{"full_name":"Seed Member","consent_version":"2026-12-02"}',
+    '{"full_name":"Seed Member","consent_version":"2026-12-03"}',
     now(),
     now()
   )
@@ -97,7 +97,7 @@ values
     '',
     '',
     '{"provider":"email","providers":["email"]}',
-    '{"full_name":"Admin Local","consent_version":"2026-12-02"}',
+    '{"full_name":"Admin Local","consent_version":"2026-12-03"}',
     now(),
     now()
   )
@@ -418,7 +418,7 @@ select
   '',
   '',
   '{"provider":"email","providers":["email"]}',
-  jsonb_build_object('full_name', v.full_name, 'consent_version', '2026-12-02'),
+  jsonb_build_object('full_name', v.full_name, 'consent_version', '2026-12-03'),
   now(),
   now()
 from
@@ -905,3 +905,145 @@ from (
     ('e7000000-0000-0000-0000-000000000004', 70.00, 'cash', 5),
     ('e7000000-0000-0000-0000-000000000005', 280.00, 'transfer', 4)
 ) as s (id, amount, method, ago);
+
+-- Attendance by course (delivery 4). Relative to the reset day, so each piece
+-- is inserted only when its condition holds; on a day when no class has ended
+-- yet the absences and the make-up are simply left out.
+--
+-- A local teacher you can sign in with (local only, never production):
+--   email    valeria.montoya@example.test
+--   password local-teacher-pass
+-- Linked through teacher_accounts to Valeria Montoya Ríos, the teacher of
+-- course 1, so "Mis clases" lists that course's classes. Same confirmed-email
+-- and consent pattern as the members, with the current notice version. Id c1
+-- is unused (a1 admin, b1-ba members, f0 the seed member).
+insert into
+  auth.users (
+    id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+    confirmation_token, recovery_token, email_change, email_change_token_new,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  )
+values
+  (
+    '00000000-0000-0000-0000-0000000000c1',
+    '00000000-0000-0000-0000-000000000000',
+    'authenticated',
+    'authenticated',
+    'valeria.montoya@example.test',
+    extensions.crypt('local-teacher-pass', extensions.gen_salt('bf')),
+    now(),
+    '', '', '', '',
+    '{"provider":"email","providers":["email"]}',
+    '{"full_name":"Valeria Montoya Ríos","consent_version":"2026-12-03"}',
+    now(),
+    now()
+  )
+on conflict (id) do nothing;
+
+insert into
+  auth.identities (id, provider_id, user_id, identity_data, provider, created_at, updated_at)
+values
+  (
+    '00000000-0000-0000-0000-0000000000c1',
+    '00000000-0000-0000-0000-0000000000c1',
+    '00000000-0000-0000-0000-0000000000c1',
+    '{"sub":"00000000-0000-0000-0000-0000000000c1","email":"valeria.montoya@example.test","email_verified":true}',
+    'email',
+    now(),
+    now()
+  )
+on conflict do nothing;
+
+insert into
+  public.teacher_accounts (teacher_id, profile_id)
+values
+  ('valeria-montoya', '00000000-0000-0000-0000-0000000000c1')
+on conflict do nothing;
+
+-- Subscription e7...11: Fabián (b6), a partial plan from the first class of a
+-- previous cycle, where every class has ended, so his absence and his make-up
+-- exist on any reset day. The plan takes up to 4 classes and always leaves one
+-- for the make-up. The cycle is course 19's previous one (the one subscription
+-- 08 uses; one Saturday slot, so about 4 classes) when it has at least 2
+-- classes, else the previous cycle of the first course by number that has 2.
+-- Only when no course has one does it fall back to course 1's current cycle,
+-- and then the absence and the make-up below appear only once a class has
+-- ended. Fabián holds no other subscription.
+create function pg_temp.fabian_cycle()
+returns uuid
+language sql
+as $$
+  select coalesce(
+    (
+      select pg_temp.cyc (n, 'prev')
+      from generate_series(1, 20) n
+      where (select count(*) from private.cycle_classes (pg_temp.cyc (n, 'prev'))) >= 2
+      order by n <> 19, n
+      limit 1
+    ),
+    pg_temp.cyc (1, 'cur')
+  );
+$$;
+
+select pg_temp.subscribe (
+  'e7000000-0000-0000-0000-000000000011', pg_temp.person_of ('b6'), 'course', null, 'admin', 'confirmed', 90.00,
+  jsonb_build_array (jsonb_build_object (
+    'cycle_id', pg_temp.fabian_cycle (),
+    'first_class', (select min(c.class_date) from private.cycle_classes (pg_temp.fabian_cycle ()) c),
+    'class_count', least(4, (select count(*) from private.cycle_classes (pg_temp.fabian_cycle ())) - 1)
+  ))
+);
+
+-- Ana's absence (subscription 01, her full plan): the latest class of the
+-- plan that has already ended in Lima time. Nothing when none has ended.
+insert into
+  public.class_absences (plan_id, class_date, starts_at)
+select
+  p.id, c.class_date, c.starts_at
+from
+  public.subscription_plans p
+  cross join lateral private.cycle_classes (p.cycle_id) c
+where
+  p.subscription_id = 'e7000000-0000-0000-0000-000000000001'
+  and private.class_ended (c.class_date, c.ends_at, now())
+  and not private.class_cancelled (p.course_id, c.class_date, c.starts_at)
+order by
+  c.class_date desc, c.starts_at desc
+limit 1;
+
+-- Fabián's absence: the first class of his plan (the cycle's first class),
+-- when it has ended.
+insert into
+  public.class_absences (plan_id, class_date, starts_at)
+select
+  p.id, c.class_date, c.starts_at
+from
+  public.subscription_plans p
+  cross join lateral private.plan_classes (p.cycle_id, p.first_class, p.class_count) c
+where
+  p.subscription_id = 'e7000000-0000-0000-0000-000000000011'
+  and private.class_ended (c.class_date, c.ends_at, now())
+order by
+  c.class_date, c.starts_at
+limit 1;
+
+-- Fabián's make-up for that absence: the next class of the cycle outside his
+-- plan that is not cancelled. Only when the absence exists; a future date is
+-- allowed.
+insert into
+  public.makeups (plan_id, missed_date, missed_starts_at, makeup_date, makeup_starts_at)
+select
+  a.plan_id, a.class_date, a.starts_at, o.class_date, o.starts_at
+from
+  public.class_absences a
+  join public.subscription_plans p on p.id = a.plan_id
+  cross join lateral (
+    select c.class_date, c.starts_at
+    from private.cycle_classes (p.cycle_id) c
+    where not private.plan_has_class (p.id, c.class_date, c.starts_at)
+      and not private.class_cancelled (p.course_id, c.class_date, c.starts_at)
+    order by c.class_date, c.starts_at
+    limit 1
+  ) o
+where
+  p.subscription_id = 'e7000000-0000-0000-0000-000000000011';

@@ -118,7 +118,8 @@ it never resets). It holds:
   - three packages of two courses with a monthly price: Salsa + Bachata
     (courses 1 and 3, S/ 290.00), Ritmos tropicales (5 and 6, S/ 230.00) and
     Parejas suaves (7 and 8, S/ 260.00);
-  - ten subscriptions, on the current cycles unless noted:
+  - eleven subscriptions, on the current cycles unless noted (the eleventh is in
+    the attendance bullet below):
     - confirmed: `ana.quispe@`, course 1 in full, paid in full (S/ 160.00);
       Marisol, a partial of 4 classes of course 2 at an agreed S/ 90.00, in two
       payments; `bruno.salas@`, the package Salsa + Bachata, overpaid
@@ -133,6 +134,23 @@ it never resets). It holds:
   - `hugo.campos@` holds nothing, so he can ask to enroll from Clases.
     Every seeded account, the admin included, records the current notice
     version, so signing in goes straight in with no consent screen.
+- attendance by course (delivery 4), relative to the reset day, each piece
+  inserted only when its condition holds:
+  - a teacher account, `valeria.montoya@example.test` / `local-teacher-pass`,
+    linked in `teacher_accounts` to Valeria Montoya Ríos, the teacher of
+    course 1; "Mis clases" lists her classes. Always inserted;
+  - subscription 11 (confirmed, S/ 90.00): `fabian.rios@`, a partial plan from
+    the first class of course 19's previous cycle (the one subscription 8 uses),
+    where every class has ended: up to 4 classes, always leaving one for the
+    make-up. If that cycle has fewer than 2 classes, the previous cycle of the
+    first course that has 2; if none does, course 1's current cycle. Always
+    inserted;
+  - an absence of `ana.quispe@` on the latest class of her plan that has already
+    ended in Lima time. Nothing when no class has ended yet;
+  - an absence of `fabian.rios@` on the first class of his plan and his make-up
+    on the next class of that cycle that is not in his plan and is not cancelled.
+    With a previous cycle both always exist; on the current-cycle fallback they
+    exist only once that class has ended.
 
 `npm run test:e2e:subscriptions` walks these pages against the local stack and
 this seed (port 3000 must be free). As the admin it searches Personas, opens a
@@ -353,6 +371,26 @@ The contract (tables, functions, codes) is at the end of the migration.
   link lasts, and counts a person's absences and make-ups as activity.
   `20261208130000_privacy_notice_teachers.sql` adds the notice version
   `2026-12-03` for that text and for what the academy's teachers see.
+- Delivery 4 attendance by course. Tables `class_absences` (a plan's absence
+  on a class, which is a date and a start time) and `makeups` (an absence made
+  up on another class of the same cycle). Members read their own; nobody
+  writes them directly. The admin writes through `admin_mark_absence` (a
+  confirmed plan, a class of the plan that has ended in Lima time and is not
+  cancelled; idempotent), `admin_clear_absence` (refused while the absence has a
+  make-up), `admin_record_makeup` (a partial plan only, at most 2 per plan,
+  another class of the cycle that is not in the plan and not cancelled) and
+  `admin_remove_makeup`, which removes a make-up even when its class later
+  became a holiday or was cancelled, so the absence can be cleared. The reads
+  are `class_roster(course, date, start)` and `class_summaries(from, to)`, for
+  the admin and for the teacher linked to the course; cancelled classes are
+  left out of the summaries. A linked teacher also reads their own
+  `teacher_accounts` row. A teacher sees names only: no email, phone or id, and
+  no plan kind or class count; the admin also gets the person and plan ids.
+  The screens: `/admin/attendance` (the week), `/admin/attendance/class/:courseId/:date/:startsAt`
+  (one class's list, where the admin marks "Faltó"), the "Asistencia" tab of a
+  person's file (`/admin/people/:id`, with "Registrar recuperación" and
+  "Quitar recuperación"), `/my-classes` ("Mis clases", read-only, for a
+  teacher) and the member's attendance in `/account`.
 
 ## Email sign-up requires a consent version
 
@@ -692,100 +730,40 @@ is not today (in Lima). Run the SQL in the SQL editor of Studio.
 
 ### Manual checklist (admin attendance)
 
-The admin attendance leg of `npm run test:e2e:auth` runs these steps against the
-real stack. Do it by hand after changing the attendee list
-(`src/pages/Admin/AdminAttendance.jsx`), `listUpcomingConfirmations` or the
-`attendance_confirmations` table, or to see it with your own eyes. Start the
-stack and the app as above, sign a member up through the app and make them an
-administrator (step 1 of "Manual checklist (admin area)"). Run the SQL in the SQL
-editor of Studio. The test member is the member and the administrator at once, so
-every row of the list is theirs: that an administrator reads the rows of every
-member is proven by the database tests (`npm run test:db`), not by this
-checklist.
+The admin attendance leg of `npm run test:e2e:auth` runs steps 1 to 3 against the
+real stack, and the teacher leg runs step 4. Do it by hand after changing the
+attendance screens (`src/pages/Admin/AdminAttendance.jsx`,
+`src/features/courseAttendance/`), the functions of delivery 4 or the seed. Start
+the stack and the app as above and sign in as `admin@example.test` /
+`local-admin-pass`.
 
-1. **Confirm a class.** Take the first class of a weekday that is not today (in
-   Lima) from `src/data/academy.json`: its start and end, its genre (id and name)
-   and its room. The room key is the slug of the room (`Sala 1` is `sala-1`).
-   Confirm it for the member on the date of that weekday within the next seven
-   days:
+1. **The week.** "Admin", then "Asistencia" in the sub-navigation. The page says
+   "Clases de la semana, del lunes … al domingo …", shows the counters "Clases de
+   la semana", "Faltas marcadas" and "Clases que aún no ocurren", and lists the
+   classes of each day with "Abrir lista". Confirmations of members for a class
+   that is no longer in the schedule are under "Clases que cambiaron: a quién
+   avisar", each name a link to the member page. No email shows anywhere.
+2. **Mark an absence.** Open the list of a class that has ended with "Abrir lista"
+   (a class that has not ended says so and cannot be marked). "Faltó" next to a
+   name marks the absence; pressing it again clears it. Unmark it when you are
+   done, or the seed keeps it.
+3. **Make-ups.** Open the person's file, tab "Asistencia", of a partial plan
+   (`fabian.rios@`): "Registrar recuperación" picks one of their absences and
+   another class of the cycle; "Quitar recuperación" asks for a confirmation and
+   frees the absence again. A full plan has no make-ups.
+4. **The teacher.** Sign in as `valeria.montoya@example.test` /
+   `local-teacher-pass`: the menu has "Mis clases", which lists the classes of
+   course 1 and 2 and the names of the people in one of them, with who missed it
+   and who recovers in it. There is no email, phone or button to mark anything.
+5. **Stop being an administrator** (`update public.profiles set is_admin = false
+where id = (select id from auth.users where email = 'admin@example.test')`) and
+   load `/admin/attendance`: the page says "No encontramos esta página" and the
+   menu has no "Admin". Set it back to `true` afterwards.
 
-   ```sql
-   insert into public.attendance_confirmations
-     (member_id, class_date, start_time, end_time, genre_id, room_key, genre_name, room_label)
-   select id, '<date>', '<start>', '<end>', '<genre id>', '<room key>', '<genre name>', '<room>'
-   from auth.users where email = '...';
-   ```
-
-2. **Open the list.** "Admin", then "Asistencia" in the sub-navigation. Under the
-   name of the class there is its date, times and room (for example "26 de
-   octubre de 2026 · 18:00 a 19:00 · Sala 1", with the times as HH:MM although the
-   database prints HH:MM:SS) and the name of the member, and no email anywhere.
-   In the network tab the page asks `attendance_confirmations` once, with
-   `class_date=gte.<today>` and `class_date=lte.<today + 7 days>`,
-   `order=id.asc`, `limit=500` and `profiles(full_name)` in `select`, and with no
-   filter on `member_id` and none on `id`.
-3. **A confirmation that matches no class.** Add one for the same genre and room
-   at a time the schedule does not have, two days ahead, and reload:
-
-   ```sql
-   insert into public.attendance_confirmations
-     (member_id, class_date, start_time, end_time, genre_id, room_key, genre_name, room_label)
-   select id, private.lima_today() + 2, '23:30', '23:45',
-     '<genre id>', '<room key>', '<genre name>', '<room>'
-   from auth.users where email = '...';
-   ```
-
-   The section "Ya no coincide con el horario" shows it with the name of the
-   member, the name of the class and its date, times and room. The class above
-   still lists the member.
-
-4. **More than a page.** Add 520 confirmations for a made-up genre and reload:
-
-   ```sql
-   insert into public.attendance_confirmations
-     (member_id, class_date, start_time, end_time, genre_id, room_key, genre_name, room_label)
-   select u.id, private.lima_today() + 3, time '00:00' + n * interval '1 minute',
-     time '00:01' + n * interval '1 minute', 'e2e-relleno', 'sala-1', 'Relleno E2E', 'Sala 1'
-   from auth.users u, generate_series(0, 519) as n
-   where u.email = '...';
-   ```
-
-   The network tab shows two requests to `attendance_confirmations`, both with
-   `order=id.asc` and `limit=500`. The first answers 500 rows. The second has
-   `id=gt.<the id of the last row of the first answer>` and answers the rest. The
-   section "Ya no coincide con el horario" lists all of them, and no alert shows.
-
-5. **Stop being an administrator** and load `/admin/attendance` again:
-
-   ```sql
-   update public.profiles set is_admin = false
-   where id = (select id from auth.users where email = '...');
-   ```
-
-   The page says "No encontramos esta página", the menu has no "Admin" and the
-   network tab shows no request to `attendance_confirmations`.
-
-6. **Clean up.** Delete the test member
-   (`delete from auth.users where email = '...'`): their profile, payments and
-   confirmations go with it.
-
-Only unit tests cover the rest of the page
-(`src/pages/Admin/AdminAttendance.test.jsx`,
-`src/features/attendance/ui/*.test.jsx`,
-`src/features/attendance/adapters/attendanceAdapter.test.js` and
-`src/App.test.jsx`):
-
-- the empty list ("Nadie ha confirmado todavía.");
-- a failed read ("No pudimos cargar las confirmaciones de asistencia." with
-  "Reintentar");
-- the degraded state ("No pudimos comparar las confirmaciones con el horario
-  actual.", with the list grouped by class and no mismatch section). A time with
-  seconds cannot be inserted with SQL (the whole-minute checks of the table refuse
-  it), so only a faked adapter reaches that state;
-- a confirmation that appears or goes between two pages;
-- the order of the names, the count of each class and "Miembro sin nombre" for a
-  member whose profile does not come with the confirmation;
-- the sub-navigation and the "Admin" entry of the menu being marked on this page.
+Unit tests cover the rest of the screens (`src/pages/Admin/AdminAttendance*.test.jsx`,
+`src/pages/MyClasses/MyClasses.test.jsx`, `src/features/courseAttendance/` and
+`src/features/attendance/ui/*.test.jsx`): empty and failed reads, the limit of 2
+make-ups, and the degraded state of the schedule comparison.
 
 ## Production runbook
 
