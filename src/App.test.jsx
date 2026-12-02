@@ -1,5 +1,5 @@
 import {
-  fireEvent, render, screen, within,
+  fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
 import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 
@@ -514,8 +514,8 @@ describe('App admin routes', () => {
 
       expect(await heading(1, 'Administración')).toBeInTheDocument();
       expect(await heading(2, 'Asistencia')).toBeInTheDocument();
-      expect(await screen.findByText('Nadie ha confirmado todavía.')).toBeInTheDocument();
-      expect(listUpcomingConfirmations).toHaveBeenCalledTimes(1);
+      // The week overview (delivery 4) reads the pase libre confirmations once.
+      await waitFor(() => expect(listUpcomingConfirmations).toHaveBeenCalledTimes(1));
       expect(searchMembers).not.toHaveBeenCalled();
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
       expect(within(subNavigation).getByRole('link', { name: 'Asistencia' }))

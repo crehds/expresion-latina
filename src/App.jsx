@@ -31,6 +31,7 @@ const AdminFrame = lazy(() => import('./pages/Admin/AdminFrame'));
 const AdminMembers = lazy(() => import('./pages/Admin/AdminMembers'));
 const AdminMemberDetail = lazy(() => import('./pages/Admin/AdminMemberDetail'));
 const AdminAttendance = lazy(() => import('./pages/Admin/AdminAttendance'));
+const AdminAttendanceClass = lazy(() => import('./pages/Admin/AdminAttendanceClass'));
 const AdminCourses = lazy(() => import('./pages/Admin/AdminCourses'));
 const AdminTeachers = lazy(() => import('./pages/Admin/AdminTeachers'));
 const AdminCourseDetail = lazy(() => import('./pages/Admin/AdminCourseDetail'));
@@ -106,6 +107,10 @@ export default function App() {
                 <Route
                   path="/admin/attendance"
                   element={<ContentGate><AdminAttendance /></ContentGate>}
+                />
+                <Route
+                  path="/admin/attendance/class/:courseId/:date/:startsAt"
+                  element={<AdminAttendanceClass />}
                 />
                 <Route path="/admin/courses" element={<AdminCourses />} />
                 <Route path="/admin/courses/:courseId" element={<AdminCourseDetail />} />
