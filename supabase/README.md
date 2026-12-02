@@ -156,7 +156,8 @@ on the project being up.
 `20261203120000_people.sql` adds `public.people`: one row per person, with or
 without an account. A person without an account is registered by the admin
 with a first and a last name; phone, DNI (8 digits) and email are optional.
-Input is normalized on write: trimmed, the email in lower case, the phone in
+Input is normalized on write: trimmed of any whitespace (spaces, tabs, line
+breaks), the email in lower case, the phone in
 E.164 (a Peruvian mobile may be typed with or without 51 or +51; any other
 number must be typed with + and its country code, a Peruvian landline as +51
 and its eight digits). The person of an account is the same kind of row with
@@ -182,7 +183,10 @@ the account's, so the row holds neither and they cannot drift apart.
   two marketing decisions; their name and email give way to the account's,
   and the account's own row goes away. Once linked, other people with that
   email are no longer a match (joining them is the merge of delivery 5).
-  Deleting an account deletes its person, linked or not.
+  Deleting an account deletes its person, linked or not. The link locks the
+  account's profile before the people rows, the order an account's deletion
+  takes them, so the two never deadlock
+  (`20261203140000_people_review_fixes.sql`).
 - **Marketing consent.** One box (WhatsApp or email): `marketing_granted_at`,
   `marketing_granted_by` (`self` or `admin`) and `marketing_withdrawn_at`.
   The email sign-up carries it as `marketing_consent: true` in its metadata,
@@ -192,14 +196,16 @@ the account's, so the row holds neither and they cannot drift apart.
   list the people without an account and the accounts with consent and a
   confirmed email, each with its pase libre (`paid_until`, `is_active`) and
   whether it has a possible match (`has_match`), and search the name, the
-  email and the digits of the phone. `admin_list_person_matches(id)` lists
-  the possible matches. `admin_find_duplicate_people(email, phone, exclude)`
-  lists who shares an
-  email or a phone. `admin_save_person` registers or edits, and
-  `admin_delete_person` deletes, a person without an account. A member reads
-  their own row and changes only their phone (`set_my_phone`) and their box
-  (`set_my_marketing`). `admin_search_members` and `admin_get_member` are
-  unchanged.
+  email and the digits of the phone; an account with a blank name is shown
+  under its email. `admin_list_person_matches(id)` lists the possible
+  matches. `admin_find_duplicate_people(email, phone, exclude)` lists who
+  shares an email or a phone. `admin_save_person` registers a person without
+  an account and edits any person: every field of a person without an
+  account, only the phone, DNI and marketing of an account's person (its
+  name and email are the account's). `admin_delete_person` deletes a person
+  without an account. A member reads their own row and changes only their
+  phone (`set_my_phone`) and their box (`set_my_marketing`).
+  `admin_search_members` and `admin_get_member` are unchanged.
 
 Pending before production: the privacy notice must cover people without an
 account and the marketing consent (T3c bumps its version).

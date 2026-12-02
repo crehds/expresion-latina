@@ -16,7 +16,7 @@
 -- here ends in @people.test, so no seeded person ever matches a search.
 begin;
 
-select plan(145);
+select plan(176);
 
 -- Accounts:
 --   01 Adela Admin   the admin (consent, email confirmed);
@@ -27,7 +27,10 @@ select plan(145);
 --   06 Linda         email sign-up, confirmed later, with the email of a person
 --                    the admin registers;
 --   07 Tina Twin     confirmed later, with an email two registered people share;
---   08 Pedro Ruiz    confirmed later, with the name of a registered person.
+--   08 Pedro Ruiz    confirmed later, with the name of a registered person;
+--   09 Vera Vidal    email sign-up that ticked the box, confirmed later (the
+--                    real sign-up path);
+--   0a (no name)     Google with no name in its metadata.
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
 ) values
@@ -54,13 +57,19 @@ insert into auth.users (
    '{"full_name":"Tina Twin","consent_version":"2026-01-01"}', now(), now()),
   ('aaaa0000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'pedro@people.test', null, '{"provider":"email","providers":["email"]}',
-   '{"full_name":"Pedro Ruiz","consent_version":"2026-01-01"}', now(), now());
+   '{"full_name":"Pedro Ruiz","consent_version":"2026-01-01"}', now(), now()),
+  ('aaaa0000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'vera@people.test', null, '{"provider":"email","providers":["email"]}',
+   '{"full_name":"Vera Vidal","consent_version":"2026-01-01","marketing_consent":true}', now(), now()),
+  ('aaaa0000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'noname@people.test', now(), '{"provider":"google","providers":["google"]}', '{}', now(), now());
 
 update public.profiles set is_admin = true where id = 'aaaa0000-0000-0000-0000-000000000001';
 
 do $$
 begin
   perform set_config('t.nico', (select id::text from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000003'), true);
+  perform set_config('t.marta', (select id::text from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000002'), true);
 end;
 $$;
 
@@ -136,6 +145,11 @@ select throws_ok(
   '23514', null,
   'a stored DNI has eight digits'
 );
+select throws_ok(
+  $$insert into public.people (first_name, last_name) values (E'\tAna', 'B')$$,
+  '23514', null,
+  'a stored name has no whitespace around it, a tab included'
+);
 
 -- ------------------------------------------------------------
 -- 3. Normalization.
@@ -168,6 +182,28 @@ select throws_ok($$select public.set_my_phone('987654321')$$, '42501', null, 'an
 
 reset role;
 
+select is(
+  (select count(*)::int
+   from pg_proc p
+   where p.pronamespace = 'public'::regnamespace
+     and p.proname in ('admin_search_people', 'admin_get_person', 'admin_find_duplicate_people', 'admin_save_person',
+                       'admin_delete_person', 'set_my_phone', 'set_my_marketing', 'admin_list_person_matches',
+                       'admin_link_person')
+     and has_function_privilege('anon', p.oid, 'EXECUTE')),
+  0,
+  'anon can execute none of the nine people functions'
+);
+select is(
+  (select count(*)::int
+   from pg_proc p
+   where p.pronamespace = 'private'::regnamespace
+     and p.proname in ('normalize_phone', 'normalize_email', 'trim_text', 'set_marketing', 'ensure_account_person',
+                       'give_account_its_person', 'people_directory', 'person_matches', 'move_person_records')
+     and has_function_privilege('authenticated', p.oid, 'EXECUTE')),
+  0,
+  'a member can execute none of the private people helpers'
+);
+
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-000000000003","role":"authenticated"}';
 
@@ -183,6 +219,22 @@ select throws_ok(
   'a member cannot insert a person'
 );
 select throws_ok($$update public.people set phone = '+51987654321'$$, '42501', null, 'a member cannot update a person directly');
+select throws_ok(
+  $$update public.people set profile_id = 'aaaa0000-0000-0000-0000-000000000001'$$,
+  '42501', null,
+  'a member cannot move their person to another account'
+);
+select throws_ok($$update public.people set linked_at = now()$$, '42501', null, 'a member cannot set linked_at');
+select throws_ok(
+  $$update public.people set marketing_granted_at = now(), marketing_granted_by = 'admin'$$,
+  '42501', null,
+  'a member cannot write the marketing columns directly'
+);
+select throws_ok(
+  $$select private.set_marketing(current_setting('t.nico')::uuid, true, 'admin')$$,
+  '42501', null,
+  'a member cannot call the private marketing helper'
+);
 select throws_ok($$delete from public.people$$, '42501', null, 'a member cannot delete a person');
 select throws_ok($$select * from public.admin_search_people('')$$, '42501', null, 'a member cannot search the directory');
 select throws_ok(
@@ -238,6 +290,15 @@ select throws_ok(
   'a first name is required'
 );
 select throws_ok(
+  $$select public.admin_save_person(null, E'\t', 'Campos', null, null, null, false)$$,
+  '22023', null,
+  'a first name made only of a tab is no name'
+);
+select lives_ok(
+  $$select public.admin_save_person(null, E'\tIris\n', E' Tello\t', null, E'\t11223344\n', E'\tIris@People.test\n', false)$$,
+  'the admin registers a person whose fields come with tabs and line breaks'
+);
+select throws_ok(
   $$select public.admin_save_person(null, 'Hugo', null, null, null, null, false)$$,
   '22023', null,
   'a last name is required'
@@ -288,6 +349,11 @@ select ok(
    from public.people where id = current_setting('t.hugo')::uuid),
   'blank optional fields are stored as nothing'
 );
+select is(
+  (select row(first_name, last_name, dni, email)::text from public.people where email = 'iris@people.test'),
+  row('Iris', 'Tello', '11223344', 'iris@people.test')::text,
+  'all whitespace around the names, the DNI and the email is trimmed'
+);
 
 -- ------------------------------------------------------------
 -- 6. The admin reads every person, and the directory.
@@ -310,7 +376,7 @@ select is(
 );
 select set_eq(
   $$select full_name from public.admin_search_people('people.test')$$,
-  array['Adela Admin', 'Marta Solis', 'Nico Vera', 'Rosa Huamán Torres'],
+  array['Adela Admin', 'Iris Tello', 'Marta Solis', 'Nico Vera', 'Rosa Huamán Torres'],
   'the directory lists people without an account and the accounts with consent and a confirmed email, no others'
 );
 select results_eq(
@@ -387,6 +453,10 @@ select results_eq(
   $$values (current_setting('t.nico')::uuid, 'aaaa0000-0000-0000-0000-000000000003'::uuid, true, false)$$,
   'an account with the same email (once normalized) is a possible duplicate'
 );
+select is_empty(
+  $$select * from public.admin_find_duplicate_people('nico@people.test', null, current_setting('t.nico')::uuid)$$,
+  'the account''s own person is left out when it is the one being edited'
+);
 select results_eq(
   $$select id, email_matches, phone_matches from public.admin_find_duplicate_people('rosa@people.test', '+51966111222')$$,
   $$values (current_setting('t.rosa')::uuid, true, true)$$,
@@ -400,7 +470,8 @@ select throws_ok(
 );
 
 -- ------------------------------------------------------------
--- 8. The admin edits and deletes people without an account.
+-- 8. The admin edits any person's contact data, and deletes people without
+--    an account.
 -- ------------------------------------------------------------
 reset role;
 update public.people set marketing_granted_at = '2020-01-01 00:00:00+00' where id = current_setting('t.rosa')::uuid;
@@ -438,10 +509,25 @@ select ok(
    from public.people where id = current_setting('t.rosa')::uuid),
   'granting again is dated anew and active'
 );
+select lives_ok(
+  $$select public.admin_save_person(current_setting('t.marta')::uuid, null, null, '912 000 333', '44445555', null, false)$$,
+  'the admin edits the phone, DNI and marketing of an account''s person'
+);
+select is(
+  (select row(first_name, last_name, email, phone, dni, marketing_withdrawn_at = now())::text
+   from public.people where id = current_setting('t.marta')::uuid),
+  row(null::text, null::text, null::text, '+51912000333', '44445555', true)::text,
+  'the account''s person gets the phone, the DNI and the withdrawal, and still no name or email of its own'
+);
 select throws_ok(
-  $$select public.admin_save_person(current_setting('t.nico')::uuid, 'Nico', 'Vera', null, null, null, false)$$,
-  'P0002', null,
-  'the admin cannot edit the person of an account'
+  $$select public.admin_save_person(current_setting('t.marta')::uuid, 'Marta', 'Solis', null, null, null, false)$$,
+  '22023', 'the name and email of an account''s person are the account''s',
+  'the name of an account''s person is the account''s: the admin cannot set one'
+);
+select throws_ok(
+  $$select public.admin_save_person(current_setting('t.marta')::uuid, null, null, null, null, 'otra@people.test', false)$$,
+  '22023', 'the name and email of an account''s person are the account''s',
+  'the email of an account''s person is the account''s: the admin cannot set one'
 );
 select throws_ok(
   $$select public.admin_save_person('00000000-0000-0000-0000-000000000000', 'A', 'B', null, null, null, false)$$,
@@ -505,6 +591,20 @@ select throws_ok($$select public.set_my_phone('912345678')$$, 'P0002', null, 'an
 set local request.jwt.claims to '{"role":"authenticated"}';
 
 select throws_ok($$select public.set_my_marketing(true)$$, '42501', null, 'a caller without an account writes nothing');
+
+-- Marta ticked the box at sign-up and the admin withdrew it above.
+set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-000000000002","role":"authenticated"}';
+
+select lives_ok($$select public.record_consent('2026-01-01')$$, 'a member accepts the privacy notice again');
+
+reset role;
+
+select ok(
+  (select marketing_withdrawn_at is not null from public.people where id = current_setting('t.marta')::uuid),
+  'accepting the notice again does not grant marketing again, even to an account that ticked it at sign-up'
+);
+
+set local role authenticated;
 
 reset role;
 
@@ -617,6 +717,32 @@ select ok(
   'a marketing flag in Google''s metadata grants nothing: a Google account grants it from Mi cuenta'
 );
 
+-- The real email sign-up: the box ticked, the account created unconfirmed and
+-- its email confirmed later by GoTrue's UPDATE.
+update auth.users set email_confirmed_at = now() where id = 'aaaa0000-0000-0000-0000-000000000009';
+
+select ok(
+  (select marketing_granted_by = 'self' and marketing_granted_at = now() and marketing_withdrawn_at is null
+   from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000009'),
+  'the box ticked at an email sign-up is recorded when the email is confirmed later'
+);
+
+-- A Google account whose metadata has no name keeps a blank account name.
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-00000000000a","role":"authenticated"}';
+
+select lives_ok($$select public.record_consent('2026-01-01')$$, 'a Google account with no name accepts the notice');
+
+set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}';
+
+select results_eq(
+  $$select full_name from public.admin_search_people('noname')$$,
+  $$values ('noname@people.test'::text)$$,
+  'an account with no name is listed and found under its email'
+);
+
+reset role;
+
 update auth.users set email_confirmed_at = now()
 where id in ('aaaa0000-0000-0000-0000-000000000007', 'aaaa0000-0000-0000-0000-000000000008');
 
@@ -716,6 +842,23 @@ select throws_ok(
   'P0002', null,
   'the account side of a link must be the person of an account'
 );
+select throws_ok(
+  $$select public.admin_link_person(current_setting('t.gina')::uuid, current_setting('t.gina')::uuid)$$,
+  'P0002', null,
+  'a link with the same id on both sides is refused'
+);
+-- What one session can pin of the link's concurrency: it locks the account's
+-- profile before the people rows, the order an account's deletion takes them.
+-- That this order prevents the deadlock needs two sessions (see the migration).
+select ok(
+  (select position('for key share' in d) between 1 and position('for update' in d) - 1
+   from (select lower(pg_get_functiondef('public.admin_link_person(uuid, uuid)'::regprocedure)) as d) f),
+  'admin_link_person locks the account''s profile before the people rows'
+);
+select lives_ok(
+  $$select public.admin_save_person(current_setting('t.linda_account')::uuid, null, null, '955 000 111', '11112222', null, false)$$,
+  'the admin sets a DNI on an account''s own person'
+);
 
 select is(
   public.admin_link_person(current_setting('t.linda')::uuid, current_setting('t.linda_account')::uuid),
@@ -764,6 +907,15 @@ select results_eq(
   $$values (current_setting('t.linda')::uuid, 'aaaa0000-0000-0000-0000-000000000006'::uuid, 'Linda Paz Ortiz'::text, false)$$,
   'the directory lists the linked person once, with the account''s name and no match left'
 );
+select lives_ok(
+  $$select public.admin_save_person(current_setting('t.linda')::uuid, null, null, '911 222 333', '87654321', null, true)$$,
+  'the admin edits the contact data of a linked person'
+);
+select is(
+  (select phone from public.people where id = current_setting('t.linda')::uuid),
+  '+51911222333',
+  'the linked person''s phone is the one the admin set'
+);
 select throws_ok(
   $$select public.admin_link_person(current_setting('t.linda')::uuid, current_setting('t.linda_account')::uuid)$$,
   'P0002', null,
@@ -810,6 +962,47 @@ select ok(
   'the more recent marketing decision of the two is kept: the account''s withdrawal is not lost'
 );
 
+-- Gina: the account's own grant is newer than the registered person's
+-- withdrawal; and for a moment the account has no recorded consent.
+do $$
+begin
+  perform set_config('t.gina_account', (select id::text from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000005'), true);
+end;
+$$;
+update public.people
+set marketing_granted_at = '2020-01-01 00:00:00+00', marketing_granted_by = 'admin',
+  marketing_withdrawn_at = '2021-01-01 00:00:00+00'
+where id = current_setting('t.gina')::uuid;
+update public.people
+set marketing_granted_at = '2022-01-01 00:00:00+00', marketing_granted_by = 'self', marketing_withdrawn_at = null
+where profile_id = 'aaaa0000-0000-0000-0000-000000000005';
+update public.profiles set consent_at = null where id = 'aaaa0000-0000-0000-0000-000000000005';
+set local role authenticated;
+
+select throws_ok(
+  $$select public.admin_link_person(current_setting('t.gina')::uuid, current_setting('t.gina_account')::uuid)$$,
+  '23514', null,
+  'a link is refused while the account has no recorded consent'
+);
+
+reset role;
+update public.profiles set consent_at = now() where id = 'aaaa0000-0000-0000-0000-000000000005';
+set local role authenticated;
+
+select lives_ok(
+  $$select public.admin_link_person(current_setting('t.gina')::uuid, current_setting('t.gina_account')::uuid)$$,
+  'the admin links Gina once the account has its consent again'
+);
+
+reset role;
+
+select ok(
+  (select marketing_granted_by = 'self' and marketing_granted_at = '2022-01-01 00:00:00+00'
+     and marketing_withdrawn_at is null
+   from public.people where id = current_setting('t.gina')::uuid),
+  'the account''s newer grant is kept over the registered person''s older withdrawal'
+);
+
 -- private.ensure_account_person is what the migration's backfill runs for
 -- every existing account.
 delete from public.people where profile_id = 'aaaa0000-0000-0000-0000-000000000003';
@@ -853,6 +1046,34 @@ select is(
   (select count(*)::int from public.people where id = current_setting('t.linda')::uuid),
   0,
   'the linked person goes with the account'
+);
+
+-- A registered person who only shares a name (Pedro) or an email (Teresa) with
+-- an account is untouched when that account goes.
+do $$
+begin
+  perform set_config('t.pedro_row', (select row(p.*)::text from public.people p where p.id = current_setting('t.pedro')::uuid), true);
+  perform set_config('t.teresa_row', (select row(p.*)::text from public.people p where p.id = current_setting('t.teresa')::uuid), true);
+end;
+$$;
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaa0000-0000-0000-0000-000000000008","role":"authenticated"}';
+
+select lives_ok($$select public.delete_my_account()$$, 'an account with the name of a registered person deletes itself');
+
+reset role;
+
+select is(
+  (select row(p.*)::text from public.people p where p.id = current_setting('t.pedro')::uuid),
+  current_setting('t.pedro_row'),
+  'deleting an account leaves the registered person with its name unchanged'
+);
+select is(private.delete_account ('aaaa0000-0000-0000-0000-000000000007'), 1, 'a purge deletes an account whose email a registered person shares');
+select is(
+  (select row(p.*)::text from public.people p where p.id = current_setting('t.teresa')::uuid),
+  current_setting('t.teresa_row'),
+  'purging an account leaves the registered person with its email unchanged'
 );
 
 select * from finish();
