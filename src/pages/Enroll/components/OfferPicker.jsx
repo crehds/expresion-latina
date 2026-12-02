@@ -14,8 +14,8 @@ export default function OfferPicker({
   kind, onKind, offers, current = undefined, onPick,
 }) {
   return (
-    <fieldset className="enroll__step">
-      <legend className="heading-xs enroll__legend">1. ¿Qué quieres tomar?</legend>
+    <fieldset className="enroll__step enroll__picker">
+      <legend className="enroll__heading">1. ¿Qué quieres tomar?</legend>
       <div className="enroll__kinds">
         {[['course', 'Un curso'], ['package', 'Un paquete']].map(([value, label]) => (
           <label key={value} className="enroll__kind" htmlFor={`enroll-kind-${value}`}>
@@ -26,12 +26,12 @@ export default function OfferPicker({
               checked={kind === value}
               onChange={() => onKind(value)}
             />
-            {label}
+            <span>{label}</span>
           </label>
         ))}
       </div>
       {offers.length === 0 && (
-        <p className="text-md enroll__empty">
+        <p className="enroll__text">
           Por ahora no hay
           {' '}
           {kind === 'course' ? 'cursos' : 'paquetes'}
@@ -39,7 +39,7 @@ export default function OfferPicker({
           abiertos para inscribirse.
         </p>
       )}
-      <ul className="enroll__options">
+      <ul className="enroll__options" aria-label="Curso o paquete">
         {offers.map((offer) => (
           <li key={offer.id}>
             <label
@@ -53,10 +53,11 @@ export default function OfferPicker({
                 checked={current?.id === offer.id}
                 onChange={() => onPick(offer.id)}
               />
+              <span className="enroll__dot" aria-hidden="true" />
               <span className="enroll__option-text">
                 <span className="enroll__option-name">{offer.name}</span>
-                <span className="text-sm enroll__muted">{offer.when ?? 'Los cursos del paquete, ciclo completo'}</span>
-                <span className="text-sm enroll__muted">{`Ciclo de ${offer.cycleLabel}`}</span>
+                <span className="enroll__small">{offer.when ?? 'Los cursos del paquete, ciclo completo'}</span>
+                <span className="enroll__small">{`Ciclo de ${offer.cycleLabel}`}</span>
               </span>
               <span className="enroll__option-price">{formatSoles(offer.price)}</span>
             </label>

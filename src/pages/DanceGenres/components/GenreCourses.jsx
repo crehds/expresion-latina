@@ -17,20 +17,20 @@ function GenreCourses({ genreId }) {
 
   return (
     <section className="genre-courses" aria-labelledby="genre-courses-title">
-      <h2 id="genre-courses-title" className="heading-xs dance-videos__subheading">
-        Cursos para inscribirte
+      <h2 id="genre-courses-title" className="genre-courses__heading">
+        Cursos de este mes
       </h2>
       <ul className="genre-courses__list">
         {courses.map((course) => (
           <li key={course.id} className="genre-courses__item">
             <span className="genre-courses__text">
-              <span className="text-md genre-courses__name">{course.name}</span>
-              <span className="text-sm genre-courses__meta">
+              <span className="genre-courses__name">{course.name}</span>
+              <span className="genre-courses__meta">
                 {`${course.when} · Ciclo de ${course.cycleLabel}`}
               </span>
             </span>
             <Link
-              className="text-md genre-courses__enroll"
+              className="genre-courses__enroll"
               to={`/enroll?course=${course.id}`}
               aria-label={`Inscribirme en ${course.name}`}
             >

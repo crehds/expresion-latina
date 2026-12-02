@@ -37,7 +37,7 @@ describe('the courses of a genre', () => {
   it('lists each offered course with its days, hours and cycle, and an "Inscribirme" to /enroll', async () => {
     renderCourses('salsa', services);
 
-    const section = await screen.findByRole('region', { name: 'Cursos para inscribirte' });
+    const section = await screen.findByRole('region', { name: 'Cursos de este mes' });
     expect(within(section).getByText('Salsa · Principiantes')).toBeInTheDocument();
     expect(within(section).getByText(/Lun y Mié 19:00–20:30/)).toBeInTheDocument();
     expect(within(section).getByText(/diciembre de 2026/)).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe('the courses of a genre', () => {
   it('lists only the courses of that genre', async () => {
     renderCourses('salsa', services);
 
-    await screen.findByRole('region', { name: 'Cursos para inscribirte' });
+    await screen.findByRole('region', { name: 'Cursos de este mes' });
     expect(screen.queryByText('Bachata · Intermedio')).not.toBeInTheDocument();
   });
 

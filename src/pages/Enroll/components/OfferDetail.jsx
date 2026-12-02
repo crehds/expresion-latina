@@ -20,31 +20,39 @@ export default function OfferDetail({ offer, isPackage, whatsapp }) {
   const total = (offer.classes ?? []).length;
   return (
     <section className="enroll__step" aria-labelledby="enroll-cycle">
-      <h2 id="enroll-cycle" className="heading-xs enroll__legend">2. Ciclo completo</h2>
+      <h2 id="enroll-cycle" className="enroll__heading">2. Ciclo completo</h2>
       {offer.started && (
-        <p className="text-md enroll__notice">
-          Este ciclo ya empezó: escríbenos por
-          {' '}
-          <WhatsApp whatsapp={whatsapp} />
-          {' '}
-          para sumarte a las clases que quedan. Mientras tanto, puedes inscribirte en el siguiente
-          ciclo completo.
-        </p>
+        <div className="enroll__notice" role="note">
+          <p className="enroll__strong">
+            Este ciclo ya empezó: escríbenos por
+            {' '}
+            <WhatsApp whatsapp={whatsapp} />
+            {' '}
+            para sumarte a las clases que quedan.
+          </p>
+          <p className="enroll__small">
+            Mientras tanto, puedes inscribirte en el siguiente ciclo completo.
+          </p>
+        </div>
       )}
       <div className="enroll__cycle">
-        <p className="enroll__cycle-title">{`Ciclo de ${offer.cycleLabel}`}</p>
-        <p className="text-sm enroll__muted">{isPackage ? `${plural(total)} en total` : plural(total)}</p>
-        <p className="enroll__cycle-price">{formatSoles(offer.price)}</p>
+        <span className="enroll__option-text">
+          <span className="enroll__option-name">{`Ciclo de ${offer.cycleLabel}`}</span>
+          <span className="enroll__small">{isPackage ? `${plural(total)} en total` : plural(total)}</span>
+        </span>
+        <span className="enroll__option-price">{formatSoles(offer.price)}</span>
       </div>
-      {parts.map((part) => (
-        <div key={part.name} className="enroll__dates">
-          <p className="enroll__dates-title">{`Fechas de ${part.name} (${plural(part.classes.length)})`}</p>
-          <p className="text-sm enroll__muted">{part.datesText}</p>
-          {part.skipped.map((line) => <p key={line} className="text-sm enroll__muted">{line}</p>)}
-        </div>
-      ))}
-      <p className="text-sm enroll__muted">Las clases son en los días que toca cada curso.</p>
-      <p className="text-sm enroll__muted">
+      <div className="enroll__blocks">
+        {parts.map((part) => (
+          <div key={part.name}>
+            <p className="enroll__dates-title">{`Fechas de ${part.name} (${plural(part.classes.length)})`}</p>
+            <p className="enroll__text">{part.datesText}</p>
+            {part.skipped.map((line) => <p key={line} className="enroll__text">{line}</p>)}
+          </div>
+        ))}
+        <p className="enroll__faint">Las clases son en los días que toca cada curso.</p>
+      </div>
+      <p className="enroll__faint">
         ¿Quieres menos clases? Escríbenos por
         {' '}
         <WhatsApp whatsapp={whatsapp} />

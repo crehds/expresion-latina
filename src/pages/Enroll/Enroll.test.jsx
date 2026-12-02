@@ -89,8 +89,7 @@ describe('a course whose current cycle has not started', () => {
     expect(mySubscriptions.requestCourse).toHaveBeenCalledWith('c-salsa');
     expect(await screen.findByRole('heading', { name: 'Solicitud enviada' })).toBeInTheDocument();
     expect(screen.getByText('Recibimos tu solicitud')).toBeInTheDocument();
-    expect(screen.getByText(/La academia confirmará tu inscripción cuando registre tu pago\./))
-      .toBeInTheDocument();
+    expect(screen.getByText('3. La academia confirma tu pago')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ir a Mi cuenta' })).toHaveAttribute('href', '/account');
   });
 });

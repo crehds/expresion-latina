@@ -22,21 +22,22 @@ const ERROR_TEXT = {
 };
 const GENERIC_ERROR = 'No pudimos enviar tu solicitud. Inténtalo de nuevo.';
 
-function Summary({ offer }) {
+function Summary({ offer, withClasses = false, state = null }) {
+  const rows = [
+    ['Inscripción', offer.name, true],
+    ['Plan', `Ciclo completo de ${offer.cycleLabel}`, false],
+    ...(withClasses ? [['Clases', String((offer.classes ?? []).length), false]] : []),
+    ['Precio', formatSoles(offer.price), true],
+    ...(state ? [['Estado', state, false]] : []),
+  ];
   return (
     <dl className="enroll__summary">
-      <div>
-        <dt>Inscripción</dt>
-        <dd>{offer.name}</dd>
-      </div>
-      <div>
-        <dt>Plan</dt>
-        <dd>{`Ciclo completo de ${offer.cycleLabel}`}</dd>
-      </div>
-      <div>
-        <dt>Precio</dt>
-        <dd>{formatSoles(offer.price)}</dd>
-      </div>
+      {rows.map(([label, value, strong]) => (
+        <div key={label} className="enroll__summary-row">
+          <dt>{label}</dt>
+          <dd className={strong ? 'enroll__strong' : undefined}>{value}</dd>
+        </div>
+      ))}
     </dl>
   );
 }
@@ -44,39 +45,45 @@ function Summary({ offer }) {
 function Sent({ offer, whatsapp }) {
   return (
     <Page title="Solicitud enviada" lead="Falta un paso: el pago. Aquí tienes cómo hacerlo." className="enroll">
-      <section className="enroll__step" aria-labelledby="enroll-received">
-        <h2 id="enroll-received" className="heading-xs enroll__legend">Recibimos tu solicitud</h2>
-        <p className="text-md">
-          {`Tu inscripción en ${offer.name} (Ciclo completo de ${offer.cycleLabel}, ${formatSoles(offer.price)}) está pendiente. Todavía no tienes un lugar en la lista de la clase: lo tendrás cuando la academia confirme tu pago.`}
-        </p>
-        <p className="text-md">La academia confirmará tu inscripción cuando registre tu pago.</p>
-      </section>
-      <section className="enroll__step" aria-labelledby="enroll-how">
-        <h2 id="enroll-how" className="heading-xs enroll__legend">Cómo pagar</h2>
-        <p className="text-md">{`Monto: ${formatSoles(offer.price)}`}</p>
-        <ol className="enroll__how">
-          <li>Paga por QR o por transferencia, o en efectivo en la academia.</li>
-          <li>
-            Envía el comprobante por
-            {' '}
-            <WhatsApp whatsapp={whatsapp} />
-            .
-          </li>
-          <li>
-            La academia confirma tu pago. El estado pasa de «Pendiente» a «Confirmada» y lo ves
-            en Mi cuenta.
-          </li>
-        </ol>
-      </section>
-      <section className="enroll__step" aria-labelledby="enroll-request">
-        <h2 id="enroll-request" className="heading-xs enroll__legend">Tu solicitud</h2>
-        <Summary offer={offer} />
-        <p className="text-sm enroll__muted">Estado: Pendiente</p>
-        <p className="text-sm enroll__muted">
-          Mientras esté pendiente, puedes anular tu solicitud desde Mi cuenta.
-        </p>
-        <Link className="enroll__link-button" to="/account">Ir a Mi cuenta</Link>
-      </section>
+      <div className="enroll__layout">
+        <div className="enroll__main">
+          <section className="enroll__card" aria-labelledby="enroll-received">
+            <span className="enroll__chip">Pendiente</span>
+            <h2 id="enroll-received" className="enroll__heading">Recibimos tu solicitud</h2>
+            <p className="enroll__text">
+              {`Tu inscripción en ${offer.name} (Ciclo completo de ${offer.cycleLabel}, ${formatSoles(offer.price)}) está pendiente. Todavía no tienes un lugar en la lista de la clase: lo tendrás cuando la academia confirme tu pago.`}
+            </p>
+          </section>
+          <section className="enroll__step" aria-labelledby="enroll-how">
+            <h2 id="enroll-how" className="enroll__heading">Cómo pagar</h2>
+            <p className="enroll__strong enroll__text">{`Monto: ${formatSoles(offer.price)}`}</p>
+            <ol className="enroll__how">
+              <li>
+                <span className="enroll__strong">1. Paga por QR o por transferencia</span>
+                <span className="enroll__text">También puedes pagar en efectivo en la academia.</span>
+              </li>
+              <li>
+                <span className="enroll__strong">2. Envía el comprobante por WhatsApp</span>
+                <span className="enroll__text"><WhatsApp whatsapp={whatsapp} /></span>
+              </li>
+              <li>
+                <span className="enroll__strong">3. La academia confirma tu pago</span>
+                <span className="enroll__text">
+                  El estado pasa de «Pendiente» a «Confirmada» y lo ves en Mi cuenta.
+                </span>
+              </li>
+            </ol>
+          </section>
+        </div>
+        <aside className="enroll__aside" aria-labelledby="enroll-request">
+          <h2 id="enroll-request" className="enroll__heading enroll__heading--sm">Tu solicitud</h2>
+          <Summary offer={offer} state="Pendiente" />
+          <p className="enroll__note">
+            Mientras esté pendiente, puedes anular tu solicitud desde Mi cuenta.
+          </p>
+          <Link className="enroll__button" to="/account">Ir a Mi cuenta</Link>
+        </aside>
+      </div>
     </Page>
   );
 }
@@ -85,8 +92,13 @@ const offerShape = PropTypes.shape({
   name: PropTypes.string.isRequired,
   cycleLabel: PropTypes.string.isRequired,
   price: PropTypes.number.isRequired,
+  classes: PropTypes.arrayOf(PropTypes.shape({ date: PropTypes.string })),
 });
-Summary.propTypes = { offer: offerShape.isRequired };
+Summary.propTypes = {
+  offer: offerShape.isRequired,
+  withClasses: PropTypes.bool,
+  state: PropTypes.string,
+};
 Sent.propTypes = {
   offer: offerShape.isRequired,
   whatsapp: PropTypes.shape({ link: PropTypes.string, number: PropTypes.string }).isRequired,
@@ -150,6 +162,25 @@ export default function Enroll() {
     body = <PageState kind="error" message="No pudimos cargar las clases. Inténtalo de nuevo." onRetry={reload} />;
   } else if (!member && !visitor) {
     body = <PageState kind="loading" message="Cargando tu sesión…" />;
+  } else if (visitor && current) {
+    body = (
+      <div className="enroll__layout">
+        <div className="enroll__card enroll__visitor">
+          <h2 className="enroll__heading">Para inscribirte necesitas una cuenta</h2>
+          <p className="enroll__text">
+            Ingresa o crea una cuenta para enviar tu solicitud. Lo que elegiste se queda aquí.
+          </p>
+          <div className="enroll__actions">
+            <Link className="enroll__button" to="/login">Ingresar</Link>
+            <Link className="enroll__button enroll__button--ghost" to="/login">Crear una cuenta</Link>
+          </div>
+        </div>
+        <aside className="enroll__aside" aria-labelledby="enroll-chosen">
+          <h2 id="enroll-chosen" className="enroll__heading enroll__heading--sm">Lo que elegiste</h2>
+          <Summary offer={current} />
+        </aside>
+      </div>
+    );
   } else {
     body = (
       <div className="enroll__layout">
@@ -164,28 +195,15 @@ export default function Enroll() {
           {current && <OfferDetail offer={current} isPackage={kind === 'package'} whatsapp={whatsapp} />}
         </div>
         {current && (
-          <aside className="enroll__aside">
-            <h2 className="heading-xs enroll__legend">{member ? 'Resumen' : 'Lo que elegiste'}</h2>
-            <Summary offer={current} />
-            {member ? (
-              <>
-                <p className="text-sm enroll__muted">
-                  El pago se hace fuera de la web. Tu solicitud queda pendiente hasta que la
-                  academia confirme tu pago.
-                </p>
-                {error && <p className="text-md enroll__error" role="alert">{error}</p>}
-                <Button variant="primary" onClick={send} disabled={sending}>Enviar solicitud</Button>
-              </>
-            ) : (
-              <div className="enroll__visitor">
-                <h3 className="heading-xs">Para inscribirte necesitas una cuenta</h3>
-                <p className="text-sm enroll__muted">
-                  Ingresa o crea una cuenta para enviar tu solicitud. Lo que elegiste se queda aquí.
-                </p>
-                <Link className="enroll__link-button" to="/login">Ingresar</Link>
-                <Link className="enroll__link-button" to="/login">Crear una cuenta</Link>
-              </div>
-            )}
+          <aside className="enroll__aside" aria-labelledby="enroll-summary">
+            <h2 id="enroll-summary" className="enroll__heading enroll__heading--sm">Resumen</h2>
+            <Summary offer={current} withClasses />
+            <p className="enroll__note">
+              El pago se hace fuera de la web. Tu solicitud queda pendiente hasta que la
+              academia confirme tu pago.
+            </p>
+            {error && <p className="enroll__error" role="alert">{error}</p>}
+            <Button variant="primary" onClick={send} disabled={sending}>Enviar solicitud</Button>
           </aside>
         )}
       </div>
