@@ -2,7 +2,8 @@
  * The admin's file of one person (S4, S5, S6, S10): who they are, their subscriptions with the
  * plan, the classes it covers, the state and what is paid; the payments of those subscriptions;
  * and, only for a person with an account, the pase libre as delivery 1 left it. The tab and the
- * new-subscription panel live in the address (`?tab=subscriptions|payments|pass`, `?subscribe=1`).
+ * new-subscription panel live in the address (`?tab=subscriptions|payments|pass|attendance`,
+ * `?subscribe=1`).
  * Everything is read again after a change, so the screen shows what is stored.
  */
 import PropTypes from 'prop-types';
@@ -19,6 +20,9 @@ import { todayInLima } from '../../../../shared/limaCalendar';
 import BackendContext from '../../../../shared/backend/BackendContext';
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import { loadCoursesData, namedCourses } from '../../../catalog/ui/CoursesAdminData';
+import useCourseAttendance from '../../../courseAttendance/composition/useCourseAttendance';
+import { ATTENDANCE_TAB } from '../../../courseAttendance/ui/admin/adminAttendanceCopy';
+import PersonAttendance from '../../../courseAttendance/ui/admin/PersonAttendance';
 import MemberPeriods from '../../../membership/ui/MemberPeriods';
 import { ACTIVE, INACTIVE, paymentLine } from '../../../membership/ui/membershipCopy';
 import NewSubscriptionPanel from '../../../subscriptions/ui/person/NewSubscriptionPanel';
@@ -29,7 +33,7 @@ import RecordPaymentPanel from './RecordPaymentPanel';
 import './css/person-file.css';
 
 const TABS = {
-  subscriptions: 'Suscripciones', payments: 'Pagos', pass: 'Pase libre',
+  subscriptions: 'Suscripciones', payments: 'Pagos', pass: 'Pase libre', attendance: ATTENDANCE_TAB,
 };
 const initials = (name) => {
   const words = name.split(/\s+/).filter(Boolean).slice(0, 2);
@@ -44,6 +48,7 @@ export default function PersonFile({ personId }) {
   const membership = services?.membership ?? null;
   const catalog = services?.catalog ?? null;
   const coursesAdmin = services?.coursesAdmin ?? null;
+  const courseAttendance = useCourseAttendance();
   const [params, setParams] = useSearchParams();
   const [state, setState] = useState({ phase: 'loading' });
   const [payTarget, setPayTarget] = useState(null);
@@ -112,7 +117,12 @@ export default function PersonFile({ personId }) {
   }
 
   const { person, periods } = state;
-  const tabs = person.accountId && membership ? Object.keys(TABS) : ['subscriptions', 'payments'];
+  const tabs = [
+    'subscriptions',
+    'payments',
+    ...(person.accountId && membership ? ['pass'] : []),
+    ...(courseAttendance ? ['attendance'] : []),
+  ];
   const asked = params.get('tab');
   const tab = tabs.includes(asked) ? asked : 'subscriptions';
   const change = (edit) => {
@@ -197,6 +207,14 @@ export default function PersonFile({ personId }) {
             />
           )}
           {tab === 'payments' && <PaymentsTable rows={payments} />}
+          {tab === 'attendance' && (
+            <PersonAttendance
+              personName={person.fullName}
+              subscriptions={subscriptions}
+              data={data}
+              named={named}
+            />
+          )}
           {tab === 'pass' && (
             <>
               <p className="person-file__pass-state">
