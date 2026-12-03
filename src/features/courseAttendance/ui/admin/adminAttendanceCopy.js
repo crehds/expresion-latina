@@ -42,6 +42,10 @@ export const summaryLine = (classes, absences, upcoming) => [
   plural(absences, 'falta marcada', 'faltas marcadas'),
   `${plural(upcoming, 'clase', 'clases')} aún no ${upcoming === 1 ? 'ocurre' : 'ocurren'}`,
 ].join(' · ');
+/** The summary of a day row: "3 clases · 1 falta marcada", or "2 clases · aún no ocurren". */
+export const daySummary = (classes, absences, upcoming) => (upcoming === classes
+  ? `${plural(classes, 'clase', 'clases')} · aún no ${classes === 1 ? 'ocurre' : 'ocurren'}`
+  : `${plural(classes, 'clase', 'clases')} · ${plural(absences, 'falta marcada', 'faltas marcadas')}`);
 export const CHANGED_SHEET = 'Clases que cambiaron: a quién avisar';
 export const noAttendanceYet = (name, count) => (count === 1
   ? `${name}: 1 clase inscrita, sin asistencias todavía.`
