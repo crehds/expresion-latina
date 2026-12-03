@@ -165,6 +165,15 @@ describe('AdminPersonDetail: where "Volver" goes', () => {
     expect(screen.queryByRole('link', { name: 'Volver a personas' })).not.toBeInTheDocument();
   });
 
+  it('keeps the origin after switching tabs', async () => {
+    const back = { to: '/admin/attendance/class/c-1/2026-12-07/19:00', label: 'Volver a la clase' };
+    const { user } = setup({ path: entry(back) });
+
+    await user.click(await screen.findByRole('tab', { name: 'Pagos' }));
+
+    expect(await screen.findByRole('link', { name: back.label })).toHaveAttribute('href', back.to);
+  });
+
   it('returns to the people list with no state', async () => {
     setup();
 

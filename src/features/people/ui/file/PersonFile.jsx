@@ -10,7 +10,7 @@ import PropTypes from 'prop-types';
 import {
   useCallback, useContext, useEffect, useMemo, useState,
 } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import useBack from '../../../../shared/navigation/useBack';
 
@@ -51,6 +51,7 @@ export default function PersonFile({ personId }) {
   const coursesAdmin = services?.coursesAdmin ?? null;
   const courseAttendance = useCourseAttendance();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const origin = useBack({ to: '/admin/people', label: 'Volver a personas' });
   const [state, setState] = useState({ phase: 'loading' });
   const [payTarget, setPayTarget] = useState(null);
@@ -130,7 +131,8 @@ export default function PersonFile({ personId }) {
   const change = (edit) => {
     const next = new URLSearchParams(params);
     edit(next);
-    setParams(next);
+    // Keeps the router state, so "Volver" still returns to where the user came from.
+    setParams(next, { state: location.state });
   };
   const closePanel = () => change((next) => next.delete('subscribe'));
 
