@@ -68,6 +68,19 @@ describe('MismatchList', () => {
     )).toBeInTheDocument();
   });
 
+  it('in the phone sheet, leaves the title to the sheet and keeps the line that says what it is for', () => {
+    render(
+      <MemoryRouter>
+        <MismatchList rows={ROWS} inSheet />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('heading', { name: TITLE })).not.toBeInTheDocument();
+    expect(screen.getByText(/^Confirmaciones de clases que ya no están en el horario/)).toBeInTheDocument();
+    expect(document.querySelector('.mismatch-list')).toHaveClass('mismatch-list--sheet');
+    expect(classes()).toHaveLength(2);
+  });
+
   it('groups the confirmations by class, in date and time order, each with its header and count', () => {
     renderList();
 

@@ -173,3 +173,54 @@
     align-items: stretch;
   }
 }
+
+/* The phone sheet: its header is the title, so the list has no frame of its own; each class is
+ * a card and its names are rows split by a line, as in the mockup. */
+.mismatch-list--sheet {
+  gap: var(--space-sm);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mismatch-list--sheet .mismatch-list__classes {
+  gap: var(--space-sm);
+}
+
+.mismatch-list--sheet .mismatch-list__class {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.2rem;
+  padding: 1.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.mismatch-list--sheet .mismatch-list__when {
+  font-size: 1.3rem;
+  line-height: 1.8rem;
+}
+
+.mismatch-list--sheet .mismatch-list__members {
+  flex-direction: column;
+  gap: 0;
+  margin-top: var(--space-2xs);
+  padding: 0;
+}
+
+.mismatch-list--sheet .mismatch-list__members > li {
+  border-top: 1px solid var(--surface-border);
+}
+
+.mismatch-list--sheet .mismatch-list__name {
+  min-height: 4.8rem;
+}
+
+.mismatch-list--sheet .mismatch-list__copy {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3xs);
+  margin-top: var(--space-2xs);
+}

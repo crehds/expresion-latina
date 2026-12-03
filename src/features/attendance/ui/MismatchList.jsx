@@ -70,7 +70,7 @@ function ChangedClass({ info, rows }) {
         ))}
       </ul>
       <div className="mismatch-list__copy">
-        <Button size="sm" aria-label={copyNamesLabel(info)} onClick={copyNames}>{COPY_NAMES}</Button>
+        <Button aria-label={copyNamesLabel(info)} onClick={copyNames}>{COPY_NAMES}</Button>
         <p className="mismatch-list__status" role="status" aria-live="polite">{status}</p>
       </div>
     </li>
@@ -95,7 +95,8 @@ ChangedClass.propTypes = {
   rows: PropTypes.arrayOf(rowShape).isRequired,
 };
 
-export default function MismatchList({ rows }) {
+// In the phone sheet the sheet's own title names the list, so it does not repeat it.
+export default function MismatchList({ rows, inSheet = false }) {
   const titleId = useId();
 
   if (rows.length === 0) {
@@ -103,8 +104,11 @@ export default function MismatchList({ rows }) {
   }
 
   return (
-    <section className="mismatch-list" aria-labelledby={titleId}>
-      <h3 className="heading-sm mismatch-list__title" id={titleId}>{MISMATCH_TITLE}</h3>
+    <section
+      className={inSheet ? 'mismatch-list mismatch-list--sheet' : 'mismatch-list'}
+      aria-labelledby={inSheet ? undefined : titleId}
+    >
+      {!inSheet && <h3 className="heading-sm mismatch-list__title" id={titleId}>{MISMATCH_TITLE}</h3>}
       <p className="text-md mismatch-list__intro">{MISMATCH_INTRO}</p>
       <ul className="mismatch-list__classes">
         {byClass(rows).map((item) => (
@@ -117,4 +121,5 @@ export default function MismatchList({ rows }) {
 
 MismatchList.propTypes = {
   rows: PropTypes.arrayOf(rowShape).isRequired,
+  inSheet: PropTypes.bool,
 };

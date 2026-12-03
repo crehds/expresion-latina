@@ -514,6 +514,24 @@
 }
 
 /* ---- The make-up panel ---- */
+/* The form fills the panel, so its buttons sit at the bottom edge as the mockup draws them,
+ * Cancelar on the right. */
+.makeup-panel {
+  min-height: 100%;
+}
+
+.makeup-panel .slide-over__actions {
+  margin-top: auto;
+}
+
+.makeup-panel .slide-over__actions > :last-child {
+  margin-left: auto;
+}
+
+.makeup-panel__check {
+  flex: none;
+}
+
 .makeup-panel h3 {
   margin: 0;
   font-size: 1.6rem;
@@ -735,8 +753,40 @@
     justify-content: center;
   }
 
-  /* The phone lists the classes as lines (day, state); the hours are in the schedule line. */
-  .person-attendance__block .data-table__table th:nth-child(2),
+  /* The phone lists the classes as lines, the day in bold over its state; the hours are in the
+   * schedule line. The header row stays for screen readers only. */
+  .person-attendance__block .data-table__table,
+  .person-attendance__block .data-table__table tbody {
+    display: block;
+  }
+
+  .person-attendance__block .data-table__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .person-attendance__block .data-table__table tbody tr {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+    padding: 1rem 1.4rem;
+    border-top: 1px solid var(--surface-border);
+  }
+
+  .person-attendance__block .data-table__table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .person-attendance__block .data-table__table td:first-child {
+    font-weight: 600;
+  }
+
   .person-attendance__block .data-table__table td:nth-child(2) {
     display: none;
   }
@@ -751,5 +801,9 @@
 
   .makeup-panel__date {
     width: 100%;
+  }
+
+  .makeup-panel .slide-over__actions > :first-child {
+    flex: 1 1 auto;
   }
 }
