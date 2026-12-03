@@ -43,19 +43,18 @@ const ROSTER = [
   MAKEUP,
 ];
 
+// Classes of Salsa in December: 2, 7, 14, 16, 21, 23, 28 and 30 (8 and 9 are holidays).
+const plan = (id, extra) => ({
+  id, courseId: 'c-1', cycleId: 'y-1', firstClass: null, classCount: null, ...extra,
+});
+const PLANS = [
+  plan('l-1'),
+  plan('l-2', { firstClass: '2026-12-02', classCount: 3 }),
+  plan('l-9', { firstClass: '2026-12-02', classCount: 3 }),
+];
+
 const ok2 = (data) => ({ ok: true, data });
-const LIBRE = {
-  memberId: 'm-1',
-  fullName: 'Gabriela Neyra Arce',
-  classDate: '2026-12-07',
-  startTime: '19:00',
-  endTime: '20:30',
-  genreId: 'salsa',
-  roomKey: 'sala-1',
-  genreName: 'Salsa',
-  roomLabel: 'Sala 1',
-};
-// Salsa with its teacher and room, so a pase libre confirmation can be matched to the class.
+// Salsa with its teacher and room.
 const withTeacher = () => {
   const services = catalogServices();
   services.catalog.loadCatalog = vi.fn(async () => ok2({
@@ -68,7 +67,7 @@ const withTeacher = () => {
 };
 
 function setup({
-  roster = ROSTER, now = AFTER_END, overrides = {}, libre = [LIBRE],
+  roster = ROSTER, now = AFTER_END, overrides = {}, plans = PLANS,
 } = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(now));
@@ -78,10 +77,18 @@ function setup({
     clearAbsence: vi.fn(async () => ok()),
     ...overrides,
   };
-  const attendance = { listUpcomingConfirmations: vi.fn(async () => ok2(libre)) };
+  const attendance = { listUpcomingConfirmations: vi.fn(async () => ok2([])) };
+  const subscriptionsAdmin = {
+    listDetails: vi.fn(async () => ok2([{ id: 's-1', status: 'confirmed', plans }])),
+  };
   render(
     <BackendContext.Provider
-      value={{ enabled: true, services: { ...withTeacher(), courseAttendance, attendance } }}
+      value={{
+        enabled: true,
+        services: {
+          ...withTeacher(), courseAttendance, attendance, subscriptionsAdmin,
+        },
+      }}
     >
       <MemoryRouter initialEntries={[PATH]}>
         <Routes>
@@ -111,7 +118,7 @@ describe('AdminAttendanceClass', () => {
   it('marks an absence only once the class has ended', async () => {
     const { courseAttendance, user } = setup({ now: BEFORE_END });
     await screen.findByRole('heading', { name: 'Salsa · Principiantes' });
-    expect(screen.getByRole('status')).toHaveTextContent('Esta clase aún no ocurre.');
+    expect(screen.getByText(/^Esta clase aún no ocurre\./)).toHaveAttribute('role', 'status');
     expect(markButton('Ana Quispe Mamani')).toHaveAttribute('aria-disabled', 'true');
     await user.click(markButton('Ana Quispe Mamani'));
     expect(courseAttendance.markAbsence).not.toHaveBeenCalled();
@@ -147,23 +154,61 @@ describe('AdminAttendanceClass', () => {
     expect(await screen.findByText('Valeria Montoya Ríos')).toBeInTheDocument();
   });
 
-  it('shows who confirmed the class with the pase libre, read only, and none of other classes', async () => {
-    const { attendance } = setup({
-      libre: [LIBRE, { ...LIBRE, fullName: 'Otra Clase', startTime: '17:00' }],
+  it('drops the pase libre section and no longer reads the confirmations', async () => {
+    const { attendance } = setup();
+    await screen.findByRole('heading', { name: 'Salsa · Principiantes' });
+    expect(screen.queryByRole('region', { name: 'Pase libre' })).toBeNull();
+    expect(attendance.listUpcomingConfirmations).not.toHaveBeenCalled();
+  });
+
+  describe('Por terminar su plan', () => {
+    it('lists whose plan ends in this class or the next, with the end date', async () => {
+      setup();
+      const section = await screen.findByRole('region', { name: 'Por terminar su plan' });
+      expect(within(section).getByText('1 persona')).toBeInTheDocument();
+      expect(within(section).getByText(
+        'Su plan termina en esta clase o en la siguiente. Avísales para que renueven.',
+      )).toBeInTheDocument();
+      expect(within(section).getByText('RH')).toBeInTheDocument();
+      expect(within(section).getByText('Rosa Huamán Torres')).toBeInTheDocument();
+      expect(within(section).getByText('Parcial · 4 clases · termina el lunes 14 de diciembre'))
+        .toBeInTheDocument();
+      expect(within(section).queryByText('Ana Quispe Mamani')).toBeNull();
     });
-    const section = await screen.findByRole('region', { name: 'Pase libre' });
-    expect(within(section).getByText('Gabriela Neyra Arce')).toBeInTheDocument();
-    expect(within(section).getByText('1 confirmado')).toBeInTheDocument();
-    expect(within(section).queryByRole('button')).toBeNull();
-    expect(screen.queryByText('Otra Clase')).toBeNull();
-    expect(attendance.listUpcomingConfirmations).toHaveBeenCalledWith({
-      fromDate: '2026-12-07', toDate: '2026-12-07',
+
+    it('says the plan ends in this class when it is the last one', async () => {
+      setup({ plans: [plan('l-1'), plan('l-2', { firstClass: '2026-12-02', classCount: 2 })] });
+      const section = await screen.findByRole('region', { name: 'Por terminar su plan' });
+      expect(within(section).getByText('Parcial · 4 clases · termina en esta clase')).toBeInTheDocument();
+    });
+
+    it('says nobody is about to finish and offers no button', async () => {
+      setup({ plans: [plan('l-1'), plan('l-2', { firstClass: '2026-12-02', classCount: 8 })] });
+      const section = await screen.findByRole('region', { name: 'Por terminar su plan' });
+      expect(within(section).getByText('Nadie está por terminar su plan.')).toBeInTheDocument();
+      expect(within(section).queryByRole('button')).toBeNull();
+    });
+
+    it('copies the names and says so, or says it could not', async () => {
+      const { user } = setup();
+      const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      const section = await screen.findByRole('region', { name: 'Por terminar su plan' });
+      await user.click(within(section).getByRole('button', { name: 'Copiar nombres de quienes terminan su plan' }));
+      expect(writeText).toHaveBeenCalledWith('Rosa Huamán Torres');
+      expect(within(section).getByRole('status')).toHaveTextContent('Nombres copiados');
+      writeText.mockRejectedValueOnce(new Error('denied'));
+      await user.click(within(section).getByRole('button', { name: 'Copiar nombres de quienes terminan su plan' }));
+      expect(within(section).getByRole('status'))
+        .toHaveTextContent('No pudimos copiar los nombres. Selecciónalos en la lista.');
     });
   });
 
-  it('says nobody of the pase libre confirmed the class', async () => {
-    setup({ libre: [] });
-    const section = await screen.findByRole('region', { name: 'Pase libre' });
-    expect(within(section).getByText('Nadie del pase libre confirmó esta clase.')).toBeInTheDocument();
+  it('links every name of the class to the person file', async () => {
+    setup();
+    await screen.findByRole('heading', { name: 'Salsa · Principiantes' });
+    expect(screen.getByRole('link', { name: 'Ana Quispe Mamani' })).toHaveAttribute('href', '/admin/people/p-l-1');
+    expect(screen.getAllByRole('link', { name: 'Rosa Huamán Torres' }).map((a) => a.getAttribute('href')))
+      .toEqual(['/admin/people/p-l-2', '/admin/people/p-l-2']);
+    expect(screen.getByRole('link', { name: 'Marco Ríos Tello' })).toHaveAttribute('href', '/admin/people/p-9');
   });
 });

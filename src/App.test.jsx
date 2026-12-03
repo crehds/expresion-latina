@@ -514,7 +514,7 @@ describe('App admin routes', () => {
 
       expect(await heading(1, 'Administración')).toBeInTheDocument();
       expect(await heading(2, 'Asistencia')).toBeInTheDocument();
-      // The week overview (delivery 4) reads the pase libre confirmations once.
+      // The week overview (delivery 4) reads the membership confirmations once.
       await waitFor(() => expect(listUpcomingConfirmations).toHaveBeenCalledTimes(1));
       expect(searchMembers).not.toHaveBeenCalled();
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });

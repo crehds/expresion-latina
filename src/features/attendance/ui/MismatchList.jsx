@@ -38,23 +38,28 @@ function byClass(rows) {
   return [...classes.values()].sort((a, b) => startOf(a.info).localeCompare(startOf(b.info)));
 }
 
-function ChangedClass({ info, rows }) {
-  const titleId = useId();
-  const whenId = useId();
+/** `[status, copy]`: copies the names one per line and says whether it could. */
+export function useCopyNames(names) {
   const [status, setStatus] = useState('');
-  const members = rows
-    .map((row) => ({ id: row.memberId, name: row.fullName ?? UNNAMED_MEMBER }))
-    .sort(byName);
-
-  const copyNames = async () => {
+  const copy = async () => {
     try {
       // Throws as well when the browser has no clipboard, or refuses it here.
-      await navigator.clipboard.writeText(members.map(({ name }) => name).join('\n'));
+      await navigator.clipboard.writeText(names.join('\n'));
       setStatus(NAMES_COPIED);
     } catch {
       setStatus(COPY_FAILED);
     }
   };
+  return [status, copy];
+}
+
+function ChangedClass({ info, rows }) {
+  const titleId = useId();
+  const whenId = useId();
+  const members = rows
+    .map((row) => ({ id: row.memberId, name: row.fullName ?? UNNAMED_MEMBER }))
+    .sort(byName);
+  const [status, copyNames] = useCopyNames(members.map(({ name }) => name));
 
   return (
     <li className="mismatch-list__class">

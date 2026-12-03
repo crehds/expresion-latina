@@ -1,10 +1,8 @@
 /**
  * The week of the academy's course classes (odd/tasks/business-model-d4-attendance S2, S3), as the
  * approved overview draws it: the week in words, three counters, the classes of each day with
- * their teacher, their counts and the pase libre confirmed for them, and the holidays that left
- * the week without classes. Each class links to its list. `libre` maps a class's identity
- * (`classKey`) to its confirmations, or is null while they are not known. Without the attendance
- * service (the backend is off) it renders nothing.
+ * their teacher and their counts, and the holidays that left the week without classes. Each
+ * class links to its list. Without the attendance service (the backend is off) it renders nothing.
  */
 import PropTypes from 'prop-types';
 import { useCallback, useEffect, useState } from 'react';
@@ -14,9 +12,8 @@ import { dayLabel } from '../../../attendance/ui/attendanceCopy';
 import useCoursesCatalog from '../../../subscriptions/ui/admin/useCoursesCatalog';
 import useCourseAttendance from '../../composition/useCourseAttendance';
 import { classEnded } from '../../domain/courseAttendance';
-import courseClassKey from './classKey';
 import {
-  COURSE_CLASSES_ERROR, ENROLLED, FREE_PASS_CONFIRMED, HAPPENED, MAKING_UP_HERE, MARKED_ABSENCES,
+  COURSE_CLASSES_ERROR, ENROLLED, HAPPENED, MAKING_UP_HERE, MARKED_ABSENCES,
   NOT_YET, NOT_YET_HAPPENED, OPEN_LIST, TODAY, UPCOMING_CLASSES, WEEK_CLASSES, holidayNote,
   CHANGED_SHEET, openListLabel, summaryLine, weekLine,
 } from './adminAttendanceCopy';
@@ -38,7 +35,7 @@ Counter.propTypes = {
 };
 
 export default function CourseClasses({
-  from, to, today, libre = null, changedCount = 0, onOpenChanged = undefined,
+  from, to, today, changedCount = 0, onOpenChanged = undefined,
 }) {
   const service = useCourseAttendance();
   const catalog = useCoursesCatalog();
@@ -85,7 +82,6 @@ export default function CourseClasses({
                 const range = `${c.startsAt} a ${c.endsAt}`;
                 const course = courses.get(c.courseId);
                 const name = course?.name ?? '';
-                const key = course && courseClassKey({ course, rooms: catalog.rooms, ...c });
                 return (
                   <li className="course-classes__item" key={`${c.courseId} ${c.date} ${c.startsAt}`}>
                     <span className="course-classes__what">
@@ -99,7 +95,6 @@ export default function CourseClasses({
                       <Counter term={ENROLLED} value={c.enrolled} />
                       <Counter term={MARKED_ABSENCES} value={c.ended ? c.absences : NOT_YET} />
                       <Counter term={MAKING_UP_HERE} value={c.makeups} />
-                      <Counter term={FREE_PASS_CONFIRMED} value={libre ? libre.get(key) ?? 0 : '—'} />
                     </dl>
                     <Link
                       className="button button--secondary button--md"
@@ -134,7 +129,6 @@ CourseClasses.propTypes = {
   from: PropTypes.string.isRequired,
   to: PropTypes.string.isRequired,
   today: PropTypes.string.isRequired,
-  libre: PropTypes.instanceOf(Map),
   changedCount: PropTypes.number,
   onOpenChanged: PropTypes.func,
 };

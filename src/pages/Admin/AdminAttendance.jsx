@@ -1,7 +1,7 @@
 /**
  * The attendance overview of the admin frame (odd/tasks/business-model-d4-attendance S2, S3, as
- * the approved mockup draws it): the course classes of the week with their counts and the pase
- * libre confirmed for each, and, apart, the confirmations whose class left the schedule
+ * the approved mockup draws it): the course classes of the week with their counts and, apart,
+ * the confirmations whose class left the schedule
  * (Spec: Schedule Changes, odd/tasks/admin-polish S14), who to contact. The frame brings the
  * heading of the area and the landmark, so this one adds only its own level 2 heading.
  *
@@ -50,16 +50,6 @@ function compareWithSchedule(rows, { fromDate, toDate }, getSessionsForDate) {
   } catch {
     return { degraded: true, mismatched: [] };
   }
-}
-
-// How many confirmations each class has, by the identity every confirmation carries.
-function countByClass(rows) {
-  const counts = new Map();
-  rows.forEach((row) => {
-    const key = occurrenceKey(row);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  });
-  return counts;
 }
 
 // Monday to Sunday of the week `today` falls in.
@@ -115,7 +105,6 @@ export default function AdminAttendance() {
     () => (state.phase === 'done' ? compareWithSchedule(state.rows, state.window, getSessionsForDate) : null),
     [state, getSessionsForDate],
   );
-  const libre = useMemo(() => (state.phase === 'done' ? countByClass(state.rows) : null), [state]);
 
   if (!attendance) {
     return null;
@@ -142,7 +131,6 @@ export default function AdminAttendance() {
         from={week.from}
         to={week.to}
         today={today}
-        libre={libre}
         changedCount={view ? new Set(view.mismatched.map(occurrenceKey)).size : 0}
         onOpenChanged={() => setSheet(true)}
       />

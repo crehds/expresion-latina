@@ -374,6 +374,29 @@
   line-height: 1.8rem;
 }
 
+.class-roster__name {
+  align-self: flex-start;
+  color: var(--att-violet-text);
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
+
+.class-roster__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 1.2rem 1.4rem 1.4rem;
+  border-top: 1px solid var(--att-line);
+}
+
+.class-roster__copy-status {
+  min-height: 2rem;
+  margin: 0;
+  color: #d6d6dd;
+  font-size: 1.3rem;
+}
+
 .class-roster__empty {
   margin: 0;
   padding: 1.6rem 1.4rem;

@@ -1383,7 +1383,7 @@ async function expectCleanPage(page, step) {
 }
 
 // The week overview of the admin area, against the real PostgREST and the seed:
-// the week in words, its three counters, and, from the pase libre, the confirmation
+// the week in words, its three counters, and, from the membership, the confirmation
 // that matches no class of the schedule under "Clases que cambiaron" (written with
 // SQL as the postgres role: it stands for what a member confirmed from the schedule).
 async function weekOverview(page, userId) {
@@ -1417,7 +1417,7 @@ async function weekOverview(page, userId) {
   await page.waitForLoadState('networkidle');
   reads.stop();
 
-  assert.ok(reads.answers.length >= 1, 'la página no leyó las confirmaciones del pase libre');
+  assert.ok(reads.answers.length >= 1, 'la página no leyó las confirmaciones de la membresía');
   reads.answers.forEach((answer) => assert.equal(answer.status(), 200, 'la lectura de la asistencia no dio 200'));
   const offRow = mismatch.getByRole('listitem').filter({ hasText: offSchedule.genreName });
   await offRow.getByRole('link', { name: NAME, exact: true }).first().waitFor();

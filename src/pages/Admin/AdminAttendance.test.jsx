@@ -148,7 +148,7 @@ describe('AdminAttendance', () => {
       expect(dd('Clases que aún no ocurren')).toHaveTextContent('1');
     });
 
-    it('writes each class with its teacher, its counts and the pase libre confirmed for it', async () => {
+    it('writes each class with its teacher, its counts and no pase libre count', async () => {
       render1();
       const list = await screen.findByRole('list', { name: /Clases de jueves, 22 de octubre/ });
       expect(within(list).getByText('19:00 a 20:30 · Salsa · Principiantes')).toBeInTheDocument();
@@ -157,8 +157,7 @@ describe('AdminAttendance', () => {
       expect(within(list).getByText('Inscritos').nextElementSibling).toHaveTextContent('5');
       expect(within(list).getByText('Faltas marcadas').nextElementSibling).toHaveTextContent('Aún no');
       expect(within(list).getByText('Recuperan aquí').nextElementSibling).toHaveTextContent('2');
-      await waitFor(() => expect(within(list).getByText('Pase libre confirmados').nextElementSibling)
-        .toHaveTextContent('2'));
+      expect(within(list).queryByText('Pase libre confirmados')).toBeNull();
       expect(within(list).getByRole('link', { name: 'Abrir la lista de Salsa · Principiantes, 19:00 a 20:30' }))
         .toHaveAttribute('href', `/admin/attendance/class/c-1/${THURSDAY}/19:00`);
     });

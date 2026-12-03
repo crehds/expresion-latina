@@ -6,27 +6,28 @@
  */
 import PropTypes from 'prop-types';
 import {
-  useCallback, useContext, useEffect, useRef, useState,
+  useCallback, useEffect, useRef, useState,
 } from 'react';
 import { Link } from 'react-router-dom';
 
-import { PageState } from '../../../../components';
-import BackendContext from '../../../../shared/backend/BackendContext';
-import { occurrenceKey } from '../../../attendance/domain/occurrences';
+import { Button, PageState } from '../../../../components';
+import { useCopyNames } from '../../../attendance/ui/MismatchList';
+import useSubscriptionsAdmin from '../../../subscriptions/composition/useSubscriptionsAdmin';
 import { weekdayOf } from '../../../../shared/limaCalendar';
+import { COPY_NAMES } from '../../../attendance/ui/attendanceCopy';
 import { shortDate } from '../../../subscriptions/ui/person/personCopy';
 import useCoursesCatalog from '../../../subscriptions/ui/admin/useCoursesCatalog';
 import useCourseAttendance from '../../composition/useCourseAttendance';
 import { classEnded } from '../../domain/courseAttendance';
 import { classDay } from '../courseAttendanceCopy';
-import courseClassKey from './classKey';
+import endingPlans from '../../domain/endingPlans';
 import {
-  ABSENT_BUTTON, ASSUMED_ATTENDED, CONFIRMED_LABEL, FREE_PASS_ERROR, FREE_PASS_NOBODY,
-  FREE_PASS_NOTE, FREE_PASS_TITLE, confirmedCount,
+  ABSENT_BUTTON, ASSUMED_ATTENDED, COPY_ENDING_LABEL, ENDING_NOTE, ENDING_TITLE, NOBODY_ENDING,
   BACK_TO_WEEK, CLASS_ERROR, CLASS_NOT_FOUND, ENROLLED_TITLE,
   HAPPENED, LOADING_CLASS, MAKEUPS_TITLE, MAKING_UP, MARK_AT_END, NOBODY_ENROLLED,
   NOBODY_MAKING_UP, NOT_YET_HAPPENED, STATE_ABSENT, STATE_ATTENDED, STATE_ENROLLED, UNMARKED,
-  absencesMarked, dateLine, makeupOn, markLabel, markMessage, notYetNote, people, planLine,
+  absencesMarked, dateLine, endingLine, makeupOn, markLabel, markMessage, notYetNote, people,
+  planLine,
 } from './adminAttendanceCopy';
 
 import './css/course-attendance-admin.css';
@@ -41,6 +42,23 @@ function endOf(course, date, startsAt) {
   return slot?.endsAt ?? null;
 }
 
+/** The name, linked to the person file, over `children` (the line under it). */
+function Who({ row, children = null }) {
+  return (
+    <span className="class-roster__who">
+      <Link className="class-roster__name" to={`/admin/people/${encodeURIComponent(row.personId)}`}>
+        {row.name}
+      </Link>
+      {children}
+    </span>
+  );
+}
+
+Who.propTypes = {
+  row: PropTypes.shape({ personId: PropTypes.string, name: PropTypes.string }).isRequired,
+  children: PropTypes.node,
+};
+
 function Row({ children, name }) {
   return (
     <li className="class-roster__row">
@@ -52,13 +70,53 @@ function Row({ children, name }) {
 
 Row.propTypes = { children: PropTypes.node.isRequired, name: PropTypes.string.isRequired };
 
+/** "Por terminar su plan": who to tell to renew, with the names ready to copy. */
+function EndingSection({ ending }) {
+  const [status, copyNames] = useCopyNames(ending.map(({ row }) => row.name));
+  return (
+    <section className="class-roster__section" aria-labelledby="class-roster-ending">
+      <header className="class-roster__section-head">
+        <h3 className="heading-xs" id="class-roster-ending">{ENDING_TITLE}</h3>
+        <span className="class-roster__count">{people(ending.length)}</span>
+      </header>
+      {ending.length === 0 && <p className="class-roster__empty">{NOBODY_ENDING}</p>}
+      {ending.length > 0 && (
+        <>
+          <p className="class-roster__help">{ENDING_NOTE}</p>
+          <ul className="class-roster__list">
+            {ending.map(({ row, lastDate, isLast }) => (
+              <Row key={row.planId} name={row.name}>
+                <Who row={row}>
+                  <span className="class-roster__plan">{endingLine(row, lastDate, isLast)}</span>
+                </Who>
+              </Row>
+            ))}
+          </ul>
+          <div className="class-roster__copy">
+            <Button aria-label={COPY_ENDING_LABEL} onClick={copyNames}>{COPY_NAMES}</Button>
+            <p className="class-roster__copy-status" role="status" aria-live="polite">{status}</p>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+EndingSection.propTypes = {
+  ending: PropTypes.arrayOf(PropTypes.shape({
+    row: PropTypes.shape({ planId: PropTypes.string, name: PropTypes.string }),
+    lastDate: PropTypes.string,
+    isLast: PropTypes.bool,
+  })).isRequired,
+};
+
 export default function ClassRoster({ courseId, date, startsAt }) {
   const service = useCourseAttendance();
   const catalog = useCoursesCatalog();
   const [state, setState] = useState({ phase: 'loading' });
   const [message, setMessage] = useState('');
-  const attendance = useContext(BackendContext).services?.attendance ?? null;
-  const [libre, setLibre] = useState(null);
+  const subscriptions = useSubscriptionsAdmin();
+  const [plans, setPlans] = useState(null);
   const mounted = useRef(true);
 
   const load = useCallback(async () => {
@@ -69,12 +127,14 @@ export default function ClassRoster({ courseId, date, startsAt }) {
   useEffect(() => {
     mounted.current = true;
     if (service) load();
-    if (attendance) {
-      attendance.listUpcomingConfirmations({ fromDate: date, toDate: date })
-        .then((result) => { if (mounted.current) setLibre(result.ok ? result.data : 'failed'); });
+    if (subscriptions) {
+      subscriptions.listDetails({})
+        .then((result) => {
+          if (mounted.current) setPlans(result.ok ? result.data.flatMap((s) => s.plans ?? []) : []);
+        });
     }
     return () => { mounted.current = false; };
-  }, [service, load, attendance, date]);
+  }, [service, load, subscriptions]);
 
   if (!service) return null;
 
@@ -106,10 +166,9 @@ export default function ClassRoster({ courseId, date, startsAt }) {
   const enrolled = state.rows.filter((r) => r.kind === 'enrolled');
   const makeups = state.rows.filter((r) => r.kind === 'makeup');
   const marked = enrolled.filter((r) => r.absent).length;
-  const key = courseClassKey({
-    course, rooms: catalog.rooms, date, startsAt, endsAt,
+  const ending = endingPlans({
+    rows: enrolled, plans: plans ?? [], course, holidays: catalog.holidays, date, startsAt,
   });
-  const confirmed = Array.isArray(libre) ? libre.filter((r) => occurrenceKey(r) === key) : [];
   const teacher = catalog.teachers.find((t) => t.id === course.teacherId)?.name;
 
   const toggle = async (row) => {
@@ -156,10 +215,9 @@ export default function ClassRoster({ courseId, date, startsAt }) {
               <ul className="class-roster__list">
                 {enrolled.map((row) => (
                   <Row key={row.planId} name={row.name}>
-                    <span className="class-roster__who">
-                      <span>{row.name}</span>
+                    <Who row={row}>
                       <span className="class-roster__plan">{planLine(row)}</span>
-                    </span>
+                    </Who>
                     {!ended && <span className="att-chip">{STATE_ENROLLED}</span>}
                     {ended && row.absent && <span className="att-chip att-chip--amber">{STATE_ABSENT}</span>}
                     {ended && !row.absent && <span className="att-chip att-chip--violet">{STATE_ATTENDED}</span>}
@@ -189,10 +247,9 @@ export default function ClassRoster({ courseId, date, startsAt }) {
             <ul className="class-roster__list">
               {makeups.map((row) => (
                 <Row key={row.planId} name={row.name}>
-                  <span className="class-roster__who">
-                    <span>{row.name}</span>
+                  <Who row={row}>
                     <span className="class-roster__plan">{row.missed ? makeupOn(shortDate(row.missed.date)) : ''}</span>
-                  </span>
+                  </Who>
                   <span className="att-chip att-chip--violet">{ended ? STATE_ATTENDED : MAKING_UP}</span>
                 </Row>
               ))}
@@ -200,33 +257,9 @@ export default function ClassRoster({ courseId, date, startsAt }) {
             )}
           </section>
         </div>
-        {attendance && (
-          <div className="class-roster__column">
-            <section className="class-roster__section" aria-labelledby="class-roster-free-pass">
-              <header className="class-roster__section-head">
-                <h3 className="heading-xs" id="class-roster-free-pass">{FREE_PASS_TITLE}</h3>
-                {libre && libre !== 'failed' && (
-                  <span className="class-roster__count">{confirmedCount(confirmed.length)}</span>
-                )}
-              </header>
-              <p className="class-roster__help">{FREE_PASS_NOTE}</p>
-              {libre === 'failed' && <p className="class-roster__empty" role="alert">{FREE_PASS_ERROR}</p>}
-              {Array.isArray(libre) && confirmed.length === 0 && (
-                <p className="class-roster__empty">{FREE_PASS_NOBODY}</p>
-              )}
-              {confirmed.length > 0 && (
-                <ul className="class-roster__list">
-                  {confirmed.map((r) => (
-                    <Row key={r.memberId} name={r.fullName}>
-                      <span className="class-roster__who">{r.fullName}</span>
-                      <span className="att-chip">{CONFIRMED_LABEL}</span>
-                    </Row>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
-        )}
+        <div className="class-roster__column">
+          <EndingSection ending={ending} />
+        </div>
       </div>
     </section>
   );
