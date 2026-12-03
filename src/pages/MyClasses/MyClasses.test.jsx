@@ -92,6 +92,16 @@ describe('MyClasses', () => {
     expect(service.roster).toHaveBeenCalledWith({ courseId: 'c-1', date: '2026-12-21', startsAt: '19:00' });
   });
 
+  it('colours each chip of an ended class by its state, as the mockup does', async () => {
+    renderPage();
+
+    const roster = await screen.findByRole('list', { name: 'Lista de la clase' });
+    const chip = (text, row) => within(within(roster).getAllByRole('listitem')[row]).getByText(text);
+    expect(chip('Asistió', 0)).toHaveClass('my-classes__chip', 'my-classes__chip--attended');
+    expect(chip('Faltó', 1)).toHaveClass('my-classes__chip', 'my-classes__chip--absent');
+    expect(chip('Recupera aquí', 2)).toHaveClass('my-classes__chip', 'my-classes__chip--makeup');
+  });
+
   it('turns away an account that is not linked to a teacher, without asking for any class', async () => {
     const service = renderPage({ teacher: null });
 

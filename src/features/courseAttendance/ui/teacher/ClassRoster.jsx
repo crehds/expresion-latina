@@ -38,9 +38,10 @@ export default function ClassRoster({
     return () => { current = false; };
   }, [service, courseId, date, startsAt]);
 
+  // The text and the chip's modifier: attended is violet, absent amber, enrolled plain.
   const stateOf = (row) => {
-    if (row.absent) return ABSENT;
-    return ended ? ATTENDED : ENROLLED;
+    if (row.absent) return [ABSENT, ' my-classes__chip--absent'];
+    return ended ? [ATTENDED, ' my-classes__chip--attended'] : [ENROLLED, ''];
   };
   const summaryLine = () => {
     if (!roster) return '';
@@ -68,14 +69,17 @@ export default function ClassRoster({
             <strong>{summaryLine()}</strong>
           </p>
           <ul className="my-classes__roster" aria-label={ROSTER_LABEL}>
-            {roster.map((row) => (
-              <li key={`${row.kind} ${row.name}`} className="my-classes__person">
-                <span className="my-classes__avatar" aria-hidden="true">{initials(row.name)}</span>
-                <span className="my-classes__name">{row.name}</span>
-                {row.kind === 'makeup' && <span className="my-classes__chip">{MAKEUP_HERE}</span>}
-                <span className="my-classes__chip">{stateOf(row)}</span>
-              </li>
-            ))}
+            {roster.map((row) => {
+              const [state, modifier] = stateOf(row);
+              return (
+                <li key={`${row.kind} ${row.name}`} className="my-classes__person">
+                  <span className="my-classes__avatar" aria-hidden="true">{initials(row.name)}</span>
+                  <span className="my-classes__name">{row.name}</span>
+                  {row.kind === 'makeup' && <span className="my-classes__chip my-classes__chip--makeup">{MAKEUP_HERE}</span>}
+                  <span className={`my-classes__chip${modifier}`}>{state}</span>
+                </li>
+              );
+            })}
           </ul>
           <p className="my-classes__note">{MAKEUP_NOTE}</p>
         </>
