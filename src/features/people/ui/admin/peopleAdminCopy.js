@@ -26,8 +26,8 @@ export const NOW_HEADER = 'Ahora tiene';
 export const ACTIONS_HEADER = 'Acciones';
 export const WITH_ACCOUNT = 'Con cuenta';
 export const WITHOUT_ACCOUNT = 'Sin cuenta';
-export const PASS_ACTIVE = 'Pase libre vigente';
-export const NOTHING_ACTIVE = 'Sin suscripciones activas';
+export const PASS_ACTIVE = 'Membresía vigente';
+export const NOTHING_ACTIVE = 'Sin suscripción ni membresía';
 export const NO_CONTACT = 'Sin contacto';
 
 export const NEW = 'Nueva persona';

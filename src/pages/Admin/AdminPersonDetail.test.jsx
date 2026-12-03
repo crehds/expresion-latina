@@ -161,11 +161,11 @@ describe('AdminPersonDetail: the file', () => {
     expect(screen.getByRole('link', { name: 'Volver a personas' })).toHaveAttribute('href', '/admin/people');
     expect(screen.getByRole('link', { name: 'Editar' })).toHaveAttribute('href', '/admin/people?edit=p-1&from=file');
     expect(screen.getAllByRole('tab').map((t) => t.textContent))
-      .toEqual(['Suscripciones', 'Pagos', 'Pase libre']);
+      .toEqual(['Suscripciones', 'Pagos', 'Membresía']);
     expect(screen.getByRole('tab', { name: 'Suscripciones' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('a person without an account has no Pase libre, even asked by address', async () => {
+  it('a person without an account has no Membresía, even asked by address', async () => {
     const { membership } = setup({ person: BRUNO, path: '/admin/people/p-2?tab=pass' });
     await screen.findByRole('heading', { name: 'Bruno Díaz' });
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Suscripciones', 'Pagos']);
@@ -183,7 +183,7 @@ describe('AdminPersonDetail: the file', () => {
     await screen.findByRole('tab', { name: 'Pagos' });
     await user.click(screen.getByRole('tab', { name: 'Pagos' }));
     expect(where()).toBe('/admin/people/p-1?tab=payments');
-    await user.click(screen.getByRole('tab', { name: 'Pase libre' }));
+    await user.click(screen.getByRole('tab', { name: 'Membresía' }));
     expect(where()).toBe('/admin/people/p-1?tab=pass');
   });
 });
@@ -256,8 +256,8 @@ describe('AdminPersonDetail: Pagos', () => {
   });
 });
 
-describe('AdminPersonDetail: Pase libre', () => {
-  it('shows the pase libre of the account with its periods', async () => {
+describe('AdminPersonDetail: Membresía', () => {
+  it('shows the membresía of the account with its periods', async () => {
     const { membership } = setup({ path: '/admin/people/p-1?tab=pass' });
     expect(await screen.findByText('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).toBeInTheDocument();
     expect(membership.listPeriods).toHaveBeenCalledWith('a-1');
@@ -479,11 +479,11 @@ describe('AdminPersonDetail: the Asistencia tab', () => {
     recordMakeup: vi.fn(async () => ok({ id: 'mk-2' })),
   });
 
-  it('appears after Pase libre when attendance by course is on', async () => {
+  it('appears after Membresía when attendance by course is on', async () => {
     setup({ courseAttendance: attendance() });
     await screen.findByRole('tab', { name: 'Asistencia' });
     expect(screen.getAllByRole('tab').map((t) => t.textContent))
-      .toEqual(['Suscripciones', 'Pagos', 'Pase libre', 'Asistencia']);
+      .toEqual(['Suscripciones', 'Pagos', 'Membresía', 'Asistencia']);
   });
 
   it('shows each class of the plan with its state and the make-ups used', async () => {

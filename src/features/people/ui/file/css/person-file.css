@@ -228,7 +228,7 @@
     align-self: stretch;
   }
 
-  /* Four tabs (with the pase libre) are a 2 by 2 grid, as the phone mockup draws them. */
+  /* Four tabs (with Membresía) are a 2 by 2 grid, as the phone mockup draws them. */
   .person-file__tabs:has(> :nth-child(4)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -1,5 +1,5 @@
 /**
- * Pase libre of Mi cuenta (S10): the member's own paid periods of delivery 1, read the way the
+ * Membresía of Mi cuenta (S10): the member's own paid periods of delivery 1, read the way the
  * membership feature reads them for a member (the database shows a member only their own). The
  * status is worked out here from the periods and today in Lima, as for the directory.
  */
@@ -49,9 +49,9 @@ export default function MyPass({ userId }) {
 
   return (
     <section className="account__card account__section" aria-labelledby="account-pass-title">
-      <h2 className="heading-sm account__heading" id="account-pass-title">Pase libre</h2>
+      <h2 className="heading-sm account__heading" id="account-pass-title">Membresía</h2>
       {failed && (
-        <p className="account__message" role="alert">No pudimos cargar tu pase libre. Inténtalo de nuevo.</p>
+        <p className="account__message" role="alert">No pudimos cargar tu membresía. Inténtalo de nuevo.</p>
       )}
       {periods && !failed && (
         <>

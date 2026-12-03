@@ -1,7 +1,7 @@
 /**
  * The admin's file of one person (S4, S5, S6, S10): who they are, their subscriptions with the
  * plan, the classes it covers, the state and what is paid; the payments of those subscriptions;
- * and, only for a person with an account, the pase libre as delivery 1 left it. The tab and the
+ * and, only for a person with an account, the membership as delivery 1 left it. The tab and the
  * new-subscription panel live in the address (`?tab=subscriptions|payments|pass|attendance`,
  * `?subscribe=1`).
  * Everything is read again after a change, so the screen shows what is stored.
@@ -33,7 +33,7 @@ import RecordPaymentPanel from './RecordPaymentPanel';
 import './css/person-file.css';
 
 const TABS = {
-  subscriptions: 'Suscripciones', payments: 'Pagos', pass: 'Pase libre', attendance: ATTENDANCE_TAB,
+  subscriptions: 'Suscripciones', payments: 'Pagos', pass: 'Membresía', attendance: ATTENDANCE_TAB,
 };
 const initials = (name) => {
   const words = name.split(/\s+/).filter(Boolean).slice(0, 2);

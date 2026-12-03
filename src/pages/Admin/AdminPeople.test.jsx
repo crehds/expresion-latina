@@ -86,10 +86,10 @@ describe('AdminPeople', () => {
     const row = within(section).getByText('Ana Quispe Mamani').closest('tr');
     expect(row).toHaveTextContent('ana.quispe@example.test');
     expect(row).toHaveTextContent('Con cuenta');
-    expect(row).toHaveTextContent('Pase libre vigente');
+    expect(row).toHaveTextContent('Membresía vigente');
     expect(within(section).getByText('Rosa Huamán Torres').closest('tr')).toHaveTextContent('Sin cuenta');
     expect(within(section).getByText('Rosa Huamán Torres').closest('tr')).toHaveTextContent('+51 987 654 321');
-    expect(within(section).getByText('Rosa Huamán Torres').closest('tr')).toHaveTextContent('Sin suscripciones activas');
+    expect(within(section).getByText('Rosa Huamán Torres').closest('tr')).toHaveTextContent('Sin suscripción ni membresía');
     expect(within(section).getByRole('link', { name: 'Ana Quispe Mamani' })).toHaveAttribute('href', '/admin/people/p2');
   });
 
@@ -117,8 +117,8 @@ describe('AdminPeople', () => {
     const row = (await screen.findByText('Bachata · Intermedio')).closest('tr');
     expect(row).toHaveTextContent('Bachata · IntermedioConfirmada');
     expect(row).toHaveTextContent('Salsa + BachataPendiente');
-    expect(row).toHaveTextContent('Pase libre vigente');
-    expect(screen.getByText('Rosa Huamán Torres').closest('tr')).toHaveTextContent('Sin suscripciones activas');
+    expect(row).toHaveTextContent('Membresía vigente');
+    expect(screen.getByText('Rosa Huamán Torres').closest('tr')).toHaveTextContent('Sin suscripción ni membresía');
   });
 
   it('keeps the plain column when the subscriptions cannot be read', async () => {
@@ -127,7 +127,7 @@ describe('AdminPeople', () => {
       listDetails: vi.fn(() => Promise.reject(new Error('down'))),
     });
 
-    expect((await screen.findByText('Ana Quispe Mamani')).closest('tr')).toHaveTextContent('Pase libre vigente');
+    expect((await screen.findByText('Ana Quispe Mamani')).closest('tr')).toHaveTextContent('Membresía vigente');
   });
 
   it('searches right away with the Buscar button', async () => {

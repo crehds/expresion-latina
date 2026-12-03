@@ -147,7 +147,7 @@
   grid-column: 1 / -1;
 }
 
-/* Lists, chips and rows of Mis suscripciones, Mis pagos and Pase libre. */
+/* Lists, chips and rows of Mis suscripciones, Mis pagos and Membresía. */
 .account__list {
   display: flex;
   flex-direction: column;
@@ -204,7 +204,7 @@
   margin: 0;
 }
 
-/* A row of a list with no card around it: a payment, a period of the pase libre. */
+/* A row of a list with no card around it: a payment, a period of the membership. */
 .account__row-item {
   display: flex;
   flex-wrap: wrap;

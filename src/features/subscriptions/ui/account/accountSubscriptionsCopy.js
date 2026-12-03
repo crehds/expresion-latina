@@ -6,7 +6,7 @@ import { ORIGIN_LABEL, PLAN_LABEL } from '../subscriptionsCopy';
 export const NO_SUBSCRIPTIONS = 'Todavía no tienes suscripciones.';
 export const NO_PAYMENTS = 'Todavía no hay pagos registrados.';
 export const PENDING_NOTE = 'La academia confirmará tu inscripción cuando registre tu pago.';
-export const RENEW_NOTE = 'Si tu membresía está por terminar o ya terminó, escríbenos por WhatsApp para renovarla.';
+export const RENEW_NOTE = 'Si tu suscripción está por terminar o ya terminó, escríbenos por WhatsApp para renovarla.';
 export const CANCEL_REQUEST = 'Anular solicitud';
 export const CANCEL_QUESTION = '¿Anular esta solicitud? Podrás volver a pedirla cuando quieras.';
 export const CONFIRM_CANCEL = 'Sí, anular la solicitud';
