@@ -181,7 +181,6 @@ describe('App account routes', () => {
     '/privacy',
     '/account',
     '/admin/members',
-    '/admin/members/00000000-0000-4000-8000-000000000000',
     '/admin/attendance',
   ];
 
@@ -418,44 +417,6 @@ describe('App admin routes', () => {
     expect(searchMembers).not.toHaveBeenCalled();
   });
 
-  it('sends a visitor from the page of a member to the login page, asking the backend for nothing', async () => {
-    const { getMember, listPeriods, session } = renderAdmin(
-      `/admin/members/${MEMBER_ID}`,
-      sessionOf(SIGNED_OUT),
-    );
-
-    expect(await heading(1, 'Ingresar')).toBeInTheDocument();
-    expect(session.start).toHaveBeenCalled();
-    expect(getMember).not.toHaveBeenCalled();
-    expect(listPeriods).not.toHaveBeenCalled();
-  });
-
-  it('renders the not-found page at the page of a member for someone who is not an administrator, asking the backend for nothing', async () => {
-    const { getMember, listPeriods } = renderAdmin(
-      `/admin/members/${MEMBER_ID}`,
-      sessionOf({ profile: profile(false) }),
-    );
-
-    expect(await heading(1, /no encontramos/i)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Beto Ruiz' })).not.toBeInTheDocument();
-    expect(getMember).not.toHaveBeenCalled();
-    expect(listPeriods).not.toHaveBeenCalled();
-  });
-
-  it('answers not found at the page of a member while the backend is off, even for an administrator session', async () => {
-    render(
-      <MemoryRouter initialEntries={[`/admin/members/${MEMBER_ID}`]}>
-        <SessionContext.Provider value={sessionOf()}>
-          <ContentTestProvider><App /></ContentTestProvider>
-        </SessionContext.Provider>
-      </MemoryRouter>,
-    );
-
-    expect(await heading(1, /no encontramos/i)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument();
-  });
-
   it('answers not found while the backend is off, even if a session says the member is an administrator', async () => {
     render(
       <MemoryRouter initialEntries={['/admin/members']}>
@@ -527,7 +488,7 @@ describe('App admin routes', () => {
     });
 
     it('renders the admin layout without the public header and footer', async () => {
-      renderAdmin('/admin/members', sessionOf());
+      renderAdmin('/admin/people', sessionOf());
 
       await heading(1, 'Administración');
 
@@ -537,7 +498,7 @@ describe('App admin routes', () => {
     });
 
     it('brings the public header and footer back when the administrator leaves for the site', async () => {
-      renderAdmin('/admin/members', sessionOf());
+      renderAdmin('/admin/people', sessionOf());
       await heading(1, 'Administración');
 
       fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio' }));
@@ -551,7 +512,7 @@ describe('App admin routes', () => {
       genresChunk.gate = new Promise((resolve) => { genresChunk.release = resolve; });
       // The router wraps navigations in a transition, which keeps the old page; turned off
       // here, the boundary suspends again and the frame's layout effects are cleaned up.
-      renderAdmin('/admin/members', sessionOf(), { useTransitions: false });
+      renderAdmin('/admin/people', sessionOf(), { useTransitions: false });
       await heading(1, 'Administración');
 
       fireEvent.click(screen.getByRole('link', { name: 'Géneros' }));
@@ -590,8 +551,8 @@ describe('App admin routes', () => {
       expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
     });
 
-    it('moves from the members page to the attendance page through the sub-navigation', async () => {
-      const { listUpcomingConfirmations } = renderAdmin('/admin/members', sessionOf());
+    it('moves from the people page to the attendance page through the sub-navigation', async () => {
+      const { listUpcomingConfirmations } = renderAdmin('/admin/people', sessionOf());
       await heading(1, 'Administración');
 
       fireEvent.click(within(screen.getByRole('navigation', { name: 'Secciones de administración' }))
@@ -602,92 +563,16 @@ describe('App admin routes', () => {
       expect(listUpcomingConfirmations).toHaveBeenCalledTimes(1);
     });
 
-    it('renders the members page inside the admin frame', async () => {
-      const { searchMembers } = renderAdmin('/admin/members', sessionOf());
+    // Delivery 1's member pages retired into the Membresía tab of the person file.
+    it.each(['/admin/members', `/admin/members/${MEMBER_ID}`])(
+      'sends the old address %s to the people page, so a bookmark still lands somewhere useful',
+      async (path) => {
+        renderAdmin(path, sessionOf());
 
-      expect(await heading(1, 'Administración')).toBeInTheDocument();
-      expect(await heading(2, 'Miembros')).toBeInTheDocument();
-      expect(await screen.findByRole('link', { name: 'Beto Ruiz' }))
-        .toHaveAttribute('href', `/admin/members/${MEMBER_ID}`);
-      expect(searchMembers).toHaveBeenCalledWith('');
-      expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
-    });
-
-    // A link in the directory used to lead to the catch-all not-found page, because no
-    // route answered to the address of a member.
-    it('follows a member link from the directory to the page of that member, inside the same admin frame', async () => {
-      const { getMember, listPeriods } = renderAdmin('/admin/members', sessionOf());
-      await heading(1, 'Administración');
-
-      fireEvent.click(await screen.findByRole('link', { name: 'Beto Ruiz' }));
-
-      expect(await heading(2, 'Beto Ruiz')).toBeInTheDocument();
-      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-      expect(screen.getByRole('heading', { level: 1, name: 'Administración' })).toBeInTheDocument();
-      expect(screen.getAllByRole('main')).toHaveLength(1);
-      expect(screen.queryByRole('heading', { level: 2, name: 'Miembros' })).not.toBeInTheDocument();
-      expect(await heading(3, 'Pagos registrados')).toBeInTheDocument();
-      expect(getMember).toHaveBeenCalledWith(MEMBER_ID);
-      expect(listPeriods).toHaveBeenCalledWith(MEMBER_ID);
-      expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
-    });
-
-    it('renders the page of a member at its address, off the sub-navigation since Personas replaced it', async () => {
-      const { getMember } = renderAdmin(`/admin/members/${MEMBER_ID}`, sessionOf());
-
-      expect(await heading(2, 'Beto Ruiz')).toBeInTheDocument();
-      expect(screen.getByText('beto@example.test')).toBeInTheDocument();
-      expect(screen.getByText('Activo')).toBeInTheDocument();
-      expect(screen.getByText('Pagado hasta 31 de octubre de 2026')).toBeInTheDocument();
-      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
-      expect(within(subNavigation).queryByRole('link', { name: 'Miembros' })).not.toBeInTheDocument();
-      expect(within(subNavigation).queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
-      expect(screen.queryByText('Admin')).not.toBeInTheDocument();
-      expect(getMember).toHaveBeenCalledTimes(1);
-    });
-
-    it('goes back from the page of a member to the directory, which lists the members again', async () => {
-      const { searchMembers } = renderAdmin(`/admin/members/${MEMBER_ID}`, sessionOf());
-      await heading(2, 'Beto Ruiz');
-
-      fireEvent.click(screen.getByRole('link', { name: 'Volver a miembros' }));
-
-      expect(await heading(2, 'Miembros')).toBeInTheDocument();
-      expect(await screen.findByRole('link', { name: 'Beto Ruiz' })).toBeInTheDocument();
-      expect(searchMembers).toHaveBeenCalledWith('');
-    });
-
-    it('says inside the frame that the member is not there for an address that holds no id, asking for nothing', async () => {
-      const { getMember, listPeriods } = renderAdmin('/admin/members/not-a-uuid', sessionOf());
-
-      expect(await heading(2, 'Miembro no encontrado')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { level: 1, name: 'Administración' })).toBeInTheDocument();
-      expect(screen.getAllByRole('main')).toHaveLength(1);
-      expect(screen.getByRole('link', { name: 'Volver a miembros' })).toBeInTheDocument();
-      expect(getMember).not.toHaveBeenCalled();
-      expect(listPeriods).not.toHaveBeenCalled();
-    });
-
-    it('does not turn a longer address into the page of a member', async () => {
-      const { getMember } = renderAdmin(`/admin/members/${MEMBER_ID}/payments`, sessionOf());
-
-      expect(await heading(1, /no encontramos/i)).toBeInTheDocument();
-      expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument();
-      expect(getMember).not.toHaveBeenCalled();
-    });
-
-    it('keeps the members page reachable by its address, off the sub-navigation since Personas replaced it', async () => {
-      renderAdmin('/admin/members', sessionOf());
-
-      await heading(1, 'Administración');
-
-      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
-      expect(within(subNavigation).queryByRole('link', { name: 'Miembros' })).not.toBeInTheDocument();
-      expect(within(subNavigation).getByRole('link', { name: 'Personas' }))
-        .toHaveAttribute('href', '/admin/people');
-      expect(screen.queryByText('Admin')).not.toBeInTheDocument();
-      await screen.findByText('Beto Ruiz');
-    });
+        expect(await heading(2, 'Personas')).toBeInTheDocument();
+        expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
+      },
+    );
 
     it.each([
       ['/admin/people', 'Personas'],

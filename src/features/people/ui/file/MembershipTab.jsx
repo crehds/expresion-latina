@@ -12,7 +12,6 @@ import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import { todayInLima } from '../../../../shared/limaCalendar';
 import useMembership from '../../../membership/composition/useMembership';
 import { periodDays, periodState } from '../../../membership/domain/rules';
-import { DeleteConfirm } from '../../../membership/ui/MemberPeriods';
 import PeriodForm from '../../../membership/ui/PeriodForm';
 import {
   ACTIVE,
@@ -31,6 +30,7 @@ import {
   periodDaysText,
   periodRangeText,
 } from '../../../membership/ui/membershipCopy';
+import DeletePaymentConfirm from './DeletePaymentConfirm';
 
 const CHIP = { past: '', current: ' person-file__chip--violet', upcoming: ' person-file__chip--outline' };
 const HEADERS = ['Pago', 'Duración', 'Estado', 'Acciones'];
@@ -90,7 +90,7 @@ export default function MembershipTab({ person, periods, reload }) {
                   <td className="data-table__cell person-file__period-range">
                     {range}
                     {deleting === period.id && (
-                      <DeleteConfirm
+                      <DeletePaymentConfirm
                         onConfirm={() => erase(period.id)}
                         onCancel={() => setDeleting(null)}
                       />

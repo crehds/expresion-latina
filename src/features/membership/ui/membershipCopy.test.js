@@ -1,83 +1,22 @@
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { validatePeriod } from '../domain/periodValidation';
 import {
-  BACK_TO_MEMBERS,
   DEFAULT_DELETE_PERIOD_ERROR,
-  DEFAULT_MEMBER_ERROR,
   DEFAULT_SAVE_PERIOD_ERROR,
-  DEFAULT_SEARCH_ERROR,
-  LOADING_MEMBER,
-  MEMBER_NOT_FOUND,
-  MEMBER_NOT_FOUND_TITLE,
-  MEMBER_TITLE,
   PAYMENT_DATE_UNAVAILABLE,
   PERIOD_DATES_UNAVAILABLE,
-  RETRY,
   deletePeriodErrorMessage,
   deletePeriodLabel,
   editPeriodLabel,
   keepaliveStaleText,
   lastDueText,
-  memberErrorMessage,
-  membersFound,
   paidUntilText,
   paymentLine,
   periodFieldMessage,
   periodRangeText,
-  resultsLimited,
   savePeriodErrorMessage,
-  searchErrorMessage,
 } from './membershipCopy';
 import * as copy from './membershipCopy';
-
-describe('searchErrorMessage', () => {
-  it('tells a lost connection apart', () => {
-    expect(searchErrorMessage(RESULT_CODES.NETWORK))
-      .toBe('No hay conexión. Revisa tu internet e inténtalo de nuevo.');
-  });
-
-  it('tells a refused request apart, and asks for a new sign-in', () => {
-    expect(searchErrorMessage(RESULT_CODES.FORBIDDEN))
-      .toBe('No tienes permiso para ver a los miembros o tu sesión venció. Vuelve a ingresar.');
-  });
-
-  it.each(
-    Object.values(RESULT_CODES).filter(
-      (code) => ![RESULT_CODES.NETWORK, RESULT_CODES.FORBIDDEN].includes(code),
-    ),
-  )('gives the code %s the generic message', (code) => {
-    expect(searchErrorMessage(code)).toBe(DEFAULT_SEARCH_ERROR);
-  });
-
-  it.each(['constructor', 'toString', '', undefined, null, 42])(
-    'gives the generic message to %j, which is no code at all',
-    (code) => {
-      expect(searchErrorMessage(code)).toBe(DEFAULT_SEARCH_ERROR);
-    },
-  );
-
-  it('asks the member to try again in the generic message', () => {
-    expect(DEFAULT_SEARCH_ERROR).toBe('No pudimos buscar a los miembros. Inténtalo de nuevo.');
-  });
-});
-
-describe('membersFound', () => {
-  it('uses the singular for one member', () => {
-    expect(membersFound(1)).toBe('1 miembro');
-  });
-
-  it.each([2, 50])('uses the plural for %i members', (count) => {
-    expect(membersFound(count)).toBe(`${count} miembros`);
-  });
-});
-
-describe('resultsLimited', () => {
-  it('says how many results are shown and how to narrow the search', () => {
-    expect(resultsLimited(50)).toBe(
-      'Mostramos solo los primeros 50 resultados. Escribe más del nombre o del correo para afinar la búsqueda.',
-    );
-  });
-});
 
 describe('the payment lines', () => {
   it('writes the date of a payment without shifting its day', () => {
@@ -282,54 +221,6 @@ describe('paymentLine', () => {
       expect(paymentLine({ isActive: false, paidUntil })).toBe(PAYMENT_DATE_UNAVAILABLE);
     },
   );
-});
-
-describe('the page of one member', () => {
-  it('names the page and the way back to the directory', () => {
-    expect(MEMBER_TITLE).toBe('Miembro');
-    expect(BACK_TO_MEMBERS).toBe('Volver a miembros');
-  });
-
-  it('says what it is waiting for, and offers to try again', () => {
-    expect(LOADING_MEMBER).toBe('Cargando al miembro…');
-    expect(RETRY).toBe('Reintentar');
-  });
-
-  it('says plainly that the member is not there', () => {
-    expect(MEMBER_NOT_FOUND_TITLE).toBe('Miembro no encontrado');
-    expect(MEMBER_NOT_FOUND).toBe('No encontramos a este miembro.');
-  });
-});
-
-describe('memberErrorMessage', () => {
-  it('tells a lost connection apart', () => {
-    expect(memberErrorMessage(RESULT_CODES.NETWORK))
-      .toBe('No hay conexión. Revisa tu internet e inténtalo de nuevo.');
-  });
-
-  it('tells a refused request apart, and asks for a new sign-in', () => {
-    expect(memberErrorMessage(RESULT_CODES.FORBIDDEN))
-      .toBe('No tienes permiso para ver a este miembro o tu sesión venció. Vuelve a ingresar.');
-  });
-
-  it.each(
-    Object.values(RESULT_CODES).filter(
-      (code) => ![RESULT_CODES.NETWORK, RESULT_CODES.FORBIDDEN].includes(code),
-    ),
-  )('gives the code %s the generic message', (code) => {
-    expect(memberErrorMessage(code)).toBe(DEFAULT_MEMBER_ERROR);
-  });
-
-  it.each(['constructor', 'toString', '', undefined, null, 42])(
-    'gives the generic message to %j, which is no code at all',
-    (code) => {
-      expect(memberErrorMessage(code)).toBe(DEFAULT_MEMBER_ERROR);
-    },
-  );
-
-  it('asks the administrator to try again in the generic message', () => {
-    expect(DEFAULT_MEMBER_ERROR).toBe('No pudimos cargar al miembro. Inténtalo de nuevo.');
-  });
 });
 
 describe('the keep-alive notice', () => {

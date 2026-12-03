@@ -31,15 +31,16 @@
  * payment that ends today makes a class of another day say "Tu membresía vence el"
  * on its card; deleting it brings the checks back with their prompt. Then the
  * admin leg, before the account is deleted: while the member is no administrator
- * the menu has no "Admin" and /admin/members is the not-found page; the account
+ * the menu has no "Admin" and /admin/people is the not-found page; the account
  * is promoted with SQL, the page is reloaded (the profile loads once per
- * session), and the menu opens the directory, where the member is searched by
- * email and their page opened. There a payment is recorded (the start typed,
+ * session), and the menu opens Personas, where the person is searched by
+ * email and their file opened on the Membresía tab. There a payment is recorded (the start typed,
  * the end from "+1 mes", and the row in the database equal to what the form
  * showed), corrected to end yesterday, which makes the member inactive, and
  * refused when it overlaps (the real 23P01, read off the response). A payment
  * deleted with SQL behind the page's back is then corrected, and another one
- * deleted, to see the real answer of no row matched (NOT_FOUND) twice; the last
+ * deleted, to see the real answer of no row matched (NOT_FOUND) twice (the tab closes
+ * the panel or the question and shows the list again, with no notice); the last
  * payment is deleted with its two-step confirmation.
  * Then the keep-alive notice: a heartbeat four days old shows it,
  * `public.keepalive()` takes it away, and no row at all shows none either.
@@ -559,28 +560,33 @@ async function expectCount(locator, expected, message) {
   assert.equal(count, expected, message);
 }
 
+// The rows of the payments table: the ones that have an "Editar" button (the empty row has none).
 const paymentRows = (page) => page
-  .getByRole('region', { name: 'Pagos registrados' })
-  .getByRole('listitem');
+  .getByRole('table', { name: 'Pagos registrados' })
+  .getByRole('row')
+  .filter({ has: page.getByRole('button', { name: /^Editar el pago/ }) });
 
 // The group of shortcuts for the end is labelled "Atajos para la fecha de fin",
 // so the fields are found by their exact label.
 const startsOnField = (page) => page.getByLabel('Fecha de inicio', { exact: true });
 const endsOnField = (page) => page.getByLabel('Fecha de fin', { exact: true });
 
+// The form lives in a side panel, named after what it does.
+const paymentPanel = (page, name) => page.getByRole('dialog', { name });
+
 async function openPaymentForm(page) {
   await page.getByRole('button', { name: 'Registrar pago', exact: true }).click();
-  await page.getByRole('form', { name: 'Registrar pago' }).waitFor();
+  await paymentPanel(page, 'Registrar pago').waitFor();
 }
 
-// A form that saved goes away once the page has read the member again; one that
-// was refused stays, with its message.
+// A panel that saved closes once the page has read the person again; one that
+// was refused stays open, with its message.
 async function saveAndClose(page, formName, step) {
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   try {
-    await page.getByRole('form', { name: formName }).waitFor({ state: 'detached' });
+    await paymentPanel(page, formName).waitFor({ state: 'hidden' });
   } catch {
-    throw new Error(`${step} no cerró el formulario${await visibleAlerts(page)}`);
+    throw new Error(`${step} no cerró el panel${await visibleAlerts(page)}`);
   }
 }
 
@@ -592,10 +598,6 @@ async function recordPayment(page, startsOn, endsOn, step) {
   await saveAndClose(page, 'Registrar pago', step);
   await page.getByText(rangeText(startsOn, endsOn), { exact: true }).waitFor();
 }
-
-const paymentGone = (page) => page
-  .getByRole('alert')
-  .filter({ hasText: 'Este pago ya no existe. Mostramos la lista al día.' });
 
 // How the page names what can be done to a payment: the button that edits it, the
 // button that deletes it, and the question that the second one opens.
@@ -611,19 +613,14 @@ const deleteQuestion = (page) => page.getByRole('group', {
   name: '¿Eliminar este pago? Esta acción no se puede deshacer.',
 });
 
-// What the member is told when the payment they act on has been deleted behind
-// the page's back: the page is still showing it, and the database answers that
-// no row matched. The notice stays, the list is read again without the row, and
-// the form or the question that found out is gone.
+// What happens when the payment they act on has been deleted behind the page's
+// back: the page is still showing it, and the database answers that no row
+// matched. The tab says nothing: the panel or the question that found out closes
+// and the list is read again without the row.
 async function expectPaymentGone(page, answer, gone, step) {
   const response = await answer;
   assert.equal(response.status(), 200, `${step}: la base no contestó con un 200`);
   assert.deepEqual(await response.json(), [], `${step}: la base debía contestar que ninguna fila coincidió`);
-  try {
-    await paymentGone(page).waitFor();
-  } catch {
-    throw new Error(`${step}: no apareció el aviso de que el pago ya no existe${await visibleAlerts(page)}`);
-  }
   await page.getByText(gone, { exact: true }).waitFor({ state: 'detached' });
 }
 
@@ -636,7 +633,7 @@ async function adminAccess(page) {
     0,
     'el menú ofrece "Admin" a un miembro que no es administrador',
   );
-  await page.goto(`${SITE}/admin/members`);
+  await page.goto(`${SITE}/admin/people`);
   await page.getByRole('heading', { level: 1, name: 'No encontramos esta página' }).waitFor();
   assert.equal(
     await page.getByRole('heading', { level: 1, name: 'Administración' }).count(),
@@ -659,28 +656,26 @@ async function adminAccess(page) {
   await page.getByRole('link', { name: 'Volver al sitio' }).waitFor();
 }
 
-// From the menu to the page of the member.
+// From the menu to the Membresía tab of the person file.
 async function adminMemberPage(page, userId) {
-  console.log('Abriendo Personas desde el menú y el directorio de miembros, buscando a la cuenta y abriendo su página...');
+  console.log('Abriendo Personas desde el menú, buscando a la persona y abriendo su ficha en Membresía...');
   await page.getByRole('link', { name: 'Volver al sitio' }).click();
   await expectHome(page, 'la vuelta al inicio con el menú de administrador');
   await mainMenu(page).getByRole('link', { name: 'Admin', exact: true }).click();
   await page.waitForURL(`${SITE}/admin/people`);
   await page.getByRole('heading', { level: 2, name: 'Personas' }).waitFor();
-  // Since delivery 3 the menu opens Personas; the members directory, where this leg records
-  // paid periods, stays at its address off the menu.
-  await page.goto(`${SITE}/admin/members`);
-  await page.getByRole('heading', { level: 2, name: 'Miembros' }).waitFor();
 
-  await page.getByLabel('Buscar por nombre o correo').fill(EMAIL);
-  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
-  await page.getByRole('status').filter({ hasText: /^1 miembro$/ }).waitFor();
-  await page.getByRole('link', { name: NAME, exact: true }).click();
-  await page.waitForURL(`${SITE}/admin/members/${userId}`);
+  await page.getByLabel('Buscar por nombre, correo o teléfono').fill(EMAIL);
+  await page.getByRole('table', { name: 'Personas del directorio' })
+    .getByRole('link', { name: NAME, exact: true }).click();
+  const personId = psql(`select id from public.people where profile_id = '${userId}'`);
+  await page.waitForURL(`${SITE}/admin/people/${personId}`);
   await page.getByRole('heading', { level: 2, name: NAME }).waitFor();
-  await page.getByText(EMAIL, { exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'Membresía' }).click();
+  await page.waitForURL(`${SITE}/admin/people/${personId}?tab=pass`);
   await page.getByText('Inactivo', { exact: true }).waitFor();
   await page.getByText('Sin pagos registrados', { exact: true }).waitFor();
+  await page.getByRole('heading', { level: 3, name: 'Pagos registrados' }).waitFor();
   await page.getByText('Todavía no hay pagos registrados.', { exact: true }).waitFor();
 }
 
@@ -708,7 +703,7 @@ async function adminPayments(page, userId) {
 
   console.log('Corrigiendo el pago: el fin pasa a ser ayer y el miembro queda inactivo...');
   await editButton(page, start, end).click();
-  await page.getByRole('form', { name: 'Editar pago' }).waitFor();
+  await paymentPanel(page, 'Editar pago').waitFor();
   await endsOnField(page).fill(yesterday);
   await saveAndClose(page, 'Editar pago', 'la corrección del pago');
   await page.getByText('Inactivo', { exact: true }).waitFor();
@@ -735,7 +730,7 @@ async function adminPayments(page, userId) {
   }
   assert.equal(periodsOf(userId), `${start}|${yesterday}`, 'el pago que se cruzaba quedó guardado');
   await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
-  await page.getByRole('form', { name: 'Registrar pago' }).waitFor({ state: 'detached' });
+  await paymentPanel(page, 'Registrar pago').waitFor({ state: 'hidden' });
 
   console.log('Borrando un pago en la base a espaldas de la página y corrigiéndolo...');
   const secondStart = today;
@@ -748,13 +743,13 @@ async function adminPayments(page, userId) {
   );
   psql(`delete from public.paid_periods where member_id = '${userId}' and starts_on = '${secondStart}'`);
   await editButton(page, secondStart, secondEnd).click();
-  await page.getByRole('form', { name: 'Editar pago' }).waitFor();
+  await paymentPanel(page, 'Editar pago').waitFor();
   await endsOnField(page).fill(addDays(today, 8));
   const corrected = nextRequest(page, 'PATCH', 'paid_periods');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   const staleEdit = 'la corrección de un pago que ya no existe';
   await expectPaymentGone(page, corrected, rangeText(secondStart, secondEnd), staleEdit);
-  await page.getByRole('form', { name: 'Editar pago' }).waitFor({ state: 'detached' });
+  await paymentPanel(page, 'Editar pago').waitFor({ state: 'hidden' });
   await expectCount(
     paymentRows(page),
     1,
@@ -1419,8 +1414,23 @@ async function weekOverview(page, userId) {
 
   assert.ok(reads.answers.length >= 1, 'la página no leyó las confirmaciones de la membresía');
   reads.answers.forEach((answer) => assert.equal(answer.status(), 200, 'la lectura de la asistencia no dio 200'));
-  const offRow = mismatch.getByRole('listitem').filter({ hasText: offSchedule.genreName });
-  await offRow.getByRole('link', { name: NAME, exact: true }).first().waitFor();
+  // Each changed class is folded behind a button: its names show once it is opened. The genre
+  // alone is not enough (earlier runs leave changed classes of the same genre); the time is unique.
+  const opener = mismatch.getByRole('button')
+    .filter({ hasText: offSchedule.genreName })
+    .filter({ hasText: `${OFF_SCHEDULE_START} a ${OFF_SCHEDULE_END}` })
+    .first();
+  await opener.waitFor();
+  if ((await opener.getAttribute('aria-expanded')) !== 'true') {
+    await opener.click();
+  }
+  const nameLink = mismatch.getByRole('link', { name: NAME, exact: true }).first();
+  await nameLink.waitFor();
+  assert.match(
+    await nameLink.getAttribute('href'),
+    /^\/admin\/people\//,
+    'el nombre de "Clases que cambiaron" no lleva a la ficha de la persona',
+  );
   await expectCleanPage(page, 'con el resumen de la semana');
 }
 

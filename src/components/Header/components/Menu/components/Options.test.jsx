@@ -146,10 +146,10 @@ describe('Options', () => {
     expect(screen.getByRole('link', { name: 'Inicio' })).not.toHaveAttribute('aria-current');
   });
 
-  it('lights "Admin" on a page under /admin/members', () => {
+  it('lights "Admin" on a page under /admin/people', () => {
     renderOptions({
       session: { status: 'signed-in', session: {}, profile: { ...PROFILE, isAdmin: true } },
-      path: '/admin/members/user-1',
+      path: '/admin/people/user-1',
     });
 
     expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('aria-current', 'page');

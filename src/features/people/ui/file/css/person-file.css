@@ -303,13 +303,39 @@
 }
 
 /* The delete question is a box under the payment's range, as the mockup draws it. */
-.person-file__period-range .member-periods__confirm {
+.person-file__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
   max-width: 58rem;
   margin-block-start: var(--space-xs);
   padding: var(--space-xs) 1.4rem;
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-md);
   background: var(--surface-raised);
+}
+
+.person-file__confirm:focus {
+  outline: none;
+}
+
+.person-file__confirm-question {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.person-file__confirm-alert {
+  max-width: 60rem;
+  margin: 0;
+  padding-left: var(--space-xs);
+  border-left: 3px solid var(--accent);
+  color: var(--text-primary);
+}
+
+.person-file__confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
 }
 
 .person-file__periods th:nth-child(2),
