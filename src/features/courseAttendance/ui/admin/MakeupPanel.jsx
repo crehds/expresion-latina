@@ -37,6 +37,14 @@ function Warning() {
   );
 }
 
+function Check() {
+  return (
+    <svg className="makeup-panel__check" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12l5 5 9-10" />
+    </svg>
+  );
+}
+
 function ErrorLine({ id = undefined, children }) {
   return (
     <p className="makeup-panel__error" id={id} role="alert">
@@ -103,24 +111,29 @@ function Form({ target, onClose, onSaved }) {
       </div>
       <section>
         <h3>{MISSED_SECTION}</h3>
-        <Field label={MISSED_LABEL} hint={MISSED_HINT}>
-          {({ id, describedBy, invalid }) => (
-            <select
-              id={id}
-              className="field__control"
-              aria-describedby={[describedBy, missedError && `${id}-err`].filter(Boolean).join(' ') || undefined}
-              aria-invalid={missedError || invalid || undefined}
-              value={missedKey}
-              onChange={(e) => setMissedKey(e.target.value)}
-            >
-              <option value="">{CHOOSE}</option>
-              {target.unrecovered.map((c) => (
-                <option key={keyOf(c)} value={keyOf(c)}>{classDateText(c.date)}</option>
-              ))}
-            </select>
+        {/* As the mockup: the hint under the select, and the error in its place. */}
+        <Field label={MISSED_LABEL}>
+          {({ id }) => (
+            <>
+              <select
+                id={id}
+                className="field__control"
+                aria-describedby={missedError ? `${id}-err` : `${id}-hint`}
+                aria-invalid={missedError || undefined}
+                value={missedKey}
+                onChange={(e) => setMissedKey(e.target.value)}
+              >
+                <option value="">{CHOOSE}</option>
+                {target.unrecovered.map((c) => (
+                  <option key={keyOf(c)} value={keyOf(c)}>{classDateText(c.date)}</option>
+                ))}
+              </select>
+              {missedError
+                ? <ErrorLine id={`${id}-err`}>{MAKEUP_ERRORS['missed-required']}</ErrorLine>
+                : <p className="field__hint" id={`${id}-hint`}>{MISSED_HINT}</p>}
+            </>
           )}
         </Field>
-        {missedError && <ErrorLine>{MAKEUP_ERRORS['missed-required']}</ErrorLine>}
       </section>
       <section>
         <h3>{DATE_SECTION}</h3>
@@ -140,6 +153,7 @@ function Form({ target, onClose, onSaved }) {
                 aria-pressed={makeupKey === keyOf(c)}
                 onClick={() => setMakeupKey(makeupKey === keyOf(c) ? '' : keyOf(c))}
               >
+                {makeupKey === keyOf(c) && <Check />}
                 {classDateText(c.date)}
                 <span>{`${c.startsAt} a ${c.endsAt}`}</span>
               </button>

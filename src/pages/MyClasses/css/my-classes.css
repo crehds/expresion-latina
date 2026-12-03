@@ -85,6 +85,20 @@
   font-size: 1.3rem;
 }
 
+.my-classes__chip--attended {
+  background: #302241;
+  color: #e3d3f7;
+}
+
+.my-classes__chip--absent {
+  color: var(--mustard-100);
+}
+
+.my-classes__chip--makeup {
+  border: 1px solid var(--surface-border-strong);
+  background: var(--neutral-800);
+}
+
 .my-classes__person {
   display: flex;
   flex-wrap: wrap;

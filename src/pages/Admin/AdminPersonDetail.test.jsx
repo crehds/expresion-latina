@@ -523,6 +523,23 @@ describe('AdminPersonDetail: the Asistencia tab', () => {
     expect(screen.queryByRole('button', { name: 'Sí, quitar' })).toBeNull();
   });
 
+  it('puts the hint of the absence under its select, and the error in its place when one is missing', async () => {
+    const { user } = setup({
+      path: '/admin/people/p-1?tab=attendance', subscriptions: ONLY_PARTIAL, courseAttendance: attendance(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Registrar recuperación' }));
+    const panel = await screen.findByRole('dialog', { name: 'Registrar recuperación' });
+    const select = within(panel).getByLabelText('Falta del plan');
+    const hint = within(panel).getByText('Solo aparecen las faltas que todavía no se recuperaron.');
+    expect(select).toHaveAccessibleDescription(hint.textContent);
+    expect(select.nextElementSibling).toBe(hint);
+
+    await user.selectOptions(select, 'Elige…');
+    await user.click(within(panel).getByRole('button', { name: 'Registrar recuperación' }));
+    expect(select).toHaveAccessibleDescription('Elige la clase que faltó.');
+    expect(within(panel).queryByText('Solo aparecen las faltas que todavía no se recuperaron.')).toBeNull();
+  });
+
   it('shows every error of the make-up form at once', async () => {
     const courseAttendance = attendance();
     const { user } = setup({

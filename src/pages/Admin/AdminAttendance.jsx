@@ -151,7 +151,7 @@ export default function AdminAttendance() {
         <div className="attendance-changed__inline"><MismatchList rows={view.mismatched} /></div>
       )}
       <SlideOver open={sheet} title={MISMATCH_TITLE} onClose={() => setSheet(false)}>
-        {view && <MismatchList rows={view.mismatched} />}
+        {view && <MismatchList rows={view.mismatched} inSheet />}
       </SlideOver>
     </section>
   );
