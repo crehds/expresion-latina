@@ -98,7 +98,7 @@ describe('SlideOver styles', () => {
   // left, and on a narrow screen the same rules make it cover the whole width.
   it('anchors the panel to the right edge and slides it in from there', () => {
     const css = readFileSync('src/components/SlideOver/css/slide-over.css', 'utf8');
-    expect(css).toMatch(/\.slide-over\s*\{[^}]*width:\s*min\(56rem,\s*100%\);[^}]*margin:\s*0 0 0 auto;/);
+    expect(css).toMatch(/\.slide-over\s*\{[^}]*width:\s*min\(48rem,\s*100%\);[^}]*margin:\s*0 0 0 auto;/);
     expect(css).toMatch(/@keyframes slide-over-in\s*\{\s*from\s*\{\s*transform:\s*translateX\(100%\);/);
     expect(css).toMatch(/@keyframes slide-over-out\s*\{[^@]*to\s*\{\s*transform:\s*translateX\(100%\);/);
   });

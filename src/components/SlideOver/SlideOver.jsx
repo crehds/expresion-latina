@@ -93,7 +93,7 @@ export default function SlideOver({
     >
       <header className="slide-over__header">
         <h2 className="heading-xs slide-over__title" id={titleId}>{title}</h2>
-        <Button ref={closeRef} variant="ghost" size="sm" onClick={onClose}>Cerrar</Button>
+        <Button ref={closeRef} onClick={onClose}>Cerrar</Button>
       </header>
       {visible && <div className="slide-over__body">{children}</div>}
       {visible && footer && <footer className="slide-over__footer">{footer}</footer>}
