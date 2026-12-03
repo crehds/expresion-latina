@@ -23,9 +23,8 @@ import { loadCoursesData, namedCourses } from '../../../catalog/ui/CoursesAdminD
 import useCourseAttendance from '../../../courseAttendance/composition/useCourseAttendance';
 import { ATTENDANCE_TAB } from '../../../courseAttendance/ui/admin/adminAttendanceCopy';
 import PersonAttendance from '../../../courseAttendance/ui/admin/PersonAttendance';
-import MemberPeriods from '../../../membership/ui/MemberPeriods';
-import { ACTIVE, INACTIVE, paymentLine } from '../../../membership/ui/membershipCopy';
 import NewSubscriptionPanel from '../../../subscriptions/ui/person/NewSubscriptionPanel';
+import MembershipTab from './MembershipTab';
 import { describeSubscription, paymentRows, sellableCourses } from './personFileModel';
 import { PaymentsTable, SubscriptionsTable } from './PersonTables';
 import RecordPaymentPanel from './RecordPaymentPanel';
@@ -215,15 +214,7 @@ export default function PersonFile({ personId }) {
               named={named}
             />
           )}
-          {tab === 'pass' && (
-            <>
-              <p className="person-file__pass-state">
-                <span className="person-file__chip">{person.isActive ? ACTIVE : INACTIVE}</span>
-                <strong>{paymentLine(person)}</strong>
-              </p>
-              <MemberPeriods memberId={person.accountId} periods={periods} reload={read} />
-            </>
-          )}
+          {tab === 'pass' && <MembershipTab person={person} periods={periods} reload={read} />}
         </div>
       </div>
       <NewSubscriptionPanel

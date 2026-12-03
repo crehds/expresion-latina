@@ -1,5 +1,5 @@
 import {
-  isActiveOn, paidUntil, defaultStart, endAfter, coveredThrough,
+  isActiveOn, paidUntil, defaultStart, endAfter, coveredThrough, periodDays, periodState,
 } from './rules';
 
 function period(startsOn, endsOn) {
@@ -181,5 +181,24 @@ describe('coveredThrough', () => {
     const periods = [period('2026-08-01', '2026-08-31'), period('2026-10-01', '2026-10-31')];
 
     expect(coveredThrough(periods, '2026-10-10')).toBe('2026-10-31');
+  });
+});
+
+describe('periodDays', () => {
+  it('counts both ends', () => {
+    expect(periodDays(period('2026-10-15', '2026-11-15'))).toBe(32);
+    expect(periodDays(period('2026-09-15', '2026-10-14'))).toBe(30);
+    expect(periodDays(period('2026-09-15', '2026-09-15'))).toBe(1);
+  });
+});
+
+describe('periodState', () => {
+  const TODAY = '2026-12-02';
+
+  it('is past when it ended before today, current on its first and last day, upcoming before it starts', () => {
+    expect(periodState(period('2026-10-15', '2026-12-01'), TODAY)).toBe('past');
+    expect(periodState(period('2026-12-02', '2026-12-31'), TODAY)).toBe('current');
+    expect(periodState(period('2026-11-02', '2026-12-02'), TODAY)).toBe('current');
+    expect(periodState(period('2026-12-03', '2027-01-02'), TODAY)).toBe('upcoming');
   });
 });

@@ -26,6 +26,7 @@ import {
   useEffect, useId, useRef, useState,
 } from 'react';
 
+import { Button } from '../../../components';
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import useMembership from '../composition/useMembership';
 import {
@@ -53,7 +54,7 @@ const openerKey = (mode) => (mode.kind === 'create' ? 'create' : `${mode.kind}:$
 
 // The question before a delete. It takes the focus when it opens, stays busy
 // while the delete is on its way, and ignores a second press in the same instant.
-function DeleteConfirm({ onConfirm, onCancel }) {
+export function DeleteConfirm({ onConfirm, onCancel }) {
   const questionId = useId();
   const groupRef = useRef(null);
   const busyRef = useRef(false);
@@ -98,17 +99,10 @@ function DeleteConfirm({ onConfirm, onCancel }) {
         <p className="member-periods__alert" role="alert">{deletePeriodErrorMessage(failureCode)}</p>
       )}
       <div className="member-periods__actions">
-        <button
-          type="button"
-          className="member-periods__button member-periods__button--primary"
-          disabled={busy}
-          onClick={handleConfirm}
-        >
+        <Button variant="primary" disabled={busy} onClick={handleConfirm}>
           {CONFIRM_DELETE_PERIOD}
-        </button>
-        <button type="button" className="member-periods__button" disabled={busy} onClick={onCancel}>
-          {CANCEL}
-        </button>
+        </Button>
+        <Button disabled={busy} onClick={onCancel}>{CANCEL}</Button>
       </div>
     </div>
   );

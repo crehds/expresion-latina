@@ -27,6 +27,7 @@ import {
 
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { isIsoDate, todayInLima } from '../../../shared/limaCalendar';
+import { Button, SlideOverActions } from '../../../components';
 import { validatePeriod } from '../domain/periodValidation';
 import { defaultStart, endAfter } from '../domain/rules';
 import {
@@ -39,6 +40,7 @@ import {
   ENDS_ON_LABEL,
   SAVE_PERIOD,
   SAVING_PERIOD,
+  START_HINT,
   STARTS_ON_LABEL,
   periodFieldMessage,
   savePeriodErrorMessage,
@@ -66,7 +68,7 @@ function initialValues(period, periods) {
 // checks the dates itself, and a native constraint would also flag an untouched
 // empty field. `children` go under the field, outside its label.
 function DateField({
-  label, value, onChange, error = undefined, inputRef, children = undefined,
+  label, value, onChange, error = undefined, inputRef, hint = undefined, children = undefined,
 }) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -87,6 +89,7 @@ function DateField({
           aria-describedby={error ? errorId : undefined}
         />
       </label>
+      {hint && <p className="period-form__hint">{hint}</p>}
       {children}
       {error && <p id={errorId} className="period-form__error">{error}</p>}
     </div>
@@ -99,11 +102,12 @@ DateField.propTypes = {
   onChange: PropTypes.func.isRequired,
   error: PropTypes.string,
   inputRef: PropTypes.shape({ current: PropTypes.instanceOf(Element) }).isRequired,
+  hint: PropTypes.string,
   children: PropTypes.node,
 };
 
 export default function PeriodForm({
-  periods = [], period = undefined, onSubmit, onCancel,
+  periods = [], period = undefined, panel = false, onSubmit, onCancel,
 }) {
   const titleId = useId();
   const [values, setValues] = useState(() => initialValues(period, periods));
@@ -163,10 +167,17 @@ export default function PeriodForm({
   };
 
   return (
-    <form className="period-form" noValidate aria-labelledby={titleId} onSubmit={handleSubmit}>
-      <h4 className="heading-xs period-form__title" id={titleId}>
-        {period ? EDIT_PERIOD_TITLE : CREATE_PERIOD_TITLE}
-      </h4>
+    <form
+      className={panel ? 'period-form period-form--panel' : 'period-form'}
+      noValidate
+      aria-labelledby={panel ? undefined : titleId}
+      onSubmit={handleSubmit}
+    >
+      {!panel && (
+        <h4 className="heading-xs period-form__title" id={titleId}>
+          {period ? EDIT_PERIOD_TITLE : CREATE_PERIOD_TITLE}
+        </h4>
+      )}
       {failureCode && (
         <p className="period-form__alert" role="alert">{savePeriodErrorMessage(failureCode)}</p>
       )}
@@ -176,6 +187,8 @@ export default function PeriodForm({
         onChange={setField('startsOn')}
         error={periodFieldMessage('startsOn', errors.startsOn)}
         inputRef={startsOnRef}
+        hint={panel && !period && startAfter(periods) !== todayInLima(new Date())
+          ? START_HINT : undefined}
       />
       <DateField
         label={ENDS_ON_LABEL}
@@ -193,14 +206,23 @@ export default function PeriodForm({
           </button>
         </div>
       </DateField>
-      <div className="period-form__actions">
-        <button type="submit" className="period-form__button period-form__button--primary" disabled={saving}>
-          {saving ? SAVING_PERIOD : SAVE_PERIOD}
-        </button>
-        <button type="button" className="period-form__button" disabled={saving} onClick={onCancel}>
-          {CANCEL}
-        </button>
-      </div>
+      {panel ? (
+        <SlideOverActions>
+          <Button variant="primary" type="submit" disabled={saving}>
+            {saving ? SAVING_PERIOD : SAVE_PERIOD}
+          </Button>
+          <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
+        </SlideOverActions>
+      ) : (
+        <div className="period-form__actions">
+          <button type="submit" className="period-form__button period-form__button--primary" disabled={saving}>
+            {saving ? SAVING_PERIOD : SAVE_PERIOD}
+          </button>
+          <button type="button" className="period-form__button" disabled={saving} onClick={onCancel}>
+            {CANCEL}
+          </button>
+        </div>
+      )}
     </form>
   );
 }
@@ -210,6 +232,8 @@ PeriodForm.propTypes = {
   periods: PropTypes.arrayOf(PropTypes.shape({ endsOn: PropTypes.string })),
   /** The payment to correct; without it the form records a new one. */
   period: PropTypes.shape({ startsOn: PropTypes.string, endsOn: PropTypes.string }),
+  /** Inside a side panel: no title or card, the buttons pinned at the bottom. */
+  panel: PropTypes.bool,
   /** Takes `{ startsOn, endsOn }` and resolves to a result (`{ ok }` or `{ ok: false, code }`). */
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,

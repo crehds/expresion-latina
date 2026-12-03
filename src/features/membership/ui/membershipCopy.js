@@ -95,6 +95,7 @@ export const ADD_ONE_YEAR = '+1 año';
 export const SAVE_PERIOD = 'Guardar';
 export const SAVING_PERIOD = 'Guardando…';
 export const CANCEL = 'Cancelar';
+export const START_HINT = 'Empieza el día siguiente al último pago vigente.';
 
 // What is wrong with a field, by the key `validatePeriod` gives. A Map, so that
 // an inherited name such as "constructor" is never a key.
@@ -144,6 +145,10 @@ const SAVE_PERIOD_ERRORS = new Map([
 export const savePeriodErrorMessage = (code) => (
   SAVE_PERIOD_ERRORS.get(code) ?? DEFAULT_SAVE_PERIOD_ERROR
 );
+
+// The state of each payment in the list, by the key `periodState` gives.
+export const PERIOD_STATE_LABEL = { past: 'Vencido', current: 'En curso', upcoming: 'Próximo' };
+export const periodDaysText = (days) => (days === 1 ? '1 día' : `${days} días`);
 
 // The list of the payments of a member, and what can be done to each.
 export const PERIODS_TITLE = 'Pagos registrados';
