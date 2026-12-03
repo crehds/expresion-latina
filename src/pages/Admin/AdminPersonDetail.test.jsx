@@ -407,6 +407,20 @@ describe('AdminPersonDetail: Membresía payments', () => {
     expect(membership.deletePeriod).toHaveBeenCalledWith('q-1');
     await waitFor(() => expect(membership.listPeriods).toHaveBeenCalledTimes(2));
   });
+
+  it.each([
+    ['refused', () => Promise.resolve({ ok: false, code: 'FORBIDDEN' }), 'No tienes permiso para eliminar este pago o tu sesión venció. Vuelve a ingresar.'],
+    ['thrown', () => Promise.reject(new Error('boom')), 'No pudimos eliminar el pago. Inténtalo de nuevo.'],
+  ])('says so and keeps the question open when the delete is %s', async (_name, answer, message) => {
+    const { user, membership } = await openTab(PERIODS);
+    membership.deletePeriod.mockImplementationOnce(answer);
+    await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Eliminar/ }));
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar el pago' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByRole('button', { name: 'Sí, eliminar el pago' })).toBeEnabled();
+    expect(membership.listPeriods).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('AdminPersonDetail: recording a payment', () => {
