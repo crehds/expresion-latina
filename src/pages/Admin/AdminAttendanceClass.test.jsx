@@ -67,7 +67,7 @@ const withTeacher = () => {
 };
 
 function setup({
-  roster = ROSTER, now = AFTER_END, overrides = {}, plans = PLANS,
+  roster = ROSTER, now = AFTER_END, overrides = {}, plans = PLANS, plansRead = undefined,
 } = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(now));
@@ -79,7 +79,7 @@ function setup({
   };
   const attendance = { listUpcomingConfirmations: vi.fn(async () => ok2([])) };
   const subscriptionsAdmin = {
-    listDetails: vi.fn(async () => ok2([{ id: 's-1', status: 'confirmed', plans }])),
+    listDetails: vi.fn(plansRead ?? (async () => ok2([{ id: 's-1', status: 'confirmed', plans }]))),
   };
   render(
     <BackendContext.Provider
@@ -186,6 +186,16 @@ describe('AdminAttendanceClass', () => {
       setup({ plans: [plan('l-1'), plan('l-2', { firstClass: '2026-12-02', classCount: 8 })] });
       const section = await screen.findByRole('region', { name: 'Por terminar su plan' });
       expect(within(section).getByText('Nadie está por terminar su plan.')).toBeInTheDocument();
+      expect(within(section).queryByRole('button')).toBeNull();
+    });
+
+    it('says it could not tell who is finishing when the plans cannot be read', async () => {
+      setup({ plansRead: async () => ({ ok: false, code: 'UNKNOWN' }) });
+      const section = await screen.findByRole('region', { name: 'Por terminar su plan' });
+      expect(within(section).getByRole('alert'))
+        .toHaveTextContent('No pudimos saber quién está por terminar su plan.');
+      expect(within(section).queryByText('Nadie está por terminar su plan.')).toBeNull();
+      expect(within(section).queryByText('0 personas')).toBeNull();
       expect(within(section).queryByRole('button')).toBeNull();
     });
 

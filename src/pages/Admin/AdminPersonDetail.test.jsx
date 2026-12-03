@@ -319,6 +319,21 @@ describe('AdminPersonDetail: Membresía payments', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Registrar pago' })).toBeNull());
   });
 
+  it('starts a new payment the day after the one still running, and says so', async () => {
+    const { user } = await openTab(THREE);
+    await user.click(screen.getByRole('button', { name: 'Registrar pago' }));
+    const dialog = screen.getByRole('dialog', { name: 'Registrar pago' });
+    expect(within(dialog).getByLabelText('Fecha de inicio')).toHaveValue('2027-02-01');
+    expect(within(dialog).getByText('Empieza el día siguiente al último pago vigente.')).toBeInTheDocument();
+  });
+
+  it('gives no such note when no payment is running', async () => {
+    const { user } = await openTab(PERIODS);
+    await user.click(screen.getByRole('button', { name: 'Registrar pago' }));
+    const dialog = screen.getByRole('dialog', { name: 'Registrar pago' });
+    expect(within(dialog).queryByText('Empieza el día siguiente al último pago vigente.')).toBeNull();
+  });
+
   it('edits a payment in the side panel with its own dates', async () => {
     const { user, membership } = await openTab(PERIODS);
     await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Editar/ }));

@@ -12,6 +12,7 @@ export const COURSE_CLASSES_INTRO = 'Abre una clase para ver su lista y marcar l
 export const ENDING_TITLE = 'Por terminar su plan';
 export const ENDING_NOTE = 'Su plan termina en esta clase o en la siguiente. Avísales para que renueven.';
 export const NOBODY_ENDING = 'Nadie está por terminar su plan.';
+export const ENDING_ERROR = 'No pudimos saber quién está por terminar su plan.';
 export const COPY_ENDING_LABEL = 'Copiar nombres de quienes terminan su plan';
 export const TODAY = 'hoy';
 

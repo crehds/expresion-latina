@@ -22,7 +22,8 @@ import { classEnded } from '../../domain/courseAttendance';
 import { classDay } from '../courseAttendanceCopy';
 import endingPlans from '../../domain/endingPlans';
 import {
-  ABSENT_BUTTON, ASSUMED_ATTENDED, COPY_ENDING_LABEL, ENDING_NOTE, ENDING_TITLE, NOBODY_ENDING,
+  ABSENT_BUTTON, ASSUMED_ATTENDED, COPY_ENDING_LABEL, ENDING_ERROR, ENDING_NOTE, ENDING_TITLE,
+  NOBODY_ENDING,
   BACK_TO_WEEK, CLASS_ERROR, CLASS_NOT_FOUND, ENROLLED_TITLE,
   HAPPENED, LOADING_CLASS, MAKEUPS_TITLE, MAKING_UP, MARK_AT_END, NOBODY_ENROLLED,
   NOBODY_MAKING_UP, NOT_YET_HAPPENED, STATE_ABSENT, STATE_ATTENDED, STATE_ENROLLED, UNMARKED,
@@ -70,17 +71,21 @@ function Row({ children, name }) {
 
 Row.propTypes = { children: PropTypes.node.isRequired, name: PropTypes.string.isRequired };
 
-/** "Por terminar su plan": who to tell to renew, with the names ready to copy. */
-function EndingSection({ ending }) {
-  const [status, copyNames] = useCopyNames(ending.map(({ row }) => row.name));
+/**
+ * "Por terminar su plan": who to tell to renew, with the names ready to copy. `ending` is null
+ * when the plans could not be read: the section says so instead of saying nobody is finishing.
+ */
+function EndingSection({ ending = null }) {
+  const [status, copyNames] = useCopyNames((ending ?? []).map(({ row }) => row.name));
   return (
     <section className="class-roster__section" aria-labelledby="class-roster-ending">
       <header className="class-roster__section-head">
         <h3 className="heading-xs" id="class-roster-ending">{ENDING_TITLE}</h3>
-        <span className="class-roster__count">{people(ending.length)}</span>
+        {ending && <span className="class-roster__count">{people(ending.length)}</span>}
       </header>
-      {ending.length === 0 && <p className="class-roster__empty">{NOBODY_ENDING}</p>}
-      {ending.length > 0 && (
+      {!ending && <p className="class-roster__empty" role="alert">{ENDING_ERROR}</p>}
+      {ending?.length === 0 && <p className="class-roster__empty">{NOBODY_ENDING}</p>}
+      {ending?.length > 0 && (
         <>
           <p className="class-roster__help">{ENDING_NOTE}</p>
           <ul className="class-roster__list">
@@ -107,7 +112,7 @@ EndingSection.propTypes = {
     row: PropTypes.shape({ planId: PropTypes.string, name: PropTypes.string }),
     lastDate: PropTypes.string,
     isLast: PropTypes.bool,
-  })).isRequired,
+  })),
 };
 
 export default function ClassRoster({ courseId, date, startsAt }) {
@@ -130,7 +135,7 @@ export default function ClassRoster({ courseId, date, startsAt }) {
     if (subscriptions) {
       subscriptions.listDetails({})
         .then((result) => {
-          if (mounted.current) setPlans(result.ok ? result.data.flatMap((s) => s.plans ?? []) : []);
+          if (mounted.current) setPlans(result.ok ? result.data.flatMap((s) => s.plans ?? []) : 'failed');
         });
     }
     return () => { mounted.current = false; };
@@ -166,9 +171,10 @@ export default function ClassRoster({ courseId, date, startsAt }) {
   const enrolled = state.rows.filter((r) => r.kind === 'enrolled');
   const makeups = state.rows.filter((r) => r.kind === 'makeup');
   const marked = enrolled.filter((r) => r.absent).length;
-  const ending = endingPlans({
-    rows: enrolled, plans: plans ?? [], course, holidays: catalog.holidays, date, startsAt,
-  });
+  // Null while the plans are read, so the section waits instead of saying nobody is finishing.
+  const ending = Array.isArray(plans) ? endingPlans({
+    rows: enrolled, plans, course, holidays: catalog.holidays, date, startsAt,
+  }) : null;
   const teacher = catalog.teachers.find((t) => t.id === course.teacherId)?.name;
 
   const toggle = async (row) => {
@@ -258,7 +264,7 @@ export default function ClassRoster({ courseId, date, startsAt }) {
           </section>
         </div>
         <div className="class-roster__column">
-          <EndingSection ending={ending} />
+          {plans !== null && <EndingSection ending={ending} />}
         </div>
       </div>
     </section>
