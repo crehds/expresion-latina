@@ -151,6 +151,42 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+describe('AdminPersonDetail: where "Volver" goes', () => {
+  const entry = (back) => ({ pathname: '/admin/people/p-1', state: { back } });
+
+  it.each([
+    ['la clase', { to: '/admin/attendance/class/c-1/2026-12-07/19:00', label: 'Volver a la clase' }],
+    ['asistencia', { to: '/admin/attendance?open=2026-12-07', label: 'Volver a asistencia' }],
+    ['inscripciones', { to: '/admin/subscriptions?status=pending', label: 'Volver a inscripciones' }],
+  ])('returns to %s, the page the user came from', async (_name, back) => {
+    setup({ path: entry(back) });
+
+    expect(await screen.findByRole('link', { name: back.label })).toHaveAttribute('href', back.to);
+    expect(screen.queryByRole('link', { name: 'Volver a personas' })).not.toBeInTheDocument();
+  });
+
+  it('returns to the people list with no state', async () => {
+    setup();
+
+    expect(await screen.findByRole('link', { name: 'Volver a personas' }))
+      .toHaveAttribute('href', '/admin/people');
+  });
+
+  it('keeps the origin while the file is missing', async () => {
+    setup({ person: null, path: entry({ to: '/admin/people?q=ana', label: 'Volver a personas' }) });
+
+    expect(await screen.findByRole('link', { name: 'Volver a personas' }))
+      .toHaveAttribute('href', '/admin/people?q=ana');
+  });
+
+  it('refuses an external target', async () => {
+    setup({ path: entry({ to: 'https://evil.example', label: 'Fuera' }) });
+
+    expect(await screen.findByRole('link', { name: 'Volver a personas' }))
+      .toHaveAttribute('href', '/admin/people');
+  });
+});
+
 describe('AdminPersonDetail: the file', () => {
   it('shows the person, a way to edit them and the three tabs', async () => {
     setup();

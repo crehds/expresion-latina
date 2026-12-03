@@ -12,6 +12,8 @@ import {
 } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
+import useBack from '../../../../shared/navigation/useBack';
+
 import {
   AdminPage, Button, PageState,
 } from '../../../../components';
@@ -49,6 +51,7 @@ export default function PersonFile({ personId }) {
   const coursesAdmin = services?.coursesAdmin ?? null;
   const courseAttendance = useCourseAttendance();
   const [params, setParams] = useSearchParams();
+  const origin = useBack({ to: '/admin/people', label: 'Volver a personas' });
   const [state, setState] = useState({ phase: 'loading' });
   const [payTarget, setPayTarget] = useState(null);
 
@@ -99,7 +102,7 @@ export default function PersonFile({ personId }) {
 
   if (!people || !subscriptionsAdmin || !catalog || !coursesAdmin) return null;
 
-  const back = <Link className="button button--ghost button--md" to="/admin/people">Volver a personas</Link>;
+  const back = <Link className="button button--ghost button--md" to={origin.to}>{origin.label}</Link>;
   if (state.phase !== 'ready') {
     const states = {
       loading: <PageState kind="loading" message="Cargando la ficha…" />,
@@ -136,9 +139,9 @@ export default function PersonFile({ personId }) {
 
   return (
     <section className="admin-page person-file" aria-labelledby={headingId}>
-      <Link className="person-file__back" to="/admin/people">
+      <Link className="person-file__back" to={origin.to}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-        Volver a personas
+        {origin.label}
       </Link>
       <div className="person-file__head">
         <div className="person-file__who">

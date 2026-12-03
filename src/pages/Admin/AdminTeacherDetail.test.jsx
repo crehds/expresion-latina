@@ -49,7 +49,9 @@ const MEMBERS = {
   p2: { id: 'p2', fullName: 'Mara Ruiz', email: 'mara@example.test' },
 };
 
-function setup({ id = 'ana-perez', links = [], overrides = {} } = {}) {
+function setup({
+  id = 'ana-perez', links = [], overrides = {}, state = undefined,
+} = {}) {
   const teachersAdmin = {
     updateProfile: vi.fn(async () => ok()),
     replaceGenres: vi.fn(async () => ok()),
@@ -68,7 +70,7 @@ function setup({ id = 'ana-perez', links = [], overrides = {} } = {}) {
     },
   };
   render(
-    <MemoryRouter initialEntries={[`/admin/teachers/${id}`]}>
+    <MemoryRouter initialEntries={[{ pathname: `/admin/teachers/${id}`, state }]}>
       <BackendContext.Provider value={{ enabled: true, services }}>
         <Routes>
           <Route path="/admin/teachers/:teacherId" element={<AdminTeacherDetail />} />
@@ -87,6 +89,35 @@ const fill = async (user, label, text) => {
 };
 
 const save = (user) => user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+describe('AdminTeacherDetail: where "Volver" goes', () => {
+  it('returns to the page the user came from', async () => {
+    setup({ state: { back: { to: '/admin/teachers?q=ana', label: 'Volver a profesores' } } });
+
+    expect(await screen.findByRole('link', { name: 'Volver a profesores' }))
+      .toHaveAttribute('href', '/admin/teachers?q=ana');
+  });
+
+  it('shows the origin label, also for an unknown teacher', async () => {
+    setup({
+      id: 'nadie',
+      state: { back: { to: '/admin/courses/c-1', label: 'Volver al curso' } },
+    });
+
+    expect(await screen.findByRole('link', { name: 'Volver al curso' }))
+      .toHaveAttribute('href', '/admin/courses/c-1');
+  });
+
+  it.each([undefined, { back: { to: 'https://evil.example', label: 'Fuera' } }])(
+    'falls back to the list for %j',
+    async (state) => {
+      setup({ state });
+
+      expect(await screen.findByRole('link', { name: 'Volver a profesores' }))
+        .toHaveAttribute('href', '/admin/teachers');
+    },
+  );
+});
 
 describe('AdminTeacherDetail', () => {
   it('shows the card and the sections with the teacher values', async () => {

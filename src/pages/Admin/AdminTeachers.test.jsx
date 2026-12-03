@@ -1,14 +1,15 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
-  MemoryRouter, Route, Routes, useParams,
+  MemoryRouter, Route, Routes, useLocation, useParams,
 } from 'react-router-dom';
 
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminTeachers from './AdminTeachers';
 
 function PageStub() {
-  return <p>{`page ${useParams().id}`}</p>;
+  const { state } = useLocation();
+  return <p>{`page ${useParams().id} ${JSON.stringify(state?.back ?? null)}`}</p>;
 }
 
 const ok = (data = null) => ({ ok: true, data });
@@ -44,7 +45,7 @@ const CATALOG = {
   rooms: [],
 };
 
-function setup({ overrides = {}, catalogFirst = null } = {}) {
+function setup({ overrides = {}, catalogFirst = null, entry = '/' } = {}) {
   const teachersAdmin = {
     create: vi.fn(async () => ok()),
     updateProfile: vi.fn(async () => ok()),
@@ -63,7 +64,7 @@ function setup({ overrides = {}, catalogFirst = null } = {}) {
     services.catalog.loadCatalog.mockResolvedValueOnce(catalogFirst);
   }
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[entry]}>
       <BackendContext.Provider value={{ enabled: true, services }}>
         <Routes>
           <Route path="/" element={<AdminTeachers />} />
@@ -80,6 +81,26 @@ const fill = async (user, label, text) => {
   await user.clear(field);
   if (text) await user.type(field, text);
 };
+
+describe('AdminTeachers: where a detail page goes back to', () => {
+  const BACK = JSON.stringify({ to: '/?q=bea', label: 'Volver a profesores' });
+
+  it('passes its own address (search kept) to the teacher opened from the name', async () => {
+    const user = userEvent.setup();
+    setup({ entry: '/?q=bea' });
+    await user.click(await screen.findByRole('link', { name: 'Ana Pérez' }));
+
+    expect(await screen.findByText(`page ana-perez ${BACK}`)).toBeInTheDocument();
+  });
+
+  it('passes it from the Editar button too', async () => {
+    const user = userEvent.setup();
+    setup({ entry: '/?q=bea' });
+    await user.click(await screen.findByRole('button', { name: 'Editar Bea Díaz' }));
+
+    expect(await screen.findByText(`page bea-diaz ${BACK}`)).toBeInTheDocument();
+  });
+});
 
 describe('AdminTeachers', () => {
   it('is a section with a level 2 heading and lists the teachers in position order', async () => {
@@ -101,7 +122,7 @@ describe('AdminTeachers', () => {
     expect(screen.getByRole('link', { name: 'Ana Pérez' })).toHaveAttribute('href', '/admin/teachers/ana-perez');
     await user.click(screen.getByRole('button', { name: 'Editar Bea Díaz' }));
 
-    expect(await screen.findByText('page bea-diaz')).toBeInTheDocument();
+    expect(await screen.findByText(/^page bea-diaz/)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -155,7 +176,7 @@ describe('AdminTeachers', () => {
     await fill(user, 'Nombre corto', 'Carla');
     await user.click(screen.getByRole('button', { name: 'Crear y abrir' }));
 
-    expect(await screen.findByText('page carla-soto')).toBeInTheDocument();
+    expect(await screen.findByText(/^page carla-soto/)).toBeInTheDocument();
     expect(teachersAdmin.create).toHaveBeenCalledWith(expect.objectContaining({
       id: 'carla-soto', name: 'Carla Soto', shortName: 'Carla', position: 3,
     }));
@@ -172,7 +193,7 @@ describe('AdminTeachers', () => {
     await user.click(screen.getByRole('button', { name: 'Crear y abrir' }));
 
     expect(await screen.findByText(/No hay conexión/)).toBeInTheDocument();
-    expect(screen.queryByText('page carla-soto')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^page carla-soto/)).not.toBeInTheDocument();
   });
 
   it('does not delete a teacher a course uses, and explains it', async () => {

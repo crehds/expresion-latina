@@ -3,7 +3,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
-  MemoryRouter, RouterProvider, createMemoryRouter, useParams,
+  MemoryRouter, RouterProvider, createMemoryRouter, useLocation, useParams,
 } from 'react-router-dom';
 
 import BackendContext from '../../shared/backend/BackendContext';
@@ -30,7 +30,13 @@ vi.mock('../../components/WeekCalendar/WeekCalendar', async () => {
 
 function DetailStub() {
   const { courseId } = useParams();
-  return <p>{`Detalle de ${courseId}`}</p>;
+  const { state } = useLocation();
+  return (
+    <>
+      <p>{`Detalle de ${courseId}`}</p>
+      <p data-testid="back">{JSON.stringify(state?.back ?? null)}</p>
+    </>
+  );
 }
 
 const ok = (data = null) => ({ ok: true, data });
@@ -111,6 +117,18 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-29T15:00:00Z') });
 });
 afterEach(() => vi.useRealTimers());
+
+describe('AdminCourses: where the detail page goes back to', () => {
+  it('passes its own address, search kept, to the course opened from Editar', async () => {
+    const { user } = setup({ url: '/admin/courses?view=focus&by=genre&value=Salsa' });
+    await user.click(await screen.findByRole('button', { name: 'Editar Salsa · Básico' }));
+
+    expect(await screen.findByText('Detalle de c-1')).toBeInTheDocument();
+    expect(JSON.parse(screen.getByTestId('back').textContent)).toEqual({
+      to: '/admin/courses?view=focus&by=genre&value=Salsa', label: 'Volver a cursos',
+    });
+  });
+});
 
 describe('AdminCourses list', () => {
   it('shows genre, teacher, slots, dates and price of each course in the table', async () => {

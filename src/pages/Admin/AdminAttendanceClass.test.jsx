@@ -2,11 +2,18 @@ import {
   render, screen, waitFor, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  MemoryRouter, Route, Routes, useLocation,
+} from 'react-router-dom';
 
 import BackendContext from '../../shared/backend/BackendContext';
 import { CATALOG, COURSES, catalogServices } from '../../features/subscriptions/ui/planFixtures.testutil';
 import AdminAttendanceClass from './AdminAttendanceClass';
+
+function PersonStub() {
+  const { state } = useLocation();
+  return <p data-testid="person-state">{JSON.stringify(state?.back ?? null)}</p>;
+}
 
 const ok = (data = null) => ({ ok: true, data });
 const fail = (code) => ({ ok: false, code });
@@ -68,6 +75,7 @@ const withTeacher = () => {
 
 function setup({
   roster = ROSTER, now = AFTER_END, overrides = {}, plans = PLANS, plansRead = undefined,
+  entry = PATH,
 } = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(now));
@@ -90,9 +98,10 @@ function setup({
         },
       }}
     >
-      <MemoryRouter initialEntries={[PATH]}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/admin/attendance/class/:courseId/:date/:startsAt" element={<AdminAttendanceClass />} />
+          <Route path="/admin/people/:personId" element={<PersonStub />} />
         </Routes>
       </MemoryRouter>
     </BackendContext.Provider>,
@@ -103,6 +112,32 @@ function setup({
 afterEach(() => vi.useRealTimers());
 
 const markButton = (name) => screen.getByRole('button', { name: `Marcar falta de ${name}` });
+
+describe('AdminAttendanceClass: where the user goes and comes back', () => {
+  const ORIGIN = { to: '/admin/attendance?open=2026-12-07', label: 'Volver a asistencia' };
+
+  it('goes back to the page the user came from, with its label', async () => {
+    setup({ entry: { pathname: PATH, state: { back: ORIGIN } } });
+
+    expect(await screen.findByRole('link', { name: ORIGIN.label }))
+      .toHaveAttribute('href', ORIGIN.to);
+  });
+
+  it('falls back to the week with no state, and refuses an external target', async () => {
+    setup({ entry: { pathname: PATH, state: { back: { to: '//evil.example', label: 'Fuera' } } } });
+
+    expect(await screen.findByRole('link', { name: 'Asistencia de la semana' }))
+      .toHaveAttribute('href', '/admin/attendance');
+  });
+
+  it('sends the person file back to this class, search kept', async () => {
+    const { user } = setup({ entry: `${PATH}?x=1` });
+    await user.click(await screen.findByRole('link', { name: 'Ana Quispe Mamani' }));
+
+    expect(JSON.parse((await screen.findByTestId('person-state')).textContent))
+      .toEqual({ to: `${PATH}?x=1`, label: 'Volver a la clase' });
+  });
+});
 
 describe('AdminAttendanceClass', () => {
   it('lists the class with its enrolled people and the make-ups, by what the roster says', async () => {

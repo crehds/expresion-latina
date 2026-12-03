@@ -7,7 +7,9 @@
 import {
   useCallback, useEffect, useId, useRef, useState,
 } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Link, useLocation, useNavigate, useSearchParams,
+} from 'react-router-dom';
 
 import {
   Button, DataTable, PageState, SlideOver,
@@ -29,6 +31,10 @@ export default function PeopleAdmin() {
   const admin = usePeopleAdmin();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const fileState = {
+    back: { to: location.pathname + location.search, label: 'Volver a personas' },
+  };
   const [query, setQuery] = useState('');
   const [people, setPeople] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -136,7 +142,13 @@ export default function PeopleAdmin() {
         <span className="people-name">
           <span className="people-name__avatar" aria-hidden="true">{initials(person.fullName)}</span>
           <span className="people-name__text">
-            <Link className="people-name__link" to={`/admin/people/${person.id}`}>{person.fullName}</Link>
+            <Link
+              className="people-name__link"
+              to={`/admin/people/${person.id}`}
+              state={fileState}
+            >
+              {person.fullName}
+            </Link>
             {person.hasMatch && (
               <button type="button" className="people-name__match" onClick={() => open('match', person)} aria-label={copy.matchButton(person.fullName)}>
                 {copy.MATCH_TITLE}
@@ -165,7 +177,12 @@ export default function PeopleAdmin() {
       header: <span className="sr-only">{copy.SEE_HEADER}</span>,
       align: 'end',
       render: (person) => (
-        <Link className="people-see" to={`/admin/people/${person.id}`} aria-label={copy.see(person.fullName)}>
+        <Link
+          className="people-see"
+          to={`/admin/people/${person.id}`}
+          state={fileState}
+          aria-label={copy.see(person.fullName)}
+        >
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
         </Link>
       ),

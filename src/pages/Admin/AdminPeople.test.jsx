@@ -2,7 +2,9 @@ import {
   cleanup, render, screen, waitFor, within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  MemoryRouter, Route, Routes, useLocation,
+} from 'react-router-dom';
 
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminPeople from './AdminPeople';
@@ -41,6 +43,11 @@ const HUGO = person({
   id: 'p3', fullName: 'Hugo Campos Tello', firstName: 'Hugo', lastName: 'Campos Tello', hasMatch: true, email: 'hugo@example.test',
 });
 
+function FileStub() {
+  const { state } = useLocation();
+  return <p data-testid="file-state">{JSON.stringify(state?.back ?? null)}</p>;
+}
+
 function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = undefined) {
   const peopleAdmin = {
     search: vi.fn(async () => ({ ok: true, data: [ROSA, ANA, HUGO] })),
@@ -64,7 +71,7 @@ function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = unde
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/admin/people" element={<AdminPeople />} />
-          <Route path="/admin/people/:personId" element={<p>file page</p>} />
+          <Route path="/admin/people/:personId" element={<FileStub />} />
         </Routes>
       </MemoryRouter>
     </BackendContext.Provider>,
@@ -73,6 +80,17 @@ function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = unde
 }
 
 const dialog = () => screen.getByRole('dialog', { name: /persona|editar|coincidencia/i });
+
+describe('AdminPeople: the file goes back here', () => {
+  it('passes the list address, search and filters kept, to the file opened from the name', async () => {
+    const user = userEvent.setup();
+    renderPage({}, '/admin/people?q=ana');
+    await user.click(await screen.findByRole('link', { name: 'Ana Quispe Mamani' }));
+
+    expect(JSON.parse((await screen.findByTestId('file-state')).textContent))
+      .toEqual({ to: '/admin/people?q=ana', label: 'Volver a personas' });
+  });
+});
 
 describe('AdminPeople', () => {
   beforeEach(() => { vi.spyOn(window, 'confirm').mockReturnValue(true); });
@@ -326,7 +344,7 @@ describe('AdminPeople', () => {
     await screen.findByRole('dialog', { name: 'Editar Rosa Huamán Torres' });
     await user.click(within(dialog()).getByRole('button', { name: 'Guardar persona' }));
     await waitFor(() => expect(admin.save).toHaveBeenCalled());
-    expect(await screen.findByText('file page')).toBeInTheDocument();
+    expect(await screen.findByTestId('file-state')).toBeInTheDocument();
   });
 
   it('goes back to the file when the panel is closed, and stays on the list without from=file', async () => {
@@ -334,7 +352,7 @@ describe('AdminPeople', () => {
     renderPage({}, '/admin/people?edit=p1&from=file');
     await screen.findByRole('dialog', { name: 'Editar Rosa Huamán Torres' });
     await user.click(within(dialog()).getByRole('button', { name: 'Cancelar' }));
-    expect(await screen.findByText('file page')).toBeInTheDocument();
+    expect(await screen.findByTestId('file-state')).toBeInTheDocument();
   });
 
   it('stays on the list when a plain ?edit= closes', async () => {
@@ -343,7 +361,7 @@ describe('AdminPeople', () => {
     await screen.findByRole('dialog', { name: 'Editar Rosa Huamán Torres' });
     await user.click(within(dialog()).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.queryByText('file page')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('file-state')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Personas' })).toBeInTheDocument();
   });
 });

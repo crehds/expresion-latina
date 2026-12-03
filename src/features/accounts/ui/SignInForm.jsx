@@ -15,10 +15,11 @@
  * Consent Before Account Creation names form sign-up and Google sign-in).
  */
 import { useContext, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import BackendContext from '../../../shared/backend/BackendContext';
 import { useSession } from '../composition/SessionProvider';
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
+import { safePath } from '../../../shared/navigation/safePath';
 import { validateSignIn } from '../domain/signupValidation';
 import AuthField from './AuthField';
 import { SIGN_IN_MESSAGES, authErrorMessage } from './authCopy';
@@ -31,6 +32,7 @@ export default function SignInForm() {
   const { services } = useContext(BackendContext);
   const session = useSession();
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     busy, errorCode, run, clear,
   } = useAuthRequest();
@@ -68,7 +70,7 @@ export default function SignInForm() {
       return result;
     });
     if (outcome.ok) {
-      navigate('/', { replace: true });
+      navigate(safePath(location.state?.from), { replace: true });
     }
   };
 

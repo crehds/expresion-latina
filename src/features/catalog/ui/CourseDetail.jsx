@@ -12,6 +12,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 
 import { AdminPage, Button } from '../../../components';
+import useBack from '../../../shared/navigation/useBack';
 import BackendContext from '../../../shared/backend/BackendContext';
 import { todayInLima } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../composition/useCoursesAdmin';
@@ -30,7 +31,8 @@ import './css/course-detail.css';
 const LIST_PATH = '/admin/courses';
 
 function BackLink() {
-  return <Link className="button button--ghost button--md" to={LIST_PATH}>{BACK_TO_COURSES}</Link>;
+  const { to, label } = useBack({ to: LIST_PATH, label: BACK_TO_COURSES });
+  return <Link className="button button--ghost button--md" to={to}>{label}</Link>;
 }
 
 export default function CourseDetail({ courseId }) {

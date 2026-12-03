@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 
 import { Page } from '../../components';
+import { safePath } from '../../shared/navigation/safePath';
 import { useSession } from '../../features/accounts/composition/SessionProvider';
 import ConsentCheckbox from '../../features/accounts/ui/ConsentCheckbox';
 import GoogleButton from '../../features/accounts/ui/GoogleButton';
@@ -53,7 +54,7 @@ export default function Login() {
   }, [start]);
 
   if (status === 'signed-in') {
-    return <Navigate to="/" replace />;
+    return <Navigate to={safePath(location.state?.from)} replace />;
   }
 
   const signingUp = view === 'signUp';

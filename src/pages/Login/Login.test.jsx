@@ -45,6 +45,7 @@ function renderLogin({
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/" element={<p>home page</p>} />
+            <Route path="/admin/people" element={<p>people page</p>} />
           </Routes>
         </SessionContext.Provider>
       </BackendContext.Provider>
@@ -368,6 +369,32 @@ describe('Login', () => {
   });
 
   describe('as a signed-in member', () => {
+    const SIGNED_IN = {
+      status: 'signed-in',
+      session: { userId: 'user-1', email: 'ana@example.test' },
+      profile: {
+        id: 'user-1', fullName: 'Ana Perez', consentVersion: '2026-01-01', consentAt: '2026-10-01T10:00:00+00:00', isAdmin: true,
+      },
+    };
+
+    it('is sent back to the page that asked for the sign-in', () => {
+      renderLogin({
+        entry: { pathname: '/login', state: { from: '/admin/people' } },
+        session: fakeSession(SIGNED_IN),
+      });
+
+      expect(screen.getByText('people page')).toBeInTheDocument();
+    });
+
+    it('is sent to the home page when the origin is an external address', () => {
+      renderLogin({
+        entry: { pathname: '/login', state: { from: '//evil.example' } },
+        session: fakeSession(SIGNED_IN),
+      });
+
+      expect(screen.getByText('home page')).toBeInTheDocument();
+    });
+
     it('is sent to the home page instead of seeing the forms', () => {
       renderLogin({
         session: fakeSession({

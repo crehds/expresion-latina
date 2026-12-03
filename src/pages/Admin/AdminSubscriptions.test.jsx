@@ -112,6 +112,11 @@ const DETAILS = [
   detail('s5', { expiresAt: '2026-11-30T05:00:00Z' }),
 ];
 
+function FileStub() {
+  const { state } = useLocation();
+  return <p data-testid="file-state">{JSON.stringify(state?.back ?? null)}</p>;
+}
+
 function setup({ admin = {}, path = '/admin/subscriptions' } = {}) {
   const subscriptionsAdmin = {
     list: vi.fn(async () => ok(LIST)),
@@ -138,7 +143,7 @@ function setup({ admin = {}, path = '/admin/subscriptions' } = {}) {
         <Where />
         <Routes>
           <Route path="/admin/subscriptions" element={<AdminSubscriptions />} />
-          <Route path="/admin/people/:personId" element={<p>Ficha</p>} />
+          <Route path="/admin/people/:personId" element={<FileStub />} />
         </Routes>
       </MemoryRouter>
     </BackendContext.Provider>,
@@ -249,7 +254,8 @@ describe('AdminSubscriptions filters', () => {
     expect(subscriptionsAdmin.list).toHaveBeenCalledWith({ personId: 'person-s1' });
     expect(subscriptionsAdmin.listDetails).toHaveBeenCalledWith({ personId: 'person-s1' });
     await user.click(screen.getByRole('link', { name: 'Bruno Salas Vidal' }));
-    expect(await screen.findByText('Ficha')).toBeInTheDocument();
+    expect(JSON.parse((await screen.findByTestId('file-state')).textContent))
+      .toEqual({ to: '/admin/subscriptions?person=person-s1', label: 'Volver a inscripciones' });
   });
 
   it('says so when a filter is empty, and when the load fails', async () => {

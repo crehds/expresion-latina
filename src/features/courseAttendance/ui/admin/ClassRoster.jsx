@@ -8,9 +8,10 @@ import PropTypes from 'prop-types';
 import {
   useCallback, useEffect, useRef, useState,
 } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import { Button, PageState } from '../../../../components';
+import useBack from '../../../../shared/navigation/useBack';
 import { useCopyNames } from '../../../attendance/ui/MismatchList';
 import useSubscriptionsAdmin from '../../../subscriptions/composition/useSubscriptionsAdmin';
 import { weekdayOf } from '../../../../shared/limaCalendar';
@@ -45,9 +46,15 @@ function endOf(course, date, startsAt) {
 
 /** The name, linked to the person file, over `children` (the line under it). */
 function Who({ row, children = null }) {
+  const { pathname, search } = useLocation();
+  const back = { to: pathname + search, label: 'Volver a la clase' };
   return (
     <span className="class-roster__who">
-      <Link className="class-roster__name" to={`/admin/people/${encodeURIComponent(row.personId)}`}>
+      <Link
+        className="class-roster__name"
+        to={`/admin/people/${encodeURIComponent(row.personId)}`}
+        state={{ back }}
+      >
         {row.name}
       </Link>
       {children}
@@ -120,6 +127,7 @@ export default function ClassRoster({ courseId, date, startsAt }) {
   const catalog = useCoursesCatalog();
   const [state, setState] = useState({ phase: 'loading' });
   const [message, setMessage] = useState('');
+  const origin = useBack({ to: '/admin/attendance', label: BACK_TO_WEEK });
   const subscriptions = useSubscriptionsAdmin();
   const [plans, setPlans] = useState(null);
   const mounted = useRef(true);
@@ -153,9 +161,9 @@ export default function ClassRoster({ courseId, date, startsAt }) {
   const course = catalog.courses.find((c) => c.id === courseId);
   const endsAt = endOf(course, date, startsAt);
   const back = (
-    <Link className="class-roster__back" to="/admin/attendance">
+    <Link className="class-roster__back" to={origin.to}>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-      {BACK_TO_WEEK}
+      {origin.label}
     </Link>
   );
   if (!endsAt) {

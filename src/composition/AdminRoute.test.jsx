@@ -1,7 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Suspense, useEffect } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  MemoryRouter, Route, Routes, useLocation,
+} from 'react-router-dom';
 
 import SessionContext from '../features/accounts/composition/SessionProvider';
 import useMembership from '../features/membership/composition/useMembership';
@@ -47,9 +49,14 @@ function AdminArea() {
 
 const backend = { enabled: true, services: { membership: { searchMembers } } };
 
-function tree(value) {
+function LoginStub() {
+  const { state } = useLocation();
+  return <p>{`login page ${state?.from ?? ''}`.trim()}</p>;
+}
+
+function tree(value, entry = '/admin/members') {
   return (
-    <MemoryRouter initialEntries={['/admin/members']}>
+    <MemoryRouter initialEntries={[entry]}>
       <BackendContext.Provider value={backend}>
         <SessionContext.Provider value={value}>
           <Suspense fallback={null}>
@@ -58,7 +65,7 @@ function tree(value) {
                 path="/admin/members"
                 element={<AdminRoute><AdminArea /></AdminRoute>}
               />
-              <Route path="/login" element={<p>login page</p>} />
+              <Route path="/login" element={<LoginStub />} />
             </Routes>
           </Suspense>
         </SessionContext.Provider>
@@ -67,9 +74,9 @@ function tree(value) {
   );
 }
 
-function renderGuard(overrides) {
+function renderGuard(overrides, entry) {
   const value = sessionValue(overrides);
-  const view = render(tree(value));
+  const view = render(tree(value, entry));
   return { value, ...view };
 }
 
@@ -106,7 +113,7 @@ describe('AdminRoute', () => {
       renderGuard({ ...SIGNED_OUT, status });
 
       expect(screen.getByRole('status')).toHaveTextContent('Cargando…');
-      expect(screen.queryByText('login page')).not.toBeInTheDocument();
+      expect(screen.queryByText(/^login page/)).not.toBeInTheDocument();
       expect(mounts).not.toHaveBeenCalled();
       expect(searchMembers).not.toHaveBeenCalled();
     });
@@ -125,10 +132,16 @@ describe('AdminRoute', () => {
   });
 
   describe('without a session', () => {
+    it('hands the login page the address it was sent from, search kept', async () => {
+      renderGuard(SIGNED_OUT, '/admin/members?q=ana');
+
+      expect(await screen.findByText('login page /admin/members?q=ana')).toBeInTheDocument();
+    });
+
     it('sends a signed-out visitor to the login page, mounting nothing', async () => {
       renderGuard(SIGNED_OUT);
 
-      expect(await screen.findByText('login page')).toBeInTheDocument();
+      expect(await screen.findByText(/^login page/)).toBeInTheDocument();
       expect(mounts).not.toHaveBeenCalled();
       expect(searchMembers).not.toHaveBeenCalled();
     });
@@ -138,7 +151,7 @@ describe('AdminRoute', () => {
         status: 'error', session: null, profile: null, errorCode: 'NETWORK',
       });
 
-      expect(await screen.findByText('login page')).toBeInTheDocument();
+      expect(await screen.findByText(/^login page/)).toBeInTheDocument();
       expect(mounts).not.toHaveBeenCalled();
     });
 
@@ -148,7 +161,7 @@ describe('AdminRoute', () => {
 
       rerender(tree({ ...value, ...SIGNED_OUT }));
 
-      expect(await screen.findByText('login page')).toBeInTheDocument();
+      expect(await screen.findByText(/^login page/)).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'admin area' })).not.toBeInTheDocument();
     });
   });
@@ -162,7 +175,7 @@ describe('AdminRoute', () => {
       renderGuard(failed);
 
       expect(screen.getByRole('alert')).toHaveTextContent('No pudimos comprobar tu acceso. Inténtalo de nuevo.');
-      expect(screen.queryByText('login page')).not.toBeInTheDocument();
+      expect(screen.queryByText(/^login page/)).not.toBeInTheDocument();
       expect(mounts).not.toHaveBeenCalled();
     });
 
