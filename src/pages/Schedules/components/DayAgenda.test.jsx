@@ -68,6 +68,6 @@ describe('DayAgenda', () => {
     renderAgenda({ sessions: [], renderSessionAction });
 
     expect(renderSessionAction).not.toHaveBeenCalled();
-    expect(screen.getByText(/No hay clases los lunes/)).toBeInTheDocument();
+    expect(screen.getByText('Sin clases este día.')).toBeInTheDocument();
   });
 });

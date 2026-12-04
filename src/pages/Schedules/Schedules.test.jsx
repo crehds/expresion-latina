@@ -38,14 +38,16 @@ afterEach(() => {
 describe('Schedules on a narrow screen', () => {
   beforeEach(() => mockViewport(false));
 
-  it('offers only the days the academy teaches', () => {
+  // Owner, L33: "mostrá los 7 días con "Sin clases este día"".
+  it('offers the seven days of the week, and an empty day says so', async () => {
+    const user = userEvent.setup();
     renderSchedules();
 
-    ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'].forEach((day) => {
+    ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].forEach((day) => {
       expect(screen.getByRole('button', { name: new RegExp(`^${day}`) })).toBeInTheDocument();
     });
-    expect(screen.queryByRole('button', { name: /^Sábado/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Domingo/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Domingo/ }));
+    expect(screen.getByText('Sin clases este día.')).toBeInTheDocument();
   });
 
   it('starts on today', () => {
@@ -53,6 +55,13 @@ describe('Schedules on a narrow screen', () => {
 
     expect(screen.getByRole('button', { name: /^Martes/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /^Lunes/ })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('starts on the first day with classes when today has none', () => {
+    vi.setSystemTime(new Date('2025-10-12T12:00:00'));
+    renderSchedules();
+
+    expect(screen.getByRole('button', { name: /^Lunes/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it("shows today's classes, earliest first", () => {
@@ -99,6 +108,13 @@ describe('Schedules on a wide screen', () => {
 
     expect(screen.getByText('Reggaeton')).toBeInTheDocument();
     expect(screen.getAllByText('Bachata')).toHaveLength(2);
+  });
+
+  it('shows a column for each of the seven days, an empty one saying so', () => {
+    renderSchedules();
+
+    expect(screen.getAllByRole('region')).toHaveLength(7);
+    expect(screen.getByRole('region', { name: 'Domingo' })).toHaveTextContent('Sin clases este día.');
   });
 
   it('offers no day picker', () => {
