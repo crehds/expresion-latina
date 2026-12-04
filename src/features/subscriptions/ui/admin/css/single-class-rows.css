@@ -1,0 +1,16 @@
+.admin-subscriptions__person {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+
+.admin-subscriptions__tag {
+  align-self: flex-start;
+  padding: 0 var(--space-2xs);
+  border-radius: var(--radius-sm);
+  background: var(--neutral-700);
+  color: var(--neutral-200);
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 2rem;
+}

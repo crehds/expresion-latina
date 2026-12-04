@@ -132,6 +132,7 @@ function setup({
         <Routes>
           <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
           <Route path="/admin/people" element={<p>Lista de personas</p>} />
+          <Route path="/admin/people/:personId/merge" element={<p>Unir personas</p>} />
         </Routes>
         <Where />
       </MemoryRouter>
@@ -759,5 +760,20 @@ describe('AdminPersonDetail: the Asistencia tab', () => {
     await user.click(await screen.findByRole('button', { name: 'Registrar recuperación' }));
     const panel = await screen.findByRole('dialog', { name: 'Registrar recuperación' });
     expect(within(panel).getByText(/^No quedan clases de Salsa · Principiantes este mes/)).toBeInTheDocument();
+  });
+});
+
+describe('AdminPersonDetail: possible duplicate', () => {
+  it('shows the chip and a Revisar link to the merge page for a flagged guest', async () => {
+    const { user } = setup({ person: { ...BRUNO, possibleDuplicate: true } });
+    expect(await screen.findByText('Posible duplicado')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Revisar el posible duplicado de Bruno Díaz' }));
+    expect(where()).toBe('/admin/people/p-2/merge');
+  });
+
+  it('shows nothing of it for a person that is not flagged', async () => {
+    setup({ person: BRUNO });
+    await screen.findByText('Bruno Díaz');
+    expect(screen.queryByText('Posible duplicado')).not.toBeInTheDocument();
   });
 });

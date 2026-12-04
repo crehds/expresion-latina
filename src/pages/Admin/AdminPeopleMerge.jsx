@@ -1,4 +1,9 @@
-// Placeholder for delivery 5: the page is built in its own task.
+import { useParams } from 'react-router-dom';
+
+import PeopleMerge from '../../features/people/ui/merge/PeopleMerge';
+
+/** The page that joins a guest flagged as a possible duplicate with the person it repeats. */
 export default function AdminPeopleMerge() {
-  return null;
+  const { personId } = useParams();
+  return <PeopleMerge personId={personId} />;
 }

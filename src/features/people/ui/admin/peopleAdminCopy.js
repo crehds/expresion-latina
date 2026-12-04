@@ -29,6 +29,9 @@ export const WITHOUT_ACCOUNT = 'Sin cuenta';
 export const PASS_ACTIVE = 'Membresía vigente';
 export const NOTHING_ACTIVE = 'Sin suscripción ni membresía';
 export const NO_CONTACT = 'Sin contacto';
+export const POSSIBLE_DUPLICATE = 'Posible duplicado';
+export const REVIEW = 'Revisar';
+export const reviewLabel = (name) => `Revisar el posible duplicado de ${name}`;
 
 export const NEW = 'Nueva persona';
 export const EDIT = 'Editar';

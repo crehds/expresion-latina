@@ -108,7 +108,9 @@ export function createSubscriptionsAdminAdapter(getClient) {
 
     /**
      * Every subscription (newest first), with the person's name and what was paid; `status` and
-     * `personId` filter. It has no plans and no `expiresAt`: `listDetails` has them.
+     * `personId` filter. A single-class sign-up (origin 'single') carries its class name, day and
+     * times, and every row says whether the person is a possible duplicate. It has no plans and
+     * no `expiresAt`: `listDetails` has them.
      */
     list: ({ status, personId } = {}) => run(
       (client) => client.rpc('admin_list_subscriptions', {
@@ -128,6 +130,11 @@ export function createSubscriptionsAdminAdapter(getClient) {
         createdAt: r.created_at,
         decidedAt: r.decided_at,
         rejectionReason: r.rejection_reason,
+        singleClassName: r.single_class_name ?? null,
+        singleClassDay: r.single_class_day ?? null,
+        singleClassStartsAt: r.single_class_starts_at ?? null,
+        singleClassEndsAt: r.single_class_ends_at ?? null,
+        possibleDuplicate: Boolean(r.possible_duplicate),
       })),
     ),
 

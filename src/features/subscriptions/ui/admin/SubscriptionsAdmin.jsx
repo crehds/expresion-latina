@@ -15,18 +15,21 @@ import {
 } from '../../../../components';
 import { formatDateOnlyOrNull } from '../../../../shared/dateOnly';
 import { todayInLima } from '../../../../shared/limaCalendar';
+import PossibleDuplicate from '../../../people/ui/PossibleDuplicate';
 import useSubscriptionsAdmin from '../../composition/useSubscriptionsAdmin';
 import { METHOD_LABEL, STATE_LABEL, formatSoles } from '../subscriptionsCopy';
 import ConfirmPanel from './ConfirmPanel';
 import RejectPanel from './RejectPanel';
 import {
   ALL_PEOPLE, COLUMNS, CONFIRM, DELETED_PERSON, EXPIRED_TEXT, FILTERS, FILTER_LEGEND, LOADING,
-  LOAD_ERROR, NO_PRICE, ONLY_PERSON, REJECT, SUBSCRIPTIONS_DESCRIPTION, SUBSCRIPTIONS_TITLE,
+  LOAD_ERROR, NO_PRICE, ONLY_PERSON, REJECT, SINGLE_CLASS_TAG, SUBSCRIPTIONS_DESCRIPTION,
+  SUBSCRIPTIONS_TITLE, singleClassWhen,
 } from './adminCopy';
 import { askedOf, mergeSubscriptions } from './subscriptionRowsView';
 import useCoursesCatalog from './useCoursesCatalog';
 
 import '../../../../pages/Admin/css/admin-subscriptions.css';
+import './css/single-class-rows.css';
 
 const initials = (name) => (name ?? '').split(/\s+/).filter(Boolean).slice(0, 2)
   .map((w) => w[0])
@@ -76,7 +79,9 @@ export default function SubscriptionsAdmin() {
     if (admin) load();
   }, [admin, load]);
 
-  const asked = useMemo(() => (row) => askedOf(row, catalog.courses, catalog.holidays), [catalog]);
+  const asked = useMemo(() => (row) => (row.origin === 'single'
+    ? { title: row.singleClassName, plan: singleClassWhen(row) }
+    : askedOf(row, catalog.courses, catalog.holidays)), [catalog]);
 
   if (!admin) return null;
   if (failed || catalog.status === 'error' || !rows || catalog.status === 'loading') {
@@ -121,17 +126,26 @@ export default function SubscriptionsAdmin() {
       render: (row) => (
         <span className="admin-subscriptions__who">
           <span className="admin-subscriptions__avatar" aria-hidden="true">{initials(row.personFullName)}</span>
-          {row.personId
-            ? (
-              <Link
-                className="admin-subscriptions__name"
-                to={`/admin/people/${row.personId}`}
+          <span className="admin-subscriptions__person">
+            {row.personId
+              ? (
+                <Link
+                  className="admin-subscriptions__name"
+                  to={`/admin/people/${row.personId}`}
+                  state={fileState}
+                >
+                  {row.personFullName ?? DELETED_PERSON}
+                </Link>
+              )
+              : <span className="admin-subscriptions__name">{DELETED_PERSON}</span>}
+            {row.personId && row.possibleDuplicate && (
+              <PossibleDuplicate
+                personId={row.personId}
+                personName={row.personFullName ?? DELETED_PERSON}
                 state={fileState}
-              >
-                {row.personFullName ?? DELETED_PERSON}
-              </Link>
-            )
-            : <span className="admin-subscriptions__name">{DELETED_PERSON}</span>}
+              />
+            )}
+          </span>
         </span>
       ),
     },
@@ -144,6 +158,7 @@ export default function SubscriptionsAdmin() {
           <span className="admin-subscriptions__asked">
             <span className="admin-subscriptions__strong">{title}</span>
             {plan && <span className="field__hint">{plan}</span>}
+            {row.origin === 'single' && <span className="admin-subscriptions__tag">{SINGLE_CLASS_TAG}</span>}
           </span>
         );
       },

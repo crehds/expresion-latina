@@ -227,6 +227,11 @@ describe('createSubscriptionsAdminAdapter', () => {
           created_at: '2026-12-02T10:00:00+00:00',
           decided_at: null,
           rejection_reason: null,
+          single_class_name: null,
+          single_class_day: null,
+          single_class_starts_at: null,
+          single_class_ends_at: null,
+          possible_duplicate: false,
         }],
         error: null,
       }, { data: [], error: null }]);
@@ -246,6 +251,11 @@ describe('createSubscriptionsAdminAdapter', () => {
           createdAt: '2026-12-02T10:00:00+00:00',
           decidedAt: null,
           rejectionReason: null,
+          singleClassName: null,
+          singleClassDay: null,
+          singleClassStartsAt: null,
+          singleClassEndsAt: null,
+          possibleDuplicate: false,
         }],
       });
       await adapter.list();
@@ -254,6 +264,35 @@ describe('createSubscriptionsAdminAdapter', () => {
         { p_status: null, p_person_id: null },
       ]);
       expect(statements[0].rpc).toBe('admin_list_subscriptions');
+    });
+
+    it('reads the single class of a sign-up (name, day, times) and the possible-duplicate flag', async () => {
+      const { adapter } = adapterWith([{
+        data: [{
+          id: 's-2',
+          person_id: 'p-2',
+          person_full_name: 'Ana Quispe',
+          origin: 'single',
+          status: 'pending',
+          amount: '35.00',
+          paid_total: '0',
+          single_class_name: 'Taller de giros de salsa',
+          single_class_day: '2026-12-12',
+          single_class_starts_at: '19:00:00',
+          single_class_ends_at: '21:00:00',
+          possible_duplicate: true,
+        }],
+        error: null,
+      }]);
+      const [row] = (await adapter.list()).data;
+      expect(row).toMatchObject({
+        origin: 'single',
+        singleClassName: 'Taller de giros de salsa',
+        singleClassDay: '2026-12-12',
+        singleClassStartsAt: '19:00:00',
+        singleClassEndsAt: '21:00:00',
+        possibleDuplicate: true,
+      });
     });
 
     it('reads the subscriptions with plans, payments and expiry: all, or of one person', async () => {

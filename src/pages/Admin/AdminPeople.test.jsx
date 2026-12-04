@@ -72,6 +72,7 @@ function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = unde
         <Routes>
           <Route path="/admin/people" element={<AdminPeople />} />
           <Route path="/admin/people/:personId" element={<FileStub />} />
+          <Route path="/admin/people/:personId/merge" element={<FileStub />} />
         </Routes>
       </MemoryRouter>
     </BackendContext.Provider>,
@@ -87,6 +88,23 @@ describe('AdminPeople: the file goes back here', () => {
     renderPage({}, '/admin/people?q=ana');
     await user.click(await screen.findByRole('link', { name: 'Ana Quispe Mamani' }));
 
+    expect(JSON.parse((await screen.findByTestId('file-state')).textContent))
+      .toEqual({ to: '/admin/people?q=ana', label: 'Volver a personas' });
+  });
+});
+
+describe('AdminPeople: possible duplicate', () => {
+  const FLAGGED = {
+    ...ROSA, id: 'p4', fullName: 'Ana Quispe', possibleDuplicate: true,
+  };
+
+  it('flags only the guests that may be duplicates, with a Revisar link to the merge page that comes back here', async () => {
+    const user = userEvent.setup();
+    renderPage({ search: vi.fn(async () => ({ ok: true, data: [ROSA, FLAGGED] })) }, '/admin/people?q=ana');
+    const row = (await screen.findByText('Ana Quispe')).closest('tr');
+    expect(row).toHaveTextContent('Posible duplicado');
+    expect(screen.getByText('Rosa Huamán Torres').closest('tr')).not.toHaveTextContent('Posible duplicado');
+    await user.click(within(row).getByRole('link', { name: 'Revisar el posible duplicado de Ana Quispe' }));
     expect(JSON.parse((await screen.findByTestId('file-state')).textContent))
       .toEqual({ to: '/admin/people?q=ana', label: 'Volver a personas' });
   });
