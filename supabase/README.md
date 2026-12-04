@@ -364,6 +364,33 @@ The contract (tables, functions, codes) is at the end of the migration.
   lists classes that have not ended, with `places_left`, and nothing about who
   signed up.
 
+### Single-class sign-ups
+
+`20261209130000_single_class_signups.sql` makes a sign-up a subscription with
+origin `single` (no plan rows), pointing at its class, with the terms version
+and acceptance time (a guest also the privacy notice version) and `expires_at`
+= the class end in Lima.
+
+- **Places**: pending (not expired) and confirmed sign-ups take a place;
+  rejected, cancelled and expired ones free it. `single_class_offers.places_left`
+  is places minus taken, never below zero; the admin reads count taken,
+  confirmed and pending. Places cannot be edited below what is taken.
+- **Sign-up**: `web_sign_up_single_class` (service_role only, called by the
+  Edge Function after the bot check) returns `ok`, `full`, `not_found` or
+  `rate_limited` (10 guest sign-ups to the class in a minute); a live sign-up
+  with the same email or phone answers `ok` and writes nothing.
+  `request_single_class` is the signed-in person's own.
+- **Possible duplicate**: computed, a guest whose email or phone equals another
+  person's; in `admin_search_people`, `admin_get_person`,
+  `admin_list_subscriptions` and `admin_single_class_signups`.
+- **Attendance**: `admin_mark_single_class_absence` and
+  `admin_clear_single_class_absence` (confirmed sign-up of a class that has
+  started); `single_class_roster` (admin or the class's teacher: names and the
+  absent flag only) and `my_single_classes` (the teacher's classes in a range).
+- Confirm and reject are the existing `admin_confirm_subscription` and
+  `admin_reject_subscription`. A member reads their own sign-ups with
+  `my_single_class_signups`.
+
 ## Retention of people and subscriptions
 
 `20261206120000_retention.sql` (S12) adds the fifth purge and widens one:

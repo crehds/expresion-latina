@@ -402,6 +402,17 @@ select is(
         ('public', 'admin_list_single_classes', 'authenticated'),
         ('public', 'admin_get_single_class', 'authenticated'),
         ('public', 'admin_single_class_clashes', 'authenticated'),
+        -- Single-class sign-ups (20261209130000_single_class_signups.sql): the
+        -- admin's reads and attendance, a member's own sign-up and list, and the
+        -- teacher's roster and classes (each checks who calls). The web sign-up
+        -- is service_role only and is not listed.
+        ('public', 'admin_single_class_signups', 'authenticated'),
+        ('public', 'admin_mark_single_class_absence', 'authenticated'),
+        ('public', 'admin_clear_single_class_absence', 'authenticated'),
+        ('public', 'single_class_roster', 'authenticated'),
+        ('public', 'my_single_classes', 'authenticated'),
+        ('public', 'my_single_class_signups', 'authenticated'),
+        ('public', 'request_single_class', 'authenticated'),
         -- The link the admin confirms (20261203130000_people_admin_link.sql).
         ('public', 'admin_list_person_matches', 'authenticated'),
         ('public', 'admin_link_person', 'authenticated'),

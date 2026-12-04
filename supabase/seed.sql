@@ -749,23 +749,49 @@ having
   count(*) > 0;
 
 -- The academy's two sample single classes (20261209120000_single_classes.sql),
--- on fixed dates like the approved mockups. Each is skipped when a seeded
--- rental that moves with the reset day lands on its hours (the clash trigger
--- would refuse it); no seeded course uses these hours.
+-- like everything above relative to the reset day: the first Saturday at least
+-- 7 days ahead (19:00-21:00) and the first Sunday at least 8 days ahead
+-- (10:00-12:00; the seeded Sunday rental is at most 7 days ahead). Each is
+-- skipped when a rental, a repeating rental occurrence or a course class
+-- overlaps it (the clash trigger would refuse it and abort the seed); none
+-- does today, as no seeded course uses these hours.
 insert into
-  public.single_classes (name, genre_id, teacher_id, day, starts_at, ends_at, price, places)
-select v.name, v.genre_id, v.teacher_id, v.day, v.starts_at, v.ends_at, v.price, v.places
+  public.single_classes (id, name, genre_id, teacher_id, day, starts_at, ends_at, price, places)
+select v.id, v.name, v.genre_id, v.teacher_id, v.day, v.starts_at, v.ends_at, v.price, v.places
 from (
   values
-    ('Taller de giros de salsa', 'salsa', 'valeria-montoya', date '2026-12-12', time '19:00', time '21:00', 35.00, 20),
-    ('Bachata: clase abierta', 'bachata', 'diego-alarcon', date '2026-12-20', time '10:00', time '12:00', 30.00, 15)
-) as v (name, genre_id, teacher_id, day, starts_at, ends_at, price, places)
+    (
+      'e8000000-0000-0000-0000-000000000001'::uuid, 'Taller de giros de salsa', 'salsa', 'valeria-montoya',
+      private.lima_today() + 7 + (6 - extract(dow from private.lima_today() + 7)::int + 7) % 7,
+      time '19:00', time '21:00', 35.00, 20
+    ),
+    (
+      'e8000000-0000-0000-0000-000000000002', 'Bachata: clase abierta', 'bachata', 'diego-alarcon',
+      private.lima_today() + 8 + (0 - extract(dow from private.lima_today() + 8)::int + 7) % 7,
+      time '10:00', time '12:00', 30.00, 15
+    )
+) as v (id, name, genre_id, teacher_id, day, starts_at, ends_at, price, places)
 where not exists (
-  select 1
-  from public.rentals r
-  where r.room_id = 'sala-1' and r.cancelled_at is null and r.date = v.day
-    and r.starts_at < v.ends_at and v.starts_at < r.ends_at
-);
+    select 1
+    from public.rentals r
+    where r.room_id = 'sala-1' and r.cancelled_at is null and r.date = v.day
+      and r.starts_at < v.ends_at and v.starts_at < r.ends_at
+  )
+  and not exists (
+    select 1
+    from public.recurring_rentals rr
+    where rr.room_id = 'sala-1' and rr.starts_on <= v.day and (rr.last_on is null or rr.last_on >= v.day)
+      and extract(dow from v.day)::smallint = any (rr.weekdays)
+      and rr.starts_at < v.ends_at and v.starts_at < rr.ends_at
+  )
+  and not exists (
+    select 1
+    from public.courses c
+    join public.course_cycles cc
+      on cc.course_id = c.id and cc.starts_on <= v.day and (cc.ends_on is null or cc.ends_on >= v.day)
+    join public.cycle_slots k on k.cycle_id = cc.id and k.weekday = extract(dow from v.day)
+    where c.room_id = 'sala-1' and k.starts_at < v.ends_at and v.starts_at < k.ends_at
+  );
 
 -- People, packages and subscriptions (delivery 3). Fictional and relative to
 -- the reset day, like everything above. The cycle helper finds a course's
@@ -1068,3 +1094,46 @@ from
   ) o
 where
   p.subscription_id = 'e7000000-0000-0000-0000-000000000011';
+
+-- Sign-ups to the salsa single class (delivery 5; skipped when the class was):
+-- Carla pending and Darío confirmed and paid, both with an account, and a guest
+-- "Ana Quispe" whose email is the account of Ana Quispe Mamani's: a possible
+-- duplicate to see in Personas and the sign-ups.
+insert into
+  public.subscriptions (
+    id, person_id, origin, single_class_id, source, status, amount, decided_at, expires_at,
+    terms_version, accepted_at
+  )
+select
+  v.id, pg_temp.person_of (v.hex), 'single', c.id, 'web', v.status, c.price,
+  case when v.status = 'pending' then null else now() end,
+  (c.day + c.ends_at) at time zone 'America/Lima', '2026-12-04', now()
+from public.single_classes c
+cross join (
+  values
+    ('e9000000-0000-0000-0000-000000000001'::uuid, 'b3', 'pending'),
+    ('e9000000-0000-0000-0000-000000000002', 'b4', 'confirmed')
+) as v (id, hex, status)
+where c.id = 'e8000000-0000-0000-0000-000000000001';
+
+insert into
+  public.subscription_payments (subscription_id, amount, method, paid_on)
+select s.id, s.amount, 'cash', private.lima_today ()
+from public.subscriptions s
+where s.id = 'e9000000-0000-0000-0000-000000000002';
+
+insert into
+  public.people (id, first_name, last_name, phone, email)
+select 'e5000000-0000-0000-0000-000000000007', 'Ana', 'Quispe', '+51987000007', 'ana.quispe@example.test'
+where exists (select 1 from public.single_classes where id = 'e8000000-0000-0000-0000-000000000001');
+
+insert into
+  public.subscriptions (
+    id, person_id, origin, single_class_id, source, status, amount, expires_at,
+    privacy_version, terms_version, accepted_at
+  )
+select
+  'e9000000-0000-0000-0000-000000000003', 'e5000000-0000-0000-0000-000000000007', 'single', c.id, 'web', 'pending',
+  c.price, (c.day + c.ends_at) at time zone 'America/Lima', '2026-12-04', '2026-12-04', now()
+from public.single_classes c
+where c.id = 'e8000000-0000-0000-0000-000000000001';

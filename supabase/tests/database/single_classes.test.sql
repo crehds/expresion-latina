@@ -5,7 +5,7 @@
 -- with `set local role`; the outer rollback undoes everything.
 begin;
 
-select plan(50);
+select plan(52);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -166,6 +166,8 @@ select ok(
   not exists (select 1 from public.admin_list_single_classes('past') l where l.id = (select id from made)),
   'past does not list an upcoming class'
 );
+select throws_ok($$select * from public.admin_get_single_class('d5300000-0000-0000-0000-00000000ffff')$$,
+  'P0002', null, 'reading a class that does not exist is refused');
 select throws_ok($$select * from public.admin_list_single_classes('all')$$, '22023', null, 'the view must be upcoming or past');
 
 -- ---- room clash: a single class against the others ----
@@ -286,6 +288,15 @@ select lives_ok(
   $$insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at)
     values ('d5110000-0000-0000-0000-0000000000b1', 5, '08:30', '09:30')$$,
   'two course slots that overlap are still accepted'
+);
+
+-- A cancelled date of a repeating rental frees the room for a single class.
+insert into public.recurring_rental_cancellations (recurring_rental_id, date, reason)
+select id, '2031-03-05', 'Test' from public.recurring_rentals where weekdays = '{3}' and starts_on = '2031-03-01';
+select lives_ok(
+  $$insert into public.single_classes (name, genre_id, teacher_id, day, starts_at, ends_at, price, places)
+    values ('On a cancelled date', 'sc-genre', 'sc-teacher', '2031-03-05', '15:00', '16:00', 30, 10)$$,
+  'a cancelled date of a repeating rental frees the room'
 );
 
 -- ---- public view ----
