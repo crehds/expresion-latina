@@ -1,0 +1,59 @@
+/* The single class in a day of the schedule: the mockup's highlighted card (Publico-Horario). */
+.single-class-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.4rem;
+  border: 2px solid #9553d6;
+  border-radius: var(--radius-md);
+  background: #302241;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.single-class-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.single-class-card__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  align-self: flex-start;
+  padding: 0.2rem 1rem;
+  border: 1px solid #9553d6;
+  border-radius: 999px;
+  background: #0b0b0d;
+  color: #e3d3f7;
+  font-size: 1.3rem;
+}
+
+.single-class-card__when {
+  color: #e3d3f7;
+  font-size: 1.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.single-class-card__name {
+  font-family: Lato, system-ui, sans-serif;
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.single-class-card__who {
+  color: #d6d6dd;
+  font-size: 1.4rem;
+}
+
+.single-class-card__price {
+  font-size: 1.4rem;
+}
+
+.single-class-card__cta {
+  color: #e3d3f7;
+  font-size: 1.4rem;
+  text-decoration: underline;
+}

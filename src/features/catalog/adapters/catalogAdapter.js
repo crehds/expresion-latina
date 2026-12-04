@@ -1,7 +1,7 @@
 /**
  * The door between the public site and the catalog tables in Supabase (S2, S11):
  * genres, teachers, the holidays, the rooms, the courses, their cycles, the
- * weekly slots of each cycle, the cancelled dates and the rental blocks.
+ * weekly slots of each cycle, the cancelled dates, the rental blocks and the single classes.
  * Anyone can read them; nothing here writes.
  *
  * `createCatalogAdapter(fetchRows)` takes the reader of one public table
@@ -10,8 +10,9 @@
  * select policy lets anon read every row, so it sees the same rows.
  * `loadCatalog` resolves to a result (`ok` / `fail`) and never throws; a failure
  * carries the result code and nothing of the error. The rows leave as the
- * database names them; `rowsToAcademy` shapes them. The only price read is a
- * cycle's monthly price, which the public enrollment page shows (delivery 3, S7).
+ * database names them; `rowsToAcademy` shapes them. The only prices read are a
+ * cycle's monthly price, which the public enrollment page shows (delivery 3, S7), and a single
+ * class's price.
  */
 import { fail, ok, toResultCode } from '../../../shared/backend/resultCodes';
 
@@ -28,6 +29,9 @@ const TABLES = [
   ['classCancellations', 'class_cancellations', 'course_id, date, starts_at'],
   // The public view of rentals: no renter, rent or note (odd/tasks/business-model-d2-rentals S9).
   ['rentalBlocks', 'rental_blocks', 'room_id, date, starts_at, ends_at, title'],
+  // The public view of the academy's single classes that have not ended: no sign-up, only the
+  // places left (odd/tasks/business-model-d5-single-classes S12).
+  ['singleClassOffers', 'single_class_offers', 'id, name, genre_id, teacher_id, day, starts_at, ends_at, price, places, places_left'],
 ];
 
 export function createCatalogAdapter(fetchRows) {
