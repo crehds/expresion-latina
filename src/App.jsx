@@ -108,7 +108,7 @@ export default function App() {
               >
                 <Route path="/admin/people" element={<AdminPeople />} />
                 <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
-                <Route path="/admin/people/merge/:personId/:otherId" element={<AdminPeopleMerge />} />
+                <Route path="/admin/people/:personId/merge" element={<AdminPeopleMerge />} />
                 <Route path="/admin/subscriptions" element={<AdminSubscriptions />} />
                 <Route path="/admin/packages" element={<AdminPackages />} />
                 <Route path="/admin/single-classes" element={<AdminSingleClasses />} />
