@@ -1,0 +1,43 @@
+/* Compact tiles that wrap into as many columns as fit; each one is a whole link. */
+.overview-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overview-tiles__tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  height: 100%;
+  min-height: 4.4rem;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+  text-decoration: none;
+}
+
+.overview-tiles__tile:hover {
+  border-color: var(--accent);
+}
+
+.overview-tiles__tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.overview-tiles__title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.overview-tiles__detail {
+  color: var(--text-secondary);
+}

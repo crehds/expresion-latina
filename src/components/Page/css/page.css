@@ -19,7 +19,7 @@
 .page__header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2xs);
+  gap: var(--space-sm);
 }
 
 .page__title-row {
@@ -29,9 +29,12 @@
   min-width: 0;
 }
 
-.page__title {
+.page .page__title {
   margin: 0;
+  font-size: 3.2rem;
+  line-height: 1.1;
   color: var(--text-primary);
+  font-weight: 900;
   /*
    * Balanced wrapping keeps a two-word title from dropping a single word onto
    * its own line at 360px, which is where most of these will be read.
@@ -39,14 +42,24 @@
   text-wrap: balance;
 }
 
-.page__lead {
+.page .page__lead {
   margin: 0;
   max-width: 60ch;
-  color: var(--text-secondary);
+  color: var(--neutral-200);
+  font-size: 1.5rem;
+  line-height: 1.5;
 }
 
 @media (min-width: 768px) {
   .page {
     gap: var(--space-lg);
+  }
+
+  .page .page__title {
+    font-size: 4.8rem;
+  }
+
+  .page .page__lead {
+    font-size: 1.8rem;
   }
 }

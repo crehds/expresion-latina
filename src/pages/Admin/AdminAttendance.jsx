@@ -1,89 +1,92 @@
 /**
- * Who confirmed each upcoming class (Spec: Admin-Only Attendee Visibility) and
- * which confirmations no longer match the schedule (Spec: Schedule Changes), a
- * section of the admin frame: the frame brings the heading of the area and the
- * landmark, so this one adds only its own level 2 heading.
+ * The attendance overview of the admin frame (odd/tasks/business-model-d4-attendance S2, S3, as
+ * the approved mockup draws it): the course classes of the week with their counts and, apart,
+ * the confirmations whose class left the schedule
+ * (Spec: Schedule Changes, odd/tasks/admin-polish S14), who to contact. The frame brings the
+ * heading of the area and the landmark, so this one adds only its own level 2 heading.
  *
- * It reads the confirmations of the week ahead, from today in Lima to seven days
- * on, as soon as it opens, and again on "Reintentar". A failed read shows one fixed
- * alert and nothing the backend said. The answer is then compared with the classes
- * the current schedule produces for the same days: the confirmations that match are
- * listed under their class, and those that do not go under their own title.
- *
- * The comparison fails for the whole list on one malformed confirmation, on
- * purpose. Then the page says it could not compare, and still lists who confirmed
- * what, grouped by the stored occurrence, without a mismatch section: the
- * administrator keeps the attendee list even when the check cannot run. Without
- * an attendance adapter (the backend is off) it renders nothing.
+ * It reads the confirmations from Monday of this week to a week on from today in Lima as soon as
+ * it opens, and again on "Reintentar". A failed read shows one fixed alert and nothing the
+ * backend said. The answer is compared with the classes the current schedule produces for the
+ * same days: those that match none are listed under who to contact. The comparison fails for the
+ * whole list on one malformed confirmation, on purpose: the page then says it could not compare,
+ * and lists no mismatch. Without an attendance adapter (the backend is off) it renders nothing.
  */
 import {
   useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
 } from 'react';
 
-import { getSessionsForWeekday } from '../../data/selectors';
+import { SlideOver } from '../../components';
+import usePeopleAdmin from '../../features/people/composition/usePeopleAdmin';
+import { useContent } from '../../features/catalog/composition/ContentProvider';
 import { occurrenceKey } from '../../features/attendance/domain/occurrences';
-import { expectedOccurrenceKeys, flagScheduleMismatch } from '../../features/attendance/domain/scheduleMatch';
-import AttendeeList from '../../features/attendance/ui/AttendeeList';
+import { flagScheduleMismatch, scheduledOccurrences } from '../../features/attendance/domain/scheduleMatch';
 import {
   ADMIN_ATTENDANCE_TITLE,
   ADMIN_READ_ERROR,
   LOADING_ATTENDEES,
-  NO_ATTENDEES,
+  MISMATCH_TITLE,
   RETRY,
   SCHEDULE_COMPARE_ERROR,
 } from '../../features/attendance/ui/attendanceCopy';
 import MismatchList from '../../features/attendance/ui/MismatchList';
+import CourseClasses from '../../features/courseAttendance/ui/admin/CourseClasses';
 import BackendContext from '../../shared/backend/BackendContext';
-import { addDays, todayInLima } from '../../shared/limaCalendar';
+import { addDays, todayInLima, weekdayOf } from '../../shared/limaCalendar';
 
 import './css/admin-attendance.css';
 
-// How far ahead the list looks: the days a member can confirm a class for.
+// A week on from today: how far ahead the confirmations (and their changes) are read.
 const WINDOW_DAYS = 7;
 
 const LOADING = { phase: 'loading' };
 
-// The classes in the order their first confirmation came in. `occurrenceKey`
-// never validates, so this works for a list the comparison refused.
-function groupByOccurrence(rows) {
-  const groups = new Map();
-  rows.forEach((row) => {
-    const key = occurrenceKey(row);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(row);
-  });
-  return [...groups].map(([key, groupRows]) => ({ key, rows: groupRows }));
-}
+// The most people one read of the directory returns (`admin_search_people` allows up to 200).
+const PEOPLE_LIMIT = 200;
+const NO_PEOPLE = new Map();
 
-// What the page shows for a list it read: the classes with their confirmations and
-// the confirmations that stopped matching, or the best effort when it cannot tell.
-function compareWithSchedule(rows, { fromDate, toDate }) {
+// The confirmations that match no class of the schedule, or none when the comparison cannot run
+// (one malformed confirmation fails it for the whole list).
+function compareWithSchedule(rows, { fromDate, toDate }, getSessionsForDate) {
   try {
-    const expected = expectedOccurrenceKeys(getSessionsForWeekday, fromDate, toDate);
-    const { byOccurrence, mismatched } = flagScheduleMismatch(rows, expected);
-    const groups = [...byOccurrence].map(([key, groupRows]) => ({ key, rows: groupRows }));
-    return { degraded: false, groups, mismatched };
+    const scheduled = scheduledOccurrences(getSessionsForDate, fromDate, toDate);
+    const { mismatched } = flagScheduleMismatch(rows, new Set(scheduled.keys()));
+    return { degraded: false, mismatched };
   } catch {
-    return { degraded: true, groups: groupByOccurrence(rows), mismatched: [] };
+    return { degraded: true, mismatched: [] };
   }
 }
+
+// Monday to Sunday of the week `today` falls in.
+const weekOf = (today) => {
+  const monday = addDays(today, -((weekdayOf(today) + 6) % 7));
+  return { from: monday, to: addDays(monday, 6) };
+};
 
 export default function AdminAttendance() {
   const { services } = useContext(BackendContext);
   const attendance = services?.attendance ?? null;
+  const { getSessionsForDate } = useContent();
+  const peopleAdmin = usePeopleAdmin();
   const titleId = useId();
+  // Account id to person id: the confirmations carry the account, the file is the person's.
+  const [personIds, setPersonIds] = useState(NO_PEOPLE);
   const [state, setState] = useState(LOADING);
+  const [sheet, setSheet] = useState(false);
   // Counts the reads, so that only the latest one may write its answer, and an
   // unmounted page writes none.
   const latestRef = useRef(0);
+  const today = todayInLima(new Date());
+  const week = weekOf(today);
 
   const load = useCallback(async () => {
     latestRef.current += 1;
     const mine = latestRef.current;
     setState(LOADING);
 
-    const fromDate = todayInLima(new Date());
-    const window = { fromDate, toDate: addDays(fromDate, WINDOW_DAYS) };
+    const now = todayInLima(new Date());
+    const { from, to } = weekOf(now);
+    const window = { fromDate: from, toDate: [to, addDays(now, WINDOW_DAYS)].sort().pop() };
     let result;
     try {
       result = await attendance.listUpcomingConfirmations(window);
@@ -106,9 +109,22 @@ export default function AdminAttendance() {
     };
   }, [attendance, load]);
 
+  // Read once; a failed read leaves every name as plain text (no file to open).
+  useEffect(() => {
+    if (!peopleAdmin) return undefined;
+    let current = true;
+    peopleAdmin.search('', PEOPLE_LIMIT).then((result) => {
+      if (current && result.ok) {
+        const withAccount = result.data.filter((p) => p.accountId);
+        setPersonIds(new Map(withAccount.map((p) => [p.accountId, p.id])));
+      }
+    });
+    return () => { current = false; };
+  }, [peopleAdmin]);
+
   const view = useMemo(
-    () => (state.phase === 'done' ? compareWithSchedule(state.rows, state.window) : null),
-    [state],
+    () => (state.phase === 'done' ? compareWithSchedule(state.rows, state.window, getSessionsForDate) : null),
+    [state, getSessionsForDate],
   );
 
   if (!attendance) {
@@ -132,11 +148,20 @@ export default function AdminAttendance() {
       {view?.degraded && (
         <p className="text-md admin-attendance__alert" role="alert">{SCHEDULE_COMPARE_ERROR}</p>
       )}
-      {view && state.rows.length === 0 && (
-        <p className="text-md admin-attendance__status">{NO_ATTENDEES}</p>
+      <CourseClasses
+        from={week.from}
+        to={week.to}
+        today={today}
+        changedCount={view ? new Set(view.mismatched.map(occurrenceKey)).size : 0}
+        onOpenChanged={() => setSheet(true)}
+      />
+      {/* The phone shows it in a sheet from the summary bar; the desktop, in the page. */}
+      {view && (
+        <div className="attendance-changed__inline"><MismatchList rows={view.mismatched} personIds={personIds} /></div>
       )}
-      {view && view.groups.length > 0 && <AttendeeList groups={view.groups} />}
-      {view && <MismatchList rows={view.mismatched} />}
+      <SlideOver open={sheet} title={MISMATCH_TITLE} onClose={() => setSheet(false)}>
+        {view && <MismatchList rows={view.mismatched} personIds={personIds} inSheet />}
+      </SlideOver>
     </section>
   );
 }

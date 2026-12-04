@@ -4,11 +4,15 @@
  * scripts/data/__tests__/example-import.test.mjs proves the importer's output
  * is data the app could render; it never renders anything. This goes one step
  * further: import the example workbook for real, build the site, serve the
- * build, and read a review and a genre description out of an actual browser.
- * Both render as nothing today (a review needs one to exist; a genre's
- * description is only ever read as the lead under its own detail page), so
- * this is the only thing that would have caught either being dropped between
- * the workbook and the screen.
+ * build, and read a review out of an actual browser. A review renders as
+ * nothing until one exists, so this is the only thing that would catch it
+ * being dropped between the workbook and the screen.
+ *
+ * Genres, teachers and the schedule no longer come from the workbook: the
+ * site reads them from the database (odd delivery 1), so the genre check this
+ * script used to make is gone. The landing page now waits for that database
+ * read before it renders, so the build must point at a running local stack
+ * (`npx --yes supabase@2.117.0 start -x vector`, see supabase/README.md).
  *
  * This mutates tracked files on purpose — the real src/data/academy.json and
  * whatever photographs the import writes into src/assets/images/teachers — so
@@ -67,10 +71,8 @@ async function main() {
 
     const academy = JSON.parse(readFileSync(ACADEMY_JSON, 'utf8'));
     const [review] = academy.reviews;
-    const salsa = academy.genres.find((genre) => genre.id === 'salsa');
 
     assert.ok(review, 'la planilla de ejemplo debería traer al menos una reseña');
-    assert.ok(salsa?.description, 'la planilla de ejemplo debería traer una descripción para salsa');
 
     console.log('Construyendo el sitio...');
     await build({ root: repoRoot, logLevel: 'warn' });
@@ -92,18 +94,6 @@ async function main() {
     const reviewTexts = await page.locator('.review__text').allTextContents();
     if (!reviewTexts.some((text) => text.includes(review.text))) {
       problems.push(`Home: no encontré la reseña "${review.text}" en la página.`);
-    }
-
-    // Rendered by DanceVideos as the page lead, only on the genre's own route
-    // — the genre list page never shows a description at all.
-    await page.goto(`${baseUrl}dances/salsa/videos`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('.page__lead', { timeout: 10000 });
-    const lead = await page.locator('.page__lead').first().textContent();
-    if (lead?.trim() !== salsa.description) {
-      problems.push(
-        `Salsa: la descripción en la página ("${lead?.trim()}") no coincide con la de la planilla `
-        + `("${salsa.description}").`,
-      );
     }
   } catch (cause) {
     problems.push(cause.message);

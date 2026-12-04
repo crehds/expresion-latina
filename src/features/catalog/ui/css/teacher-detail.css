@@ -1,0 +1,118 @@
+.teacher-detail {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-md);
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .teacher-detail {
+    grid-template-columns: minmax(24rem, 30rem) 1fr;
+  }
+}
+
+.teacher-detail__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-md);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+}
+
+/* Room between the two cards, so each card's button reads as its own (S8). */
+.teacher-detail__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
+.teacher-detail__form,
+.teacher-detail__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+/* Inside the profile card the sections are split by a rule, not boxed again. */
+.teacher-detail__section + .teacher-detail__section {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--surface-border);
+}
+
+.teacher-detail__avatar {
+  display: grid;
+  place-items: center;
+  width: 8rem;
+  height: 8rem;
+  border-radius: 50%;
+  background: var(--accent-strong);
+  color: var(--text-on-accent);
+  font-size: 3.2rem;
+}
+
+.teacher-detail__card-name,
+.teacher-detail__card-label,
+.teacher-detail__section-title {
+  margin: 0;
+}
+
+.teacher-detail__section-title {
+  font-size: 1.8rem;
+  line-height: 2.4rem;
+}
+
+.teacher-detail__card-label {
+  color: var(--text-secondary);
+  font-size: 1.4rem;
+}
+
+.teacher-detail__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-3xs) var(--space-sm);
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+.teacher-detail__facts dt {
+  color: var(--text-secondary);
+}
+
+.teacher-detail__facts dd {
+  margin: 0;
+}
+
+.teacher-detail__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teacher-detail__chip {
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: 999px;
+  font-size: 1.4rem;
+  line-height: 2.8rem;
+}
+
+.teacher-detail__row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-sm);
+  align-items: end;
+}
+
+@media (min-width: 600px) {
+  .teacher-detail__row {
+    grid-template-columns: 1fr 14rem auto;
+  }
+}

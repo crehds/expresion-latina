@@ -1,0 +1,33 @@
+/* The draft note, as in the mockup: an amber outline on the raised surface. */
+.terms__draft {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-lg);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid #f2ad0f;
+  border-radius: 1rem;
+  background: var(--surface-raised);
+  color: var(--neutral-200);
+}
+
+.terms__draft-icon {
+  flex: none;
+  margin-top: 0.2rem;
+  color: #f2ad0f;
+}
+
+.terms__draft-title,
+.terms__draft-text {
+  margin: 0;
+}
+
+.terms__draft-title {
+  color: var(--text-primary);
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+.terms__draft-text {
+  font-size: 1.4rem;
+}

@@ -10,6 +10,7 @@ import ResendConfirmation from '../../features/accounts/ui/ResendConfirmation';
 import { authErrorMessage } from '../../features/accounts/ui/authCopy';
 import startSession from '../../features/accounts/ui/startSession';
 
+import '../../features/accounts/ui/css/auth-forms.css';
 import './css/auth-confirm.css';
 
 // The only two links the page opens: the confirmation of a new account and the
@@ -78,7 +79,7 @@ export default function AuthConfirm() {
   if (!link) {
     return (
       <Page title="Enlace no válido" className="auth-confirm">
-        <p className="text-md auth-confirm__message" role="alert">{INVALID_LINK}</p>
+        <p className="auth-form__alert" role="alert">{INVALID_LINK}</p>
         <Link className="auth-confirm__link" to="/login">Ir a ingresar</Link>
       </Page>
     );
@@ -133,7 +134,7 @@ export default function AuthConfirm() {
           </div>
         ) : (
           <>
-            <p className="text-md auth-confirm__message" role="status">
+            <p className="auth-form__done" role="status">
               Tu contraseña se actualizó.
             </p>
             <Link className="auth-confirm__link" to="/">Ir al inicio</Link>
@@ -146,7 +147,7 @@ export default function AuthConfirm() {
   if (phase === 'expired') {
     return (
       <Page title={copy.title} className="auth-confirm">
-        <p className="text-md auth-confirm__message" role="alert">
+        <p className="auth-form__alert" role="alert">
           {authErrorMessage(errorCode)}
         </p>
         {link.type === 'email' ? (
@@ -165,7 +166,7 @@ export default function AuthConfirm() {
   return (
     <Page title={copy.title} lead={copy.lead} className="auth-confirm">
       {errorCode && (
-        <p className="text-md auth-confirm__message" role="alert">{authErrorMessage(errorCode)}</p>
+        <p className="auth-form__alert" role="alert">{authErrorMessage(errorCode)}</p>
       )}
       <button
         type="button"

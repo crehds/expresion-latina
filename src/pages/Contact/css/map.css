@@ -1,51 +1,33 @@
 .map {
-  margin-top: 0.8rem;
-  grid-column: 1 / 3;
-  border-radius: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
 }
 
-.map__google {
-  height: 0;
-  overflow: hidden;
-  padding-bottom: 75%;
-  padding-top: 12rem;
-  position: relative;
+.map__title {
+  margin: 0;
+  color: var(--text-primary);
 }
 
 .map__iframe {
-  height: 100%;
-  left: 0;
-  position: absolute;
-  top: 0;
   width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md, 1.2rem);
 }
 
+/* Street on one line, city and country on the next. */
 .map__direction {
-  /*
-   * Street on one line, city and country on the next. Left inline, the two
-   * spans ran together and read "Los OlivosLima - Perú".
-   */
   display: flex;
   flex-direction: column;
-  padding-top: 0.8rem;
-  text-align: center;
-  color: var(--text-secondary);
-}
-
-@media (min-width: 768px) {
-  .map__google {
-    padding-bottom: 56.25%;
-  }
+  margin: 0;
+  color: var(--neutral-200);
+  font-size: 1.4rem;
 }
 
 @media (min-width: 1024px) {
-  .map__google {
-    padding-bottom: 42.5%;
-  }
-}
-
-@media (min-width: 1400px) {
-  .map__google {
-    padding-bottom: 32.5%;
+  .map__iframe {
+    aspect-ratio: 16 / 10;
   }
 }

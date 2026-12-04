@@ -1,11 +1,20 @@
 import {
-  fireEvent, render, screen, within,
+  fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
 import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 
 import App from './App';
+import { ContentTestProvider } from './features/catalog/composition/contentTestUtils';
 import SessionContext from './features/accounts/composition/SessionProvider';
+import { CURRENT_NOTICE_VERSION } from './features/accounts/domain/noticeVersion';
 import BackendContext, { BackendProvider } from './shared/backend/BackendContext';
+
+// The genres page stays pending until a test lets its chunk through.
+const genresChunk = vi.hoisted(() => ({ release: () => {}, gate: null }));
+vi.mock('./pages/Admin/AdminGenres', async () => {
+  await genresChunk.gate;
+  return { default: () => <h2>genres page</h2> };
+});
 
 // Every page is behind React.lazy, so rendering is not finished until the
 // route's chunk has resolved. Waiting here keeps that resolution inside the
@@ -13,16 +22,20 @@ import BackendContext, { BackendProvider } from './shared/backend/BackendContext
 async function renderAt(path) {
   const result = render(
     <MemoryRouter initialEntries={[path]}>
-      <App />
+      <ContentTestProvider><App /></ContentTestProvider>
     </MemoryRouter>,
   );
 
   // Well above the 1s default: jest transforms every image and video the data
   // layer registers before this chunk resolves, which takes about 1.2s here.
-  await screen.findByRole('button', { name: /Mapa/ }, { timeout: 5000 });
+  await screen.findByRole('heading', { name: /Mapa/ }, { timeout: 5000 });
 
   return result;
 }
+
+// The logo link is the public header's; no role tells the footer from a page's.
+const publicHeader = () => screen.queryByRole('link', { name: 'Expresión Latina, inicio' });
+const publicFooter = () => document.querySelector('footer.footer');
 
 // Everything else here uses MemoryRouter, which cannot catch a wrong base
 // path. This renders the production configuration: a real BrowserRouter
@@ -31,7 +44,7 @@ describe('App mounted the way it is deployed', () => {
   it('matches a route at the site root', async () => {
     render(
       <BrowserRouter basename={import.meta.env.BASE_URL}>
-        <App />
+        <ContentTestProvider><App /></ContentTestProvider>
       </BrowserRouter>,
     );
 
@@ -61,6 +74,13 @@ describe('App', () => {
     expect(screen.queryByText('Reseñas')).not.toBeInTheDocument();
   });
 
+  it('shows the public header and footer on a public route', async () => {
+    await renderAt('/contact');
+
+    expect(publicHeader()).toBeInTheDocument();
+    expect(publicFooter()).toBeInTheDocument();
+  });
+
   it('marks the entry for the current route as active', async () => {
     await renderAt('/contact');
 
@@ -73,7 +93,7 @@ describe('App', () => {
   it('resolves the lazy chunk for a route', async () => {
     await renderAt('/contact');
 
-    expect(screen.getByRole('button', { name: /Info/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Info/ })).toBeInTheDocument();
   });
 });
 
@@ -96,12 +116,12 @@ describe('App with the backend disabled', () => {
     render(
       <MemoryRouter initialEntries={['/contact']}>
         <BackendProvider createServices={createServices}>
-          <App />
+          <ContentTestProvider><App /></ContentTestProvider>
         </BackendProvider>
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('button', { name: /Mapa/ }, { timeout: 5000 }))
+    expect(await screen.findByRole('heading', { name: /Mapa/ }, { timeout: 5000 }))
       .toBeInTheDocument();
     expect(screen.getByText('Encuéntranos')).toHaveAttribute('aria-current', 'page');
     expect(createServices).not.toHaveBeenCalled();
@@ -127,7 +147,7 @@ describe('App with a pending consent', () => {
       <MemoryRouter initialEntries={[path]}>
         <BackendContext.Provider value={{ enabled: true, services: { auth: {} } }}>
           <SessionContext.Provider value={pendingSession}>
-            <App />
+            <ContentTestProvider><App /></ContentTestProvider>
           </SessionContext.Provider>
         </BackendContext.Provider>
       </MemoryRouter>,
@@ -140,7 +160,7 @@ describe('App with a pending consent', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Necesitamos tu consentimiento' }))
       .toBeInTheDocument();
     expect(screen.getByText('Inicio')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Mapa/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Mapa/ })).not.toBeInTheDocument();
   });
 
   it('lets the member read the privacy notice instead of the consent screen', async () => {
@@ -161,14 +181,13 @@ describe('App account routes', () => {
     '/privacy',
     '/account',
     '/admin/members',
-    '/admin/members/00000000-0000-4000-8000-000000000000',
     '/admin/attendance',
   ];
 
   it.each(ROUTES)('renders the not-found page at %s while the backend is off', async (path) => {
     render(
       <MemoryRouter initialEntries={[path]}>
-        <App />
+        <ContentTestProvider><App /></ContentTestProvider>
       </MemoryRouter>,
     );
 
@@ -194,7 +213,7 @@ describe('App account routes', () => {
         <MemoryRouter initialEntries={[path]}>
           <BackendContext.Provider value={{ enabled: true, services: { auth } }}>
             <SessionContext.Provider value={signedOut}>
-              <App />
+              <ContentTestProvider><App /></ContentTestProvider>
             </SessionContext.Provider>
           </BackendContext.Provider>
         </MemoryRouter>,
@@ -225,7 +244,7 @@ describe('App account routes', () => {
         <MemoryRouter initialEntries={['/auth/confirm?token_hash=hash-1&type=recovery']}>
           <BackendContext.Provider value={{ enabled: true, services }}>
             <SessionContext.Provider value={signedOut}>
-              <App />
+              <ContentTestProvider><App /></ContentTestProvider>
             </SessionContext.Provider>
           </BackendContext.Provider>
         </MemoryRouter>,
@@ -254,7 +273,7 @@ describe('App account routes', () => {
         profile: {
           id: 'user-1',
           fullName: 'Ana Perez',
-          consentVersion: '2026-01-01',
+          consentVersion: CURRENT_NOTICE_VERSION,
           consentAt: '2026-10-01T10:00:00+00:00',
           isAdmin: false,
         },
@@ -263,7 +282,7 @@ describe('App account routes', () => {
         <MemoryRouter initialEntries={['/account']}>
           <BackendContext.Provider value={{ enabled: true, services: { auth } }}>
             <SessionContext.Provider value={signedIn}>
-              <App />
+              <ContentTestProvider><App /></ContentTestProvider>
             </SessionContext.Provider>
           </BackendContext.Provider>
         </MemoryRouter>,
@@ -295,7 +314,7 @@ describe('App account routes', () => {
         <MemoryRouter initialEntries={['/privacy']}>
           <BackendContext.Provider value={{ enabled: true, services }}>
             <SessionContext.Provider value={session}>
-              <App />
+              <ContentTestProvider><App /></ContentTestProvider>
             </SessionContext.Provider>
           </BackendContext.Provider>
         </MemoryRouter>,
@@ -311,7 +330,7 @@ describe('App account routes', () => {
     it('still renders the public routes', async () => {
       renderOn('/contact');
 
-      expect(await screen.findByRole('button', { name: /Mapa/ }, { timeout: 5000 })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /Mapa/ }, { timeout: 5000 })).toBeInTheDocument();
     });
   });
 });
@@ -320,7 +339,7 @@ describe('App admin routes', () => {
   const profile = (isAdmin) => ({
     id: 'user-1',
     fullName: 'Ana Perez',
-    consentVersion: '2026-01-01',
+    consentVersion: CURRENT_NOTICE_VERSION,
     consentAt: '2026-10-01T10:00:00+00:00',
     isAdmin,
   });
@@ -345,7 +364,7 @@ describe('App admin routes', () => {
     isActive: true,
   };
 
-  function renderAdmin(path, session) {
+  function renderAdmin(path, session, { useTransitions } = {}) {
     const searchMembers = vi.fn(async () => ({ ok: true, data: [member] }));
     const getMember = vi.fn(async () => ({ ok: true, data: member }));
     const listPeriods = vi.fn(async () => ({ ok: true, data: [] }));
@@ -354,12 +373,19 @@ describe('App admin routes', () => {
       auth: { getProviders: vi.fn(async () => ({ ok: true, data: { google: false } })) },
       membership: { searchMembers, getMember, listPeriods },
       attendance: { listUpcomingConfirmations },
+      rentalsAdmin: { listRenters: vi.fn(async () => ({ ok: true, data: [] })) },
+      peopleAdmin: { search: vi.fn(async () => ({ ok: true, data: [] })) },
+      subscriptionsAdmin: {
+        list: vi.fn(async () => ({ ok: true, data: [] })),
+        listDetails: vi.fn(async () => ({ ok: true, data: [] })),
+        listPackages: vi.fn(async () => ({ ok: true, data: [] })),
+      },
     };
     render(
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[path]} useTransitions={useTransitions}>
         <BackendContext.Provider value={{ enabled: true, services }}>
           <SessionContext.Provider value={session}>
-            <App />
+            <ContentTestProvider><App /></ContentTestProvider>
           </SessionContext.Provider>
         </BackendContext.Provider>
       </MemoryRouter>,
@@ -383,54 +409,19 @@ describe('App admin routes', () => {
     const { searchMembers } = renderAdmin('/admin/members', sessionOf({ profile: profile(false) }));
 
     expect(await heading(1, /no encontramos/i)).toBeInTheDocument();
+    // What the guard turns away still sits in the public layout.
+    expect(publicHeader()).toBeInTheDocument();
+    expect(publicFooter()).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Miembros' })).not.toBeInTheDocument();
     expect(searchMembers).not.toHaveBeenCalled();
-  });
-
-  it('sends a visitor from the page of a member to the login page, asking the backend for nothing', async () => {
-    const { getMember, listPeriods, session } = renderAdmin(
-      `/admin/members/${MEMBER_ID}`,
-      sessionOf(SIGNED_OUT),
-    );
-
-    expect(await heading(1, 'Ingresar')).toBeInTheDocument();
-    expect(session.start).toHaveBeenCalled();
-    expect(getMember).not.toHaveBeenCalled();
-    expect(listPeriods).not.toHaveBeenCalled();
-  });
-
-  it('renders the not-found page at the page of a member for someone who is not an administrator, asking the backend for nothing', async () => {
-    const { getMember, listPeriods } = renderAdmin(
-      `/admin/members/${MEMBER_ID}`,
-      sessionOf({ profile: profile(false) }),
-    );
-
-    expect(await heading(1, /no encontramos/i)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Beto Ruiz' })).not.toBeInTheDocument();
-    expect(getMember).not.toHaveBeenCalled();
-    expect(listPeriods).not.toHaveBeenCalled();
-  });
-
-  it('answers not found at the page of a member while the backend is off, even for an administrator session', async () => {
-    render(
-      <MemoryRouter initialEntries={[`/admin/members/${MEMBER_ID}`]}>
-        <SessionContext.Provider value={sessionOf()}>
-          <App />
-        </SessionContext.Provider>
-      </MemoryRouter>,
-    );
-
-    expect(await heading(1, /no encontramos/i)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument();
   });
 
   it('answers not found while the backend is off, even if a session says the member is an administrator', async () => {
     render(
       <MemoryRouter initialEntries={['/admin/members']}>
         <SessionContext.Provider value={sessionOf()}>
-          <App />
+          <ContentTestProvider><App /></ContentTestProvider>
         </SessionContext.Provider>
       </MemoryRouter>,
     );
@@ -466,7 +457,7 @@ describe('App admin routes', () => {
     render(
       <MemoryRouter initialEntries={['/admin/attendance']}>
         <SessionContext.Provider value={sessionOf()}>
-          <App />
+          <ContentTestProvider><App /></ContentTestProvider>
         </SessionContext.Provider>
       </MemoryRouter>,
     );
@@ -484,20 +475,84 @@ describe('App admin routes', () => {
 
       expect(await heading(1, 'Administración')).toBeInTheDocument();
       expect(await heading(2, 'Asistencia')).toBeInTheDocument();
-      expect(await screen.findByText('Nadie ha confirmado todavía.')).toBeInTheDocument();
-      expect(listUpcomingConfirmations).toHaveBeenCalledTimes(1);
+      // The week overview (delivery 4) reads the membership confirmations once.
+      await waitFor(() => expect(listUpcomingConfirmations).toHaveBeenCalledTimes(1));
       expect(searchMembers).not.toHaveBeenCalled();
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
       expect(within(subNavigation).getByRole('link', { name: 'Asistencia' }))
         .toHaveAttribute('aria-current', 'page');
-      expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
+      expect(within(subNavigation).getByRole('link', { name: 'Personas' }))
         .not.toHaveAttribute('aria-current');
-      // The Admin entry of the menu stays lit on every admin page.
-      expect(screen.getByText('Admin')).toHaveAttribute('aria-current', 'page');
+      // The admin layout has no public menu: its own menu is the one that marks the page.
+      expect(screen.queryByText('Admin')).not.toBeInTheDocument();
     });
 
-    it('moves from the members page to the attendance page through the sub-navigation', async () => {
-      const { listUpcomingConfirmations } = renderAdmin('/admin/members', sessionOf());
+    it('renders the admin layout without the public header and footer', async () => {
+      renderAdmin('/admin/people', sessionOf());
+
+      await heading(1, 'Administración');
+
+      expect(publicHeader()).not.toBeInTheDocument();
+      expect(publicFooter()).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Volver al sitio' })).toHaveAttribute('href', '/');
+    });
+
+    it('brings the public header and footer back when the administrator leaves for the site', async () => {
+      renderAdmin('/admin/people', sessionOf());
+      await heading(1, 'Administración');
+
+      fireEvent.click(screen.getByRole('link', { name: 'Volver al sitio' }));
+
+      expect(await screen.findByRole('link', { name: 'Expresión Latina, inicio' })).toBeInTheDocument();
+      expect(publicFooter()).toBeInTheDocument();
+      expect(screen.queryByRole('navigation', { name: 'Secciones de administración' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the admin menu, and not the public header, while a lazy admin page loads', async () => {
+      genresChunk.gate = new Promise((resolve) => { genresChunk.release = resolve; });
+      // The router wraps navigations in a transition, which keeps the old page; turned off
+      // here, the boundary suspends again and the frame's layout effects are cleaned up.
+      renderAdmin('/admin/people', sessionOf(), { useTransitions: false });
+      await heading(1, 'Administración');
+
+      fireEvent.click(screen.getByRole('link', { name: 'Géneros' }));
+
+      // The chunk has not arrived: the frame must not hand the page back to the public layout.
+      expect(screen.getByRole('navigation', { name: 'Secciones de administración' })).toBeInTheDocument();
+      expect(publicHeader()).not.toBeInTheDocument();
+      expect(publicFooter()).not.toBeInTheDocument();
+      genresChunk.release();
+      expect(await heading(2, 'genres page')).toBeInTheDocument();
+      expect(publicHeader()).not.toBeInTheDocument();
+    });
+
+    it('renders the renters page inside the admin frame, with its entry marked', async () => {
+      renderAdmin('/admin/renters', sessionOf());
+
+      expect(await heading(2, 'Arrendatarios')).toBeInTheDocument();
+      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
+      expect(within(subNavigation).getByRole('link', { name: 'Arrendatarios' }))
+        .toHaveAttribute('aria-current', 'page');
+      expect(within(subNavigation).getByRole('link', { name: 'Calendario' }))
+        .toHaveAttribute('href', '/admin/rentals');
+    });
+
+    it.each([
+      ['/admin/rentals', 'Calendario'],
+      ['/admin/rentals/list', 'Lista'],
+      ['/admin/rentals/rates', 'Tarifas'],
+    ])('answers %s inside the admin frame, with its entry marked', async (path, entry) => {
+      renderAdmin(path, sessionOf());
+
+      expect(await heading(1, 'Administración')).toBeInTheDocument();
+      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
+      expect(within(subNavigation).getByRole('link', { name: entry }))
+        .toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
+    });
+
+    it('moves from the people page to the attendance page through the sub-navigation', async () => {
+      const { listUpcomingConfirmations } = renderAdmin('/admin/people', sessionOf());
       await heading(1, 'Administración');
 
       fireEvent.click(within(screen.getByRole('navigation', { name: 'Secciones de administración' }))
@@ -508,90 +563,37 @@ describe('App admin routes', () => {
       expect(listUpcomingConfirmations).toHaveBeenCalledTimes(1);
     });
 
-    it('renders the members page inside the admin frame', async () => {
-      const { searchMembers } = renderAdmin('/admin/members', sessionOf());
+    // Delivery 1's member pages retired into the Membresía tab of the person file.
+    it.each(['/admin/members', `/admin/members/${MEMBER_ID}`])(
+      'sends the old address %s to the people page, so a bookmark still lands somewhere useful',
+      async (path) => {
+        renderAdmin(path, sessionOf());
+
+        expect(await heading(2, 'Personas')).toBeInTheDocument();
+        expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
+      },
+    );
+
+    it.each([
+      ['/admin/people', 'Personas'],
+      ['/admin/subscriptions', 'Inscripciones'],
+      ['/admin/packages', 'Paquetes'],
+    ])('renders %s inside the admin frame with its entry marked', async (path, name) => {
+      renderAdmin(path, sessionOf());
+
+      expect(await heading(2, name)).toBeInTheDocument();
+      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
+      expect(within(subNavigation).getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+    });
+
+    it('renders the file of a person inside the admin frame, with Personas marked', async () => {
+      renderAdmin('/admin/people/00000000-0000-4000-8000-000000000001', sessionOf());
 
       expect(await heading(1, 'Administración')).toBeInTheDocument();
-      expect(await heading(2, 'Miembros')).toBeInTheDocument();
-      expect(await screen.findByRole('link', { name: 'Beto Ruiz' }))
-        .toHaveAttribute('href', `/admin/members/${MEMBER_ID}`);
-      expect(searchMembers).toHaveBeenCalledWith('');
       expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
-    });
-
-    // A link in the directory used to lead to the catch-all not-found page, because no
-    // route answered to the address of a member.
-    it('follows a member link from the directory to the page of that member, inside the same admin frame', async () => {
-      const { getMember, listPeriods } = renderAdmin('/admin/members', sessionOf());
-      await heading(1, 'Administración');
-
-      fireEvent.click(await screen.findByRole('link', { name: 'Beto Ruiz' }));
-
-      expect(await heading(2, 'Beto Ruiz')).toBeInTheDocument();
-      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-      expect(screen.getByRole('heading', { level: 1, name: 'Administración' })).toBeInTheDocument();
-      expect(screen.getAllByRole('main')).toHaveLength(1);
-      expect(screen.queryByRole('heading', { level: 2, name: 'Miembros' })).not.toBeInTheDocument();
-      expect(await heading(3, 'Pagos registrados')).toBeInTheDocument();
-      expect(getMember).toHaveBeenCalledWith(MEMBER_ID);
-      expect(listPeriods).toHaveBeenCalledWith(MEMBER_ID);
-      expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
-    });
-
-    it('renders the page of a member at its address, with the members entry of the sub-navigation marked', async () => {
-      const { getMember } = renderAdmin(`/admin/members/${MEMBER_ID}`, sessionOf());
-
-      expect(await heading(2, 'Beto Ruiz')).toBeInTheDocument();
-      expect(screen.getByText('beto@example.test')).toBeInTheDocument();
-      expect(screen.getByText('Activo')).toBeInTheDocument();
-      expect(screen.getByText('Pagado hasta 31 de octubre de 2026')).toBeInTheDocument();
       const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
-      expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
+      expect(within(subNavigation).getByRole('link', { name: 'Personas' }))
         .toHaveAttribute('aria-current', 'page');
-      expect(screen.getByText('Admin')).toHaveAttribute('aria-current', 'page');
-      expect(getMember).toHaveBeenCalledTimes(1);
-    });
-
-    it('goes back from the page of a member to the directory, which lists the members again', async () => {
-      const { searchMembers } = renderAdmin(`/admin/members/${MEMBER_ID}`, sessionOf());
-      await heading(2, 'Beto Ruiz');
-
-      fireEvent.click(screen.getByRole('link', { name: 'Volver a miembros' }));
-
-      expect(await heading(2, 'Miembros')).toBeInTheDocument();
-      expect(await screen.findByRole('link', { name: 'Beto Ruiz' })).toBeInTheDocument();
-      expect(searchMembers).toHaveBeenCalledWith('');
-    });
-
-    it('says inside the frame that the member is not there for an address that holds no id, asking for nothing', async () => {
-      const { getMember, listPeriods } = renderAdmin('/admin/members/not-a-uuid', sessionOf());
-
-      expect(await heading(2, 'Miembro no encontrado')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { level: 1, name: 'Administración' })).toBeInTheDocument();
-      expect(screen.getAllByRole('main')).toHaveLength(1);
-      expect(screen.getByRole('link', { name: 'Volver a miembros' })).toBeInTheDocument();
-      expect(getMember).not.toHaveBeenCalled();
-      expect(listPeriods).not.toHaveBeenCalled();
-    });
-
-    it('does not turn a longer address into the page of a member', async () => {
-      const { getMember } = renderAdmin(`/admin/members/${MEMBER_ID}/payments`, sessionOf());
-
-      expect(await heading(1, /no encontramos/i)).toBeInTheDocument();
-      expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument();
-      expect(getMember).not.toHaveBeenCalled();
-    });
-
-    it('marks the members page in the sub-navigation and the Admin entry of the menu', async () => {
-      renderAdmin('/admin/members', sessionOf());
-
-      await heading(1, 'Administración');
-
-      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
-      expect(within(subNavigation).getByRole('link', { name: 'Miembros' }))
-        .toHaveAttribute('aria-current', 'page');
-      expect(screen.getByText('Admin')).toHaveAttribute('aria-current', 'page');
-      await screen.findByText('Beto Ruiz');
     });
 
     it('does not turn /admin on its own into an empty admin page', async () => {

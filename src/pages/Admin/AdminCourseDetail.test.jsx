@@ -1,0 +1,671 @@
+import {
+  fireEvent, render, screen, waitFor, within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+
+import BackendContext from '../../shared/backend/BackendContext';
+import AdminCourseDetail from './AdminCourseDetail';
+
+const ok = (data = null) => ({ ok: true, data });
+const fail = (code) => ({ ok: false, code });
+const slotRow = (id, weekday, cycleId = 'y-1', start = '19:00:00', end = '20:30:00') => ({
+  id, cycle_id: cycleId, weekday, starts_at: start, ends_at: end,
+});
+
+const CATALOG = {
+  genres: [{ id: 'salsa', name: 'Salsa' }, { id: 'bachata', name: 'Bachata' }],
+  teachers: [{ id: 't-1', name: 'Ana Pérez' }, { id: 't-2', name: 'Luis Soto' }],
+  teacherGenres: [],
+  rooms: [{ id: 'sala-1', name: 'Sala 1' }],
+  holidays: [],
+  courses: [],
+  courseCycles: [],
+  cycleSlots: [
+    slotRow('s-1', 1), slotRow('s-2', 3), slotRow('s-3', 5),
+    slotRow('s-4', 1, 'y-2'), slotRow('s-5', 3, 'y-2'), slotRow('s-6', 5, 'y-2'),
+  ],
+};
+const COURSE = {
+  id: 'c-1',
+  genreId: 'salsa',
+  teacherId: 't-1',
+  roomId: 'sala-1',
+  level: 'Básico',
+  note: null,
+  coursePrice: 240,
+  startsOn: '2026-11-02',
+  endsOn: null,
+};
+const NOVEMBER = {
+  id: 'y-1', courseId: 'c-1', startsOn: '2026-11-02', endsOn: '2026-11-30', monthlyPrice: 120,
+};
+const DECEMBER = {
+  id: 'y-2', courseId: 'c-1', startsOn: '2026-12-01', endsOn: '2026-12-31', monthlyPrice: 130,
+};
+
+function setup({
+  catalog = CATALOG, courses = [COURSE], cycles = [NOVEMBER], admin = {}, path = '/admin/courses/c-1',
+} = {}) {
+  const coursesAdmin = {
+    listCourses: vi.fn(async () => ok(courses)),
+    createCourse: vi.fn(async () => ok({ id: 'c-9' })),
+    updateCourse: vi.fn(async () => ok()),
+    removeCourse: vi.fn(async () => ok()),
+    saveSlots: vi.fn(async () => ok()),
+    listCycles: vi.fn(async () => ok(cycles)),
+    createCycle: vi.fn(async () => ok({ id: 'y-9' })),
+    updateCycle: vi.fn(async () => ok()),
+    removeCycle: vi.fn(async () => ok()),
+    listCancellations: vi.fn(async () => ok([])),
+    cancelClassDate: vi.fn(async () => ok({ id: 'x-9' })),
+    restoreClassDate: vi.fn(async () => ok()),
+    ...admin,
+  };
+  const services = {
+    catalog: { loadCatalog: vi.fn(async () => ok(catalog)) }, coursesAdmin,
+  };
+  render(
+    <BackendContext.Provider value={{ enabled: true, services }}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/admin/courses/:courseId" element={<AdminCourseDetail />} />
+          <Route path="/admin/courses" element={<p>Lista de cursos</p>} />
+        </Routes>
+      </MemoryRouter>
+    </BackendContext.Provider>,
+  );
+  return { coursesAdmin, user: userEvent.setup() };
+}
+
+const type = (label, value) => fireEvent.change(
+  screen.getByLabelText(label),
+  { target: { value } },
+);
+const section = (name) => screen.getByRole('region', { name });
+
+beforeEach(() => {
+  // Only the clock: timers stay real so waitFor and userEvent keep working.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-29T15:00:00Z') });
+});
+afterEach(() => vi.useRealTimers());
+
+describe('AdminCourseDetail: where "Volver" goes', () => {
+  it('returns to the page the user came from, with its search', async () => {
+    setup({
+      path: {
+        pathname: '/admin/courses/c-1',
+        state: { back: { to: '/admin/courses?view=focus&value=Salsa', label: 'Volver a cursos' } },
+      },
+    });
+    const link = await screen.findByRole('link', { name: 'Volver a cursos' });
+
+    expect(link).toHaveAttribute('href', '/admin/courses?view=focus&value=Salsa');
+  });
+
+  it('uses the origin label when it differs', async () => {
+    setup({
+      path: {
+        pathname: '/admin/courses/c-1',
+        state: { back: { to: '/admin/attendance', label: 'Volver a asistencia' } },
+      },
+    });
+
+    expect(await screen.findByRole('link', { name: 'Volver a asistencia' }))
+      .toHaveAttribute('href', '/admin/attendance');
+  });
+
+  it('falls back to the list with no state, and refuses an external target', async () => {
+    setup({
+      path: { pathname: '/admin/courses/c-1', state: { back: { to: '//evil.example', label: 'Fuera' } } },
+    });
+
+    expect(await screen.findByRole('link', { name: 'Volver a cursos' }))
+      .toHaveAttribute('href', '/admin/courses');
+  });
+});
+
+describe('AdminCourseDetail', () => {
+  it('shows the course name, its identity and a link back to the list', async () => {
+    setup();
+    expect(await screen.findByRole('heading', { name: 'Salsa · Básico' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver a cursos' })).toHaveAttribute('href', '/admin/courses');
+    const data = section('Datos');
+    expect(within(data).getByLabelText('Género')).toHaveValue('salsa');
+    expect(within(data).getByLabelText('Profesor')).toHaveValue('t-1');
+    expect(within(data).getByLabelText('Sala')).toHaveValue('sala-1');
+    expect(within(data).getByLabelText('Nivel (opcional)')).toHaveValue('Básico');
+    expect(within(data).getByLabelText('Fin del curso (opcional)')).toHaveValue('');
+    expect(within(data).getByLabelText('Precio del curso completo en soles (opcional)')).toHaveValue(240);
+  });
+
+  it('edits no schedule at the course level (D6)', async () => {
+    setup();
+    const data = await screen.findByRole('region', { name: 'Datos' });
+    expect(screen.queryByRole('region', { name: 'Horarios' })).not.toBeInTheDocument();
+    expect(within(data).queryByLabelText('Desde')).not.toBeInTheDocument();
+    expect(within(data).queryByLabelText('Mensualidad en soles (opcional)')).not.toBeInTheDocument();
+  });
+
+  it('says so when the course does not exist, and links back', async () => {
+    setup({ path: '/admin/courses/zzz' });
+    expect(await screen.findByText('No encontramos este curso.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver a cursos' })).toBeInTheDocument();
+  });
+
+  it('shows a loading message first and an error when the load fails', async () => {
+    setup({ admin: { listCycles: vi.fn(async () => fail('NETWORK')) } });
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar');
+  });
+});
+
+describe('AdminCourseDetail identity', () => {
+  it('saves the identity, the course end and the course price with one button', async () => {
+    const { user, coursesAdmin } = setup();
+    await screen.findByRole('heading', { name: 'Salsa · Básico' });
+    type('Nivel (opcional)', 'Intermedio');
+    type('Fin del curso (opcional)', '2027-01-31');
+    type('Precio del curso completo en soles (opcional)', '300');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(coursesAdmin.updateCourse).toHaveBeenCalledWith('c-1', {
+      genreId: 'salsa',
+      teacherId: 't-1',
+      roomId: 'sala-1',
+      level: 'Intermedio',
+      note: null,
+      coursePrice: 300,
+      startsOn: '2026-11-02',
+      endsOn: '2027-01-31',
+    }));
+    expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
+    expect(coursesAdmin.saveSlots).not.toHaveBeenCalled();
+  });
+
+  it('refuses a missing genre, a long level, an end before the start and a negative price', async () => {
+    const { user, coursesAdmin } = setup();
+    await screen.findByRole('heading', { name: 'Salsa · Básico' });
+    await user.selectOptions(screen.getByLabelText('Género'), '');
+    type('Nivel (opcional)', 'x'.repeat(61));
+    type('Fin del curso (opcional)', '2026-11-01');
+    type('Precio del curso completo en soles (opcional)', '-1');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    expect(screen.getByText('Elige un género.')).toBeInTheDocument();
+    expect(screen.getByText('El nivel admite hasta 60 caracteres.')).toBeInTheDocument();
+    expect(screen.getByText('El fin no puede ser antes del inicio.')).toBeInTheDocument();
+    expect(screen.getByText('El precio del curso no puede ser negativo.')).toBeInTheDocument();
+    expect(coursesAdmin.updateCourse).not.toHaveBeenCalled();
+  });
+
+  it('shows the fixed message of a failed save', async () => {
+    const { user } = setup({ admin: { updateCourse: vi.fn(async () => fail('FORBIDDEN')) } });
+    await screen.findByRole('heading', { name: 'Salsa · Básico' });
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No tienes permiso');
+  });
+});
+
+const CANCELLED_NEXT = {
+  id: 'x-9', courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', reason: null,
+};
+
+describe('AdminCourseDetail summary', () => {
+  it('counts the classes of the current month and says the next class', async () => {
+    vi.setSystemTime(new Date('2026-12-02T15:00:00Z')); // Wed 2 Dec 10:00 in Lima
+    setup({ cycles: [NOVEMBER, DECEMBER] });
+    const summary = await screen.findByRole('region', { name: 'Resumen' });
+    expect(await within(summary).findByText('Diciembre de 2026: 13 clases')).toBeInTheDocument();
+    expect(summary).toHaveTextContent('Del 1 de diciembre de 2026 al 31 de diciembre de 2026');
+    expect(summary).toHaveTextContent('Próxima clase');
+    expect(summary).toHaveTextContent('2 de diciembre de 2026, 19:00');
+  });
+
+  it('skips a cancelled class when it says the next one', async () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00Z')); // Wed 2 Dec 07:00 in Lima, before the 19:00 class
+    setup({
+      cycles: [NOVEMBER, DECEMBER],
+      admin: { listCancellations: vi.fn(async () => ok([{ ...CANCELLED_NEXT }])) },
+    });
+    const summary = await screen.findByRole('region', { name: 'Resumen' });
+    await waitFor(() => expect(summary).toHaveTextContent('4 de diciembre de 2026, 19:00'));
+    expect(summary).not.toHaveTextContent('2 de diciembre de 2026, 19:00');
+  });
+
+  it('subtracts a holiday from the count and lists it', async () => {
+    vi.setSystemTime(new Date('2026-12-02T15:00:00Z'));
+    setup({
+      catalog: { ...CATALOG, holidays: [{ day: '2026-12-25', name: 'Navidad' }] },
+      cycles: [DECEMBER],
+    });
+    const summary = await screen.findByRole('region', { name: 'Resumen' });
+    expect(await within(summary).findByText(/12 clases/)).toBeInTheDocument();
+    expect(summary).toHaveTextContent('Navidad');
+  });
+
+  it('reads an open cycle and finds its next class', async () => {
+    setup({ cycles: [{ ...NOVEMBER, endsOn: null }] });
+    const summary = await screen.findByRole('region', { name: 'Resumen' });
+    expect(await within(summary).findByText('Noviembre de 2026: 13 clases')).toBeInTheDocument();
+    expect(summary).toHaveTextContent('Desde el 2 de noviembre de 2026, sin fin');
+    expect(summary).toHaveTextContent('30 de noviembre de 2026, 19:00');
+  });
+
+  it('says there is no class ahead when the course has no cycle', async () => {
+    setup({ cycles: [] });
+    const summary = await screen.findByRole('region', { name: 'Resumen' });
+    expect(await within(summary).findByText('Este curso no tiene un ciclo vigente.')).toBeInTheDocument();
+    expect(summary).toHaveTextContent('No hay una próxima clase.');
+  });
+});
+
+describe('AdminCourseDetail cycles', () => {
+  const cyclesSection = () => section('Ciclos');
+  const form = () => screen.getByRole('form', { name: 'Ciclo' });
+  const save = (user) => user.click(within(form()).getByRole('button', { name: 'Guardar' }));
+
+  it('shows each cycle month by month: classes, monthly price, days and times, holidays (D5)', async () => {
+    setup({
+      catalog: { ...CATALOG, holidays: [{ day: '2026-12-25', name: 'Navidad' }] },
+      cycles: [{ ...NOVEMBER, endsOn: '2026-12-31' }],
+    });
+    const november = await screen.findByRole('row', { name: /Noviembre de 2026/ });
+    expect(within(november).getByText('13 clases')).toBeInTheDocument();
+    expect(within(november).getByText('S/ 120.00')).toBeInTheDocument();
+    expect(within(november).getByText('Lun, Mié y Vie 19:00-20:30')).toBeInTheDocument();
+    const december = screen.getByRole('row', { name: /Diciembre de 2026/ });
+    expect(within(december).getByText('12 clases')).toBeInTheDocument();
+    expect(within(december).getByText(/Navidad/)).toBeInTheDocument();
+    expect(within(cyclesSection()).getByText('Del 2 de noviembre de 2026 al 31 de diciembre de 2026')).toBeInTheDocument();
+  });
+
+  it('shows an open cycle up to the current month', async () => {
+    setup({ cycles: [{ ...NOVEMBER, startsOn: '2026-10-05', endsOn: null }] });
+    expect(await screen.findByRole('row', { name: /Octubre de 2026/ })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Noviembre de 2026/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Diciembre de 2026/ })).not.toBeInTheDocument();
+    expect(within(cyclesSection()).getByText('Desde el 5 de octubre de 2026, sin fin')).toBeInTheDocument();
+  });
+
+  it('proposes the next cycle with the schedule and price of the last one, counts live and saves', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [NOVEMBER] });
+    await user.click(await screen.findByRole('button', { name: 'Agregar ciclo' }));
+    expect(screen.getByLabelText('Inicio del ciclo')).toHaveValue('2026-12-01');
+    expect(screen.getByLabelText('Fin del ciclo (opcional)')).toHaveValue('2026-12-31');
+    expect(screen.getByLabelText('Mensualidad en soles (opcional)')).toHaveValue(120);
+    expect(within(form()).getByRole('checkbox', { name: 'Vie' })).toBeChecked();
+    expect(within(form()).getByLabelText('Desde')).toHaveValue('19:00');
+    expect(within(form()).getByRole('status')).toHaveTextContent('Diciembre de 2026: 13 clases');
+    type('Inicio del ciclo', '2026-12-03'); // drops Wed 2
+    expect(within(form()).getByRole('status')).toHaveTextContent('Diciembre de 2026: 12 clases');
+    await save(user);
+    await waitFor(() => expect(coursesAdmin.createCycle).toHaveBeenCalledWith('c-1', {
+      startsOn: '2026-12-03',
+      endsOn: '2026-12-31',
+      monthlyPrice: 120,
+      slots: [
+        { weekday: 1, startsAt: '19:00', endsAt: '20:30' },
+        { weekday: 3, startsAt: '19:00', endsAt: '20:30' },
+        { weekday: 5, startsAt: '19:00', endsAt: '20:30' },
+      ],
+    }));
+    expect(screen.queryByRole('form', { name: 'Ciclo' })).not.toBeInTheDocument();
+  });
+
+  it('says an open last cycle must be closed before adding another', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [{ ...NOVEMBER, endsOn: null }] });
+    await user.click(await screen.findByRole('button', { name: 'Agregar ciclo' }));
+    expect(within(cyclesSection()).getByRole('status')).toHaveTextContent('Ponle un fin al ciclo abierto antes de agregar otro.');
+    expect(screen.queryByRole('form', { name: 'Ciclo' })).not.toBeInTheDocument();
+    expect(coursesAdmin.createCycle).not.toHaveBeenCalled();
+  });
+
+  it('proposes a first cycle from the course start when there is none', async () => {
+    const { user } = setup({ cycles: [] });
+    await user.click(await screen.findByRole('button', { name: 'Agregar ciclo' }));
+    expect(screen.getByLabelText('Inicio del ciclo')).toHaveValue('2026-11-02');
+    expect(screen.getByLabelText('Fin del ciclo (opcional)')).toHaveValue('2026-11-30');
+    expect(within(form()).getByRole('checkbox', { name: 'Lun' })).not.toBeChecked();
+  });
+
+  it('edits the dates, price and slots of a cycle, keeping the slot ids (D6)', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [NOVEMBER, DECEMBER] });
+    await user.click(await screen.findByRole('button', { name: 'Editar ciclo del 1 de diciembre de 2026' }));
+    expect(screen.getByLabelText('Mensualidad en soles (opcional)')).toHaveValue(130);
+    type('Fin del ciclo (opcional)', '2026-12-20');
+    type('Mensualidad en soles (opcional)', '140');
+    await user.click(within(form()).getByRole('checkbox', { name: 'Vie' }));
+    await user.click(within(form()).getByRole('checkbox', { name: 'Mar' }));
+    type('Hasta', '21:00');
+    await save(user);
+    await waitFor(() => expect(coursesAdmin.saveSlots).toHaveBeenCalledWith('y-2', [
+      {
+        id: 's-4', weekday: 1, startsAt: '19:00', endsAt: '21:00',
+      },
+      { weekday: 2, startsAt: '19:00', endsAt: '21:00' },
+      {
+        id: 's-5', weekday: 3, startsAt: '19:00', endsAt: '21:00',
+      },
+    ]));
+    expect(coursesAdmin.updateCycle).toHaveBeenCalledWith('y-2', {
+      startsOn: '2026-12-01', endsOn: '2026-12-20', monthlyPrice: 140,
+    });
+  });
+
+  it('leaves a cycle open when its end is cleared', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
+    await user.click(await screen.findByRole('button', { name: 'Editar ciclo del 1 de diciembre de 2026' }));
+    type('Fin del ciclo (opcional)', '');
+    await save(user);
+    await waitFor(() => expect(coursesAdmin.updateCycle).toHaveBeenCalledWith('y-2', {
+      startsOn: '2026-12-01', endsOn: null, monthlyPrice: 130,
+    }));
+  });
+
+  it('adds a time range inside a cycle and removes one', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [NOVEMBER] });
+    await user.click(await screen.findByRole('button', { name: 'Editar ciclo del 2 de noviembre de 2026' }));
+    await user.click(within(form()).getByRole('button', { name: 'Agregar rango' }));
+    const groups = within(form()).getAllByRole('group', { name: 'Días' });
+    expect(groups).toHaveLength(2);
+    await user.click(within(groups[1]).getByRole('checkbox', { name: 'Sáb' }));
+    fireEvent.change(within(form()).getAllByLabelText('Desde')[1], { target: { value: '10:00' } });
+    fireEvent.change(within(form()).getAllByLabelText('Hasta')[1], { target: { value: '11:00' } });
+    await user.click(within(form()).getAllByRole('button', { name: 'Quitar rango' })[0]);
+    expect(within(form()).getAllByRole('group', { name: 'Días' })).toHaveLength(1);
+    await save(user);
+    await waitFor(() => expect(coursesAdmin.saveSlots).toHaveBeenCalledWith('y-1', [
+      { weekday: 6, startsAt: '10:00', endsAt: '11:00' },
+    ]));
+  });
+
+  it('refuses a range with no day, an end before the start, a repeated day and start, and no range', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [NOVEMBER] });
+    await user.click(await screen.findByRole('button', { name: 'Editar ciclo del 2 de noviembre de 2026' }));
+    await user.click(within(form()).getByRole('button', { name: 'Agregar rango' }));
+    await save(user);
+    expect(within(form()).getByText('Elige al menos un día.')).toBeInTheDocument();
+    expect(within(form()).getByText('La hora de fin va después de la de inicio.')).toBeInTheDocument();
+    const second = within(form()).getAllByRole('group', { name: 'Días' })[1];
+    await user.click(within(second).getByRole('checkbox', { name: 'Lun' }));
+    fireEvent.change(within(form()).getAllByLabelText('Desde')[1], { target: { value: '19:00' } });
+    fireEvent.change(within(form()).getAllByLabelText('Hasta')[1], { target: { value: '20:00' } });
+    await save(user);
+    expect(within(form()).getByText('Este día y hora de inicio ya están en otro rango.')).toBeInTheDocument();
+    await user.click(within(form()).getAllByRole('button', { name: 'Quitar rango' })[1]);
+    await user.click(within(form()).getByRole('button', { name: 'Quitar rango' }));
+    type('Fin del ciclo (opcional)', '2026-11-01');
+    await save(user);
+    expect(within(form()).getByText('Agrega al menos un rango de horario.')).toBeInTheDocument();
+    expect(within(form()).getByText('El fin no puede ser antes del inicio.')).toBeInTheDocument();
+    expect(coursesAdmin.updateCycle).not.toHaveBeenCalled();
+    expect(coursesAdmin.saveSlots).not.toHaveBeenCalled();
+  });
+
+  it('warns about a clash with another course in the same room without blocking the save', async () => {
+    const other = {
+      ...COURSE, id: 'c-2', genreId: 'bachata', level: null,
+    };
+    const { user, coursesAdmin } = setup({
+      catalog: { ...CATALOG, cycleSlots: [...CATALOG.cycleSlots, slotRow('s-9', 1, 'y-9', '20:00:00', '21:00:00')] },
+      courses: [COURSE, other],
+      cycles: [NOVEMBER, {
+        id: 'y-9', courseId: 'c-2', startsOn: '2026-11-16', endsOn: null, monthlyPrice: null,
+      }],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Editar ciclo del 2 de noviembre de 2026' }));
+    expect(within(form()).getByText(/Se cruza con otro curso en la misma sala/)).toBeInTheDocument();
+    expect(within(form()).getByText('Bachata, Lunes 19:00-20:30')).toBeInTheDocument();
+    await save(user);
+    await waitFor(() => expect(coursesAdmin.updateCycle).toHaveBeenCalled());
+  });
+
+  it('warns about the holidays inside the cycle being typed', async () => {
+    const { user } = setup({ catalog: { ...CATALOG, holidays: [{ day: '2026-12-08', name: 'Inmaculada' }] } });
+    await user.click(await screen.findByRole('button', { name: 'Agregar ciclo' }));
+    expect(within(form()).getByRole('status')).toHaveTextContent('Feriados en el ciclo: 8 de diciembre de 2026 (Inmaculada)');
+  });
+
+  it('says a cycle crosses another one of the course', async () => {
+    const { user } = setup({ admin: { createCycle: vi.fn(async () => fail('OVERLAP')) } });
+    await user.click(await screen.findByRole('button', { name: 'Agregar ciclo' }));
+    await save(user);
+    expect(await within(form()).findByRole('alert')).toHaveTextContent('Ese horario se cruza con otro ciclo de este curso o con un alquiler de la sala.');
+  });
+
+  it('deletes a cycle only after a confirmation', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
+    const button = await screen.findByRole('button', { name: 'Eliminar ciclo del 1 de diciembre de 2026' });
+    await user.click(button);
+    expect(coursesAdmin.removeCycle).not.toHaveBeenCalled();
+    await user.click(button);
+    await waitFor(() => expect(coursesAdmin.removeCycle).toHaveBeenCalledWith('y-2'));
+    confirm.mockRestore();
+  });
+});
+
+describe('AdminCourseDetail lock (S9)', () => {
+  const locked = (detail) => ({ ok: false, code: 'IN_USE', detail });
+
+  it('says why a sold cycle cannot be deleted, and disables its Editar and Eliminar', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user, coursesAdmin } = setup({
+      cycles: [DECEMBER, NOVEMBER],
+      admin: { removeCycle: vi.fn(async () => locked({ confirmed: 2, pending: 0 })) },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Eliminar ciclo del 1 de diciembre de 2026' }));
+    expect(await screen.findByText('Tiene 2 suscripciones confirmadas: no se puede editar ni eliminar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eliminar ciclo del 1 de diciembre de 2026' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Editar ciclo del 1 de diciembre de 2026' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Editar ciclo del 2 de noviembre de 2026' })).toBeEnabled();
+    expect(coursesAdmin.removeCycle).toHaveBeenCalledTimes(1);
+    window.confirm.mockRestore();
+  });
+
+  it('closes the cycle panel and shows the lock when saving a sold cycle is refused', async () => {
+    const { user } = setup({
+      cycles: [DECEMBER],
+      admin: { updateCycle: vi.fn(async () => locked({ confirmed: 1, pending: 1 })) },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Editar ciclo del 1 de diciembre de 2026' }));
+    await user.click(await screen.findByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Tiene 1 suscripción confirmada: no se puede editar ni eliminar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Editar ciclo del 1 de diciembre de 2026' })).toBeDisabled();
+  });
+
+  it('says a cycle with only pending requests has them', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user } = setup({
+      cycles: [DECEMBER],
+      admin: { removeCycle: vi.fn(async () => locked({ confirmed: 0, pending: 3 })) },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Eliminar ciclo del 1 de diciembre de 2026' }));
+    expect(await screen.findByText('Tiene 3 solicitudes pendientes: no se puede editar ni eliminar')).toBeInTheDocument();
+    window.confirm.mockRestore();
+  });
+
+  it('keeps the course page when a course with subscriptions is refused, and disables Eliminar curso', async () => {
+    const removeCourse = vi.fn(async () => locked({ subscriptions: 2 }));
+    const { user } = setup({ admin: { removeCourse } });
+    await user.click(await screen.findByRole('button', { name: 'Eliminar curso' }));
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar' }));
+    expect(await screen.findByText('Tiene 2 suscripciones: no se puede eliminar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eliminar curso' })).toBeDisabled();
+    expect(screen.queryByText('Lista de cursos')).not.toBeInTheDocument();
+  });
+
+  it('says a course in packages cannot be deleted', async () => {
+    const { user } = setup({ admin: { removeCourse: vi.fn(async () => locked({ packages: 1 })) } });
+    await user.click(await screen.findByRole('button', { name: 'Eliminar curso' }));
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar' }));
+    expect(await screen.findByText('Está en 1 paquete: no se puede eliminar')).toBeInTheDocument();
+  });
+
+  it('shows the lock when saving the identity of a course is refused with counts', async () => {
+    const updateCourse = vi.fn(async () => locked({ subscriptions: 2 }));
+    const { user } = setup({ admin: { updateCourse } });
+    await user.click(await screen.findByRole('button', { name: 'Guardar cambios' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tiene 2 suscripciones: no se puede eliminar');
+  });
+});
+
+describe('AdminCourseDetail delete', () => {
+  it('asks first, then deletes the course and goes back to the list', async () => {
+    const { user, coursesAdmin } = setup();
+    await user.click(await screen.findByRole('button', { name: 'Eliminar curso' }));
+    expect(screen.getByText('Se eliminarán también sus horarios y sus ciclos. ¿Eliminar este curso?')).toBeInTheDocument();
+    expect(coursesAdmin.removeCourse).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar' }));
+    await waitFor(() => expect(coursesAdmin.removeCourse).toHaveBeenCalledWith('c-1'));
+    expect(await screen.findByText('Lista de cursos')).toBeInTheDocument();
+  });
+
+  it('stays and shows the message when the delete fails', async () => {
+    const { user } = setup({ admin: { removeCourse: vi.fn(async () => fail('NOT_FOUND')) } });
+    await user.click(await screen.findByRole('button', { name: 'Eliminar curso' }));
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos ese registro');
+    expect(screen.queryByText('Lista de cursos')).not.toBeInTheDocument();
+  });
+});
+
+describe('AdminCourseDetail layout (odd/tasks/admin-polish)', () => {
+  it('saves the Datos from a button inside the Datos card (S3)', async () => {
+    setup();
+    const data = await screen.findByRole('region', { name: 'Datos' });
+    expect(within(data).getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Resumen' })).toBeInTheDocument();
+  });
+
+  it('shows the course start in Datos, from the first cycle and not editable (S2)', async () => {
+    setup({ cycles: [{ ...NOVEMBER, startsOn: '2026-11-04' }, DECEMBER] });
+    const data = await screen.findByRole('region', { name: 'Datos' });
+    expect(within(data).getByRole('term')).toHaveTextContent('Inicio del curso');
+    expect(within(data).getByRole('definition')).toHaveTextContent('4 de noviembre de 2026');
+    expect(within(data).getByText('Lo fija el primer ciclo: para cambiarlo, edita ese ciclo.')).toBeInTheDocument();
+    expect(within(data).queryByLabelText(/Inicio/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the Editar and Eliminar of each cycle together in one group (S1)', async () => {
+    setup({ cycles: [NOVEMBER, DECEMBER] });
+    await screen.findByRole('button', { name: 'Editar ciclo del 2 de noviembre de 2026' });
+    const groups = within(section('Ciclos')).getAllByRole('group');
+    expect(groups.map((group) => within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label')))).toEqual([
+      ['Editar ciclo del 2 de noviembre de 2026', 'Eliminar ciclo del 2 de noviembre de 2026'],
+      ['Editar ciclo del 1 de diciembre de 2026', 'Eliminar ciclo del 1 de diciembre de 2026'],
+    ]);
+  });
+
+  it('keeps the cycle panel actions in its sticky bar (S9)', async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole('button', { name: 'Agregar ciclo' }));
+    const bar = within(screen.getByRole('form', { name: 'Ciclo' })).getByRole('button', { name: 'Guardar' }).parentElement;
+    expect(bar).toHaveClass('slide-over__actions');
+    expect(within(bar).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+});
+
+describe('AdminCourseDetail is academy only (S8)', () => {
+  it('has no renter or rent field in the editor and no rented mark in the summary', async () => {
+    setup({ courses: [{ ...COURSE, renterId: 'r-1' }] });
+    await screen.findByLabelText('Género');
+    expect(screen.queryByLabelText('Arrendatario')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Alquiler mensual/)).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Resumen' })).not.toHaveTextContent('Curso alquilado');
+  });
+
+  it('saves the course with its own fields only', async () => {
+    const { user, coursesAdmin } = setup();
+    await screen.findByLabelText('Género');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(coursesAdmin.updateCourse).toHaveBeenCalledWith('c-1', expect.objectContaining({
+      genreId: 'salsa', coursePrice: 240,
+    })));
+    expect(coursesAdmin.updateCourse.mock.calls[0][1]).not.toHaveProperty('renterId');
+  });
+});
+
+describe('AdminCourseDetail class dates (S7, A6)', () => {
+  const CANCELLED = {
+    id: 'x-1', courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', reason: 'Teacher sick',
+  };
+  const classes = () => section('Próximas clases');
+  const rowOf = (name) => within(classes()).getByRole('row', { name });
+
+  it('lists the next eight weeks of classes and marks the cancelled one with its reason', async () => {
+    setup({
+      cycles: [NOVEMBER, DECEMBER],
+      admin: { listCancellations: vi.fn(async () => ok([CANCELLED])) },
+    });
+    const cancelled = await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    expect(cancelled).toHaveTextContent('19:00');
+    expect(cancelled).toHaveTextContent('Anulada');
+    expect(cancelled).toHaveTextContent('Teacher sick');
+    expect(rowOf(/30 de noviembre de 2026/)).not.toHaveTextContent('Anulada');
+    expect(within(classes()).getAllByRole('row')).toHaveLength(1 + 1 + 13); // header, Mon 30 Nov, Dec
+  });
+
+  it('stops after eight weeks from today', async () => {
+    setup({ cycles: [{ ...DECEMBER, endsOn: null }] });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /22 de enero de 2027/ });
+    expect(within(classes()).queryByText(/25 de enero de 2027/)).not.toBeInTheDocument();
+  });
+
+  it('cancels a class with an optional reason, then reloads the page data', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    const form = screen.getByRole('form', { name: 'Anular clase' });
+    await user.type(within(form).getByLabelText('Motivo (opcional)'), '  Teacher sick ');
+    await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
+    await waitFor(() => expect(coursesAdmin.cancelClassDate).toHaveBeenCalledWith({
+      courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', reason: 'Teacher sick',
+    }));
+    await waitFor(() => expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(2));
+  });
+
+  it('sends no reason when it is empty and refuses one over 500 characters', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    const form = screen.getByRole('form', { name: 'Anular clase' });
+    fireEvent.change(within(form).getByLabelText('Motivo (opcional)'), { target: { value: 'x'.repeat(501) } });
+    await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
+    expect(within(form).getByText('El motivo admite hasta 500 caracteres.')).toBeInTheDocument();
+    expect(coursesAdmin.cancelClassDate).not.toHaveBeenCalled();
+    fireEvent.change(within(form).getByLabelText('Motivo (opcional)'), { target: { value: '' } });
+    await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
+    await waitFor(() => expect(coursesAdmin.cancelClassDate)
+      .toHaveBeenCalledWith(expect.objectContaining({ reason: null })));
+  });
+
+  it('shows the fixed message of a failed cancel, and just reloads on DUPLICATE', async () => {
+    const cancel = vi.fn(async () => fail('INVALID'));
+    const { user, coursesAdmin } = setup({
+      cycles: [DECEMBER], admin: { cancelClassDate: cancel },
+    });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    await user.click(within(screen.getByRole('form', { name: 'Anular clase' })).getByRole('button', { name: 'Anular clase' }));
+    expect(await screen.findByText('Revisa los datos: alguno no es válido.')).toBeInTheDocument();
+    cancel.mockResolvedValueOnce(fail('DUPLICATE'));
+    await user.click(within(screen.getByRole('form', { name: 'Anular clase' })).getByRole('button', { name: 'Anular clase' }));
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Anular clase' })).not.toBeInTheDocument());
+    expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(2);
+  });
+
+  it('restores a cancelled class, and says a rental holds the time on OVERLAP', async () => {
+    const restore = vi.fn(async () => fail('OVERLAP'));
+    const { user, coursesAdmin } = setup({
+      cycles: [DECEMBER],
+      admin: { listCancellations: vi.fn(async () => ok([CANCELLED])), restoreClassDate: restore },
+    });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Restaurar/ }));
+    expect(await within(classes()).findByRole('alert')).toHaveTextContent('Un alquiler ocupa ese horario');
+    expect(restore).toHaveBeenCalledWith('x-1');
+    restore.mockResolvedValueOnce(ok());
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Restaurar/ }));
+    await waitFor(() => expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(3));
+  });
+});

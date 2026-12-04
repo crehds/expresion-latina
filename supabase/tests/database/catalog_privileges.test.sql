@@ -214,7 +214,109 @@ select is(
         ('public', 'paid_periods', 'authenticated', 'DELETE'),
         ('public', 'attendance_confirmations', 'authenticated', 'SELECT'),
         ('public', 'attendance_confirmations', 'authenticated', 'DELETE'),
-        ('public', 'ops_heartbeat', 'authenticated', 'SELECT')
+        ('public', 'ops_heartbeat', 'authenticated', 'SELECT'),
+        -- Catalog base (20261128120000_catalog_base.sql): the public site
+        -- reads the catalog as anon; only admin policies let a client write.
+        ('public', 'rooms', 'anon', 'SELECT'),
+        ('public', 'rooms', 'authenticated', 'SELECT'),
+        ('public', 'genres', 'anon', 'SELECT'),
+        ('public', 'genres', 'authenticated', 'SELECT'),
+        ('public', 'genres', 'authenticated', 'INSERT'),
+        ('public', 'genres', 'authenticated', 'UPDATE'),
+        ('public', 'genres', 'authenticated', 'DELETE'),
+        ('public', 'teachers', 'anon', 'SELECT'),
+        ('public', 'teachers', 'authenticated', 'SELECT'),
+        ('public', 'teachers', 'authenticated', 'INSERT'),
+        ('public', 'teachers', 'authenticated', 'UPDATE'),
+        ('public', 'teachers', 'authenticated', 'DELETE'),
+        ('public', 'teacher_genres', 'anon', 'SELECT'),
+        ('public', 'teacher_genres', 'authenticated', 'SELECT'),
+        ('public', 'teacher_genres', 'authenticated', 'INSERT'),
+        ('public', 'teacher_genres', 'authenticated', 'UPDATE'),
+        ('public', 'teacher_genres', 'authenticated', 'DELETE'),
+        ('public', 'holidays', 'anon', 'SELECT'),
+        ('public', 'holidays', 'authenticated', 'SELECT'),
+        ('public', 'holidays', 'authenticated', 'INSERT'),
+        ('public', 'holidays', 'authenticated', 'UPDATE'),
+        ('public', 'holidays', 'authenticated', 'DELETE'),
+        ('public', 'courses', 'anon', 'SELECT'),
+        ('public', 'courses', 'authenticated', 'SELECT'),
+        ('public', 'courses', 'authenticated', 'INSERT'),
+        ('public', 'courses', 'authenticated', 'UPDATE'),
+        ('public', 'courses', 'authenticated', 'DELETE'),
+        ('public', 'cycle_slots', 'anon', 'SELECT'),
+        ('public', 'cycle_slots', 'authenticated', 'SELECT'),
+        ('public', 'cycle_slots', 'authenticated', 'INSERT'),
+        ('public', 'cycle_slots', 'authenticated', 'UPDATE'),
+        ('public', 'cycle_slots', 'authenticated', 'DELETE'),
+        ('public', 'course_cycles', 'anon', 'SELECT'),
+        ('public', 'course_cycles', 'authenticated', 'SELECT'),
+        ('public', 'course_cycles', 'authenticated', 'INSERT'),
+        ('public', 'course_cycles', 'authenticated', 'UPDATE'),
+        ('public', 'course_cycles', 'authenticated', 'DELETE'),
+        ('public', 'teacher_accounts', 'authenticated', 'SELECT'),
+        ('public', 'teacher_accounts', 'authenticated', 'INSERT'),
+        ('public', 'teacher_accounts', 'authenticated', 'DELETE'),
+        -- Rentals (20261202120000_rentals.sql): rates and cancelled class dates are
+        -- public; every other new table is admin only through its policies.
+        ('public', 'room_rates', 'anon', 'SELECT'),
+        ('public', 'room_rates', 'authenticated', 'SELECT'),
+        ('public', 'room_rates', 'authenticated', 'INSERT'),
+        ('public', 'room_rates', 'authenticated', 'UPDATE'),
+        ('public', 'room_rates', 'authenticated', 'DELETE'),
+        ('public', 'renters', 'authenticated', 'SELECT'),
+        ('public', 'renters', 'authenticated', 'INSERT'),
+        ('public', 'renters', 'authenticated', 'UPDATE'),
+        ('public', 'renters', 'authenticated', 'DELETE'),
+        ('public', 'rentals', 'authenticated', 'SELECT'),
+        ('public', 'rentals', 'authenticated', 'INSERT'),
+        ('public', 'rentals', 'authenticated', 'UPDATE'),
+        ('public', 'rentals', 'authenticated', 'DELETE'),
+        ('public', 'rent_payments', 'authenticated', 'SELECT'),
+        ('public', 'rent_payments', 'authenticated', 'INSERT'),
+        ('public', 'rent_payments', 'authenticated', 'UPDATE'),
+        ('public', 'rent_payments', 'authenticated', 'DELETE'),
+        ('public', 'class_cancellations', 'anon', 'SELECT'),
+        ('public', 'class_cancellations', 'authenticated', 'SELECT'),
+        ('public', 'class_cancellations', 'authenticated', 'INSERT'),
+        ('public', 'class_cancellations', 'authenticated', 'UPDATE'),
+        ('public', 'class_cancellations', 'authenticated', 'DELETE'),
+        ('public', 'recurring_rentals', 'authenticated', 'SELECT'),
+        ('public', 'recurring_rentals', 'authenticated', 'INSERT'),
+        ('public', 'recurring_rentals', 'authenticated', 'UPDATE'),
+        ('public', 'recurring_rentals', 'authenticated', 'DELETE'),
+        ('public', 'recurring_rental_cancellations', 'authenticated', 'SELECT'),
+        ('public', 'recurring_rental_cancellations', 'authenticated', 'INSERT'),
+        ('public', 'recurring_rental_cancellations', 'authenticated', 'UPDATE'),
+        ('public', 'recurring_rental_cancellations', 'authenticated', 'DELETE'),
+        -- The only public door to rentals: five columns, no row of a cancelled
+        -- rental or date, a window of days (see the view's comment).
+        ('public', 'rental_blocks', 'anon', 'SELECT'),
+        ('public', 'rental_blocks', 'authenticated', 'SELECT'),
+        -- Single classes (20261209120000_single_classes.sql): the public door is
+        -- this view only, with no row of an ended class and nothing about sign-ups.
+        ('public', 'single_class_offers', 'anon', 'SELECT'),
+        ('public', 'single_class_offers', 'authenticated', 'SELECT'),
+        ('public', 'class_cancellation_reasons', 'authenticated', 'SELECT'),
+        ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
+        ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),
+        ('public', 'class_cancellation_reasons', 'authenticated', 'DELETE'),
+        -- People (20261203120000_people.sql): read only, filtered by RLS to the
+        -- caller's own row or, for the admin, every row; writes go through functions.
+        ('public', 'people', 'authenticated', 'SELECT'),
+        -- Subscriptions (20261204120000_subscriptions.sql): packages are public;
+        -- subscriptions, plans and payments are read only, filtered by RLS to the
+        -- caller's own person or, for the admin, every row; writes go through functions.
+        ('public', 'packages', 'anon', 'SELECT'),
+        ('public', 'packages', 'authenticated', 'SELECT'),
+        ('public', 'package_courses', 'anon', 'SELECT'),
+        ('public', 'package_courses', 'authenticated', 'SELECT'),
+        ('public', 'subscriptions', 'authenticated', 'SELECT'),
+        ('public', 'subscription_plans', 'authenticated', 'SELECT'),
+        ('public', 'subscription_payments', 'authenticated', 'SELECT'),
+        -- Attendance (20261208120000_course_attendance.sql): read only, filtered by RLS.
+        ('public', 'class_absences', 'authenticated', 'SELECT'),
+        ('public', 'makeups', 'authenticated', 'SELECT')
     )
     select count(*)::int
     from pg_temp.__catalog_table_grants() g
@@ -284,7 +386,58 @@ select is(
         ('private', 'has_consent', 'authenticated'),
         ('private', 'can_confirm', 'authenticated'),
         ('private', 'has_confirmed_email', 'authenticated'),
-        ('public', 'keepalive', 'anon')
+        ('public', 'keepalive', 'anon'),
+        -- People (20261203120000_people.sql): the admin's directory and writes
+        -- (each checks private.is_admin ()) and a member's own phone and consent.
+        ('public', 'admin_search_people', 'authenticated'),
+        ('public', 'admin_get_person', 'authenticated'),
+        ('public', 'admin_find_duplicate_people', 'authenticated'),
+        ('public', 'admin_save_person', 'authenticated'),
+        ('public', 'admin_delete_person', 'authenticated'),
+        ('public', 'set_my_phone', 'authenticated'),
+        ('public', 'set_my_marketing', 'authenticated'),
+        -- Single classes (20261209120000_single_classes.sql): the admin's writes
+        -- and reads, each checks private.is_admin ().
+        ('public', 'admin_save_single_class', 'authenticated'),
+        ('public', 'admin_list_single_classes', 'authenticated'),
+        ('public', 'admin_get_single_class', 'authenticated'),
+        ('public', 'admin_single_class_clashes', 'authenticated'),
+        -- Single-class sign-ups (20261209130000_single_class_signups.sql): the
+        -- admin's reads and attendance, a member's own sign-up and list, and the
+        -- teacher's roster and classes (each checks who calls). The web sign-up
+        -- is service_role only and is not listed.
+        ('public', 'admin_single_class_signups', 'authenticated'),
+        ('public', 'admin_mark_single_class_absence', 'authenticated'),
+        ('public', 'admin_clear_single_class_absence', 'authenticated'),
+        ('public', 'single_class_roster', 'authenticated'),
+        ('public', 'my_single_classes', 'authenticated'),
+        ('public', 'my_single_class_signups', 'authenticated'),
+        ('public', 'request_single_class', 'authenticated'),
+        -- Merging two people (20261209140000_merge_people.sql): the admin's write.
+        ('public', 'admin_merge_people', 'authenticated'),
+        -- The link the admin confirms (20261203130000_people_admin_link.sql).
+        ('public', 'admin_list_person_matches', 'authenticated'),
+        ('public', 'admin_link_person', 'authenticated'),
+        -- Subscriptions (20261204120000_subscriptions.sql): the admin's functions
+        -- check private.is_admin (); a member's request and cancel act on their own person.
+        ('public', 'admin_save_package', 'authenticated'),
+        ('public', 'admin_delete_package', 'authenticated'),
+        ('public', 'admin_create_subscription', 'authenticated'),
+        ('public', 'admin_confirm_subscription', 'authenticated'),
+        ('public', 'admin_reject_subscription', 'authenticated'),
+        ('public', 'admin_record_payment', 'authenticated'),
+        ('public', 'admin_list_subscriptions', 'authenticated'),
+        ('public', 'request_course_subscription', 'authenticated'),
+        ('public', 'request_package_subscription', 'authenticated'),
+        ('public', 'cancel_my_subscription', 'authenticated'),
+        -- Attendance (20261208120000_course_attendance.sql): the admin's writes
+        -- check private.is_admin (); the roster and summaries also admit a linked teacher.
+        ('public', 'admin_mark_absence', 'authenticated'),
+        ('public', 'admin_clear_absence', 'authenticated'),
+        ('public', 'admin_record_makeup', 'authenticated'),
+        ('public', 'admin_remove_makeup', 'authenticated'),
+        ('public', 'class_roster', 'authenticated'),
+        ('public', 'class_summaries', 'authenticated')
     )
     select count(*)::int
     from pg_temp.__catalog_function_grants() g

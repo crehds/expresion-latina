@@ -86,3 +86,12 @@ content_path = "./supabase/templates/recovery.html"
 enabled = false
 # client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 # secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+
+# The single-class sign-up is public: the visitor has no account, so there is no JWT to check.
+# The function verifies the Cloudflare Turnstile token itself. Locally the edge runtime starts
+# with `supabase functions serve`; see "Single-class sign-up" in supabase/README.md.
+[edge_runtime]
+enabled = true
+
+[functions.single-class-signup]
+verify_jwt = false

@@ -1,0 +1,82 @@
+/* The courses screen: the week calendar, the table below it and the panel's forms. */
+.courses-admin__calendar,
+.courses-admin__all {
+  margin-block-end: var(--space-md);
+}
+
+.courses-admin__all-title {
+  margin: 0 0 var(--space-xs);
+}
+
+.course-quick-create,
+.courses-admin__form,
+.course-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+/* One time range: the weekday chips take the row, the times and remove sit under them. */
+.slot-range {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-xs);
+  align-items: end;
+}
+
+.slot-range > .chip-group,
+.slot-range__error {
+  grid-column: 1 / -1;
+}
+
+.slot-range__error,
+.courses-admin__alert,
+.courses-admin__note {
+  margin: 0;
+  padding-left: var(--space-xs);
+  border-left: 3px solid var(--accent);
+}
+
+.courses-admin__note p,
+.courses-admin__note ul {
+  margin: 0;
+}
+
+.courses-admin__preview,
+.courses-admin__alert {
+  margin: 0;
+}
+
+/* The list controls sit in one wrapping row; the focus bar, the controls and the
+   tiles or the table stack with a small gap. */
+.courses-list,
+.courses-list__controls {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.courses-list {
+  flex-direction: column;
+}
+
+.courses-list__controls {
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.courses-admin__lock {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin: 0;
+  color: var(--neutral-200);
+  font-size: 1.4rem;
+  line-height: 2rem;
+}
+
+.courses-admin__lock svg {
+  flex: none;
+}

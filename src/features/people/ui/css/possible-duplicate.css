@@ -1,0 +1,25 @@
+.possible-duplicate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.possible-duplicate__chip {
+  display: inline-block;
+  padding: 0 var(--space-xs);
+  border: 1px solid #9553d6;
+  border-radius: var(--radius-pill);
+  background: #302241;
+  color: #e3d3f7;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 2.2rem;
+  white-space: nowrap;
+}
+
+.possible-duplicate__review {
+  color: #e3d3f7;
+  font-size: 1.3rem;
+  text-decoration: underline;
+}

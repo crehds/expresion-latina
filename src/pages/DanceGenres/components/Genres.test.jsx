@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
+import PropTypes from 'prop-types';
 import { MemoryRouter } from 'react-router-dom';
 
+import { ContentContext } from '../../../features/catalog/composition/ContentProvider';
 import Genres from './Genres';
 
 const SALSA = { id: 'salsa', name: 'Salsa', slug: 'salsa' };
@@ -15,19 +17,30 @@ const JAZZ = { id: 'jazz', name: 'Jazz', slug: 'jazz' };
  */
 const scheduledIds = new Set();
 
-vi.mock('../../../data/selectors', () => ({
+const content = {
+  status: 'ready',
+  retry: () => {},
   getActiveTeachersByGenreId: () => [],
   groupGenresBySchedule: (list) => ({
     scheduled: list.filter((genre) => scheduledIds.has(genre.id)),
     upcoming: list.filter((genre) => !scheduledIds.has(genre.id)),
   }),
-}));
+};
+
+function Wrapper({ children }) {
+  return (
+    <MemoryRouter>
+      <ContentContext.Provider value={content}>{children}</ContentContext.Provider>
+    </MemoryRouter>
+  );
+}
+Wrapper.propTypes = { children: PropTypes.node.isRequired };
 
 function renderGenres(danceGenres, scheduled = []) {
   scheduledIds.clear();
   scheduled.forEach((id) => scheduledIds.add(id));
 
-  return render(<Genres danceGenres={danceGenres} />, { wrapper: MemoryRouter });
+  return render(<Genres danceGenres={danceGenres} />, { wrapper: Wrapper });
 }
 
 const shownNames = () => screen.getAllByRole('listitem').map((item) => item.textContent);

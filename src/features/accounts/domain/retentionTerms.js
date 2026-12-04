@@ -43,9 +43,18 @@ export const UNCONFIRMED_EMAIL_DAYS = 7;
 
 /**
  * `private.purge_dormant_accounts`: an account with no sign-in, no session
- * renewal and no paid period for this many years is deleted.
+ * renewal, no paid period and no subscription or subscription payment for this
+ * many years is deleted.
  */
 export const DORMANT_ACCOUNT_YEARS = 2;
+
+/**
+ * `private.purge_dormant_people`: a person the academy registered without an
+ * account is deleted after this many years with no change to their data, no
+ * subscription and no payment. Their subscriptions and payments stay, with no
+ * person.
+ */
+export const DORMANT_PERSON_YEARS = 2;
 
 /**
  * `private.purge_expired_confirmations`: an attendance confirmation is deleted

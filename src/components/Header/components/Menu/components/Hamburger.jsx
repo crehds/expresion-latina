@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import PropTypes from 'prop-types';
 
 import '../css/hamburger.css';
@@ -10,20 +11,23 @@ import '../css/hamburger.css';
  * carrying role="button", which meant the keyboard could reach it only because
  * of a hand-added tabIndex and it never announced its state.
  */
-function Hamburger({ isOpen, onToggle }) {
-  return (
-    <button
-      type="button"
-      className="hamburger"
-      onClick={onToggle}
-      aria-expanded={isOpen}
-      aria-controls="main-menu"
-      aria-label={isOpen ? 'Cerrar menú' : 'Abrir menú'}
-    >
-      <i className={isOpen ? 'icon-x' : 'icon-menu'} aria-hidden="true" />
-    </button>
-  );
-}
+const Hamburger = forwardRef(({ isOpen, onToggle }, ref) => (
+  <button
+    ref={ref}
+    type="button"
+    className="hamburger"
+    onClick={onToggle}
+    aria-expanded={isOpen}
+    aria-controls="main-menu"
+    aria-label={isOpen ? 'Cerrar menú' : 'Abrir menú'}
+  >
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d={isOpen ? 'M6 6l12 12M18 6L6 18' : 'M4 6h16M4 12h16M4 18h16'} />
+    </svg>
+  </button>
+));
+
+Hamburger.displayName = 'Hamburger';
 
 Hamburger.propTypes = {
   isOpen: PropTypes.bool.isRequired,

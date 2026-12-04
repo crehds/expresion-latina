@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 
 import { Page } from '../../../components';
-import { getActiveTeachersByGenreId, groupGenresBySchedule } from '../../../data/selectors';
+import { useContent } from '../../../features/catalog/composition/ContentProvider';
 
 import '../css/genres.css';
 import Genre from './Genre';
@@ -13,6 +13,8 @@ const genreShape = PropTypes.shape({
 });
 
 function GenreList({ genres }) {
+  const { getActiveTeachersByGenreId } = useContent();
+
   return (
     <ul className="dance-genres">
       {genres.map((genre) => (
@@ -42,6 +44,7 @@ GenreList.propTypes = { genres: PropTypes.arrayOf(genreShape).isRequired };
  */
 function Genres(props) {
   const { danceGenres } = props;
+  const { groupGenresBySchedule } = useContent();
   const { scheduled, upcoming } = groupGenresBySchedule(danceGenres);
   const split = scheduled.length > 0 && upcoming.length > 0;
 
@@ -49,15 +52,15 @@ function Genres(props) {
     <Page title="Clases" lead="Los estilos que se dictan en la academia.">
       {scheduled.length > 0 && (
         <section className="dance-genres__group">
-          {split && <h2 className="text-lg dance-genres__heading">En horario</h2>}
+          {split && <h2 className="dance-genres__heading">En horario</h2>}
           <GenreList genres={scheduled} />
         </section>
       )}
 
       {upcoming.length > 0 && (
         <section className="dance-genres__group">
-          {split && <h2 className="text-lg dance-genres__heading">Próximamente</h2>}
-          <p className="text-sm dance-genres__note">
+          {split && <h2 className="dance-genres__heading">Próximamente</h2>}
+          <p className="dance-genres__note">
             Todavía no tienen horario publicado. Escríbenos y te avisamos cuando abran.
           </p>
           <GenreList genres={upcoming} />

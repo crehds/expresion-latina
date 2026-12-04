@@ -20,7 +20,7 @@
 }
 
 .home__posters-heading {
-  margin-bottom: 1.6rem;
+  margin-bottom: 3.2rem;
   color: var(--text-primary);
 }
 
@@ -30,21 +30,22 @@
   }
 }
 
-/*
- * What is on today, alone in a single column now that the posters above have
- * moved out to their own full-width row. There is no second column left to
- * size against.
- */
+/* The band: full width, set apart by its own surface and two rules. */
 .home__band {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  background: var(--surface-raised);
+  border-top: 1px solid var(--surface-border);
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.home__band > * {
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: 3.2rem var(--page-gutter) 4.8rem;
+  padding: 4.8rem var(--page-gutter);
 }
 
 @media (min-width: 1024px) {
-  .home__band {
-    padding-top: 4.8rem;
+  .home__band > * {
+    padding-top: 7.2rem;
+    padding-bottom: 7.2rem;
   }
 }

@@ -1,0 +1,120 @@
+/**
+ * The door to attendance by course (odd/tasks/business-model-d4-attendance S2-S8): the classes of
+ * a range with their counts, one class's list, the admin's absences and make-ups, the absences and
+ * make-ups of some plans (and removing a make-up), and the teacher linked to the signed-in account.
+ *
+ * The database is the authority. Codes: 42501 FORBIDDEN (not the admin, or not the course's linked
+ * teacher); P0002 NOT_FOUND (an unknown plan or absence); 22023 and 23514 INVALID (not a class of
+ * the plan, cancelled, not ended yet, a full plan, the limit reached, not a class to offer);
+ * 23505 DUPLICATE (that class already has a make-up); 23503 IN_USE (an absence with a make-up).
+ * Times go out and come back as HH:MM.
+ */
+import { createRequestRunner } from '../../../shared/backend/requestRunner';
+import { ok } from '../../../shared/backend/resultCodes';
+
+const hhmm = (time) => time?.slice(0, 5) ?? null;
+
+const toSummary = (r) => ({
+  courseId: r.course_id,
+  date: r.class_date,
+  startsAt: hhmm(r.starts_at),
+  endsAt: hhmm(r.ends_at),
+  enrolled: r.enrolled,
+  absences: r.absences,
+  makeups: r.makeups,
+});
+
+const toRosterRow = (r) => ({
+  kind: r.kind,
+  planId: r.plan_id,
+  personId: r.person_id,
+  name: r.display_name,
+  planKind: r.plan_kind,
+  planClassCount: r.plan_class_count,
+  absent: r.absent,
+  missed: r.missed_date ? { date: r.missed_date, startsAt: hhmm(r.missed_starts_at) } : null,
+});
+
+const toAbsence = (r) => ({
+  planId: r.plan_id, classDate: r.class_date, startsAt: hhmm(r.starts_at),
+});
+
+const toMakeup = (r) => ({
+  id: r.id,
+  planId: r.plan_id,
+  missedDate: r.missed_date,
+  missedStartsAt: hhmm(r.missed_starts_at),
+  makeupDate: r.makeup_date,
+  makeupStartsAt: hhmm(r.makeup_starts_at),
+});
+
+const classArgs = ({ planId, date, startsAt }) => ({
+  p_plan_id: planId, p_class_date: date, p_starts_at: startsAt,
+});
+
+export function createCourseAttendanceAdapter(getClient) {
+  const run = createRequestRunner(getClient);
+  const done = () => null;
+
+  return {
+    /** The classes between `from` and `to` (at most 62 days) with their counts. */
+    summaries: ({ from, to }) => run(
+      (client) => client.rpc('class_summaries', { p_from: from, p_to: to }),
+      (rows) => (rows ?? []).map(toSummary),
+    ),
+
+    /** One class's enrolled and make-ups; a teacher gets no ids. */
+    roster: ({ courseId, date, startsAt }) => run(
+      (client) => client.rpc('class_roster', {
+        p_course_id: courseId, p_class_date: date, p_starts_at: startsAt,
+      }),
+      (rows) => (rows ?? []).map(toRosterRow),
+    ),
+
+    markAbsence: (request) => run((client) => client.rpc('admin_mark_absence', classArgs(request)), done),
+
+    clearAbsence: (request) => run((client) => client.rpc('admin_clear_absence', classArgs(request)), done),
+
+    /** `missed` and `makeup` are `{ date, startsAt }`; returns `{ id }`. */
+    recordMakeup: ({ planId, missed, makeup }) => run(
+      (client) => client.rpc('admin_record_makeup', {
+        p_plan_id: planId,
+        p_missed_date: missed.date,
+        p_missed_starts_at: missed.startsAt,
+        p_makeup_date: makeup.date,
+        p_makeup_starts_at: makeup.startsAt,
+      }),
+      (id) => ({ id }),
+    ),
+
+    /** Removes a make-up, so it no longer counts and its absence can be cleared. */
+    removeMakeup: (id) => run((client) => client.rpc('admin_remove_makeup', { p_makeup_id: id }), done),
+
+    /** The absences and make-ups of these plans (the admin's, or the member's own). */
+    forPlans: async (planIds) => {
+      if (!planIds.length) return ok({ absences: [], makeups: [] });
+      const absences = await run(
+        (client) => client.from('class_absences').select('plan_id, class_date, starts_at').in('plan_id', planIds),
+        (rows) => (rows ?? []).map(toAbsence),
+      );
+      if (!absences.ok) return absences;
+      const makeups = await run(
+        (client) => client
+          .from('makeups')
+          .select('id, plan_id, missed_date, missed_starts_at, makeup_date, makeup_starts_at')
+          .in('plan_id', planIds),
+        (rows) => (rows ?? []).map(toMakeup),
+      );
+      if (!makeups.ok) return makeups;
+      return ok({ absences: absences.data, makeups: makeups.data });
+    },
+
+    /** `{ teacherId }` of the teacher linked to this account, or null. */
+    myTeacher: (accountId) => run(
+      (client) => client.from('teacher_accounts').select('teacher_id').eq('profile_id', accountId),
+      (rows) => (rows?.[0] ? { teacherId: rows[0].teacher_id } : null),
+    ),
+  };
+}
+
+export default createCourseAttendanceAdapter;

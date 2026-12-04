@@ -8,9 +8,9 @@ import '../css/day-picker.css';
  * Toggle buttons rather than a tablist: a tablist promises arrow-key roving
  * focus, and a half-implemented one misleads the people who rely on it.
  */
-function DayPicker(props) {
-  const { days, selectedWeekday, onSelect } = props;
-
+function DayPicker({
+  days, selectedWeekday, currentWeekday = undefined, onSelect,
+}) {
   return (
     <div className="day-picker" role="group" aria-label="Elegir día">
       {days.map((day) => {
@@ -19,12 +19,13 @@ function DayPicker(props) {
           <button
             key={day.id}
             type="button"
-            className={`text-sm day-picker__chip${isSelected ? ' day-picker__chip--selected' : ''}`}
+            className={`day-picker__chip${isSelected ? ' day-picker__chip--selected' : ''}`}
             aria-pressed={isSelected}
             onClick={() => onSelect(day.weekday)}
           >
             <span aria-hidden="true">{day.shortName}</span>
             <span className="sr-only">{day.name}</span>
+            {day.weekday === currentWeekday && <span className="day-picker__today">hoy</span>}
           </button>
         );
       })}
@@ -40,6 +41,7 @@ DayPicker.propTypes = {
     weekday: PropTypes.number.isRequired,
   })).isRequired,
   selectedWeekday: PropTypes.number.isRequired,
+  currentWeekday: PropTypes.number,
   onSelect: PropTypes.func.isRequired,
 };
 

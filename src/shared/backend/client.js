@@ -12,8 +12,8 @@
  */
 import { BackendNotConfiguredError, BackendRequestError } from './errors';
 
-// How long the public Auth settings request may take before it is aborted.
-const AUTH_SETTINGS_TIMEOUT_MS = 5000;
+// How long a plain public request (Auth settings, catalog rows) may take before it is aborted.
+const PUBLIC_REQUEST_TIMEOUT_MS = 5000;
 
 const isFilled = (value) => typeof value === 'string' && value.trim() !== '';
 
@@ -105,31 +105,27 @@ export function getSupabaseClient() {
 }
 
 /**
- * The public Auth settings of the backend (`GET /auth/v1/settings`), which say
- * which sign-in providers are enabled (`external.google`). auth-js has no
- * public method for them, and the answer needs no session and no client, so
- * this is one plain request: it never loads supabase-js. The publishable key is
- * the only credential it sends.
+ * One GET to the backend with the publishable key as its only credential: no
+ * session and no client, so it never loads supabase-js.
  *
  * It fails closed. It rejects, without a request, while the kill switch is off
  * or the URL cannot be parsed; it rejects with `BackendRequestError` on a status
  * that is not a success, and with whatever `fetch` or `json()` raised
- * otherwise. A backend that does not answer within `AUTH_SETTINGS_TIMEOUT_MS`
+ * otherwise. A backend that does not answer within `PUBLIC_REQUEST_TIMEOUT_MS`
  * is given up on: the request is aborted and this rejects with the `AbortError`
- * of the abort. A caller that shows something only when the settings say so
- * shows nothing in every one of those cases.
+ * of the abort.
  */
-export async function fetchAuthSettings() {
+async function getPublicJson(path) {
   const config = readConfig();
   if (!config) {
     throw new BackendNotConfiguredError();
   }
-  const endpoint = new URL(`${config.url.replace(/\/+$/, '')}/auth/v1/settings`);
+  const endpoint = new URL(`${config.url.replace(/\/+$/, '')}${path}`);
   // Without a limit, a request that hangs would hold the caller back for as
   // long as the browser lets it. The timer runs until the body is read too, and
   // it is cleared whichever way this ends.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), AUTH_SETTINGS_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), PUBLIC_REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(endpoint, {
       headers: { apikey: config.key },
@@ -142,4 +138,29 @@ export async function fetchAuthSettings() {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * The public Auth settings of the backend (`GET /auth/v1/settings`), which say
+ * which sign-in providers are enabled (`external.google`). auth-js has no
+ * public method for them, and the answer needs no session, so this is one plain
+ * request (see `getPublicJson` for how it fails). A caller that shows something
+ * only when the settings say so shows nothing in every failure.
+ */
+export async function fetchAuthSettings() {
+  return getPublicJson('/auth/v1/settings');
+}
+
+/**
+ * The rows of one table anyone may read (`GET /rest/v1/<table>?select=...`),
+ * for the public catalog. A plain request, so a visitor of the public pages
+ * never downloads supabase-js; the rows come back as PostgREST sends them (see
+ * `getPublicJson` for how it fails).
+ *
+ * @param {string} table a table whose select policy lets anon read it
+ * @param {string} columns the columns, comma separated; spaces are dropped
+ */
+export function fetchPublicRows(table, columns) {
+  const query = new URLSearchParams({ select: columns.replace(/\s+/g, '') });
+  return getPublicJson(`/rest/v1/${table}?${query}`);
 }

@@ -1,51 +1,13 @@
-/*
- * The frame comes from .page. What is left is the pair of tabs, which sit in
- * their own row so the page can stay a column and they can stay a grid.
- *
- * The gap closes the two buttons into one control rather than two: they are
- * the same switch, and a space between them reads as two separate things.
- */
-.contact__tabs {
+/* Info and map side by side from 1024px, one column below. */
+.contact__layout {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  text-align: center;
+  gap: var(--space-xl);
 }
 
-/*
- * These are tabs. A button with no background declared falls back to the
- * browser's light grey, which is where the two pale slabs on the dark page
- * came from.
- *
- * A tab is a tap target before it is a label: 4.4rem is the floor the platform
- * guidance puts on anything a thumb has to hit, and the text inside did not
- * reach that on its own.
- */
-.contact__option {
-  min-height: 4.4rem;
-  background: var(--surface-raised);
-  border: 1px solid var(--surface-border);
-  border-bottom: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  border-top-right-radius: var(--radius-sm);
-  border-top-left-radius: var(--radius-sm);
-  transition:
-    background 0.2s,
-    color 0.2s;
-}
-
-/*
- * Which tab is open is already in the DOM as aria-pressed, so it is read from
- * there rather than duplicated into a class the component has to remember to
- * set. Both tabs share one treatment: they are the same control, and giving
- * them different colours would say they are not.
- */
-.contact__option[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--text-on-accent);
-}
-
-.contact__option:hover,
-.contact__option:focus-visible {
-  color: var(--text-primary);
+@media (min-width: 1024px) {
+  .contact__layout {
+    grid-template-columns: minmax(0, 4.4fr) minmax(0, 7.1fr);
+    gap: var(--space-xl);
+    align-items: start;
+  }
 }

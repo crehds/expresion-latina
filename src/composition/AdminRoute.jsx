@@ -22,7 +22,7 @@
  */
 import PropTypes from 'prop-types';
 import { lazy, useEffect } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 
 import Page from '../components/Page/Page';
 import { useSession } from '../features/accounts/composition/SessionProvider';
@@ -41,6 +41,7 @@ const RETRY = 'Reintentar';
 
 export default function AdminRoute({ children }) {
   const session = useSession();
+  const { pathname, search } = useLocation();
   const { status, profile, start } = session;
 
   useEffect(() => {
@@ -48,7 +49,7 @@ export default function AdminRoute({ children }) {
   }, [start]);
 
   if (status === 'signed-out' || (status === 'error' && !session.session)) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: pathname + search }} />;
   }
 
   if (status === 'error') {

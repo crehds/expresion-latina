@@ -25,10 +25,10 @@ export default function NotFound() {
     >
       <ul className="not-found__links">
         <li>
-          <Link className="not-found__link" to="/">Ir al inicio</Link>
+          <Link className="button button--primary button--md" to="/">Ir al inicio</Link>
         </li>
         <li>
-          <Link className="not-found__link" to="/schedules">Ver los horarios</Link>
+          <Link className="button button--secondary button--md" to="/schedules">Ver los horarios</Link>
         </li>
       </ul>
     </Page>

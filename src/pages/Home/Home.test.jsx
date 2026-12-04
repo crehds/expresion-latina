@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
+import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
 import Home from './Home';
 import getPosters from './services/posters';
 
@@ -31,8 +32,10 @@ function LocationProbe() {
 
 const renderAt = (entry) => render(
   <MemoryRouter initialEntries={[entry]}>
-    <Home />
-    <LocationProbe />
+    <ContentTestProvider>
+      <Home />
+      <LocationProbe />
+    </ContentTestProvider>
   </MemoryRouter>,
 );
 
@@ -41,60 +44,26 @@ const currentAddress = () => screen.getByTestId('location').textContent;
 const strip = () => screen.getByRole('region', { name: 'Hoy, martes' });
 const firstTeacherLink = () => within(within(strip()).getAllByRole('article')[0]).getByRole('link');
 
-describe('Home opening a teacher over the page', () => {
-  it('opens the teacher of a strip class in a dialog and keeps Home on screen', async () => {
-    const user = userEvent.setup();
-    renderAt('/');
-    const link = firstTeacherLink();
-    const name = link.textContent;
-
-    await user.click(link);
-
-    expect(screen.getByRole('dialog', { name })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Novedades' })).toBeInTheDocument();
-    expect(currentAddress()).toMatch(/^\/\?teacher=[\w-]+$/);
-  });
-
-  it('closes by going back to Home without the teacher', async () => {
+describe('Home linking a teacher to the teacher page', () => {
+  it('links the teacher of a strip class to the teacher page', async () => {
     const user = userEvent.setup();
     renderAt('/');
 
     await user.click(firstTeacherLink());
-    await user.click(screen.getByRole('button', { name: 'Cerrar' }));
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(currentAddress()).toBe('/');
+    expect(currentAddress()).toMatch(/^\/teachers\/[\w-]+$/);
   });
 
-  it('opens a profile reached by a direct link and closes it on Home', async () => {
-    const user = userEvent.setup();
+  it('sends a link shared before the profile became a page to the teacher page', () => {
     renderAt('/?teacher=mishel-fernandez');
 
-    expect(screen.getByRole('dialog', { name: 'Mishel Fernández' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cerrar' }));
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(currentAddress()).toBe('/');
+    expect(currentAddress()).toBe('/teachers/mishel-fernandez');
   });
 
-  it('shows Home and no dialog for an id nobody has', () => {
+  it('shows Home for an id nobody has', () => {
     renderAt('/?teacher=nobody-by-that-name');
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Novedades' })).toBeInTheDocument();
-  });
-
-  // Home is the same route with or without the search, so it is not rebuilt: the
-  // posters are not fetched again and the page keeps its place.
-  it('does not rebuild Home when the profile opens and closes', async () => {
-    const user = userEvent.setup();
-    renderAt('/');
-    const heading = screen.getByRole('heading', { name: 'Novedades' });
-
-    await user.click(firstTeacherLink());
-    await user.click(screen.getByRole('button', { name: 'Cerrar' }));
-
-    expect(getPosters).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('heading', { name: 'Novedades' })).toBe(heading);
+    expect(currentAddress()).toBe('/?teacher=nobody-by-that-name');
   });
 });

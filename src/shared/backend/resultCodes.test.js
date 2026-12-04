@@ -10,6 +10,8 @@ describe('RESULT_CODES', () => {
       NOT_FOUND: 'NOT_FOUND',
       INVALID: 'INVALID',
       OVERLAP: 'OVERLAP',
+      IN_USE: 'IN_USE',
+      DUPLICATE: 'DUPLICATE',
       STARTED: 'STARTED',
       INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
       EMAIL_NOT_CONFIRMED: 'EMAIL_NOT_CONFIRMED',
@@ -17,6 +19,7 @@ describe('RESULT_CODES', () => {
       SAME_PASSWORD: 'SAME_PASSWORD',
       LINK_EXPIRED: 'LINK_EXPIRED',
       RATE_LIMITED: 'RATE_LIMITED',
+      EXPIRED: 'EXPIRED',
       UNKNOWN: 'UNKNOWN',
     });
     expect(Object.isFrozen(RESULT_CODES)).toBe(true);
@@ -113,6 +116,20 @@ describe('toResultCode', () => {
     expect(toResultCode({ code, message: 'x' })).toBe('INVALID');
   });
 
+  it('maps the refusal of an expired request (23514) to EXPIRED, other 23514 stay INVALID', () => {
+    expect(toResultCode({ code: '23514', message: 'the request expired: its cycle is over' })).toBe('EXPIRED');
+    expect(toResultCode({ code: '23514', message: 'the request is not pending' })).toBe('INVALID');
+    expect(toResultCode({ code: '22023', message: 'the request expired: its cycle is over' })).toBe('INVALID');
+  });
+
+  it('maps 23503 (a restricted delete) to IN_USE', () => {
+    expect(toResultCode({ code: '23503', message: 'x' })).toBe('IN_USE');
+  });
+
+  it('maps 23505 (a unique violation) to DUPLICATE', () => {
+    expect(toResultCode({ code: '23505', message: 'x' })).toBe('DUPLICATE');
+  });
+
   describe('for the overlap of two paid periods', () => {
     // What PostgREST answers when the EXCLUDE constraint of paid_periods refuses a
     // period that overlaps another one of the same member (exclusion_violation).
@@ -184,7 +201,7 @@ describe('toResultCode', () => {
   });
 
   it.each([
-    ['an unmapped Postgres code', { code: '23505', message: 'dup' }],
+    ['an unmapped Postgres code', { code: '23502', message: 'dup' }],
     ['an auth 500', { name: 'AuthApiError', status: 500, message: 'x' }],
     ['an auth 422 whose code the adapter handles on its own', {
       name: 'AuthApiError', status: 422, code: 'user_already_exists', message: 'x',

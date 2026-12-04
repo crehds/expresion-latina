@@ -1,0 +1,86 @@
+/* One button for the admin area: four variants on the brand tokens, two sizes. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2xs);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.button--md {
+  min-height: 4.4rem;
+  padding: 0 var(--space-sm);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+.button--sm {
+  min-height: 3.6rem;
+  padding: 0 var(--space-xs);
+  font-size: 1.4rem;
+  line-height: 2rem;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button--primary {
+  background: var(--accent-strong);
+  color: var(--text-on-accent);
+}
+
+.button--primary:hover:not(:disabled) {
+  background: var(--accent);
+}
+
+.button--secondary {
+  border-color: var(--surface-border-strong);
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.button--secondary:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.button--danger {
+  border-color: var(--surface-border-strong);
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.button--danger:hover:not(:disabled) {
+  border-color: var(--text-primary);
+  background: var(--text-primary);
+  color: var(--surface-page);
+}
+
+.button--ghost {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.button--ghost:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}

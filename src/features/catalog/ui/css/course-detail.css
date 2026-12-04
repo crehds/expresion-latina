@@ -1,0 +1,75 @@
+/* The course detail page: data and slots beside a summary, the cycles below. */
+.course-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+
+.course-detail__main {
+  min-width: 0;
+}
+
+.course-cycles__title {
+  margin: 0;
+}
+
+/* The data fields sit in as many columns as fit. */
+.course-detail__main .course-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--space-xs);
+}
+
+/* The course start reads like a field (label, value, hint), with no control. */
+.course-detail__start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+
+.course-detail__start dd {
+  font-weight: 700;
+}
+
+.course-detail__saved,
+.course-detail__confirm p {
+  margin: 0;
+}
+
+.course-cycles {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.course-cycles__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.course-detail__confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2xs);
+}
+
+@media (max-width: 900px) {
+  .course-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.course-classes {
+  grid-column: 1 / -1;
+}
+
+/* The lock notice stands in for the edit and delete buttons the database refuses. */
+.course-cycles__actions--locked {
+  display: none;
+}

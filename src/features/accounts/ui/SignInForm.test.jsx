@@ -27,14 +27,16 @@ function fakeSession(overrides = {}) {
   };
 }
 
-function renderForm({ auth = fakeAuth(), session = fakeSession() } = {}) {
+function renderForm({ auth = fakeAuth(), session = fakeSession(), state = undefined } = {}) {
   render(
-    <MemoryRouter initialEntries={['/login']}>
+    <MemoryRouter initialEntries={[{ pathname: '/login', state }]}>
       <BackendContext.Provider value={{ enabled: true, services: { auth } }}>
         <SessionContext.Provider value={session}>
           <Routes>
             <Route path="/login" element={<SignInForm />} />
             <Route path="/" element={<p>home page</p>} />
+            <Route path="/admin/people" element={<p>people page</p>} />
+            <Route path="*" element={<p>somewhere else</p>} />
           </Routes>
         </SessionContext.Provider>
       </BackendContext.Provider>
@@ -75,6 +77,27 @@ describe('SignInForm', () => {
 
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('returns to the page that sent the visitor to sign in', async () => {
+    const user = userEvent.setup();
+    renderForm({ state: { from: '/admin/people?q=ana' } });
+
+    await fillAndSubmit(user);
+
+    expect(await screen.findByText('people page')).toBeInTheDocument();
+  });
+
+  it.each(['//evil.example', 'https://evil.example', '/\\evil.example', 'admin/people', 42])(
+    'goes to the home page, not to %j',
+    async (from) => {
+      const user = userEvent.setup();
+      renderForm({ state: { from } });
+
+      await fillAndSubmit(user);
+
+      expect(await screen.findByText('home page')).toBeInTheDocument();
+    },
+  );
 
   it('signs in with the credentials as typed, starts the session and goes to the home page', async () => {
     const user = userEvent.setup();

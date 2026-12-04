@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 
-import { getNextOpenDay } from '../../../data/selectors';
+import { useContent } from '../../../features/catalog/composition/ContentProvider';
+import { todayInLima, weekdayOf } from '../../../shared/limaCalendar';
 import SessionCard from '../../Schedules/components/SessionCard';
 import { teacherProfileLink } from '../../Teachers/components/TeacherProfileOverlay';
 
@@ -8,8 +9,7 @@ import '../css/today-strip.css';
 
 const MAX_VISIBLE = 4;
 
-// A teacher's name opens the profile over Home (see TeacherProfileOverlay) instead of
-// leaving the page for the teachers' one.
+// A teacher's name links to the teacher's page.
 const teacherLink = teacherProfileLink('/');
 
 /**
@@ -20,7 +20,10 @@ const teacherLink = teacherProfileLink('/');
  * all is published the section removes itself rather than announcing a gap.
  */
 function TodayStrip() {
-  const open = getNextOpenDay(new Date().getDay());
+  const { getNextOpenDay } = useContent();
+  // Lima's calendar day, not the visitor's: a holiday is a date, and it is Lima's.
+  const today = todayInLima(new Date());
+  const open = getNextOpenDay(weekdayOf(today), today);
 
   if (!open) return null;
 
@@ -31,7 +34,7 @@ function TodayStrip() {
   return (
     <section className="today-strip" aria-labelledby="today-strip-heading">
       <header className="today-strip__header">
-        <h2 className="heading-sm today-strip__heading" id="today-strip-heading">
+        <h2 className="heading-md today-strip__heading" id="today-strip-heading">
           {isToday ? `Hoy, ${day.name.toLowerCase()}` : `Próxima clase: ${day.name}`}
         </h2>
         <Link className="text-md today-strip__link" to="/schedules">

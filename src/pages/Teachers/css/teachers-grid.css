@@ -1,19 +1,17 @@
-/*
- * The gutter and the measure come from .page; this owns only the grid.
- *
- * 14rem, not 16rem: at 360px the page keeps 32.8rem of room, and a 16rem
- * floor leaves the second column 0.4rem short of fitting, so a phone drops
- * to one card per row and the faculty becomes a very long scroll.
- */
+/* Rows with rules between them on a phone, four tiles across on a wide screen. */
 .teachers-grid__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: var(--space-xs);
+  display: flex;
+  flex-direction: column;
   width: 100%;
   min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+  border-top: 1px solid var(--surface-border);
+}
+
+.teachers-grid__list > li {
+  border-bottom: 1px solid var(--surface-border);
 }
 
 .teachers-grid__empty {
@@ -21,19 +19,15 @@
   color: var(--text-secondary);
 }
 
-/* The card gives itself a fixed minimum elsewhere; in the grid it flexes. */
-.teachers-grid__list .teacher {
-  min-width: 0;
-  min-height: 0;
-  width: 100%;
-}
+@media (min-width: 768px) {
+  .teachers-grid__list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2.4rem;
+    border-top: 0;
+  }
 
-.teachers-grid__list .teacher__image,
-.teachers-grid__list .teacher__placeholder {
-  aspect-ratio: 1;
-  object-fit: contain;
-}
-
-.teachers-grid__list .teacher__placeholder {
-  font-size: 3rem;
+  .teachers-grid__list > li {
+    border-bottom: 0;
+  }
 }

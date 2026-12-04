@@ -64,13 +64,426 @@ Neither deletes the data; only `--no-backup` would.
 
 ## Seed data
 
-`supabase/seed.sql` is synthetic local-only data: one privacy notice
-version and one fake member, on the RFC 6761 reserved `example.test`
-domain. It never contains real personal data. It runs whenever migrations
-are applied to a fresh or reset local database -- `supabase db reset`
+`supabase/seed.sql` is synthetic local-only data. It never contains real
+personal data and never runs in production. It runs whenever migrations are
+applied to a fresh or reset local database -- `supabase db reset`
 (including `npm run test:db`), or `supabase db start` the first time it
 initializes a brand new local Docker volume (the path CI relies on, since
-it never resets).
+it never resets). It holds:
+
+- one privacy notice version and one fake member (`seed-member@example.test`);
+- a local admin you can sign in with: `admin@example.test` / `local-admin-pass`
+  (consent recorded, email confirmed, `is_admin`). Local only, never production;
+- a complete, clearly fictional catalog: 12 genres, 12 teachers with full
+  profiles (no photos, the site shows initials), 20 courses in `sala-1` with
+  weekly slots and cycles, and Peru's national holidays for 2026 and 2027.
+  Course and cycle dates are relative to the reset day, so the data stays
+  current. One deliberate room clash (course 12, mambo, and course 18, open
+  rehearsal, both on Fridays evening) exercises the clash warning.
+- ten fictional members, all signing in with `local-member-pass` (consent
+  recorded, email confirmed, so no purge touches them). Paid periods are
+  relative to the reset day:
+  - paid, covering today: `ana.quispe@`, `bruno.salas@` (ends in 5 days),
+    `carla.mendoza@` (started 3 days ago), `dario.huaman@`;
+  - period ended last month: `elena.paredes@`, `fabian.rios@`;
+  - period starting in 7 days: `gabriela.neyra@`;
+  - never paid: `hugo.campos@`, `ines.valdez@`, `joaquin.mejia@`
+    (all `@example.test`);
+- attendance confirmations for the four paid members: about a third of the
+  real occurrences of the seeded schedule from 14 days back to 4 days
+  ahead, within their period (inside the 30-day retention window). Each
+  matches a cycle slot, genre and `sala-1`, so the admin attendance page
+  groups them under the right class. Members without an active period
+  have none.
+- space rentals: one hourly rate for `sala-1` (40.00 from 08:00 to 22:30),
+  three fictional renters, and rentals relative to the reset day on hours
+  no seeded class uses: one-off rentals (paid, partly paid, unpaid, one in the
+  hours of a cancelled class date of course 1, one cancelled with a reason,
+  one past and paid, one in the next days with a public text and one
+  without) and three repeating rentals (Thursdays with no end and a public
+  text, last month paid and this month half paid; Fridays until the end of
+  next month with an agreed monthly rent, unpaid, one upcoming date
+  cancelled; Mondays cancelled from last week). Whatever the reset weekday,
+  the public week shows a block with a text and one without.
+- people, packages and subscriptions (delivery 3), relative to the reset day,
+  written the way the guarded functions write them (plans through
+  `private.insert_plans`, so the triggers set each expiry; payments through
+  `private.insert_payment`):
+  - six people without an account: Marisol Tapia, Renzo Aguirre and Mariela
+    Ccori have a phone, a DNI and the marketing box ticked; Paola Cusi has only
+    an email. "Renzo Aguirre" and "Renso Aguirre" share a phone, so the form
+    shows "Posible duplicado". "Elena Paredes" has the confirmed email of the
+    account `elena.paredes@`, so Personas shows "Posible coincidencia:
+    vincular" for her and for that account;
+  - three packages of two courses with a monthly price: Salsa + Bachata
+    (courses 1 and 3, S/ 290.00), Ritmos tropicales (5 and 6, S/ 230.00) and
+    Parejas suaves (7 and 8, S/ 260.00);
+  - eleven subscriptions, on the current cycles unless noted (the eleventh is in
+    the attendance bullet below):
+    - confirmed: `ana.quispe@`, course 1 in full, paid in full (S/ 160.00);
+      Marisol, a partial of 4 classes of course 2 at an agreed S/ 90.00, in two
+      payments; `bruno.salas@`, the package Salsa + Bachata, overpaid
+      (S/ 300.00 of S/ 290.00); Renzo, course 5, partly paid (S/ 70.00 of
+      S/ 120.00); Paola, a custom package of courses 6 and 8 at an agreed
+      S/ 280.00, paid in full; `dario.huaman@`, course 7, no payment yet;
+    - pending web requests: `ines.valdez@`, for the cycle the web offers of
+      course 2 (live; the e2e journey confirms it), and `joaquin.mejia@`, for
+      last month's cycle of course 19, which shows as "Vencida";
+    - rejected, with a reason: `carla.mendoza@`; cancelled by the member:
+      `elena.paredes@`;
+  - `hugo.campos@` holds nothing, so he can ask to enroll from Clases.
+    Every seeded account, the admin included, records the current notice
+    version, so signing in goes straight in with no consent screen.
+- attendance by course (delivery 4), relative to the reset day, each piece
+  inserted only when its condition holds:
+  - a teacher account, `valeria.montoya@example.test` / `local-teacher-pass`,
+    linked in `teacher_accounts` to Valeria Montoya Ríos, the teacher of
+    course 1; "Mis clases" lists her classes. Always inserted;
+  - subscription 11 (confirmed, S/ 90.00): `fabian.rios@`, a partial plan from
+    the first class of course 19's previous cycle (the one subscription 8 uses),
+    where every class has ended: up to 4 classes, always leaving one for the
+    make-up. If that cycle has fewer than 2 classes, the previous cycle of the
+    first course that has 2; if none does, course 1's current cycle. Always
+    inserted;
+  - an absence of `ana.quispe@` on the latest class of her plan that has already
+    ended in Lima time. Nothing when no class has ended yet;
+  - an absence of `fabian.rios@` on the first class of his plan and his make-up
+    on the next class of that cycle that is not in his plan and is not cancelled.
+    With a previous cycle both always exist; on the current-cycle fallback they
+    exist only once that class has ended.
+
+`npm run test:e2e:subscriptions` walks these pages against the local stack and
+this seed (port 3000 must be free). As the admin it searches Personas, opens a
+person's file, creates a subscription with a first payment and confirms the
+pending request of `ines.valdez@` in Inscripciones. As `hugo.campos@` it follows
+"Inscribirme" from Clases to `/enroll`, sends the request and finds it pending
+in Mi cuenta. It puts the seed back when it ends.
+
+The catalog schema (rooms, genres, teachers, teacher_genres, teacher_accounts,
+holidays, courses, course_cycles) is created by
+`20261128120000_catalog_base.sql`, which also ships the single room
+(`sala-1`). `20261201120000_course_cycles.sql` moves the weekly schedule
+from the course to its cycles: each cycle has its own slots
+(`cycle_slots`), an optional end and a monthly price, and the course keeps
+an optional full-course price. `20261202120000_rentals.sql` adds space
+rentals, kept apart from the academy's courses (a course has no renter and no
+rent): renters, hourly room rates, one-off rentals within 08:00-22:30 (with an
+optional public text and a cancellation that frees the room), rentals that
+repeat every week (`recurring_rentals`, with an optional end, a cancellation
+from a date on and cancelled single dates in
+`recurring_rental_cancellations`), rent payments (of a rental, or of one month
+of a repeating rental) and cancelled class dates. The database refuses any
+write that would make two things occupy the same room at the same time (a
+class, a rental, a repeating rental; SQLSTATE 23P01): whichever write
+arrives second is the one refused, whether it adds, moves, extends or
+restores something (un-cancelling a rental, a date or a class). A cancelled
+date makes room for a one-off rental, never for something that repeats.
+A rental or a repeating rental that has payments cannot be deleted (SQLSTATE
+23503, `on delete restrict` on `rent_payments`): cancelling it frees the room
+and keeps the payments; without payments it is deleted with its cancelled
+dates. An agreed monthly rent is charged for the dates the month keeps (inside
+the period and not cancelled) over the dates its weekdays have in the whole
+month, rounded to the cent; a month that keeps none charges nothing.
+Renters, rentals, repeating rentals, their cancelled dates, payments and
+cancellation reasons are admin only; rates and cancelled class dates are
+public. The public schedule reads rentals only through the view
+`public.rental_blocks` (room, date, start, end and the agreed text, for the
+rentals that occupy the room from yesterday to eight days ahead). It is a
+view on purpose: the tables behind it hold the renter, the rent and the notes
+and are admin only, and a column or row grant cannot tell the admin from a
+member (both are `authenticated`), so the view, owned by the migration role,
+is what picks the five columns and the rows; it runs with a security barrier
+and computes the Lima date inline, because a function called inside a view is
+checked against the caller. Deploy order: apply this migration in production
+before deploying the code that reads it (the public pages request
+`class_cancellations` and `rental_blocks`, so they fail to load against an
+older database). Pending: renters' phone and email are personal data of
+people without an account, so the privacy notice must cover them before
+rentals are used in production. No migration loads catalog content: production starts with an
+empty catalog that the admin fills in from the admin panel. The public
+pages read the catalog with no session (anon), so the public site depends
+on the project being up.
+
+## People
+
+`20261203120000_people.sql` adds `public.people`: one row per person, with or
+without an account. A person without an account is registered by the admin
+with a first and a last name; phone, DNI (8 digits) and email are optional.
+Input is normalized on write: trimmed of any whitespace (spaces, tabs, line
+breaks), the email in lower case, the phone in
+E.164 (a Peruvian mobile may be typed with or without 51 or +51; any other
+number must be typed with + and its country code, a Peruvian landline as +51
+and its eight digits). The person of an account is the same kind of row with
+`profile_id` set; its name is the account's `profiles.full_name` and its email
+the account's, so the row holds neither and they cannot drift apart.
+
+- **How an account gets its person.** When it enters the directory: consent
+  recorded and email confirmed, the same gates as `admin_search_members`. For
+  an email sign-up that is the email confirmation, for a Google sign-up the
+  acceptance of the notice, for an account created with both (the seed) its
+  creation. Existing accounts got theirs from the migration's backfill. An
+  account that never enters the directory has no person. It is always a new
+  row of its own: nothing is linked automatically, so an account never reads
+  a person the admin registered.
+- **The link the admin confirms** (`20261203130000_people_admin_link.sql`).
+  A possible match is an account whose person was not linked yet and a
+  person without an account whose email equals the account's confirmed
+  email; never by name, never for an unconfirmed email. The admin sees them
+  ("Posible coincidencia: vincular") and links one with
+  `admin_link_person(person, account's person)`: the registered person
+  survives, linked to the account (`linked_at`), keeping their phone and DNI
+  (the account's own row fills what they lack) and the more recent of the
+  two marketing decisions; their name and email give way to the account's,
+  and the account's own row goes away. Once linked, other people with that
+  email are no longer a match (joining them is the merge of delivery 5).
+  Deleting an account deletes its person, linked or not. The link locks the
+  account's profile before the people rows, the order an account's deletion
+  takes them, so the two never deadlock
+  (`20261203140000_people_review_fixes.sql`).
+- **Marketing consent.** One box (WhatsApp or email): `marketing_granted_at`,
+  `marketing_granted_by` (`self` or `admin`) and `marketing_withdrawn_at`.
+  The email sign-up carries it as `marketing_consent: true` in its metadata,
+  recorded as `self` when the account's person is created; a Google account
+  grants it from Mi cuenta.
+- **The directory.** `admin_search_people(q, lim)` and `admin_get_person(id)`
+  list the people without an account and the accounts with consent and a
+  confirmed email, each with its pase libre (`paid_until`, `is_active`) and
+  whether it has a possible match (`has_match`), and search the name, the
+  email and the digits of the phone; an account with a blank name is shown
+  under its email. `admin_list_person_matches(id)` lists the possible
+  matches. `admin_find_duplicate_people(email, phone, exclude)` lists who
+  shares an email or a phone. `admin_save_person` registers a person without
+  an account and edits any person: every field of a person without an
+  account, only the phone, DNI and marketing of an account's person (its
+  name and email are the account's); a null marketing value leaves the
+  consent as it is (`20261204100000_people_marketing_unchanged.sql`), so an
+  edit of a phone never overwrites the member's own decision.
+  `admin_delete_person` deletes a person
+  without an account. A member reads their own row and changes only their
+  phone (`set_my_phone`) and their box (`set_my_marketing`).
+  `admin_search_members` and `admin_get_member` are unchanged.
+
+Pending before production: the privacy notice must cover people without an
+account and the marketing consent (T3c bumps its version).
+
+## Subscriptions
+
+`20261204120000_subscriptions.sql` adds what a person buys: a course or a
+package, with a full or partial plan, and its payments.
+
+- **Packages** (`packages`, `package_courses`): a name, two or more courses
+  and a monthly price; anyone reads them, the admin writes them with
+  `admin_save_package` and `admin_delete_package` (refused while a
+  subscription refers to one).
+- **Subscriptions**: a person (none once the person is deleted: the
+  subscription and its payments stay, "persona eliminada"), an origin
+  (`course`, `package` or `custom`, the "Paquete personalizado"), the source
+  (`web` or `admin`), the state (`pending`, `confirmed`, `rejected`,
+  `cancelled`; "Vencida" is computed, never stored), the agreed amount, who
+  decided and when, and a rejection reason. One plan per course
+  (`subscription_plans`): the cycle, and for a partial plan its first class
+  and number of classes. Payments (`subscription_payments`): amount, method
+  (cash, QR, transfer, card), date (never after today in Lima) and who
+  recorded it; several add up to the amount.
+- **Classes are computed**: a cycle's classes are its slot days with no
+  holiday among them (`private.cycle_classes`), as the screens'
+  `cycleSessions` computes them; a partial plan takes N of them from its
+  first class, skipping holidays. Salsa in December 2026 (Monday and
+  Wednesday, holidays on the 8th, 9th and 25th) has 8 classes, and a partial
+  of 4 from the 2nd is the 2nd, 7th, 14th and 16th. An open cycle (no end) is
+  never sold.
+- **The amount**: full plans of a course cost the cycle's monthly price, of a
+  package the package's; anything else (a partial, a "Paquete
+  personalizado") is the amount the admin types.
+- **The admin** creates confirmed subscriptions with their plans and an
+  optional first payment in one call (`admin_create_subscription`), confirms
+  a request with its first payment and possibly a partial plan and a new
+  amount (`admin_confirm_subscription`), rejects it with an optional reason
+  (`admin_reject_subscription`), records more payments
+  (`admin_record_payment`) and lists them (`admin_list_subscriptions`).
+- **The web request** (`request_course_subscription`,
+  `request_package_subscription`): a signed-in member with a person asks for
+  the full cycle the web offers, at its price now, pending. The database
+  picks the cycle: the course's first cycle whose first class has not
+  started in Lima time, so a started cycle is never sold on the web (Bachata
+  started on 1 December 2026 at 19:00: at 20:00 the request gets January);
+  for a package, the first month in which every one of its courses has such
+  a cycle counting in that month. A cycle counts in the catalog's month
+  (`private.cycle_month`, the fold of `monthRows.js`): a first stretch shorter
+  than 7 days counts with the next month, so a cycle from 28 December to 31
+  January is January (`20261207120000_package_cycle_month.sql`). A second
+  pending or confirmed request for a cycle is refused
+  (23505). The member cancels their own pending request
+  (`cancel_my_subscription`); nothing else. A pending request whose cycle is
+  over ("Vencida") can no longer be confirmed, rejected or cancelled (23514),
+  and no longer locks its cycle. When it expires is stored with it
+  (`subscriptions.expires_at`, `20261206130000_subscriptions_expiry.sql`): the
+  end of the last class of its cycles in Lima time, the rule of the screens'
+  `subscriptionState`, fixed when its plans are made, so deleting the cycle or
+  moving its end never revives it. A subscription is expired when it is
+  pending and `expires_at` has passed.
+- **The lock**: while a cycle has a pending or confirmed subscription, its
+  course, dates, price and slots cannot change and it cannot be deleted
+  (23503, "the cycle has N confirmed and M pending subscriptions", with a
+  JSON DETAIL of both numbers). Rejected and cancelled ones do not lock it;
+  deleting such a cycle keeps their plans with their course. A course with
+  any subscription cannot be deleted, nor can a course in a package (23503,
+  "the course is in N packages"). A sale locks its cycle rows (`FOR SHARE`)
+  and a slot write its cycle row before checking, so an edit and a sale at
+  the same time wait for each other: an edit that comes second is refused, a
+  sale that comes second sees the edited cycle.
+- **Who reads**: a member their own person's subscriptions, plans and
+  payments; the admin all of them; anon only packages. Nobody writes these
+  tables directly.
+- **The link** (`admin_link_person`) moves the account's own subscriptions,
+  with their plans and payments, to the surviving person.
+
+The contract (tables, functions, codes) is at the end of the migration.
+
+## Single classes
+
+`20261209120000_single_classes.sql` adds the academy's one-off classes.
+
+- **`single_classes`** holds a class: name, genre, teacher, room (`sala-1`),
+  day, hours (inside 08:00-22:30, as rentals), price above zero, places (at
+  least one), and who created it. Row level security is on and every client
+  privilege is revoked: nobody, the admin included, reads or writes it
+  directly.
+- **Clash rule**: the room is one room. `private.check_room_clashes()` also
+  refuses a single class that overlaps a course class, a rental, an occurrence
+  of a repeating rental or another single class, and a rental, repeating
+  rental or course slot that overlaps a single class (error `23P01`). A
+  cancelled class date or repeating-rental date frees the room; a holiday does
+  not.
+- **Admin RPCs**: `admin_save_single_class` (creates when `p_id` is null,
+  otherwise edits; an ended class cannot be edited), `admin_list_single_classes`
+  (`'upcoming'` or `'past'`), `admin_get_single_class` and
+  `admin_single_class_clashes` (what would clash that day, for the create
+  panel; rentals show only as "Alquiler").
+- **Public read**: the view `single_class_offers` (anon and authenticated)
+  lists classes that have not ended, with `places_left`, and nothing about who
+  signed up.
+
+### Single-class sign-ups
+
+`20261209130000_single_class_signups.sql` makes a sign-up a subscription with
+origin `single` (no plan rows), pointing at its class, with the terms version
+and acceptance time (a guest also the privacy notice version) and `expires_at`
+= the class end in Lima.
+
+- **Places**: pending (not expired) and confirmed sign-ups take a place;
+  rejected, cancelled and expired ones free it. `single_class_offers.places_left`
+  is places minus taken, never below zero; the admin reads count taken,
+  confirmed and pending. Places cannot be edited below what is taken.
+- **Sign-up**: `web_sign_up_single_class` (service_role only, called by the
+  Edge Function after the bot check) returns `ok`, `full`, `not_found` or
+  `rate_limited` (10 guest sign-ups to the class in a minute); a live sign-up
+  with the same email or phone answers `ok` and writes nothing.
+  `request_single_class` is the signed-in person's own.
+- **Possible duplicate**: computed, a guest whose email or phone equals another
+  person's; in `admin_search_people`, `admin_get_person`,
+  `admin_list_subscriptions` and `admin_single_class_signups`.
+- **Attendance**: `admin_mark_single_class_absence` and
+  `admin_clear_single_class_absence` (confirmed sign-up of a class that has
+  started); `single_class_roster` (admin or the class's teacher: names and the
+  absent flag only) and `my_single_classes` (the teacher's classes in a range).
+- Confirm and reject are the existing `admin_confirm_subscription` and
+  `admin_reject_subscription`. A member reads their own sign-ups with
+  `my_single_class_signups`.
+
+### Single-class sign-up form (Edge Function)
+
+The public form of `/single-classes/:classId` does not call the database. It
+posts to the Edge Function `supabase/functions/single-class-signup`, which
+drops a request whose hidden field is filled (it answers `ok` and writes
+nothing), has Cloudflare verify the Turnstile token, and only then calls
+`web_sign_up_single_class` with the service role. It answers `{ "result": ... }`
+with `ok`, `full`, `not_found`, `rate_limited`, `verification_failed` or
+`invalid`; anything unexpected is a 500 with no detail. `verify_jwt` is off in
+`config.toml` because a visitor has no account. The input checks and the answer
+mapping live in `logic.js` and are tested by Vitest
+(`src/features/singleClasses/domain/signUp/edgeFunctionLogic.test.js`).
+
+To run it locally, with the stack up, copy the two Turnstile lines of
+`.env.example` into the root `.env` (they are Cloudflare's always-pass test
+keys, public and never valid in production) and serve the function:
+
+```sh
+npx --yes supabase@2.117.0 functions serve --env-file .env
+```
+
+The function is then at `http://127.0.0.1:34321/functions/v1/single-class-signup`
+(the site reads the base from `VITE_SUPABASE_URL`). It starts its own
+container, so the running stack is not restarted. With the test keys any token
+passes; Cloudflare also documents an always-fail pair
+(`2x00000000000000000000AB` as the site key,
+`2x0000000000000000000000000000000AA` as the secret) to see the
+`verification_failed` answer.
+
+### Merging two people
+
+`20261209140000_merge_people.sql` adds `admin_merge_people(p_keep, p_drop)`
+(admin only), which returns the surviving person. Two people with accounts are
+refused; when the dropped one has the account it is the one kept. Subscriptions
+move with their payments, absences and make-ups; the merge is refused (23505,
+nothing moves) when the survivor would hold two live sign-ups to one single
+class or two live subscriptions on one cycle. The survivor takes a phone or DNI
+it lacks, with or without an account; only a surviving guest also takes a
+missing email and a marketing grant never withdrawn (an account's email is its
+sign-in, and its owner sets marketing in Mi cuenta). The dropped person is
+deleted.
+
+## Retention of people and subscriptions
+
+`20261206120000_retention.sql` (S12) adds the fifth purge and widens one:
+
+- **People without an account** (`private.purge_dormant_people`, its own
+  pg_cron job at minute 37, a `raise log` of the count, like the account
+  purges): a person the academy registered is deleted after 2 years with no
+  activity. Activity is their registration and their last edit
+  (`people.updated_at`, which a trigger dates on every change), the
+  creation and the decision of their subscriptions, and the date and the
+  recording of their payments. Attendance joins in delivery 4. The person of
+  an account is never touched by it: accounts have their own purges.
+- **Dormant accounts** (`private.purge_dormant_accounts`): besides the five
+  signals of delivery 1, the subscriptions and payments of the account's
+  person (`people.profile_id`) count, so a member who pays at the desk and
+  never signs in keeps the account.
+- **What stays**: deleting a person, by this purge, by the admin, or with
+  their account, never deletes their subscriptions or payments; they stay
+  with no person ("persona eliminada"), and the admin's rejection reason, free
+  text about the person, is cleared with them. Deleting an account still deletes its
+  delivery 1 paid periods and attendance confirmations (they reference the
+  profile, on delete cascade).
+- The figure is `DORMANT_PERSON_YEARS` in
+  `src/features/accounts/domain/retentionTerms.js`, which a test ties to the
+  newest definition of the purge. The migration also adds the privacy notice
+  version `2026-12-02` for the new text of the notice.
+- Delivery 4 (`20261208120000_course_attendance.sql`) keeps an account linked
+  to a teacher (`teacher_accounts`) out of the dormant-account purge while the
+  link lasts, and counts a person's absences and make-ups as activity.
+  `20261208130000_privacy_notice_teachers.sql` adds the notice version
+  `2026-12-03` for that text and for what the academy's teachers see.
+- Delivery 4 attendance by course. Tables `class_absences` (a plan's absence
+  on a class, which is a date and a start time) and `makeups` (an absence made
+  up on another class of the same cycle). Members read their own; nobody
+  writes them directly. The admin writes through `admin_mark_absence` (a
+  confirmed plan, a class of the plan that has ended in Lima time and is not
+  cancelled; idempotent), `admin_clear_absence` (refused while the absence has a
+  make-up), `admin_record_makeup` (a partial plan only, at most 2 per plan,
+  another class of the cycle that is not in the plan and not cancelled) and
+  `admin_remove_makeup`, which removes a make-up even when its class later
+  became a holiday or was cancelled, so the absence can be cleared. The reads
+  are `class_roster(course, date, start)` and `class_summaries(from, to)`, for
+  the admin and for the teacher linked to the course; cancelled classes are
+  left out of the summaries. A linked teacher also reads their own
+  `teacher_accounts` row. A teacher sees names only: no email, phone or id, and
+  no plan kind or class count; the admin also gets the person and plan ids.
+  The screens: `/admin/attendance` (the week), `/admin/attendance/class/:courseId/:date/:startsAt`
+  (one class's list, where the admin marks "Faltó"), the "Asistencia" tab of a
+  person's file (`/admin/people/:id`, with "Registrar recuperación" and
+  "Quitar recuperación"), `/my-classes` ("Mis clases", read-only, for a
+  teacher) and the member's attendance in `/account`.
 
 ## Email sign-up requires a consent version
 
@@ -410,100 +823,40 @@ is not today (in Lima). Run the SQL in the SQL editor of Studio.
 
 ### Manual checklist (admin attendance)
 
-The admin attendance leg of `npm run test:e2e:auth` runs these steps against the
-real stack. Do it by hand after changing the attendee list
-(`src/pages/Admin/AdminAttendance.jsx`), `listUpcomingConfirmations` or the
-`attendance_confirmations` table, or to see it with your own eyes. Start the
-stack and the app as above, sign a member up through the app and make them an
-administrator (step 1 of "Manual checklist (admin area)"). Run the SQL in the SQL
-editor of Studio. The test member is the member and the administrator at once, so
-every row of the list is theirs: that an administrator reads the rows of every
-member is proven by the database tests (`npm run test:db`), not by this
-checklist.
+The admin attendance leg of `npm run test:e2e:auth` runs steps 1 to 3 against the
+real stack, and the teacher leg runs step 4. Do it by hand after changing the
+attendance screens (`src/pages/Admin/AdminAttendance.jsx`,
+`src/features/courseAttendance/`), the functions of delivery 4 or the seed. Start
+the stack and the app as above and sign in as `admin@example.test` /
+`local-admin-pass`.
 
-1. **Confirm a class.** Take the first class of a weekday that is not today (in
-   Lima) from `src/data/academy.json`: its start and end, its genre (id and name)
-   and its room. The room key is the slug of the room (`Sala 1` is `sala-1`).
-   Confirm it for the member on the date of that weekday within the next seven
-   days:
+1. **The week.** "Admin", then "Asistencia" in the sub-navigation. The page says
+   "Clases de la semana, del lunes … al domingo …", shows the counters "Clases de
+   la semana", "Faltas marcadas" and "Clases que aún no ocurren", and lists the
+   classes of each day with "Abrir lista". Confirmations of members for a class
+   that is no longer in the schedule are under "Clases que cambiaron: a quién
+   avisar", each name a link to the member page. No email shows anywhere.
+2. **Mark an absence.** Open the list of a class that has ended with "Abrir lista"
+   (a class that has not ended says so and cannot be marked). "Faltó" next to a
+   name marks the absence; pressing it again clears it. Unmark it when you are
+   done, or the seed keeps it.
+3. **Make-ups.** Open the person's file, tab "Asistencia", of a partial plan
+   (`fabian.rios@`): "Registrar recuperación" picks one of their absences and
+   another class of the cycle; "Quitar recuperación" asks for a confirmation and
+   frees the absence again. A full plan has no make-ups.
+4. **The teacher.** Sign in as `valeria.montoya@example.test` /
+   `local-teacher-pass`: the menu has "Mis clases", which lists the classes of
+   course 1 and 2 and the names of the people in one of them, with who missed it
+   and who recovers in it. There is no email, phone or button to mark anything.
+5. **Stop being an administrator** (`update public.profiles set is_admin = false
+where id = (select id from auth.users where email = 'admin@example.test')`) and
+   load `/admin/attendance`: the page says "No encontramos esta página" and the
+   menu has no "Admin". Set it back to `true` afterwards.
 
-   ```sql
-   insert into public.attendance_confirmations
-     (member_id, class_date, start_time, end_time, genre_id, room_key, genre_name, room_label)
-   select id, '<date>', '<start>', '<end>', '<genre id>', '<room key>', '<genre name>', '<room>'
-   from auth.users where email = '...';
-   ```
-
-2. **Open the list.** "Admin", then "Asistencia" in the sub-navigation. Under the
-   name of the class there is its date, times and room (for example "26 de
-   octubre de 2026 · 18:00 a 19:00 · Sala 1", with the times as HH:MM although the
-   database prints HH:MM:SS) and the name of the member, and no email anywhere.
-   In the network tab the page asks `attendance_confirmations` once, with
-   `class_date=gte.<today>` and `class_date=lte.<today + 7 days>`,
-   `order=id.asc`, `limit=500` and `profiles(full_name)` in `select`, and with no
-   filter on `member_id` and none on `id`.
-3. **A confirmation that matches no class.** Add one for the same genre and room
-   at a time the schedule does not have, two days ahead, and reload:
-
-   ```sql
-   insert into public.attendance_confirmations
-     (member_id, class_date, start_time, end_time, genre_id, room_key, genre_name, room_label)
-   select id, private.lima_today() + 2, '23:30', '23:45',
-     '<genre id>', '<room key>', '<genre name>', '<room>'
-   from auth.users where email = '...';
-   ```
-
-   The section "Ya no coincide con el horario" shows it with the name of the
-   member, the name of the class and its date, times and room. The class above
-   still lists the member.
-
-4. **More than a page.** Add 520 confirmations for a made-up genre and reload:
-
-   ```sql
-   insert into public.attendance_confirmations
-     (member_id, class_date, start_time, end_time, genre_id, room_key, genre_name, room_label)
-   select u.id, private.lima_today() + 3, time '00:00' + n * interval '1 minute',
-     time '00:01' + n * interval '1 minute', 'e2e-relleno', 'sala-1', 'Relleno E2E', 'Sala 1'
-   from auth.users u, generate_series(0, 519) as n
-   where u.email = '...';
-   ```
-
-   The network tab shows two requests to `attendance_confirmations`, both with
-   `order=id.asc` and `limit=500`. The first answers 500 rows. The second has
-   `id=gt.<the id of the last row of the first answer>` and answers the rest. The
-   section "Ya no coincide con el horario" lists all of them, and no alert shows.
-
-5. **Stop being an administrator** and load `/admin/attendance` again:
-
-   ```sql
-   update public.profiles set is_admin = false
-   where id = (select id from auth.users where email = '...');
-   ```
-
-   The page says "No encontramos esta página", the menu has no "Admin" and the
-   network tab shows no request to `attendance_confirmations`.
-
-6. **Clean up.** Delete the test member
-   (`delete from auth.users where email = '...'`): their profile, payments and
-   confirmations go with it.
-
-Only unit tests cover the rest of the page
-(`src/pages/Admin/AdminAttendance.test.jsx`,
-`src/features/attendance/ui/*.test.jsx`,
-`src/features/attendance/adapters/attendanceAdapter.test.js` and
-`src/App.test.jsx`):
-
-- the empty list ("Nadie ha confirmado todavía.");
-- a failed read ("No pudimos cargar las confirmaciones de asistencia." with
-  "Reintentar");
-- the degraded state ("No pudimos comparar las confirmaciones con el horario
-  actual.", with the list grouped by class and no mismatch section). A time with
-  seconds cannot be inserted with SQL (the whole-minute checks of the table refuse
-  it), so only a faked adapter reaches that state;
-- a confirmation that appears or goes between two pages;
-- the order of the names, the count of each class and "Miembro sin nombre" for a
-  member whose profile does not come with the confirmation;
-- the sub-navigation and the "Admin" entry of the menu being marked on this page.
+Unit tests cover the rest of the screens (`src/pages/Admin/AdminAttendance*.test.jsx`,
+`src/pages/MyClasses/MyClasses.test.jsx`, `src/features/courseAttendance/` and
+`src/features/attendance/ui/*.test.jsx`): empty and failed reads, the limit of 2
+make-ups, and the degraded state of the schedule comparison.
 
 ## Production runbook
 
@@ -533,6 +886,9 @@ sign up before steps 3 to 8 are done.
    notice values".
 8. **The Vercel environment variables, then a redeploy** -- "Environment
    variables and repository secrets".
+   For the single-class form, also **deploy the Edge Function and its
+   secret** (before the redeploy) -- "Single-class sign-up (Cloudflare
+   Turnstile)".
 9. **The first admin**: sign up in the deployed app, then run the SQL --
    "First admin".
 10. **The keep-alive** -- "Keep-alive ping".
@@ -570,14 +926,14 @@ applies only the ones it has not recorded, so after the first push a change
 to one of these values is a new migration file, not an edit. Decide these now,
 while editing in place is still free:
 
-| Value                                        | Today                                          | Where it lives                                                                                                                                                                            |
-| -------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Purge of email sign-ups that never confirmed | 7 days                                         | `migrations/20260924160000_account_lifecycle.sql` and `UNCONFIRMED_EMAIL_DAYS` in `src/features/accounts/domain/retentionTerms.js`                                                        |
-| Purge of accounts with no recorded consent   | 23 hours (hourly job, so gone within 24 hours) | the same migration and `PENDING_CONSENT_PURGE_AFTER_HOURS`                                                                                                                                |
-| Purge of dormant accounts                    | 2 years                                        | the same migration and `DORMANT_ACCOUNT_YEARS`                                                                                                                                            |
-| Purge of attendance confirmations            | 30 days past the class date                    | the same migration and `ATTENDANCE_CONFIRMATION_DAYS`                                                                                                                                     |
-| The purge schedules                          | see "Checking the scheduled purges"            | the `cron.schedule(...)` calls in the same migration                                                                                                                                      |
-| The privacy notice version                   | `2026-01-01`                                   | the `insert into public.privacy_notice_versions` in `migrations/20260924130000_profiles_and_consent.sql`, and `CURRENT_NOTICE_VERSION` in `src/features/accounts/domain/noticeVersion.js` |
+| Value                                        | Today                                          | Where it lives                                                                                                                                                                                     |
+| -------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Purge of email sign-ups that never confirmed | 7 days                                         | `migrations/20260924160000_account_lifecycle.sql` and `UNCONFIRMED_EMAIL_DAYS` in `src/features/accounts/domain/retentionTerms.js`                                                                 |
+| Purge of accounts with no recorded consent   | 23 hours (hourly job, so gone within 24 hours) | the same migration and `PENDING_CONSENT_PURGE_AFTER_HOURS`                                                                                                                                         |
+| Purge of dormant accounts                    | 2 years                                        | the same migration and `DORMANT_ACCOUNT_YEARS`                                                                                                                                                     |
+| Purge of attendance confirmations            | 30 days past the class date                    | the same migration and `ATTENDANCE_CONFIRMATION_DAYS`                                                                                                                                              |
+| The purge schedules                          | see "Checking the scheduled purges"            | the `cron.schedule(...)` calls in the same migration                                                                                                                                               |
+| The privacy notice version                   | `2026-12-03`                                   | the last `insert into public.privacy_notice_versions`, in `migrations/20261208130000_privacy_notice_teachers.sql`, and `CURRENT_NOTICE_VERSION` in `src/features/accounts/domain/noticeVersion.js` |
 
 The privacy notice states the retention figures to members, so they are
 written once in `retentionTerms.js`, and
@@ -768,18 +1124,28 @@ these entries:
 
 ```text
 https://<production-origin>/auth/callback
+https://<develop-origin>/auth/callback
 http://localhost:3000/auth/callback
 http://127.0.0.1:3000/auth/callback
 ```
+
+`<develop-origin>` is the stable address Vercel gives the `develop` branch.
+Copy it from Vercel -> Deployments filtered by the branch `develop`: the line
+"Branch link for develop" above the list. It has no commit hash and does not
+change between pushes. Do not build it by hand: Vercel shortens an address
+longer than 63 characters by putting a short hash in place of the branch name
+(`expresion-latina-git-<hash>-<team>.vercel.app`). Its previews are the only
+ones that receive the Supabase environment variables (see below).
 
 The last two are the local callbacks exactly as `supabase/config.toml` lists
 them (`additional_redirect_urls`; the Vite dev server runs on port 3000, and
 `127.0.0.1` is another origin for the same server). Leave them out if nobody
 will sign in against the hosted project from a local dev server. Nothing
-else: no wildcards, no preview-deployment domains. Preview deployments never
-receive the Supabase environment variables in the first place (see below), so
-they have nothing to redirect back from. The links inside the emails do not
-depend on this list; they go to `{{ .SiteURL }}/auth/confirm`.
+else: no wildcards, no other preview domain. Every other preview builds
+without the Supabase environment variables, so it has nothing to redirect back
+from. The links inside the emails do not depend on this list; they go to
+`{{ .SiteURL }}/auth/confirm`, the production origin, so an account created
+on the `develop` preview is confirmed on the production site.
 
 ### Privacy notice values
 
@@ -807,20 +1173,22 @@ that was typed in but is wrong. Two checks are manual, before launch:
 
 (Step 8.)
 
-| Name                            | Value                                                                                                                                | Where                                                         |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `VITE_SUPABASE_URL`             | The project's URL, `https://<project-ref>.supabase.co`                                                                               | Vercel (**Production** only), and a GitHub Actions **secret** |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | The **publishable** key (starts with `sb_publishable_`), never the `sb_secret_` one                                                  | Vercel (**Production** only), and a GitHub Actions **secret** |
-| `VITE_KEEPALIVE_ALERT_DAYS`     | Optional. Unset: the admin notice appears after 3 days. `off`: no notice. Anything malformed fails the build (see "Keep-alive ping") | Vercel (**Production** only)                                  |
-| `KEEPALIVE_STRICT`              | `true`                                                                                                                               | A GitHub Actions **variable**, not a secret (step 10)         |
+| Name                            | Value                                                                                                                                | Where                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`             | The project's URL, `https://<project-ref>.supabase.co`                                                                               | Vercel (**Production**, and **Preview** for the `develop` branch only), and a GitHub Actions **secret** |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | The **publishable** key (starts with `sb_publishable_`), never the `sb_secret_` one                                                  | Vercel (**Production**, and **Preview** for the `develop` branch only), and a GitHub Actions **secret** |
+| `VITE_KEEPALIVE_ALERT_DAYS`     | Optional. Unset: the admin notice appears after 3 days. `off`: no notice. Anything malformed fails the build (see "Keep-alive ping") | Vercel (**Production** only)                                                                            |
+| `KEEPALIVE_STRICT`              | `true`                                                                                                                               | A GitHub Actions **variable**, not a secret (step 10)                                                   |
 
 The URL and the keys are in the Supabase Dashboard, in the project's API
 settings: the API keys page lists the publishable key and the secret key, and
 the project URL is always `https://<project-ref>.supabase.co`. Dashboard pages
 get renamed; look for "API keys".
 
-In Vercel: Project -> Settings -> Environment Variables, ticking **only
-Production** for each. In GitHub: repository Settings -> Secrets and variables
+In Vercel: Project -> Settings -> Environment Variables, ticking
+**Production** for each; then add the two `VITE_SUPABASE_` names once more
+for **Preview** with the Git branch set to `develop`, so no other preview gets
+them. In GitHub: repository Settings -> Secrets and variables
 -> Actions, the **Secrets** tab for the two `VITE_` names and the **Variables**
 tab for `KEEPALIVE_STRICT`.
 
@@ -835,16 +1203,68 @@ tab for `KEEPALIVE_STRICT`.
   database's row level security.
 - **They are fixed at build time.** Setting or changing them does nothing to
   a deployment that already exists: **redeploy** afterwards (Vercel ->
-  Deployments -> the latest Production deployment -> Redeploy). Only then do
-  `/login`, `/auth/callback` and `/auth/confirm` exist.
+  Deployments -> the latest Production deployment, and the latest `develop`
+  one, -> Redeploy). Only then do `/login`, `/auth/callback` and
+  `/auth/confirm` exist, and the public pages show the catalog.
 - **The Content-Security-Policy follows by itself.** `vite.config.js` passes
   `VITE_SUPABASE_URL` to the CSP plugin (`src/shared/security/csp.js`), which
   adds that origin to the policy of the built page. There is nothing to
   configure for it.
-- **Production only.** Preview deployments build with the variables unset, so
-  the feature stays off and previews never touch the real database. The same
-  two values, as repository secrets, are what `.github/workflows/keepalive.yml`
-  uses.
+- **Production and the `develop` previews, nothing else.** The public
+  catalog lives in the database, with no static fallback, so a build without
+  the variables shows an error on every public page. The `develop` previews
+  therefore get the same values: they read and write the production database,
+  under the same row level security as production, and the administrator can
+  load the catalog there before `main` is published. Every other preview
+  builds with the variables unset, shows that error state and never touches
+  the database. If Vercel's Deployment Protection is on for previews, the
+  `develop` preview asks for a Vercel login first; whoever has to use it needs
+  that access. The same two values, as repository secrets, are what
+  `.github/workflows/keepalive.yml` uses.
+
+### Single-class sign-up (Cloudflare Turnstile)
+
+The public single-class form needs a Cloudflare Turnstile widget and the Edge
+Function that checks it. Nothing here runs by itself and nothing here may be
+done against the hosted project without the owner's go-ahead.
+
+1. **Whoever runs the site's IT creates the widget in their Cloudflare
+   account** (the free plan is enough; the domain does not have to move to
+   Cloudflare): under Turnstile, a widget of its own, shared with no other
+   site, for the site's domain (`expresion-latina.vercel.app`, plus the custom
+   domain when there is one), in Managed mode. Moving to another Cloudflare
+   account later means a new widget: replace both keys together (steps 3 and
+   4), or guest sign-ups fail with `verification_failed`. Cloudflare shows a **site key**
+   (public) and a **secret key** (private). Add `localhost` to a separate test
+   widget if a real widget is wanted locally; the test keys in `.env.example`
+   need none.
+2. **Deploy the function** (the project is linked, see "Link and push the
+   migrations"):
+   `npx --yes supabase@2.117.0 functions deploy single-class-signup`.
+   `verify_jwt = false` in `config.toml` makes the deploy public, as the form
+   needs; the function checks the Turnstile token itself.
+3. **Set the secret**:
+   `npx --yes supabase@2.117.0 secrets set TURNSTILE_SECRET_KEY=<the secret key>`.
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to the function
+   by the platform; do not set them. The secret key never goes in the
+   repository, Vercel or GitHub.
+   Also pin the site (required in production): `npx --yes supabase@2.117.0 secrets set
+TURNSTILE_HOSTNAME=<the site's host, e.g. expresion-latina.vercel.app>`.
+   When set, the function accepts a token only if Cloudflare reports that the
+   widget ran on exactly that hostname; unset, the check is off. Set it only
+   with the real widget (Cloudflare's test keys answer with a dummy hostname,
+   so locally it would refuse every sign-up). **In production it must be set**
+   to the site's domain: without it a token from a widget on another site is
+   accepted.
+4. **Add the site key in Vercel**: `VITE_TURNSTILE_SITE_KEY` with the site key,
+   for **Production** (and **Preview** for `develop`, as the other `VITE_`
+   values), then redeploy: Vite inlines it at build time. The CSP already
+   allows `https://challenges.cloudflare.com` for scripts and frames.
+5. **Check**: open a single class's page on the live site, tick the boxes, wait
+   for the widget to pass and sign up with a second address you can read; the
+   admin sees a Pendiente sign-up in "Clases sueltas". A widget that never
+   appears means a missing or wrong `VITE_TURNSTILE_SITE_KEY` or a build made
+   before it was set.
 
 ### First admin
 

@@ -1,0 +1,90 @@
+.chip-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.chip-group__legend {
+  padding: 0;
+  color: var(--text-primary);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+.chip-group__hint,
+.chip-group__error {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 2rem;
+}
+
+.chip-group__hint {
+  color: var(--text-secondary);
+}
+
+.chip-group__error {
+  color: var(--text-primary);
+}
+
+.chip-group__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+.chip-group__chip {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+/* The checkbox stays in the layout and the accessibility tree; the label draws it. */
+.chip-group__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chip-group__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  min-height: 4.4rem;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 1.4rem;
+}
+
+.chip-group--sm .chip-group__label {
+  min-height: 3.2rem;
+  padding: 0 var(--space-2xs);
+  font-size: 1.3rem;
+}
+
+.chip-group__input:checked + .chip-group__label {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 700;
+}
+
+/* A check mark, so the selected state is not only a color. */
+.chip-group__input:checked + .chip-group__label::before {
+  content: "\2713";
+}
+
+.chip-group__input:focus-visible + .chip-group__label {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

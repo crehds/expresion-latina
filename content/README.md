@@ -7,6 +7,19 @@ reseñas y los datos de contacto— sale de una sola planilla de Excel:
 Para actualizar el sitio se reemplaza esa planilla. No hace falta instalar
 nada ni saber programar: se hace desde el navegador.
 
+> **Cambio en curso: el horario, los géneros y los profesores pasan al panel
+> de administración.** Desde esta versión el sitio ya no los lee de la
+> planilla, sino de la base de datos, y se editan en el panel del admin
+> (Cursos, Géneros, Profesores y Feriados). Cambiar las hojas `Horario` y
+> `Generos`, o los datos de un profesor en la hoja `Profesores`, ya no cambia
+> el sitio.
+>
+> Por ahora la planilla sigue siendo la fuente de las reseñas (hoja
+> `Resenas`), de los datos de contacto (hoja `Estudio`) y de los videos de
+> los profesores (columna `Video` de la hoja `Profesores`). Las fotos de los
+> profesores tampoco se pueden cambiar por ahora. Todo eso pasa al panel más
+> adelante, y entonces la planilla se retira.
+
 ## Cómo actualizar el sitio
 
 ### 1. Descarga la planilla

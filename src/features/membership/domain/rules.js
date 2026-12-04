@@ -110,3 +110,15 @@ export function coveredThrough(periods, today) {
   }
   return end;
 }
+
+/** How many days a period covers, both ends included. */
+export function periodDays({ startsOn, endsOn }) {
+  const day = (iso) => Date.UTC(...iso.split('-').map((n, i) => Number(n) - (i === 1 ? 1 : 0)));
+  return Math.round((day(endsOn) - day(startsOn)) / 86400000) + 1;
+}
+
+/** Where a period stands on `today`: 'past', 'current' or 'upcoming'. */
+export function periodState({ startsOn, endsOn }, today) {
+  if (endsOn < today) return 'past';
+  return startsOn > today ? 'upcoming' : 'current';
+}

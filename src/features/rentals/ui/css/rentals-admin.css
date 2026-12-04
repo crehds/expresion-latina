@@ -1,0 +1,140 @@
+.rentals-form,
+.rent-payments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.rentals-form__note,
+.rentals-form__clash {
+  margin: 0;
+  padding-left: var(--space-xs);
+  border-left: 3px solid var(--accent);
+}
+
+.rentals-form__clash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  align-items: flex-start;
+}
+
+.rentals-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-block-end: var(--space-md);
+}
+
+.rentals-section__title {
+  margin: 0;
+}
+
+.rent-payments__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.room-agenda__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  align-items: flex-end;
+  margin-block-end: var(--space-sm);
+}
+
+.room-agenda__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-agenda__strip {
+  display: flex;
+  gap: var(--space-2xs);
+  min-width: 0;
+  margin-block-end: var(--space-sm);
+  padding-block-end: var(--space-3xs);
+  overflow-x: auto;
+}
+
+.room-agenda__tab {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  min-height: 4.4rem;
+  padding: var(--space-3xs) var(--space-xs);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The chosen day: accent and bold, so it is not told by color alone. */
+.room-agenda__tab[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 700;
+}
+
+.room-agenda__tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.room-agenda__item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-sm);
+  align-items: center;
+  padding-left: var(--space-xs);
+  border-left: 3px solid var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.room-agenda__item--gap {
+  border-left-style: dashed;
+}
+
+.room-agenda__item--rental {
+  border-left-width: 0.6rem;
+  border-left-color: var(--accent-strong);
+}
+
+/* A rental opens its detail: a control of at least 4.4rem, named by its text. */
+.room-agenda__open {
+  min-height: 4.4rem;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-overlay);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.room-agenda__open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.room-agenda__item--cancelled {
+  text-decoration: line-through;
+}
+
+.rentals-form__switch {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  min-height: 2.75rem;
+}

@@ -61,7 +61,7 @@ export default function ResendConfirmation({ initialEmail = '' }) {
   };
 
   return (
-    <form className="auth-form" noValidate aria-label="Reenviar confirmación" onSubmit={handleSubmit}>
+    <form className="auth-form auth-form--resend" noValidate aria-label="Reenviar confirmación" onSubmit={handleSubmit}>
       {errorCode && (
         <p className="auth-form__alert" role="alert">{authErrorMessage(errorCode)}</p>
       )}

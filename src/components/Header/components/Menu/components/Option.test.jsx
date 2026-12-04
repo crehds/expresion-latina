@@ -91,16 +91,16 @@ describe('the entries for pages you are not on', () => {
 });
 
 /*
- * An entry can link to the first of several pages (Admin goes to the members)
+ * An entry can link to the first of several pages (Admin goes to the people list)
  * and still stand for all of them, by naming the area it covers.
  */
 describe('an entry that covers a wider area than the page it links to', () => {
-  const renderAdmin = (pathname) => renderOption(pathname, '/admin/members', 'Admin', '/admin');
+  const renderAdmin = (pathname) => renderOption(pathname, '/admin/people', 'Admin', '/admin');
 
   it('keeps linking to its own path', () => {
     renderAdmin('/');
 
-    expect(link('Admin')).toHaveAttribute('href', '/admin/members');
+    expect(link('Admin')).toHaveAttribute('href', '/admin/people');
   });
 
   it('is marked on a page of the area that is not the one it links to', () => {
@@ -111,7 +111,7 @@ describe('an entry that covers a wider area than the page it links to', () => {
   });
 
   it('is marked on the page it links to', () => {
-    renderAdmin('/admin/members');
+    renderAdmin('/admin/people');
 
     expect(link('Admin')).toHaveAttribute('aria-current', 'page');
   });
@@ -123,7 +123,7 @@ describe('an entry that covers a wider area than the page it links to', () => {
   });
 
   it('is marked on a page deeper than one segment', () => {
-    renderAdmin('/admin/members/member-1');
+    renderAdmin('/admin/people/member-1');
 
     expect(link('Admin')).toHaveAttribute('aria-current', 'page');
   });
@@ -141,7 +141,7 @@ describe('an entry that covers a wider area than the page it links to', () => {
   });
 
   it('covers only the page it links to when it names no area', () => {
-    renderOption('/admin/attendance', '/admin/members', 'Admin');
+    renderOption('/admin/attendance', '/admin/people', 'Admin');
 
     expect(link('Admin')).not.toHaveAttribute('aria-current');
   });

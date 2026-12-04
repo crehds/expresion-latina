@@ -29,7 +29,8 @@ import { CURRENT_NOTICE_VERSION } from '../domain/noticeVersion';
 import { FULL_NAME_MAX_LENGTH, validateSignUp } from '../domain/signupValidation';
 import AuthField from './AuthField';
 import {
-  CONFIRMATION_SENT, PASSWORD_HINT, SIGN_UP_MESSAGES, authErrorMessage,
+  CONFIRMATION_SENT, MARKETING_HINT, MARKETING_LABEL, MARKETING_OPTIONAL,
+  PASSWORD_HINT, SIGN_UP_MESSAGES, authErrorMessage,
 } from './authCopy';
 import useAuthRequest from './useAuthRequest';
 import './css/auth-forms.css';
@@ -43,6 +44,7 @@ export default function SignUpForm({ consentAccepted, consentField = null }) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [marketing, setMarketing] = useState(false);
   const [errors, setErrors] = useState({});
   const [sent, setSent] = useState(false);
   const fullNameRef = useRef(null);
@@ -99,6 +101,7 @@ export default function SignUpForm({ consentAccepted, consentField = null }) {
       fullName: fullName.trim(),
       consentVersion: CURRENT_NOTICE_VERSION,
       redirectTo: authCallbackUrl(),
+      ...(marketing && { marketing: true }),
     }));
     if (outcome.ok) {
       setSent(true);
@@ -139,6 +142,24 @@ export default function SignUpForm({ consentAccepted, consentField = null }) {
         error={messageFor('password')}
         inputRef={passwordRef}
       />
+      <div className="auth-marketing">
+        <label className="auth-consent" htmlFor="signup-marketing">
+          <input
+            id="signup-marketing"
+            className="auth-consent__box"
+            type="checkbox"
+            checked={marketing}
+            aria-describedby="signup-marketing-hint"
+            onChange={(event) => setMarketing(event.target.checked)}
+          />
+          <span>
+            {MARKETING_LABEL}
+            {' '}
+            {MARKETING_OPTIONAL}
+          </span>
+        </label>
+        <p id="signup-marketing-hint" className="auth-field__hint">{MARKETING_HINT}</p>
+      </div>
       {consentField}
       <button
         type="submit"

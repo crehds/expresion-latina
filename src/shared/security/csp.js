@@ -10,7 +10,7 @@
  * stylesheet import in `src/styles/typography.css`, the font files from
  * fonts.gstatic.com) and the Google Maps embed on the Contact page. Google
  * OAuth is a top-level navigation, so it needs no entry. `script-src` stays
- * `'self'` and never gains `'unsafe-inline'`.
+ * `'self'` plus the Turnstile script and never gains `'unsafe-inline'`.
  *
  * Supabase Realtime is not used. Adopting it requires adding the wss origin of
  * the same host to `connect-src`: under CSP3 a source with scheme `https`
@@ -58,12 +58,13 @@ export function buildCsp({ supabaseUrl } = {}) {
 
   return [
     "default-src 'self'",
-    "script-src 'self'",
+    // Cloudflare Turnstile (the single-class sign-up): its script and its iframe.
+    "script-src 'self' https://challenges.cloudflare.com",
     "style-src 'self' https://fonts.googleapis.com",
     // data: because the build inlines the small icon fonts of index.css.
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data:",
-    'frame-src https://www.google.com',
+    'frame-src https://www.google.com https://challenges.cloudflare.com',
     connectSrc,
     "object-src 'none'",
     "base-uri 'self'",

@@ -2,20 +2,37 @@ import { Component } from 'react';
 
 import { Page } from '../../components';
 import { whatsappLink } from '../../data';
-import { getActiveDays, getSessionsForWeekday, hasPublishedSchedule } from '../../data/selectors';
+import { ContentContext } from '../../features/catalog/composition/ContentProvider';
 import AttendanceProvider from '../../features/attendance/composition/AttendanceProvider';
 import AttendanceLegend from '../../features/attendance/ui/AttendanceLegend';
 import AttendanceReadError from '../../features/attendance/ui/AttendanceReadError';
 import MembershipRequiredModal from '../../features/attendance/ui/MembershipRequiredModal';
 import SessionAttendance from '../../features/attendance/ui/SessionAttendance';
-import TeacherProfileOverlay, { teacherProfileLink } from '../Teachers/components/TeacherProfileOverlay';
+import { addDays, todayInLima, weekdayOf } from '../../shared/limaCalendar';
+import { teacherProfileLink } from '../Teachers/components/TeacherProfileOverlay';
 import DayAgenda from './components/DayAgenda';
 import DayPicker from './components/DayPicker';
+import VisitorNotice from './components/VisitorNotice';
 import WeekColumns from './components/WeekColumns';
 
 import './css/schedules.css';
 
 const WIDE_SCREEN = '(min-width: 768px)';
+
+/**
+ * The rented spaces of the date a weekday falls on in the week shown (today to
+ * today + 6), the date its classes come from too.
+ */
+function blocksForWeekday(rentalBlocks, weekday) {
+  const today = todayInLima(new Date());
+  const date = addDays(today, (weekday - weekdayOf(today) + 7) % 7);
+  return rentalBlocks.filter((block) => block.date === date);
+}
+
+/** The academy's single classes of that same date, earliest first. */
+function singleClassesForWeekday(singleClasses, weekday) {
+  return blocksForWeekday(singleClasses, weekday).sort((a, b) => a.start.localeCompare(b.start));
+}
 
 /** Today when the academy teaches today, otherwise the first day it does. */
 function initialWeekday(days) {
@@ -30,15 +47,19 @@ const renderSessionAction = (session) => (
   <SessionAttendance session={session} whatsappLink={whatsappLink} />
 );
 
-// Where a teacher's name goes: back to this page with that teacher in the address,
-// which opens the profile over the schedule (see Schedules below).
+// Where a teacher's name goes: the teacher's own page.
 const teacherLink = teacherProfileLink('/schedules');
 
 class ScheduleView extends Component {
-  constructor(props) {
-    super(props);
+  constructor(props, context) {
+    super(props, context);
 
-    this.days = getActiveDays();
+    // A day holding only a rented space is still a day of the schedule.
+    const active = new Set(context.getActiveDays().map((day) => day.id));
+    const singleClasses = context.singleClasses ?? [];
+    this.days = context.days.filter((day) => active.has(day.id)
+      || blocksForWeekday(context.rentalBlocks, day.weekday).length > 0
+      || blocksForWeekday(singleClasses, day.weekday).length > 0);
     this.mediaQuery = window.matchMedia(WIDE_SCREEN);
 
     this.state = {
@@ -64,6 +85,18 @@ class ScheduleView extends Component {
   render() {
     const { selectedWeekday, isWide } = this.state;
     const currentWeekday = new Date().getDay();
+    const {
+      getSessionsForWeekday, hasPublishedSchedule, rentalBlocks, getTeacherById, getGenreById,
+      singleClasses = [],
+    } = this.context;
+    const getBlocksForWeekday = (weekday) => blocksForWeekday(rentalBlocks, weekday);
+    const getSingleClassesForWeekday = (weekday) => (
+      singleClassesForWeekday(singleClasses, weekday)
+    );
+    const singleClassNames = (single) => ({
+      teacherName: getTeacherById(single.teacherId)?.name,
+      genreName: getGenreById(single.genreId)?.name,
+    });
 
     if (!hasPublishedSchedule()) {
       return (
@@ -85,10 +118,14 @@ class ScheduleView extends Component {
           <WeekColumns
             days={this.days}
             sessionsByWeekday={getSessionsForWeekday}
+            rentalBlocksByWeekday={getBlocksForWeekday}
+            singleClassesByWeekday={getSingleClassesForWeekday}
+            singleClassNames={singleClassNames}
             currentWeekday={currentWeekday}
             renderSessionAction={renderSessionAction}
             teacherLink={teacherLink}
           />
+          <VisitorNotice whatsappLink={whatsappLink} />
         </Page>
       );
     }
@@ -102,32 +139,38 @@ class ScheduleView extends Component {
         <DayPicker
           days={this.days}
           selectedWeekday={selectedWeekday}
+          currentWeekday={currentWeekday}
           onSelect={this.handleSelectDay}
         />
         {selectedDay && (
-          <DayAgenda
-            day={selectedDay}
-            sessions={getSessionsForWeekday(selectedWeekday)}
-            renderSessionAction={renderSessionAction}
-            teacherLink={teacherLink}
-          />
+          <>
+            <h2 className="schedules__day">{selectedDay.name}</h2>
+            <DayAgenda
+              day={selectedDay}
+              sessions={getSessionsForWeekday(selectedWeekday)}
+              rentalBlocks={getBlocksForWeekday(selectedWeekday)}
+              singleClasses={getSingleClassesForWeekday(selectedWeekday)}
+              singleClassNames={singleClassNames}
+              renderSessionAction={renderSessionAction}
+              teacherLink={teacherLink}
+            />
+          </>
         )}
+        <VisitorNotice whatsappLink={whatsappLink} />
       </Page>
     );
   }
 }
 
+ScheduleView.contextType = ContentContext;
+
 // The provider sits here, and not in App.jsx, so that it exists only on this page.
 // It is inert for anyone without a signed-in member and never starts the session.
-//
-// The profile of a teacher opens over the schedule (see TeacherProfileOverlay). It is a
-// sibling of the schedule, not a wrapper around it, so ScheduleView keeps its place in
-// the tree when the search changes and the chosen day stays put.
+
 function Schedules() {
   return (
     <AttendanceProvider>
       <ScheduleView />
-      <TeacherProfileOverlay />
       <MembershipRequiredModal whatsappLink={whatsappLink} />
     </AttendanceProvider>
   );

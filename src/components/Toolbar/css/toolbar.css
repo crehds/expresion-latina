@@ -1,0 +1,35 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.toolbar__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.toolbar__title,
+.toolbar__description {
+  margin: 0;
+}
+
+.toolbar__title {
+  color: var(--text-primary);
+}
+
+.toolbar__description {
+  max-width: 60ch;
+  color: var(--text-secondary);
+}
+
+.toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  margin-inline-start: auto;
+}

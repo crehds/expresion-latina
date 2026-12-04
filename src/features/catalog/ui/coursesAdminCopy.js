@@ -1,0 +1,218 @@
+/**
+ * Spanish copy and small text helpers of the courses admin screen. A failed
+ * call shows the fixed message of its result code, never what the backend said.
+ */
+import { RESULT_CODES } from '../../../shared/backend/resultCodes';
+import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
+
+export const TITLE = 'Cursos';
+export const NO_COURSES = 'Todavía no hay cursos.';
+export const NO_TEACHER = 'Sin profesor';
+export const NO_SCHEDULE = 'Sin horario';
+export const NEW_COURSE = 'Nuevo curso';
+export const EDIT_COURSE = 'Editar';
+export const DELETE_COURSE = 'Eliminar';
+export const CONFIRM_DELETE = 'Sí, eliminar';
+export const TITLE_DETAIL = 'Curso';
+export const BACK_TO_COURSES = 'Volver a cursos';
+export const NOT_FOUND_COURSE = 'No encontramos este curso.';
+export const DATA_TITLE = 'Datos';
+export const COURSE_START = 'Inicio del curso';
+export const COURSE_START_HINT = 'Lo fija el primer ciclo: para cambiarlo, edita ese ciclo.';
+export const SUMMARY_TITLE = 'Resumen';
+export const DELETE_THIS_COURSE = 'Eliminar curso';
+export const CALENDAR_LABEL = 'Calendario semanal de cursos';
+export const TABLE_TITLE = 'Todos los cursos';
+export const COLUMN_COURSE = 'Curso';
+export const COLUMN_SLOTS = 'Horario';
+export const COLUMN_DATES = 'Fechas';
+export const COLUMN_PRICE = 'Mensualidad';
+export const CANCEL = 'Cancelar';
+export const SAVE = 'Guardar';
+export const SAVE_CHANGES = 'Guardar cambios';
+export const SAVED = 'Cambios guardados.';
+export const CREATE_AND_OPEN = 'Crear y abrir';
+export const SAVING = 'Guardando…';
+export const LOADING = 'Cargando…';
+export const LOAD_ERROR = 'No pudimos cargar los cursos. Inténtalo de nuevo.';
+export const DELETE_QUESTION = 'Se eliminarán también sus horarios y sus ciclos. ¿Eliminar este curso?';
+
+export const FIELD_GENRE = 'Género';
+export const FIELD_TEACHER = 'Profesor';
+export const FIELD_ROOM = 'Sala';
+export const FIELD_LEVEL = 'Nivel (opcional)';
+export const FIELD_NOTE = 'Nota (opcional)';
+export const FIELD_PRICE = 'Mensualidad en soles (opcional)';
+export const FIELD_COURSE_PRICE = 'Precio del curso completo en soles (opcional)';
+export const FIELD_ENDS_ON = 'Fin del curso (opcional)';
+export const SLOT_DAYS = 'Días';
+export const SLOT_STARTS = 'Desde';
+export const SLOT_ENDS = 'Hasta';
+export const ADD_RANGE = 'Agregar rango';
+export const REMOVE_RANGE = 'Quitar rango';
+export const CHOOSE = 'Elegir…';
+
+export const ERRORS = {
+  genre: 'Elige un género.',
+  room: 'Elige una sala.',
+  startsOn: 'Indica una fecha de inicio válida.',
+  endsOn: 'El fin no puede ser antes del inicio.',
+  level: 'El nivel admite hasta 60 caracteres.',
+  note: 'La nota admite hasta 200 caracteres.',
+  price: 'La mensualidad no puede ser negativa.',
+  coursePrice: 'El precio del curso no puede ser negativo.',
+  slots: 'Agrega al menos un rango de horario.',
+  reason: 'El motivo admite hasta 500 caracteres.',
+};
+
+export const SLOT_PROBLEMS = {
+  'no-weekday': 'Elige al menos un día.',
+  'bad-range': 'La hora de fin va después de la de inicio.',
+  duplicate: 'Este día y hora de inicio ya están en otro rango.',
+};
+
+export const CLASH_WARNING = 'Se cruza con otro curso en la misma sala:';
+export const clashText = (name, dayName, startsAt, endsAt) => `${name}, ${dayName} ${startsAt}-${endsAt}`;
+
+export const CYCLES_TITLE = 'Ciclos';
+export const CYCLE_MONTH = 'Mes';
+export const CYCLE_MONTHS = 'Meses del ciclo';
+export const CYCLE_CLASSES = 'Clases';
+export const CYCLE_HOLIDAYS = 'Feriados';
+export const NEW_CYCLE = 'Nuevo ciclo';
+export const EDIT_CYCLE = 'Editar ciclo';
+export const CONFIRM_DELETE_CYCLE = '¿Eliminar este ciclo?';
+export const NO_HOLIDAYS = '—';
+export const CURRENT_CYCLE = 'Ciclo vigente';
+export const NO_CURRENT_CYCLE = 'Este curso no tiene un ciclo vigente.';
+export const NEXT_CLASS = 'Próxima clase';
+export const NO_NEXT_CLASS = 'No hay una próxima clase.';
+export const NO_CYCLES = 'Este curso todavía no tiene ciclos.';
+export const ADD_CYCLE = 'Agregar ciclo';
+export const CYCLE_STARTS = 'Inicio del ciclo';
+export const CYCLE_ENDS = 'Fin del ciclo (opcional)';
+export const MUST_CLOSE_CYCLE = 'Ponle un fin al ciclo abierto antes de agregar otro.';
+export const CYCLE_OVERLAP = 'Ese horario se cruza con otro ciclo de este curso o con un alquiler de la sala.';
+export const HOLIDAYS_IN_CYCLE = 'Feriados en el ciclo:';
+export const HOLIDAYS_IN_MONTH = 'Feriados del mes:';
+export const classCount = (count) => (count === 1 ? '1 clase' : `${count} clases`);
+
+const CODE_MESSAGES = new Map([
+  [RESULT_CODES.NETWORK, 'No hay conexión. Revisa tu internet e inténtalo de nuevo.'],
+  [RESULT_CODES.FORBIDDEN, 'No tienes permiso para esta acción o tu sesión venció. Vuelve a ingresar.'],
+  [RESULT_CODES.NOT_FOUND, 'No encontramos ese registro. Puede que otra persona lo haya cambiado o que tu sesión haya vencido. Recarga la página.'],
+  [RESULT_CODES.OVERLAP, CYCLE_OVERLAP],
+  [RESULT_CODES.INVALID, 'Revisa los datos: alguno no es válido.'],
+  [RESULT_CODES.IN_USE, 'No se puede quitar porque está en uso.'],
+  [RESULT_CODES.DUPLICATE, 'Ya existe un registro igual. Recarga la página.'],
+]);
+
+export const errorMessage = (code) => CODE_MESSAGES.get(code) ?? 'No pudimos guardar los cambios. Inténtalo de nuevo.';
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Why a cycle or a course is locked (odd/tasks/business-model-d3-people S9), from the counts the
+ * database refusal carries: `{confirmed, pending}` (a cycle), `{subscriptions}` or `{packages}`
+ * (a course). A cycle cannot be edited or deleted; a course cannot be deleted.
+ */
+export function lockText(detail) {
+  if (detail.confirmed > 0) {
+    return `Tiene ${plural(detail.confirmed, 'suscripción confirmada', 'suscripciones confirmadas')}: no se puede editar ni eliminar`;
+  }
+  if (detail.pending > 0) {
+    return `Tiene ${plural(detail.pending, 'solicitud pendiente', 'solicitudes pendientes')}: no se puede editar ni eliminar`;
+  }
+  if (detail.subscriptions > 0) {
+    return `Tiene ${plural(detail.subscriptions, 'suscripción', 'suscripciones')}: no se puede eliminar`;
+  }
+  return `Está en ${plural(detail.packages, 'paquete', 'paquetes')}: no se puede eliminar`;
+}
+
+/** The message of a failed write: the lock's reason when the refusal carries counts. */
+export const failureMessage = (result) => (
+  result.detail ? lockText(result.detail) : errorMessage(result.code)
+);
+
+/** "Del 1 de diciembre de 2026 al 31 de diciembre de 2026", or "Desde el …, sin fin" when open. */
+export const cycleDates = (cycle) => (cycle.endsOn
+  ? `Del ${formatDateOnlyOrNull(cycle.startsOn)} al ${formatDateOnlyOrNull(cycle.endsOn)}`
+  : `Desde el ${formatDateOnlyOrNull(cycle.startsOn)}, sin fin`);
+
+/** "8 de diciembre de 2026 (Inmaculada), 25 de diciembre de 2026 (Navidad)". */
+export const holidaysText = (holidays) => holidays
+  .map((h) => `${formatDateOnlyOrNull(h.day)} (${h.name})`).join(', ');
+
+// Built at UTC midnight and written in UTC, as dateOnly does, so no zone moves the month.
+const MONTH_FORMAT = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** "Diciembre de 2026" for '2026-12'. */
+export function monthLabel(month) {
+  const [year, number] = month.split('-').map(Number);
+  const text = MONTH_FORMAT.format(new Date(Date.UTC(year, number - 1, 1)));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export const formatPrice = (price) => (price === null || price === undefined ? 'Sin precio' : `S/ ${Number(price).toFixed(2)}`);
+
+const joinNames = (names) => (names.length < 2
+  ? names.join('')
+  : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`);
+
+// Monday first, Sunday last, as the academy week reads.
+const weekOrder = (weekday) => (weekday + 6) % 7;
+
+/**
+ * "Lun y Mié 19:00-20:30"; weekdays with different times are separated by "; ".
+ * `days` carries `{ weekday, shortName }`; times are cut to HH:MM.
+ */
+export function summarizeSlots(slots, days) {
+  const groups = new Map();
+  [...slots].sort((a, b) => weekOrder(a.weekday) - weekOrder(b.weekday)).forEach((slot) => {
+    const range = `${slot.startsAt.slice(0, 5)}-${slot.endsAt.slice(0, 5)}`;
+    const name = days.find((day) => day.weekday === slot.weekday)?.shortName ?? '';
+    groups.set(range, [...(groups.get(range) ?? []), name]);
+  });
+  return [...groups].map(([range, names]) => `${joinNames(names)} ${range}`).join('; ');
+}
+
+export { weekOrder };
+
+export const GROUP_BY = 'Agrupar por';
+// What the tiles of the overview and the strip of the focused view are, by grouping.
+export const GROUP_NAMES = { genre: 'Géneros', teacher: 'Profesores', day: 'Días' };
+export const DAY_STEPS = { previous: 'Día anterior', next: 'Día siguiente' };
+export const GROUP_OPTIONS = [
+  { value: 'genre', label: 'Género' },
+  { value: 'teacher', label: 'Profesor' },
+  { value: 'day', label: 'Día' },
+];
+export const STATUS_FILTER = 'Mostrar';
+export const STATUS_OPTIONS = [
+  { value: 'all', label: 'Todos' },
+  { value: 'current', label: 'Vigentes' },
+  { value: 'upcoming', label: 'Próximos' },
+  { value: 'ended', label: 'Terminados' },
+];
+export const SEARCH_COURSES = 'Buscar cursos';
+export const NO_MATCHES = 'No hay cursos que coincidan.';
+export const SHOW_MORE = 'Mostrar más';
+export const PAGE_SIZE = 20;
+
+/** The numbers of a tile of the overview: "4 cursos · 3 vigentes". */
+export const groupNumbers = (total, current) => `${total} ${
+  total === 1 ? 'curso' : 'cursos'} · ${current} ${current === 1 ? 'vigente' : 'vigentes'}`;
+
+export const CLASSES_TITLE = 'Próximas clases';
+export const NO_CLASSES = 'No hay clases en las próximas 8 semanas.';
+export const COLUMN_DATE = 'Fecha';
+export const COLUMN_TIME = 'Hora';
+export const COLUMN_STATE = 'Estado';
+export const CANCELLED_CLASS = 'Anulada';
+export const CANCEL_CLASS = 'Anular';
+export const CANCEL_CLASS_FORM = 'Anular clase';
+export const RESTORE_CLASS = 'Restaurar';
+export const FIELD_REASON = 'Motivo (opcional)';
+export const RESTORE_OVERLAP = 'Un alquiler ocupa ese horario: no se puede restaurar la clase.';
+export const classLabel = (date, time) => `${formatDateOnlyOrNull(date)}, ${time}`;
+export const CLASSES_LOAD_ERROR = 'No pudimos cargar las clases anuladas. Inténtalo de nuevo.';

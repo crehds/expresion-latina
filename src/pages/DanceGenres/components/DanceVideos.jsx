@@ -1,23 +1,28 @@
 import PropTypes from 'prop-types';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import { Page, VideoCard } from '../../../components';
-import { getAcademyVideos, getGenreBySlug, getVideosByGenreId } from '../../../data';
-import { getActiveTeachersByGenreId } from '../../../data/selectors';
+import { useContent } from '../../../features/catalog/composition/ContentProvider';
 import withRouter from '../../../hocs/withRouter';
+import { teacherProfileLink } from '../../Teachers/components/TeacherProfileOverlay';
 
 import '../css/dance-videos.css';
+import GenreCourses from './GenreCourses';
 
 /**
  * One dance style: what it looks like, and who teaches it.
  *
- * The videos are the preview — the academy's own footage of the class — and
- * the teachers under them link straight to their profile, so choosing a style
- * and choosing a teacher are the same journey rather than two.
+ * The teachers come first, and open their profile over this page rather than
+ * leaving it, so choosing a style and choosing a teacher are the same journey.
+ * The videos are the preview: the academy's own footage of the class.
  */
 function DanceVideos(props) {
-  const { params, navigate } = props;
+  const { params } = props;
+  const { pathname } = useLocation();
   const { genreSlug } = params;
+  const {
+    getAcademyVideos, getActiveTeachersByGenreId, getGenreBySlug, getVideosByGenreId,
+  } = useContent();
 
   const genre = getGenreBySlug(genreSlug);
   const videos = genre ? getVideosByGenreId(genre.id) : [];
@@ -25,16 +30,18 @@ function DanceVideos(props) {
   // Shown in place of this style's own footage, which most styles lack.
   const academyVideos = genre && videos.length === 0 ? getAcademyVideos() : [];
 
+  // A link, not navigate(-1): a visitor who arrived by a shared link has no
+  // previous entry on this site to go back to.
   const back = (
-    <button
-      className="dance-videos__back"
-      type="button"
-      aria-label="Volver"
-      onClick={() => navigate(-1)}
-    >
-      <i className="icon-arrow-left" aria-hidden="true" />
-    </button>
+    <Link className="dance-videos__back" to="/dances">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15 18l-6-6 6-6" />
+      </svg>
+      Todas las clases
+    </Link>
   );
+
+  const teacherLink = teacherProfileLink(pathname);
 
   return (
     <Page
@@ -43,6 +50,38 @@ function DanceVideos(props) {
       action={back}
       className="dance-videos"
     >
+      {teachers.length > 0 && (
+        <section className="dance-videos__teachers">
+          <h2 className="dance-videos__subheading">Quién la dicta</h2>
+          <ul className="dance-videos__teacher-list">
+            {teachers.map((teacher) => (
+              <li key={teacher.id}>
+                <Link
+                  className="dance-videos__teacher"
+                  to={teacherLink(teacher).to}
+                  state={teacherLink(teacher).state}
+                >
+                  {teacher.image ? (
+                    <img
+                      className="dance-videos__teacher-image"
+                      src={teacher.image}
+                      alt=""
+                    />
+                  ) : (
+                    <span className="dance-videos__teacher-initials" aria-hidden="true">
+                      {teacher.initials}
+                    </span>
+                  )}
+                  <span className="dance-videos__teacher-name">{teacher.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {genre && <GenreCourses genreId={genre.id} />}
+
       {videos.length > 0 && (
         <ul className="dance-videos__container">
           {videos.map((video) => (
@@ -60,7 +99,7 @@ function DanceVideos(props) {
          * thing the visitor came for anyway: when the class runs.
          */
         <div className="dance-videos__empty">
-          <p className="text-md dance-videos__empty-title">
+          <p className="dance-videos__empty-title">
             Todavía no hay videos de
             {' '}
             {genre.name}
@@ -80,7 +119,7 @@ function DanceVideos(props) {
          * content it does not have.
          */
         <section className="dance-videos__academy">
-          <h2 className="heading-xs dance-videos__subheading">
+          <h2 className="dance-videos__subheading">
             Videos de la academia
           </h2>
           <ul className="dance-videos__container">
@@ -93,38 +132,12 @@ function DanceVideos(props) {
         </section>
       )}
 
-      {teachers.length > 0 && (
-        <section className="dance-videos__teachers">
-          <h3 className="heading-xs dance-videos__subheading">Quién la dicta</h3>
-          <ul className="dance-videos__teacher-list">
-            {teachers.map((teacher) => (
-              <li key={teacher.id}>
-                <Link className="dance-videos__teacher" to={`/teachers/${teacher.id}`}>
-                  {teacher.image ? (
-                    <img
-                      className="dance-videos__teacher-image"
-                      src={teacher.image}
-                      alt=""
-                    />
-                  ) : (
-                    <span className="dance-videos__teacher-initials" aria-hidden="true">
-                      {teacher.initials}
-                    </span>
-                  )}
-                  <span className="text-sm dance-videos__teacher-name">{teacher.name}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </Page>
   );
 }
 
 DanceVideos.propTypes = {
   params: PropTypes.instanceOf(Object).isRequired,
-  navigate: PropTypes.func.isRequired,
 };
 
 export default withRouter(DanceVideos);

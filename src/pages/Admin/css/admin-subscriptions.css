@@ -1,0 +1,146 @@
+.admin-subscriptions__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.admin-subscriptions__asked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs, 0.2rem);
+}
+
+.admin-subscriptions__alert {
+  color: var(--error, inherit);
+}
+
+/* The filter reads as one tile group, as the mockup draws it: a framed bar, the chosen tile raised. */
+.admin-subscriptions__filter {
+  align-self: flex-start;
+  padding: var(--space-3xs);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.admin-subscriptions__filter .chip-group__legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.admin-subscriptions__filter .chip-group__chips {
+  gap: var(--space-3xs);
+}
+
+.admin-subscriptions__filter .chip-group__label {
+  min-height: 4rem;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 1.5rem;
+}
+
+.admin-subscriptions__filter .chip-group__input:checked + .chip-group__label {
+  background: var(--neutral-700);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.admin-subscriptions__filter
+  .chip-group__input:checked
+  + .chip-group__label::before {
+  content: none;
+}
+
+.admin-subscriptions__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.admin-subscriptions__avatar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 50%;
+  background: var(--neutral-700);
+  color: var(--neutral-200);
+  font-size: 1.3rem;
+}
+
+.admin-subscriptions__name {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-subscriptions__name:hover {
+  text-decoration: underline;
+}
+
+.admin-subscriptions__strong {
+  font-weight: 600;
+}
+
+.admin-subscriptions__price {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-subscriptions__chip {
+  align-self: flex-start;
+  padding: 0 var(--space-2xs);
+  border: 1px solid var(--text-secondary);
+  border-radius: var(--radius-pill);
+  color: var(--neutral-200);
+  font-size: 1.3rem;
+  line-height: 2.2rem;
+}
+
+.admin-subscriptions__chip--pending {
+  border-color: var(--mustard-100);
+  color: var(--mustard-100);
+  font-weight: 600;
+}
+
+.admin-subscriptions__chip--confirmed {
+  border-color: transparent;
+  background: #302241;
+  color: #e3d3f7;
+}
+
+/* A ghost "Rechazar" reads in the soft violet the mockup uses. */
+.admin-subscriptions__reject {
+  color: #e3d3f7;
+}
+
+.admin-subscriptions__facts {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: var(--space-2xs) var(--space-sm);
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 2.2rem;
+}
+
+.admin-subscriptions__facts dt {
+  color: var(--text-secondary);
+}
+
+.admin-subscriptions__facts dd {
+  margin: 0;
+}
+
+.admin-subscriptions__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}

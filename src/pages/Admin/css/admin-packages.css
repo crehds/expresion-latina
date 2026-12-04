@@ -1,0 +1,99 @@
+.admin-packages__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.admin-packages__courses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  border: 0;
+  padding: 0;
+}
+
+.admin-packages__course {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  min-height: 5.6rem;
+  box-sizing: border-box;
+  padding: var(--space-2xs) var(--space-xs);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  cursor: pointer;
+}
+
+/* A chosen course is lit in the accent, as the mockup's checked card. */
+.admin-packages__course:has(input:checked) {
+  border-color: var(--accent-violet);
+  background: #302241;
+}
+
+.admin-packages__course input {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  accent-color: var(--accent-bright);
+}
+
+.admin-packages__course-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 1.5rem;
+  line-height: 2.2rem;
+}
+
+.admin-packages__course .field__hint {
+  display: block;
+  font-size: 1.3rem;
+}
+
+.admin-packages__name {
+  font-weight: 600;
+}
+
+.admin-packages__price {
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-packages__chip {
+  display: inline-block;
+  padding: 0 var(--space-2xs);
+  border-radius: var(--radius-pill);
+  background: var(--neutral-700);
+  color: var(--neutral-200);
+  font-size: 1.3rem;
+  line-height: 2.2rem;
+  white-space: nowrap;
+}
+
+.admin-packages__chip--active {
+  background: #302241;
+  color: #e3d3f7;
+}
+
+.admin-packages__hint {
+  max-width: 72rem;
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 2.2rem;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--neutral-200);
+}
+
+.admin-packages__courses-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-packages__alert {
+  color: var(--error, inherit);
+}

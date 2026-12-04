@@ -1,0 +1,11 @@
+.payment-fields {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-sm);
+}
+
+@media (min-width: 600px) {
+  .payment-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

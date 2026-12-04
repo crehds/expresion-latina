@@ -45,6 +45,41 @@ async function fill(user, {
 }
 
 describe('SignUpForm', () => {
+  describe('the marketing box', () => {
+    const box = () => screen.getByRole('checkbox', {
+      name: /Quiero recibir novedades y promociones de la academia por WhatsApp o correo\./,
+    });
+
+    it('is optional, unchecked, and explains WhatsApp needs a phone added in Mi cuenta', () => {
+      renderForm();
+
+      expect(box()).not.toBeChecked();
+      expect(screen.getByText(/Opcional/)).toBeInTheDocument();
+      expect(screen.getByText(/WhatsApp si agregas tu teléfono en Mi cuenta/)).toBeInTheDocument();
+    });
+
+    it('sends marketing when it is ticked', async () => {
+      const user = userEvent.setup();
+      const { auth } = renderForm();
+
+      await fill(user);
+      await user.click(box());
+      await user.click(submit());
+
+      expect(auth.signUp).toHaveBeenCalledWith(expect.objectContaining({ marketing: true }));
+    });
+
+    it('sends no marketing when it is left alone', async () => {
+      const user = userEvent.setup();
+      const { auth } = renderForm();
+
+      await fill(user);
+      await user.click(submit());
+
+      expect(auth.signUp.mock.calls[0][0]).not.toHaveProperty('marketing');
+    });
+  });
+
   it('has labelled name, email and password fields and a button', () => {
     renderForm();
 
@@ -95,6 +130,8 @@ describe('SignUpForm', () => {
       await user.tab();
       expect(password()).toHaveFocus();
       await user.tab();
+      expect(screen.getByRole('checkbox', { name: /Quiero recibir novedades/ })).toHaveFocus();
+      await user.tab();
       expect(screen.getByRole('checkbox', { name: 'Acepto' })).toHaveFocus();
       await user.tab();
       expect(submit()).toHaveFocus();
@@ -103,9 +140,9 @@ describe('SignUpForm', () => {
     it('draws nothing of its own when the page hands over none', () => {
       renderForm();
 
-      expect(screen.queryByRole('checkbox')).toBeNull();
+      expect(screen.queryByRole('checkbox', { name: 'Acepto' })).toBeNull();
       expect(submit().previousElementSibling).toBe(
-        screen.getByLabelText('Contraseña').closest('.auth-field'),
+        screen.getByRole('checkbox', { name: /Quiero recibir novedades/ }).closest('.auth-marketing'),
       );
     });
   });

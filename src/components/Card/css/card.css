@@ -1,0 +1,26 @@
+/* The look of the course page's "Resumen": a quiet border around one topic. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-md);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  /* The root is 62.5%, so text without a size renders at 10px; use the body size. */
+  font-size: 1.6rem;
+  line-height: 1.5;
+}
+
+.card__title {
+  margin: 0;
+}
+
+.card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--surface-border);
+}

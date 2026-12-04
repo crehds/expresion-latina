@@ -1,14 +1,29 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  MemoryRouter, Route, Routes, useLocation,
+} from 'react-router-dom';
 
+import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
+import {
+  BEFORE, packages, rows,
+} from '../../features/subscriptions/ui/public/offersFixture.testutil';
+import BackendContext from '../../shared/backend/BackendContext';
 import DanceGenres from './DanceGenres';
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="where">{pathname + search}</output>;
+}
 
 function renderAt(path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/dances/*" element={<DanceGenres />} />
-      </Routes>
+      <ContentTestProvider>
+        <Where />
+        <Routes>
+          <Route path="/dances/*" element={<DanceGenres />} />
+        </Routes>
+      </ContentTestProvider>
     </MemoryRouter>,
   );
 }
@@ -28,6 +43,37 @@ describe('DanceGenres', () => {
 
     expect(screen.getByText('Latin Urban').closest('a'))
       .toHaveAttribute('href', '/dances/latin-urban/videos');
+  });
+
+  describe('enrolling from the page of a genre', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('offers "Inscribirme" for its course and leads to the enrollment of that course', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(BEFORE);
+      const backend = {
+        enabled: true,
+        services: {
+          catalog: { loadCatalog: async () => ({ ok: true, data: rows }) },
+          mySubscriptions: { listPackages: async () => ({ ok: true, data: packages }) },
+        },
+      };
+      render(
+        <MemoryRouter initialEntries={['/dances/salsa/videos']}>
+          <BackendContext.Provider value={backend}>
+            <ContentTestProvider>
+              <Routes>
+                <Route path="/dances/*" element={<DanceGenres />} />
+              </Routes>
+            </ContentTestProvider>
+          </BackendContext.Provider>
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByRole('link', { name: 'Inscribirme en Salsa · Principiantes' }))
+        .toHaveAttribute('href', '/enroll?course=c-salsa');
+      expect(screen.getByRole('heading', { name: 'Salsa' })).toBeInTheDocument();
+    });
   });
 
   describe('the videos of a genre', () => {
@@ -55,6 +101,36 @@ describe('DanceGenres', () => {
       renderAt('/dances/tango/videos');
 
       expect(screen.getByRole('heading', { name: /no encontrado/i })).toBeInTheDocument();
+    });
+
+    describe('the teachers of a genre', () => {
+      const teacherLinks = () => screen.getAllByRole('link', { name: /.+/ })
+        .filter((link) => link.getAttribute('href')?.startsWith('/teachers/'));
+
+      it('links each teacher to their own page', () => {
+        renderAt('/dances/salsa/videos');
+
+        expect(teacherLinks().length).toBeGreaterThan(0);
+        teacherLinks().forEach((link) => {
+          expect(link.getAttribute('href')).toMatch(/^\/teachers\/[\w-]+$/);
+        });
+      });
+
+      it('comes before the videos', () => {
+        // Salsa has no footage of its own, so it shows the academy reel: still videos.
+        renderAt('/dances/salsa/videos');
+        const heading = screen.getByRole('heading', { name: 'Quién la dicta' });
+        const video = document.querySelector('video');
+
+        expect(heading.compareDocumentPosition(video)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+    });
+
+    it('offers a named way back to every class', () => {
+      renderAt('/dances/salsa/videos');
+
+      expect(screen.getByRole('link', { name: /Todas las clases/ }))
+        .toHaveAttribute('href', '/dances');
     });
   });
 });

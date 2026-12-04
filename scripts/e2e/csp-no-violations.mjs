@@ -9,24 +9,28 @@
  *
  *  1. The default build, with the backend feature off.
  *  2. A build with a (fake) Supabase project configured, which widens
- *     `connect-src` to that origin. On the public routes nothing may call that
- *     origin and the supabase-js chunk must not even be requested, because no
+ *     `connect-src` to that origin. On the public routes the only calls to that
+ *     origin are the plain GETs of the public catalog tables, which every page
+ *     reads, and the supabase-js chunk must not even be requested, because no
  *     session is stored: the feature stays lazy until it is needed. This build
  *     also visits the privacy notice, which is static and so held to the same
  *     rule, and the login page, which uses the backend by design: it loads
  *     supabase-js and asks the (fake, here aborted) origin which providers are
  *     on, so on that page those requests are expected and only the policy
  *     violations count. The account page and the pages of the administration
- *     (the member directory, the page of one member and the attendance page) start a session on
+ *     (the people list, the person file and the attendance page) start a session on
  *     mount, which loads supabase-js by design too, before they send a visitor
  *     with no session to the login page.
  *
  * The privacy notice, the email link page (/auth/confirm, visited with no
  * token, so it shows its invalid-link state), the account page (/account,
  * which sends a visitor with no session to the login page) and the pages of
- * the administration (/admin/members, the page of one member under it and
- * /admin/attendance, which do the same) exist only while the feature is on, so the first build
- * also visits them, expecting the not-found page.
+ * the administration (/admin/people, the person file under it and
+ * /admin/attendance, which do the same), the terms page and a single class's
+ * page exist only while the feature is on, so the first build also visits them,
+ * expecting the not-found page. The second build visits the terms page, static
+ * like the privacy notice, and a single class's page, which reads only the
+ * public catalog.
  *
  * It reads the tracked content as it is and writes nothing tracked: each build
  * goes to a temporary directory that is removed afterwards. Requests to any
@@ -63,6 +67,18 @@ const FAKE_SUPABASE_ORIGIN = 'https://abcd1234.supabase.co';
 // Marker of the supabase-js bundle (auth-js's client class survives minifying).
 const SUPABASE_JS_MARKER = 'GoTrueClient';
 
+// The public catalog every page reads without a session, with plain GETs and
+// never through supabase-js (src/features/catalog/adapters/catalogAdapter.js).
+const CATALOG_TABLES = new Set([
+  'genres', 'teachers', 'teacher_genres', 'holidays', 'courses', 'course_cycles', 'cycle_slots', 'rooms',
+  'class_cancellations',
+  'rental_blocks',
+  'single_class_offers',
+]);
+const isCatalogRead = (request, pathname) => request.method() === 'GET'
+  && pathname.startsWith('/rest/v1/')
+  && CATALOG_TABLES.has(pathname.slice('/rest/v1/'.length));
+
 // The pages that depend on the feature switch. `heading` is what proves the
 // page rendered under the policy, and that it is the right page and not a blank
 // one. `usesBackend` says whether the page talks to Supabase by design: the
@@ -78,13 +94,21 @@ const CONFIRM_HEADING = 'Enlace no válido';
 const ACCOUNT_PATH = '/account';
 // Same as the account page: with the feature on and no session the admin check
 // starts one and redirects to the login page, so no administrator is needed.
-const ADMIN_MEMBERS_PATH = '/admin/members';
-// The page of one member. The id is well formed and belongs to nobody, which
+const ADMIN_PEOPLE_PATH = '/admin/people';
+// The person file. The id is well formed and belongs to nobody, which
 // changes nothing here: the admin check turns the visitor away before the page
 // asks for anything.
-const ADMIN_MEMBER_PATH = `${ADMIN_MEMBERS_PATH}/00000000-0000-4000-8000-000000000000`;
+const ADMIN_PERSON_PATH = `${ADMIN_PEOPLE_PATH}/00000000-0000-4000-8000-000000000000`;
 // The attendee list: the same admin check stands in front of it.
 const ADMIN_ATTENDANCE_PATH = '/admin/attendance';
+// The terms page is static, like the privacy notice.
+const TERMS_PATH = '/terms';
+const TERMS_HEADING = 'Términos y condiciones';
+// A single class's page. It reads only the public catalog, and the (fake)
+// catalog read is aborted here, so with the feature on it shows the catalog's
+// error state, which has no heading: what it proves is that the page loads no
+// supabase-js and breaks no policy.
+const SINGLE_CLASS_PATH = '/single-classes/00000000-0000-4000-8000-000000000000';
 
 // The privacy notice goes before the login page: the login page's retries of a
 // request that fails can land after its visit, and the check that attributes a
@@ -98,9 +122,11 @@ const VARIANTS = [
       { path: PRIVACY_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
       { path: CONFIRM_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
       { path: ACCOUNT_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
-      { path: ADMIN_MEMBERS_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
-      { path: ADMIN_MEMBER_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
+      { path: ADMIN_PEOPLE_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
+      { path: ADMIN_PERSON_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
       { path: ADMIN_ATTENDANCE_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
+      { path: TERMS_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
+      { path: SINGLE_CLASS_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
     ],
   },
   {
@@ -113,6 +139,8 @@ const VARIANTS = [
     featureRoutes: [
       { path: PRIVACY_PATH, heading: PRIVACY_HEADING, usesBackend: false },
       { path: CONFIRM_PATH, heading: CONFIRM_HEADING, usesBackend: false },
+      { path: TERMS_PATH, heading: TERMS_HEADING, usesBackend: false },
+      { path: SINGLE_CLASS_PATH, heading: null, usesBackend: false },
       { path: '/login', heading: 'Ingresar', usesBackend: true },
       // No session is stored, so the account page starts one (it loads supabase-js
       // by design) and sends the visitor to the login page.
@@ -120,8 +148,8 @@ const VARIANTS = [
       // The same for the admin pages: no session is stored, so the admin check
       // starts one and sends the visitor to the login page before anything of the
       // administration is requested or shown.
-      { path: ADMIN_MEMBERS_PATH, heading: 'Ingresar', usesBackend: true },
-      { path: ADMIN_MEMBER_PATH, heading: 'Ingresar', usesBackend: true },
+      { path: ADMIN_PEOPLE_PATH, heading: 'Ingresar', usesBackend: true },
+      { path: ADMIN_PERSON_PATH, heading: 'Ingresar', usesBackend: true },
       { path: ADMIN_ATTENDANCE_PATH, heading: 'Ingresar', usesBackend: true },
     ],
   },
@@ -188,7 +216,8 @@ async function visitRoutes(browser, baseUrl, variant, routes, supabaseChunks) {
       return;
     }
     const { origin: target, pathname } = new URL(request.url());
-    if (variant.supabaseOrigin && target === variant.supabaseOrigin) {
+    if (variant.supabaseOrigin && target === variant.supabaseOrigin
+      && !isCatalogRead(request, pathname)) {
       problems.push(`${visit.path}: pidió ${request.url()} sin una sesión guardada.`);
     }
     if (target === origin && supabaseChunks.some((chunk) => pathname.endsWith(chunk))) {
@@ -305,9 +334,9 @@ async function main() {
   console.log(
     '\nNinguna ruta pública viola la política de seguridad, con la función apagada y encendida, '
     + 'ni tampoco el aviso de privacidad ni la página del enlace del correo (no encontrados con la '
-    + 'función apagada, sin pedir nada al backend con la función encendida) ni la página de '
-    + 'ingreso ni las de la cuenta y de administración (el directorio de miembros, la página de '
-    + 'un miembro y la de asistencia: no encontradas con la función apagada; con la función encendida y sin sesión '
+    + 'función apagada, sin pedir al backend más que el catálogo público con la función encendida) ni la página de '
+    + 'ingreso ni las de la cuenta y de administración (Personas, la ficha de una persona y '
+    + 'la de asistencia: no encontradas con la función apagada; con la función encendida y sin sesión '
     + 'llevan al ingreso).',
   );
 }

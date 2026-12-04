@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 
 import { Page } from '../../components';
+import { safePath } from '../../shared/navigation/safePath';
 import { useSession } from '../../features/accounts/composition/SessionProvider';
 import ConsentCheckbox from '../../features/accounts/ui/ConsentCheckbox';
 import GoogleButton from '../../features/accounts/ui/GoogleButton';
@@ -39,8 +40,13 @@ const TITLES = {
 export default function Login() {
   const { status, start } = useSession();
   const location = useLocation();
-  // An expired recovery link sends the member here to ask for a new one.
-  const [view, setView] = useState(location.state?.forgotPassword ? 'reset' : 'signIn');
+  const [params] = useSearchParams();
+  // An expired recovery link sends the member here to ask for a new one, and a
+  // link with ?vista=registro opens the sign-up view.
+  const [view, setView] = useState(() => {
+    if (location.state?.forgotPassword) return 'reset';
+    return params.get('vista') === 'registro' ? 'signUp' : 'signIn';
+  });
   const [consentAccepted, setConsentAccepted] = useState(false);
 
   useEffect(() => {
@@ -48,7 +54,7 @@ export default function Login() {
   }, [start]);
 
   if (status === 'signed-in') {
-    return <Navigate to="/" replace />;
+    return <Navigate to={safePath(location.state?.from)} replace />;
   }
 
   const signingUp = view === 'signUp';

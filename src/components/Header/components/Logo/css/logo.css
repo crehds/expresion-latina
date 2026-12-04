@@ -1,16 +1,16 @@
 /*
  * Sized by height so the bar decides how tall it is and the width follows.
  * The old rule set a 14rem width against whatever height the row happened to
- * give it, which squashed the wordmark flat.
+ * give it, which squashed the wordmark flat. The heights fit the redesigned bar.
  */
 .logo__img {
   display: block;
   width: auto;
-  height: 4.8rem;
+  height: 4rem;
 }
 
 @media (min-width: 768px) {
   .logo__img {
-    height: 6.4rem;
+    height: 4.8rem;
   }
 }

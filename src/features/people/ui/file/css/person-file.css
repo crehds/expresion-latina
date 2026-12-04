@@ -1,0 +1,419 @@
+.person-file {
+  gap: var(--space-sm);
+}
+
+.person-file__back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-3xs);
+  min-height: 4.4rem;
+  color: var(--text-secondary);
+  font-size: 1.5rem;
+  text-decoration: none;
+}
+
+.person-file__back:hover {
+  color: var(--text-primary);
+}
+
+.person-file__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.person-file__who {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.person-file__avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 5.6rem;
+  height: 5.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-overlay, var(--neutral-700));
+  color: var(--neutral-200);
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+
+.person-file__identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.person-file__name {
+  overflow-wrap: anywhere;
+}
+
+.person-file__account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3xs) var(--space-xs);
+  margin: 0;
+}
+
+.person-file__muted {
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+.person-file__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+.person-file__chip {
+  display: inline-block;
+  padding: 0.2rem var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--neutral-700);
+  color: var(--neutral-200);
+  font-size: 1.3rem;
+  line-height: 2rem;
+  white-space: nowrap;
+}
+
+.person-file__chip--violet {
+  background: #302241;
+  color: #e3d3f7;
+}
+
+.person-file__chip--outline {
+  border: 1px solid var(--surface-border-strong);
+  background: transparent;
+}
+
+.person-file__chip--pending {
+  color: var(--mustard-100);
+}
+
+.person-file__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.person-file__details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.person-file__details > div {
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+
+.person-file__details dt {
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+  line-height: 2rem;
+}
+
+.person-file__details dd {
+  margin: 0.2rem 0 0;
+  font-size: 1.5rem;
+  line-height: 2.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.person-file__tabs {
+  display: flex;
+  align-self: flex-start;
+  gap: var(--space-3xs);
+  padding: var(--space-3xs);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.person-file__tab {
+  min-height: 4rem;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.person-file__tab[aria-selected="true"] {
+  background: var(--neutral-700);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.person-file__classes,
+.person-file__course {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+  line-height: 2rem;
+}
+
+.person-file__course {
+  font-weight: 600;
+}
+
+.person-file__total {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.person-file__total--missing {
+  color: var(--mustard-100);
+}
+
+.person-file__pass-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3xs) var(--space-xs);
+  margin: 0;
+}
+
+.person-file__money {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.person-file__money--end {
+  text-align: end;
+}
+
+@media (max-width: 899.98px) {
+  .person-file__details {
+    grid-template-columns: 10.4rem minmax(0, 1fr);
+    gap: var(--space-3xs) var(--space-xs);
+  }
+
+  .person-file__details > div {
+    display: contents;
+  }
+
+  .person-file__details dt {
+    padding: 0;
+    color: var(--text-secondary);
+    font-size: 1.5rem;
+    line-height: 2.2rem;
+  }
+
+  .person-file__details dd {
+    margin: 0;
+  }
+
+  .person-file__tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-self: stretch;
+  }
+
+  /* Four tabs (with Membresía) are a 2 by 2 grid, as the phone mockup draws them. */
+  .person-file__tabs:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .person-file__tab {
+    min-height: 4.4rem;
+    padding: 0 var(--space-3xs);
+    font-size: 1.4rem;
+  }
+
+  /* A subscription is a card as the phone mockup draws it: name and state on one line. */
+  .person-file .data-table--stacked tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3xs) var(--space-2xs);
+    padding: var(--space-xs) 1.4rem;
+  }
+
+  .person-file .data-table--stacked .data-table__cell {
+    display: block;
+    grid-column: 1 / -1;
+    padding: 0;
+    text-align: start;
+  }
+
+  .person-file .data-table--stacked .data-table__cell::before {
+    content: none;
+  }
+
+  .person-file
+    .data-table--stacked
+    .data-table__cell[data-label="Curso o paquete"] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .person-file .data-table--stacked .data-table__cell[data-label="Estado"] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.person-file__pay {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3xs);
+}
+
+/* The Membresía tab: the state line with its button, and the payments table. */
+.person-file__pass-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.person-file__pass-title {
+  margin: var(--space-sm) 0 0;
+  font-weight: 700;
+}
+
+.person-file__period-days {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.person-file__periods td {
+  vertical-align: top;
+}
+
+/* The delete question is a box under the payment's range, as the mockup draws it. */
+.person-file__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  max-width: 58rem;
+  margin-block-start: var(--space-xs);
+  padding: var(--space-xs) 1.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.person-file__confirm:focus {
+  outline: none;
+}
+
+.person-file__confirm-question {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.person-file__confirm-alert {
+  max-width: 60rem;
+  margin: 0;
+  padding-left: var(--space-xs);
+  border-left: 3px solid var(--accent);
+  color: var(--text-primary);
+}
+
+.person-file__confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+.person-file__periods th:nth-child(2),
+.person-file__periods th:last-child {
+  text-align: end;
+}
+
+/* A table cell stays a table cell (a flex cell loses its column), so the buttons sit inline. */
+.person-file__period-actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.person-file__period-actions .button + .button {
+  margin-inline-start: var(--space-2xs);
+}
+
+@media (max-width: 899.98px) {
+  .person-file__pass-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .person-file__periods {
+    overflow-x: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .person-file__periods thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .person-file__periods table,
+  .person-file__periods tbody {
+    display: block;
+  }
+
+  /* A payment is a card: chip and days, the range, then the actions. */
+  .person-file__periods tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3xs) var(--space-2xs);
+    margin-block-end: var(--space-xs);
+    padding: var(--space-xs) 1.4rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+  }
+
+  .person-file__periods .data-table__cell {
+    display: block;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .person-file__period-state {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .person-file__period-days {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .person-file__period-range {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .person-file__period-actions {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    text-align: start;
+  }
+}

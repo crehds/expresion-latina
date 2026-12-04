@@ -18,12 +18,17 @@ function Genre({ name, slug, teachers }) {
   return (
     <li className="dance-genre">
       <Link to={`/dances/${slug}/videos`} className="dance-genre__link">
-        <p className="text-lg dance-genre__name">{name}</p>
-        {names.length > 0 && (
-          <p className="text-sm dance-genre__meta">
-            {rest > 0 ? `${shown} +${rest}` : shown}
-          </p>
-        )}
+        <span className="dance-genre__text">
+          <span className="dance-genre__name">{name}</span>
+          {names.length > 0 && (
+            <span className="dance-genre__meta">
+              {rest > 0 ? `${shown} +${rest}` : shown}
+            </span>
+          )}
+        </span>
+        <svg className="dance-genre__chevron" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 18l6-6-6-6" />
+        </svg>
       </Link>
     </li>
   );
