@@ -79,6 +79,22 @@ describe('RoomAgenda', () => {
     expect(NEXT_MONDAY).toBe('2099-02-09');
   });
 
+  it('lists a single class of the academy on its day, and its time is not free', async () => {
+    const user = userEvent.setup();
+    const offer = {
+      id: 'k1', name: 'Sueltísima', genre_id: 'salsa', teacher_id: 't1', day: '2099-02-05', starts_at: '16:00:00', ends_at: '17:00:00',
+    };
+    renderAgenda(baseRows({ singleClassOffers: [offer] }));
+
+    // Thursday, after today: the whole opening hours, 14 h 30 min, less the hour of the class.
+    expect(dayButton(/^Jue 5/)).toHaveTextContent('13 h 30 min libres');
+    await pickDay(user, /^Jue 5/);
+    const day = within(chosenDay());
+    expect(day.getByText('Clase suelta · Sueltísima · Marta Díaz')).toBeInTheDocument();
+    expect(day.getByRole('button', { name: /de 08:00 a 16:00$/ })).toBeInTheDocument();
+    expect(day.getByRole('button', { name: /de 17:00 a 22:30$/ })).toBeInTheDocument();
+  });
+
   it('says Sin horas libres and the short free time of a day', () => {
     const full = [
       {

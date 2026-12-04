@@ -121,6 +121,7 @@ export const DAYS_REQUIRED = 'Elige al menos un día de la semana.';
 export const UNTIL_BEFORE_START = 'La fecha final no puede ser anterior a la inicial.';
 export const repeatClash = (date, text) => `${date}: ${text}`;
 export const classNameOf = (genre, level) => (level ? `${genre} · ${level}` : genre);
+export const singleClassNameOf = (name) => `Clase suelta · ${name}`;
 
 // Payments
 export const paymentsTitle = (name) => `Pagos ${name}`;

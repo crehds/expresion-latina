@@ -12,11 +12,17 @@ import { occurrencesOf } from '../domain/recurrence';
 import * as copy from './rentalsAdminCopy';
 import * as calendarCopy from './rentalsCalendarCopy';
 
-/** "Salsa · Básico · Marta Díaz": a class, as the agenda and the calendar name it. */
+/**
+ * "Salsa · Básico · Marta Díaz", or "Clase suelta · Sueltísima · Marta Díaz" for a single class:
+ * a class, as the agenda and the calendar name it.
+ */
 export function classTitle(rows, session) {
   const genre = rows.genres.find((g) => g.id === session.genreId)?.name ?? session.genreId;
   const teacher = rows.teachers.find((t) => t.id === session.teacherId)?.name;
-  return [copy.classNameOf(genre, session.level), teacher].filter(Boolean).join(' · ');
+  const name = session.single
+    ? copy.singleClassNameOf(session.name)
+    : copy.classNameOf(genre, session.level);
+  return [name, teacher].filter(Boolean).join(' · ');
 }
 
 const eventOf = (date, item, fields) => ({
@@ -46,7 +52,12 @@ export function roomWeekEvents({
 
   return dates.flatMap((date) => {
     const occupied = occupancyOf({
-      date, room, sessions: standing.sessions, timeSlots: standing.timeSlots, rentals: rented,
+      date,
+      room,
+      sessions: standing.sessions,
+      timeSlots: standing.timeSlots,
+      rentals: rented,
+      singleClasses: rows.singleClassOffers ?? [],
     }).map((item) => {
       if (item.kind === 'class') {
         return eventOf(date, item, { kind: 'class', title: classTitle(rows, item.source) });
