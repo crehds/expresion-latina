@@ -29,6 +29,11 @@ function blocksForWeekday(rentalBlocks, weekday) {
   return rentalBlocks.filter((block) => block.date === date);
 }
 
+/** The academy's single classes of that same date, earliest first. */
+function singleClassesForWeekday(singleClasses, weekday) {
+  return blocksForWeekday(singleClasses, weekday).sort((a, b) => a.start.localeCompare(b.start));
+}
+
 /** Today when the academy teaches today, otherwise the first day it does. */
 function initialWeekday(days) {
   const today = new Date().getDay();
@@ -51,8 +56,10 @@ class ScheduleView extends Component {
 
     // A day holding only a rented space is still a day of the schedule.
     const active = new Set(context.getActiveDays().map((day) => day.id));
+    const singleClasses = context.singleClasses ?? [];
     this.days = context.days.filter((day) => active.has(day.id)
-      || blocksForWeekday(context.rentalBlocks, day.weekday).length > 0);
+      || blocksForWeekday(context.rentalBlocks, day.weekday).length > 0
+      || blocksForWeekday(singleClasses, day.weekday).length > 0);
     this.mediaQuery = window.matchMedia(WIDE_SCREEN);
 
     this.state = {
@@ -78,8 +85,18 @@ class ScheduleView extends Component {
   render() {
     const { selectedWeekday, isWide } = this.state;
     const currentWeekday = new Date().getDay();
-    const { getSessionsForWeekday, hasPublishedSchedule, rentalBlocks } = this.context;
+    const {
+      getSessionsForWeekday, hasPublishedSchedule, rentalBlocks, getTeacherById, getGenreById,
+      singleClasses = [],
+    } = this.context;
     const getBlocksForWeekday = (weekday) => blocksForWeekday(rentalBlocks, weekday);
+    const getSingleClassesForWeekday = (weekday) => (
+      singleClassesForWeekday(singleClasses, weekday)
+    );
+    const singleClassNames = (single) => ({
+      teacherName: getTeacherById(single.teacherId)?.name,
+      genreName: getGenreById(single.genreId)?.name,
+    });
 
     if (!hasPublishedSchedule()) {
       return (
@@ -102,6 +119,8 @@ class ScheduleView extends Component {
             days={this.days}
             sessionsByWeekday={getSessionsForWeekday}
             rentalBlocksByWeekday={getBlocksForWeekday}
+            singleClassesByWeekday={getSingleClassesForWeekday}
+            singleClassNames={singleClassNames}
             currentWeekday={currentWeekday}
             renderSessionAction={renderSessionAction}
             teacherLink={teacherLink}
@@ -130,6 +149,8 @@ class ScheduleView extends Component {
               day={selectedDay}
               sessions={getSessionsForWeekday(selectedWeekday)}
               rentalBlocks={getBlocksForWeekday(selectedWeekday)}
+              singleClasses={getSingleClassesForWeekday(selectedWeekday)}
+              singleClassNames={singleClassNames}
               renderSessionAction={renderSessionAction}
               teacherLink={teacherLink}
             />

@@ -14,6 +14,7 @@ const TABLES = {
   rental_blocks: [{
     room_id: 'sala-1', date: '2026-12-08', starts_at: '10:00:00', ends_at: '12:00:00', title: null,
   }],
+  single_class_offers: [{ id: 'k1', name: 'Taller de giros', price: 35 }],
 };
 
 // Answers each `fetchRows(table, columns)` with the rows of that table, or
@@ -29,7 +30,7 @@ function fakeFetchRows({ failOn = null, error = Object.assign(new Error('private
 }
 
 describe('createCatalogAdapter', () => {
-  it('loads the ten catalog sources and nothing else', async () => {
+  it('loads the eleven catalog sources and nothing else', async () => {
     const { fetchRows, requests } = fakeFetchRows();
 
     const result = await createCatalogAdapter(fetchRows).loadCatalog();
@@ -47,6 +48,7 @@ describe('createCatalogAdapter', () => {
         rooms: TABLES.rooms,
         classCancellations: TABLES.class_cancellations,
         rentalBlocks: TABLES.rental_blocks,
+        singleClassOffers: TABLES.single_class_offers,
       },
     });
     expect(requests.map(({ table }) => table).sort()).toEqual(Object.keys(TABLES).sort());
@@ -62,7 +64,16 @@ describe('createCatalogAdapter', () => {
     expect(columnsOf('courses')).not.toMatch(/rented/);
   });
 
-  it('reads the cycles with their dates, monthly price and slots, and no other price', async () => {
+  it('reads the single_class_offers view: the places left and the price, and no sign-up', async () => {
+    const { fetchRows, requests } = fakeFetchRows();
+
+    await createCatalogAdapter(fetchRows).loadCatalog();
+
+    const { columns } = requests.find((request) => request.table === 'single_class_offers');
+    expect(columns).toBe('id, name, genre_id, teacher_id, day, starts_at, ends_at, price, places, places_left');
+  });
+
+  it('reads the cycles with their dates, monthly price and slots, and no other price but a single-class one', async () => {
     const { fetchRows, requests } = fakeFetchRows();
 
     await createCatalogAdapter(fetchRows).loadCatalog();
@@ -70,7 +81,7 @@ describe('createCatalogAdapter', () => {
     const columnsOf = (table) => requests.find((request) => request.table === table).columns;
     expect(columnsOf('course_cycles')).toBe('id, course_id, starts_on, ends_on, monthly_price');
     expect(columnsOf('cycle_slots')).toBe('id, cycle_id, weekday, starts_at, ends_at');
-    const others = requests.filter(({ table }) => table !== 'course_cycles');
+    const others = requests.filter(({ table }) => !['course_cycles', 'single_class_offers'].includes(table));
     expect(others.map(({ columns }) => columns).join(',')).not.toMatch(/price/);
   });
 

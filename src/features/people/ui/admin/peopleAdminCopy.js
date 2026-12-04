@@ -7,6 +7,7 @@ const OWN = {
   NOT_FOUND: 'No encontramos a esa persona. Puede que otra persona la haya cambiado. Recarga la página.',
   INVALID: 'Revisa los datos: alguno no es válido.',
   DUPLICATE: 'Esa persona ya tiene una cuenta.',
+  OVERLAP: 'No se pueden vincular todavía: las dos tienen una inscripción pendiente o confirmada a la misma clase suelta o al mismo ciclo. Rechaza una de las dos inscripciones y vuelve a intentarlo.',
 };
 export const errorMessage = (code) => OWN[code] ?? SAVE_ERROR;
 
@@ -29,6 +30,9 @@ export const WITHOUT_ACCOUNT = 'Sin cuenta';
 export const PASS_ACTIVE = 'Membresía vigente';
 export const NOTHING_ACTIVE = 'Sin suscripción ni membresía';
 export const NO_CONTACT = 'Sin contacto';
+export const POSSIBLE_DUPLICATE = 'Posible duplicado';
+export const REVIEW = 'Revisar';
+export const reviewLabel = (name) => `Revisar el posible duplicado de ${name}`;
 
 export const NEW = 'Nueva persona';
 export const EDIT = 'Editar';

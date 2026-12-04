@@ -87,7 +87,7 @@ export function sessionsOnDates(rows, { dates, days }) {
  *
  * @param {object} rows `{genres, teachers, teacherGenres, holidays, rooms,
  *   courses, courseCycles, cycleSlots, classCancellations?,
- *   rentalBlocks?}` as the catalog adapter reads them
+ *   rentalBlocks?, singleClassOffers?}` as the catalog adapter reads them
  * @param {{today: string, days: object[]}} context today's Lima date (ISO) and
  *   the static days, which name the weekdays
  */
@@ -145,7 +145,22 @@ export default function rowsToAcademy(rows, { today, days }) {
       title: block.title ?? null,
     }));
 
+  // The academy's single classes that have not ended (the public view lists nothing else). All of
+  // them, not only this week's: each has its own page. The schedule picks the day.
+  const singleClasses = (rows.singleClassOffers ?? []).map((offer) => ({
+    id: offer.id,
+    name: offer.name,
+    genreId: offer.genre_id,
+    teacherId: offer.teacher_id,
+    date: offer.day,
+    start: toMinute(offer.starts_at),
+    end: toMinute(offer.ends_at),
+    price: Number(offer.price),
+    places: offer.places,
+    placesLeft: offer.places_left,
+  }));
+
   return {
-    genres, teachers, sessions, timeSlots, holidays, rentalBlocks,
+    genres, teachers, sessions, timeSlots, holidays, rentalBlocks, singleClasses,
   };
 }

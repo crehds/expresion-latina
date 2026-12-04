@@ -22,6 +22,9 @@ import { createPeopleAdminAdapter } from '../features/people/adapters/peopleAdmi
 import { createMyPersonAdapter } from '../features/people/adapters/myPersonAdapter';
 import { createMySubscriptionsAdapter } from '../features/subscriptions/adapters/mySubscriptionsAdapter';
 import { createSubscriptionsAdminAdapter } from '../features/subscriptions/adapters/subscriptionsAdminAdapter';
+import { createMySingleClassesAdapter } from '../features/singleClasses/adapters/mySingleClassesAdapter';
+import { createSingleClassSignUpAdapter } from '../features/singleClasses/adapters/singleClassSignUpAdapter';
+import { createSingleClassesAdminAdapter } from '../features/singleClasses/adapters/singleClassesAdminAdapter';
 import { fetchAuthSettings, fetchPublicRows } from '../shared/backend/client';
 
 export default function createServices(getClient) {
@@ -40,5 +43,8 @@ export default function createServices(getClient) {
     mySubscriptions: createMySubscriptionsAdapter(getClient),
     subscriptionsAdmin: createSubscriptionsAdminAdapter(getClient),
     courseAttendance: createCourseAttendanceAdapter(getClient),
+    singleClassesAdmin: createSingleClassesAdminAdapter(getClient),
+    singleClassSignUp: createSingleClassSignUpAdapter(getClient),
+    mySingleClasses: createMySingleClassesAdapter(getClient),
   };
 }

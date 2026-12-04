@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import SessionContext from '../../features/accounts/composition/SessionProvider';
 import BackendContext from '../../shared/backend/BackendContext';
@@ -27,7 +28,7 @@ const ROSTER = [
   { kind: 'makeup', name: 'Rosa Huamán Torres', absent: false },
 ];
 
-function renderPage({ session = signedIn, teacher = { teacherId: 't-1' } } = {}) {
+function renderPage({ session = signedIn, teacher = { teacherId: 't-1' }, mySingleClasses } = {}) {
   const courseAttendance = {
     myTeacher: vi.fn(async () => ok(teacher)),
     summaries: vi.fn(async () => ok([CLASS])),
@@ -35,6 +36,7 @@ function renderPage({ session = signedIn, teacher = { teacherId: 't-1' } } = {})
   };
   const services = {
     courseAttendance,
+    ...(mySingleClasses && { mySingleClasses }),
     catalog: {
       loadCatalog: vi.fn(async () => ok({
         genres: [{ id: 'g-1', name: 'Salsa' }],
@@ -122,5 +124,83 @@ describe('MyClasses', () => {
     renderPage({ session: signedOut });
 
     expect(await screen.findByText('Pantalla de ingreso')).toBeInTheDocument();
+  });
+
+  describe('the single classes of the month', () => {
+    const SINGLE = {
+      id: 'sc-1', name: 'Taller de giros de salsa', genreName: 'Salsa', day: '2026-12-26', startsAt: '19:00', endsAt: '21:00', places: 20, signedUp: 18,
+    };
+    const NAMES = Array.from({ length: 18 }, (_, i) => ({ name: `Alumno ${String(i + 1).padStart(2, '0')} Apellido`, absent: false }));
+    const singles = (classes = [SINGLE], roster = NAMES) => ({
+      listClasses: vi.fn(async () => ok(classes)),
+      roster: vi.fn(async () => ok(roster)),
+    });
+
+    it('shows the class with its count and the first names, and asks the month and the roster of the class', async () => {
+      const mySingleClasses = singles();
+      renderPage({ mySingleClasses });
+
+      const card = (await screen.findByRole('heading', { level: 2, name: 'Taller de giros de salsa' })).closest('section');
+      expect(within(card).getByText('Clase suelta')).toBeInTheDocument();
+      expect(within(card).getByText('Sábado 26 de diciembre de 2026 · 19:00 a 21:00')).toBeInTheDocument();
+      expect(within(card).getByText('Próxima')).toBeInTheDocument();
+      expect(within(card).getByText('18 inscritos')).toBeInTheDocument();
+      expect(await within(card).findByText('Alumno 01 Apellido')).toBeInTheDocument();
+      expect(within(card).getAllByRole('listitem')).toHaveLength(6);
+      expect(within(card).getByText('y 12 personas más')).toBeInTheDocument();
+      expect(within(card).getByText('Solo ves nombres. La academia confirma los pagos y registra la asistencia.')).toBeInTheDocument();
+      expect(mySingleClasses.listClasses).toHaveBeenCalledWith('2026-12-01', '2026-12-31');
+      expect(mySingleClasses.roster).toHaveBeenCalledWith('sc-1');
+    });
+
+    it('shows every name on asking, and offers nothing to mark', async () => {
+      renderPage({ mySingleClasses: singles() });
+
+      const card = (await screen.findByRole('heading', { level: 2, name: 'Taller de giros de salsa' })).closest('section');
+      await userEvent.click(await within(card).findByRole('button', { name: 'y 12 personas más' }));
+
+      expect(within(card).getAllByRole('listitem')).toHaveLength(18);
+      expect(within(card).queryAllByRole('checkbox')).toHaveLength(0);
+    });
+
+    it('marks who did not come', async () => {
+      renderPage({ mySingleClasses: singles([SINGLE], [{ name: 'Carla Mendoza', absent: true }]) });
+
+      const list = await screen.findByRole('list', { name: 'Inscritos a la clase suelta' });
+      expect(await within(list).findByText('Faltó')).toBeInTheDocument();
+    });
+
+    it('does not tell a teacher with only single classes that there are no classes', async () => {
+      const service = renderPage({ mySingleClasses: singles() });
+      service.summaries.mockResolvedValue(ok([]));
+
+      await screen.findByRole('heading', { level: 2, name: 'Taller de giros de salsa' });
+      expect(screen.queryByText('Todavía no tienes clases')).not.toBeInTheDocument();
+    });
+
+    it('says the list could not be loaded, and keeps the courses', async () => {
+      renderPage({
+        mySingleClasses: {
+          listClasses: vi.fn(async () => ok([SINGLE])),
+          roster: vi.fn(async () => ({ ok: false, code: 'NETWORK' })),
+        },
+      });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar la lista.');
+      expect(screen.getByRole('list', { name: 'Lista de la clase' })).toBeInTheDocument();
+    });
+
+    it('lets the teacher pick one when the month has several', async () => {
+      const other = {
+        ...SINGLE, id: 'sc-2', name: 'Bachata sensual', day: '2026-12-29',
+      };
+      const mySingleClasses = singles([SINGLE, other]);
+      renderPage({ mySingleClasses });
+
+      await userEvent.click(await screen.findByRole('button', { name: /Bachata sensual/ }));
+
+      expect(await screen.findByRole('heading', { level: 2, name: 'Bachata sensual' })).toBeInTheDocument();
+      expect(mySingleClasses.roster).toHaveBeenCalledWith('sc-2');
+    });
   });
 });

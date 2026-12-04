@@ -72,6 +72,7 @@ function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = unde
         <Routes>
           <Route path="/admin/people" element={<AdminPeople />} />
           <Route path="/admin/people/:personId" element={<FileStub />} />
+          <Route path="/admin/people/:personId/merge" element={<FileStub />} />
         </Routes>
       </MemoryRouter>
     </BackendContext.Provider>,
@@ -87,6 +88,23 @@ describe('AdminPeople: the file goes back here', () => {
     renderPage({}, '/admin/people?q=ana');
     await user.click(await screen.findByRole('link', { name: 'Ana Quispe Mamani' }));
 
+    expect(JSON.parse((await screen.findByTestId('file-state')).textContent))
+      .toEqual({ to: '/admin/people?q=ana', label: 'Volver a personas' });
+  });
+});
+
+describe('AdminPeople: possible duplicate', () => {
+  const FLAGGED = {
+    ...ROSA, id: 'p4', fullName: 'Ana Quispe', possibleDuplicate: true,
+  };
+
+  it('flags only the guests that may be duplicates, with a Revisar link to the merge page that comes back here', async () => {
+    const user = userEvent.setup();
+    renderPage({ search: vi.fn(async () => ({ ok: true, data: [ROSA, FLAGGED] })) }, '/admin/people?q=ana');
+    const row = (await screen.findByText('Ana Quispe')).closest('tr');
+    expect(row).toHaveTextContent('Posible duplicado');
+    expect(screen.getByText('Rosa Huamán Torres').closest('tr')).not.toHaveTextContent('Posible duplicado');
+    await user.click(within(row).getByRole('link', { name: 'Revisar el posible duplicado de Ana Quispe' }));
     expect(JSON.parse((await screen.findByTestId('file-state')).textContent))
       .toEqual({ to: '/admin/people?q=ana', label: 'Volver a personas' });
   });
@@ -329,6 +347,21 @@ describe('AdminPeople', () => {
 
     await waitFor(() => expect(admin.link).toHaveBeenCalledWith({ personId: 'p3', accountPersonId: 'p9' }));
     await waitFor(() => expect(admin.search).toHaveBeenCalledTimes(2));
+  });
+
+  it.each([
+    ['OVERLAP', 'No se pueden vincular todavía: las dos tienen una inscripción pendiente o confirmada a la misma clase suelta o al mismo ciclo. Rechaza una de las dos inscripciones y vuelve a intentarlo.'],
+    ['DUPLICATE', 'Esa persona ya tiene una cuenta.'],
+  ])('says why a link was refused (%s) and keeps the panel open', async (code, message) => {
+    const user = userEvent.setup();
+    renderPage({ link: vi.fn(async () => ({ ok: false, code })) });
+    await screen.findByText('Hugo Campos Tello');
+
+    await user.click(screen.getByRole('button', { name: 'Posible coincidencia: vincular Hugo Campos Tello' }));
+    const panel = await screen.findByRole('dialog', { name: 'Posible coincidencia' });
+    await user.click(within(panel).getByRole('button', { name: 'Vincular con Hugo Campos' }));
+
+    expect(await within(panel).findByText(message)).toBeInTheDocument();
   });
 
   it('opens the form of the person named by ?edit=', async () => {

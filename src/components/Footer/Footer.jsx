@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 import { studio, whatsappLink } from '../../data';
 
 import './css/footer.css';
@@ -69,6 +71,12 @@ export default function Footer() {
             )}
           </div>
         )}
+
+        <div className="footer__block">
+          <p className="footer__heading">Legal</p>
+          <Link className="footer__link" to="/terms">Términos y condiciones</Link>
+          <Link className="footer__link" to="/privacy">Aviso de privacidad</Link>
+        </div>
 
         {(facebook || instagram) && (
           <div className="footer__block">

@@ -33,6 +33,18 @@ describe('createContent', () => {
     expect(() => { content.rentalBlocks[0].start = '11:00'; }).toThrow(TypeError);
   });
 
+  it('has no single classes unless the source lists them, and freezes what it hands out', () => {
+    expect(createContent(fixture).singleClasses).toEqual([]);
+
+    const single = {
+      id: 'c1', name: 'Taller de giros de salsa', day: '2026-12-12', placesLeft: 2,
+    };
+    const content = createContent({ ...fixture, singleClasses: [single] });
+
+    expect(content.singleClasses).toEqual([single]);
+    expect(() => { content.singleClasses[0].placesLeft = 3; }).toThrow(TypeError);
+  });
+
   it('keeps classGenres free of rehearsals', () => {
     const content = createContent({
       ...fixture,

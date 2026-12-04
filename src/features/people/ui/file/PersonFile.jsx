@@ -26,6 +26,7 @@ import useCourseAttendance from '../../../courseAttendance/composition/useCourse
 import { ATTENDANCE_TAB } from '../../../courseAttendance/ui/admin/adminAttendanceCopy';
 import PersonAttendance from '../../../courseAttendance/ui/admin/PersonAttendance';
 import NewSubscriptionPanel from '../../../subscriptions/ui/person/NewSubscriptionPanel';
+import PossibleDuplicate from '../PossibleDuplicate';
 import MembershipTab from './MembershipTab';
 import { describeSubscription, paymentRows, sellableCourses } from './personFileModel';
 import { PaymentsTable, SubscriptionsTable } from './PersonTables';
@@ -155,6 +156,13 @@ export default function PersonFile({ personId }) {
                 {person.accountId ? 'Con cuenta' : 'Sin cuenta'}
               </span>
               {!person.accountId && <span className="person-file__muted">La registró el administrador</span>}
+              {person.possibleDuplicate && (
+                <PossibleDuplicate
+                  personId={person.id}
+                  personName={person.fullName}
+                  state={{ back: { to: location.pathname + location.search, label: 'Volver a la ficha' } }}
+                />
+              )}
             </p>
           </div>
         </div>

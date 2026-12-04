@@ -293,6 +293,10 @@ select is(
         -- rental or date, a window of days (see the view's comment).
         ('public', 'rental_blocks', 'anon', 'SELECT'),
         ('public', 'rental_blocks', 'authenticated', 'SELECT'),
+        -- Single classes (20261209120000_single_classes.sql): the public door is
+        -- this view only, with no row of an ended class and nothing about sign-ups.
+        ('public', 'single_class_offers', 'anon', 'SELECT'),
+        ('public', 'single_class_offers', 'authenticated', 'SELECT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'SELECT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),
@@ -392,6 +396,25 @@ select is(
         ('public', 'admin_delete_person', 'authenticated'),
         ('public', 'set_my_phone', 'authenticated'),
         ('public', 'set_my_marketing', 'authenticated'),
+        -- Single classes (20261209120000_single_classes.sql): the admin's writes
+        -- and reads, each checks private.is_admin ().
+        ('public', 'admin_save_single_class', 'authenticated'),
+        ('public', 'admin_list_single_classes', 'authenticated'),
+        ('public', 'admin_get_single_class', 'authenticated'),
+        ('public', 'admin_single_class_clashes', 'authenticated'),
+        -- Single-class sign-ups (20261209130000_single_class_signups.sql): the
+        -- admin's reads and attendance, a member's own sign-up and list, and the
+        -- teacher's roster and classes (each checks who calls). The web sign-up
+        -- is service_role only and is not listed.
+        ('public', 'admin_single_class_signups', 'authenticated'),
+        ('public', 'admin_mark_single_class_absence', 'authenticated'),
+        ('public', 'admin_clear_single_class_absence', 'authenticated'),
+        ('public', 'single_class_roster', 'authenticated'),
+        ('public', 'my_single_classes', 'authenticated'),
+        ('public', 'my_single_class_signups', 'authenticated'),
+        ('public', 'request_single_class', 'authenticated'),
+        -- Merging two people (20261209140000_merge_people.sql): the admin's write.
+        ('public', 'admin_merge_people', 'authenticated'),
         -- The link the admin confirms (20261203130000_people_admin_link.sql).
         ('public', 'admin_list_person_matches', 'authenticated'),
         ('public', 'admin_link_person', 'authenticated'),

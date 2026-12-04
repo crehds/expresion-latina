@@ -2,11 +2,11 @@ import { buildCsp } from './csp';
 
 const BASE = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://challenges.cloudflare.com",
   "style-src 'self' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data:",
-  'frame-src https://www.google.com',
+  'frame-src https://www.google.com https://challenges.cloudflare.com',
 ];
 const TAIL = [
   "object-src 'none'",
@@ -23,10 +23,10 @@ const directive = (csp, name) => csp
 describe('buildCsp', () => {
   it('produces the exact policy without a Supabase URL', () => {
     expect(buildCsp({ supabaseUrl: undefined })).toBe(
-      "default-src 'self'; script-src 'self'; "
+      "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; "
       + "style-src 'self' https://fonts.googleapis.com; "
       + "font-src 'self' https://fonts.gstatic.com data:; "
-      + "img-src 'self' data:; frame-src https://www.google.com; "
+      + "img-src 'self' data:; frame-src https://www.google.com https://challenges.cloudflare.com; "
       + "connect-src 'self'; object-src 'none'; base-uri 'self'; "
       + "form-action 'self'",
     );
@@ -34,10 +34,10 @@ describe('buildCsp', () => {
 
   it('produces the exact policy with a Supabase URL', () => {
     expect(buildCsp({ supabaseUrl: 'https://abc.supabase.co' })).toBe(
-      "default-src 'self'; script-src 'self'; "
+      "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; "
       + "style-src 'self' https://fonts.googleapis.com; "
       + "font-src 'self' https://fonts.gstatic.com data:; "
-      + "img-src 'self' data:; frame-src https://www.google.com; "
+      + "img-src 'self' data:; frame-src https://www.google.com https://challenges.cloudflare.com; "
       + "connect-src 'self' https://abc.supabase.co; object-src 'none'; "
       + "base-uri 'self'; form-action 'self'",
     );
@@ -107,10 +107,10 @@ describe('buildCsp', () => {
     expect(() => buildCsp({ supabaseUrl: 42 })).toThrow();
   });
 
-  it("never lets script-src carry anything but 'self'", () => {
+  it("never lets script-src carry anything but 'self' and the Turnstile script", () => {
     [undefined, 'https://abc.supabase.co', 'http://127.0.0.1:54321'].forEach((supabaseUrl) => {
       const csp = buildCsp({ supabaseUrl });
-      expect(directive(csp, 'script-src')).toBe("script-src 'self'");
+      expect(directive(csp, 'script-src')).toBe("script-src 'self' https://challenges.cloudflare.com");
       expect(csp).not.toContain('unsafe-inline');
       expect(csp).not.toContain('unsafe-eval');
     });

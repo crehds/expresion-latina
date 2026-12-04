@@ -315,6 +315,55 @@ describe('rowsToAcademy, cancelled dates (S7) and rented courses (A1)', () => {
   });
 });
 
+describe('rowsToAcademy, single classes (delivery 5)', () => {
+  const OFFER = {
+    id: 'k1',
+    name: 'Taller de giros',
+    genre_id: 'salsa',
+    teacher_id: 'a',
+    day: '2026-12-12',
+    starts_at: '19:00:00',
+    ends_at: '21:00:00',
+    price: '35.00',
+    places: 20,
+    places_left: 2,
+  };
+  const academy = (extra) => rowsToAcademy(
+    { ...baseRows(), ...extra },
+    { today: TODAY, days: DAYS },
+  );
+
+  it('shapes every offer, also the ones beyond the eight days (each has its own page)', () => {
+    const later = { ...OFFER, id: 'k2', day: '2027-02-01' };
+    const { singleClasses } = academy({ singleClassOffers: [OFFER, later] });
+    expect(singleClasses).toHaveLength(2);
+    expect(singleClasses[0]).toEqual({
+      id: 'k1',
+      name: 'Taller de giros',
+      genreId: 'salsa',
+      teacherId: 'a',
+      date: '2026-12-12',
+      start: '19:00',
+      end: '21:00',
+      price: 35,
+      places: 20,
+      placesLeft: 2,
+    });
+  });
+
+  it('is an empty list without the view, and leaves every other part of the content as it was', () => {
+    const without = academy({});
+    const withOffers = academy({ singleClassOffers: [OFFER] });
+    expect(without.singleClasses).toEqual([]);
+    const { singleClasses, ...rest } = withOffers;
+    const { singleClasses: none, ...before } = without;
+    expect(rest).toEqual(before);
+    expect(Object.keys(without).sort()).toEqual(
+      ['genres', 'holidays', 'rentalBlocks', 'sessions', 'singleClasses', 'teachers', 'timeSlots'],
+    );
+  });
+});
+
 describe('sessionsOnDates (any date, for the rentals form)', () => {
   it('builds the sessions and time slots of dates far past the public week', () => {
     const out = sessionsOnDates(baseRows(), { dates: ['2027-03-01', '2027-03-02'], days: DAYS });

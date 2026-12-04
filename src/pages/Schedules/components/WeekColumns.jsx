@@ -13,8 +13,9 @@ import '../css/week-columns.css';
  * morning row empty on four days out of five.
  */
 function WeekColumns({
-  days, sessionsByWeekday, rentalBlocksByWeekday = () => [], currentWeekday,
-  renderSessionAction = undefined, teacherLink = undefined,
+  days, sessionsByWeekday, rentalBlocksByWeekday = () => [], singleClassesByWeekday = () => [],
+  singleClassNames = undefined, currentWeekday, renderSessionAction = undefined,
+  teacherLink = undefined,
 }) {
   return (
     <div className="week-columns" style={{ '--week-column-count': days.length }}>
@@ -35,6 +36,8 @@ function WeekColumns({
               day={day}
               sessions={sessionsByWeekday(day.weekday)}
               rentalBlocks={rentalBlocksByWeekday(day.weekday)}
+              singleClasses={singleClassesByWeekday(day.weekday)}
+              singleClassNames={singleClassNames}
               renderSessionAction={renderSessionAction}
               teacherLink={teacherLink}
             />
@@ -53,6 +56,8 @@ WeekColumns.propTypes = {
   })).isRequired,
   sessionsByWeekday: PropTypes.func.isRequired,
   rentalBlocksByWeekday: PropTypes.func,
+  singleClassesByWeekday: PropTypes.func,
+  singleClassNames: PropTypes.func,
   currentWeekday: PropTypes.number.isRequired,
   renderSessionAction: PropTypes.func,
   teacherLink: PropTypes.func,

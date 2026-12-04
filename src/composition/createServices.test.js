@@ -28,6 +28,9 @@ describe('createServices', () => {
       'mySubscriptions',
       'subscriptionsAdmin',
       'courseAttendance',
+      'singleClassesAdmin',
+      'singleClassSignUp',
+      'mySingleClasses',
     ]);
     expect(typeof services.genresAdmin.create).toBe('function');
     expect(typeof services.holidaysAdmin.add).toBe('function');

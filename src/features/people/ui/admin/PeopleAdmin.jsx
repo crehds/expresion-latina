@@ -18,6 +18,7 @@ import usePeopleAdmin from '../../composition/usePeopleAdmin';
 import formatPhone from '../../domain/phone';
 import { STATE_LABEL } from '../../../subscriptions/ui/subscriptionsCopy';
 import usePeopleSubscriptions from './usePeopleSubscriptions';
+import PossibleDuplicate from '../PossibleDuplicate';
 import PersonForm from './PersonForm';
 import PersonMatches from './PersonMatches';
 import * as copy from './peopleAdminCopy';
@@ -149,6 +150,13 @@ export default function PeopleAdmin() {
             >
               {person.fullName}
             </Link>
+            {person.possibleDuplicate && (
+              <PossibleDuplicate
+                personId={person.id}
+                personName={person.fullName}
+                state={fileState}
+              />
+            )}
             {person.hasMatch && (
               <button type="button" className="people-name__match" onClick={() => open('match', person)} aria-label={copy.matchButton(person.fullName)}>
                 {copy.MATCH_TITLE}

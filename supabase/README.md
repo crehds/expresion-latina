@@ -340,6 +340,99 @@ package, with a full or partial plan, and its payments.
 
 The contract (tables, functions, codes) is at the end of the migration.
 
+## Single classes
+
+`20261209120000_single_classes.sql` adds the academy's one-off classes.
+
+- **`single_classes`** holds a class: name, genre, teacher, room (`sala-1`),
+  day, hours (inside 08:00-22:30, as rentals), price above zero, places (at
+  least one), and who created it. Row level security is on and every client
+  privilege is revoked: nobody, the admin included, reads or writes it
+  directly.
+- **Clash rule**: the room is one room. `private.check_room_clashes()` also
+  refuses a single class that overlaps a course class, a rental, an occurrence
+  of a repeating rental or another single class, and a rental, repeating
+  rental or course slot that overlaps a single class (error `23P01`). A
+  cancelled class date or repeating-rental date frees the room; a holiday does
+  not.
+- **Admin RPCs**: `admin_save_single_class` (creates when `p_id` is null,
+  otherwise edits; an ended class cannot be edited), `admin_list_single_classes`
+  (`'upcoming'` or `'past'`), `admin_get_single_class` and
+  `admin_single_class_clashes` (what would clash that day, for the create
+  panel; rentals show only as "Alquiler").
+- **Public read**: the view `single_class_offers` (anon and authenticated)
+  lists classes that have not ended, with `places_left`, and nothing about who
+  signed up.
+
+### Single-class sign-ups
+
+`20261209130000_single_class_signups.sql` makes a sign-up a subscription with
+origin `single` (no plan rows), pointing at its class, with the terms version
+and acceptance time (a guest also the privacy notice version) and `expires_at`
+= the class end in Lima.
+
+- **Places**: pending (not expired) and confirmed sign-ups take a place;
+  rejected, cancelled and expired ones free it. `single_class_offers.places_left`
+  is places minus taken, never below zero; the admin reads count taken,
+  confirmed and pending. Places cannot be edited below what is taken.
+- **Sign-up**: `web_sign_up_single_class` (service_role only, called by the
+  Edge Function after the bot check) returns `ok`, `full`, `not_found` or
+  `rate_limited` (10 guest sign-ups to the class in a minute); a live sign-up
+  with the same email or phone answers `ok` and writes nothing.
+  `request_single_class` is the signed-in person's own.
+- **Possible duplicate**: computed, a guest whose email or phone equals another
+  person's; in `admin_search_people`, `admin_get_person`,
+  `admin_list_subscriptions` and `admin_single_class_signups`.
+- **Attendance**: `admin_mark_single_class_absence` and
+  `admin_clear_single_class_absence` (confirmed sign-up of a class that has
+  started); `single_class_roster` (admin or the class's teacher: names and the
+  absent flag only) and `my_single_classes` (the teacher's classes in a range).
+- Confirm and reject are the existing `admin_confirm_subscription` and
+  `admin_reject_subscription`. A member reads their own sign-ups with
+  `my_single_class_signups`.
+
+### Single-class sign-up form (Edge Function)
+
+The public form of `/single-classes/:classId` does not call the database. It
+posts to the Edge Function `supabase/functions/single-class-signup`, which
+drops a request whose hidden field is filled (it answers `ok` and writes
+nothing), has Cloudflare verify the Turnstile token, and only then calls
+`web_sign_up_single_class` with the service role. It answers `{ "result": ... }`
+with `ok`, `full`, `not_found`, `rate_limited`, `verification_failed` or
+`invalid`; anything unexpected is a 500 with no detail. `verify_jwt` is off in
+`config.toml` because a visitor has no account. The input checks and the answer
+mapping live in `logic.js` and are tested by Vitest
+(`src/features/singleClasses/domain/signUp/edgeFunctionLogic.test.js`).
+
+To run it locally, with the stack up, copy the two Turnstile lines of
+`.env.example` into the root `.env` (they are Cloudflare's always-pass test
+keys, public and never valid in production) and serve the function:
+
+```sh
+npx --yes supabase@2.117.0 functions serve --env-file .env
+```
+
+The function is then at `http://127.0.0.1:34321/functions/v1/single-class-signup`
+(the site reads the base from `VITE_SUPABASE_URL`). It starts its own
+container, so the running stack is not restarted. With the test keys any token
+passes; Cloudflare also documents an always-fail pair
+(`2x00000000000000000000AB` as the site key,
+`2x0000000000000000000000000000000AA` as the secret) to see the
+`verification_failed` answer.
+
+### Merging two people
+
+`20261209140000_merge_people.sql` adds `admin_merge_people(p_keep, p_drop)`
+(admin only), which returns the surviving person. Two people with accounts are
+refused; when the dropped one has the account it is the one kept. Subscriptions
+move with their payments, absences and make-ups; the merge is refused (23505,
+nothing moves) when the survivor would hold two live sign-ups to one single
+class or two live subscriptions on one cycle. The survivor takes a phone or DNI
+it lacks, with or without an account; only a surviving guest also takes a
+missing email and a marketing grant never withdrawn (an account's email is its
+sign-in, and its owner sets marketing in Mi cuenta). The dropped person is
+deleted.
+
 ## Retention of people and subscriptions
 
 `20261206120000_retention.sql` (S12) adds the fifth purge and widens one:
@@ -793,6 +886,9 @@ sign up before steps 3 to 8 are done.
    notice values".
 8. **The Vercel environment variables, then a redeploy** -- "Environment
    variables and repository secrets".
+   For the single-class form, also **deploy the Edge Function and its
+   secret** (before the redeploy) -- "Single-class sign-up (Cloudflare
+   Turnstile)".
 9. **The first admin**: sign up in the deployed app, then run the SQL --
    "First admin".
 10. **The keep-alive** -- "Keep-alive ping".
@@ -1125,6 +1221,50 @@ tab for `KEEPALIVE_STRICT`.
   `develop` preview asks for a Vercel login first; whoever has to use it needs
   that access. The same two values, as repository secrets, are what
   `.github/workflows/keepalive.yml` uses.
+
+### Single-class sign-up (Cloudflare Turnstile)
+
+The public single-class form needs a Cloudflare Turnstile widget and the Edge
+Function that checks it. Nothing here runs by itself and nothing here may be
+done against the hosted project without the owner's go-ahead.
+
+1. **Whoever runs the site's IT creates the widget in their Cloudflare
+   account** (the free plan is enough; the domain does not have to move to
+   Cloudflare): under Turnstile, a widget of its own, shared with no other
+   site, for the site's domain (`expresion-latina.vercel.app`, plus the custom
+   domain when there is one), in Managed mode. Moving to another Cloudflare
+   account later means a new widget: replace both keys together (steps 3 and
+   4), or guest sign-ups fail with `verification_failed`. Cloudflare shows a **site key**
+   (public) and a **secret key** (private). Add `localhost` to a separate test
+   widget if a real widget is wanted locally; the test keys in `.env.example`
+   need none.
+2. **Deploy the function** (the project is linked, see "Link and push the
+   migrations"):
+   `npx --yes supabase@2.117.0 functions deploy single-class-signup`.
+   `verify_jwt = false` in `config.toml` makes the deploy public, as the form
+   needs; the function checks the Turnstile token itself.
+3. **Set the secret**:
+   `npx --yes supabase@2.117.0 secrets set TURNSTILE_SECRET_KEY=<the secret key>`.
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to the function
+   by the platform; do not set them. The secret key never goes in the
+   repository, Vercel or GitHub.
+   Also pin the site (required in production): `npx --yes supabase@2.117.0 secrets set
+TURNSTILE_HOSTNAME=<the site's host, e.g. expresion-latina.vercel.app>`.
+   When set, the function accepts a token only if Cloudflare reports that the
+   widget ran on exactly that hostname; unset, the check is off. Set it only
+   with the real widget (Cloudflare's test keys answer with a dummy hostname,
+   so locally it would refuse every sign-up). **In production it must be set**
+   to the site's domain: without it a token from a widget on another site is
+   accepted.
+4. **Add the site key in Vercel**: `VITE_TURNSTILE_SITE_KEY` with the site key,
+   for **Production** (and **Preview** for `develop`, as the other `VITE_`
+   values), then redeploy: Vite inlines it at build time. The CSP already
+   allows `https://challenges.cloudflare.com` for scripts and frames.
+5. **Check**: open a single class's page on the live site, tick the boxes, wait
+   for the widget to pass and sign up with a second address you can read; the
+   admin sees a Pendiente sign-up in "Clases sueltas". A widget that never
+   appears means a missing or wrong `VITE_TURNSTILE_SITE_KEY` or a build made
+   before it was set.
 
 ### First admin
 

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 /*
  * The footer is on every page, and every field it shows but the studio name is
@@ -15,7 +16,7 @@ async function renderFooter(data) {
   vi.doMock('../../data', () => data);
 
   const { default: Footer } = await import('./Footer');
-  return render(<Footer />);
+  return render(<Footer />, { wrapper: MemoryRouter });
 }
 
 const FULL = {
@@ -59,6 +60,12 @@ describe('a studio with its details published', () => {
       .toHaveAttribute('href', expect.stringContaining('google.com/maps'));
   });
 
+  it('has a Legal column linking to the terms and the privacy notice', () => {
+    expect(screen.getByText('Legal')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Términos y condiciones' })).toHaveAttribute('href', '/terms');
+    expect(screen.getByRole('link', { name: 'Aviso de privacidad' })).toHaveAttribute('href', '/privacy');
+  });
+
   it('keeps the social links it always had', () => {
     expect(screen.getByRole('link', { name: /Facebook/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Instagram/ })).toBeInTheDocument();
@@ -72,7 +79,8 @@ describe('a studio with no contact details', () => {
     expect(screen.getByText('Expresión Latina')).toBeInTheDocument();
   });
 
-  it('shows no links at all rather than links to nowhere', () => {
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
+  it('shows no links but the legal ones rather than links to nowhere', () => {
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href')))
+      .toEqual(['/terms', '/privacy']);
   });
 });

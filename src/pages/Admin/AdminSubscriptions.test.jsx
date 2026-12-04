@@ -85,7 +85,32 @@ const plan = (courseId, cycleId) => ({
   id: `p-${courseId}`, courseId, cycleId, firstClass: null, classCount: null,
 });
 const row = (id, personFullName, status, extra = {}) => ({
-  id, personId: `person-${id}`, personFullName, origin: 'course', packageId: null, packageName: null, source: 'web', status, amount: 160, paidTotal: 0, createdAt: '2026-11-30T15:00:00Z', decidedAt: null, rejectionReason: null, ...extra,
+  hasAccount: true,
+  id,
+  personId: `person-${id}`,
+  personFullName,
+  origin: 'course',
+  packageId: null,
+  packageName: null,
+  source: 'web',
+  status,
+  amount: 160,
+  paidTotal: 0,
+  createdAt: '2026-11-30T15:00:00Z',
+  decidedAt: null,
+  rejectionReason: null,
+  ...extra,
+});
+const single = (id, name, extra = {}) => row(id, name, 'pending', {
+  origin: 'single',
+  amount: 35,
+  singleClassName: 'Taller de giros de salsa',
+  singleClassDay: '2026-12-12',
+  singleClassStartsAt: '19:00:00',
+  singleClassEndsAt: '21:00:00',
+  possibleDuplicate: false,
+  hasAccount: false,
+  ...extra,
 });
 const detail = (id, extra = {}) => ({
   id, plans: [plan('c-1', 'y-1')], payments: [], expiresAt: '2027-01-01T00:00:00Z', ...extra,
@@ -144,6 +169,7 @@ function setup({ admin = {}, path = '/admin/subscriptions' } = {}) {
         <Routes>
           <Route path="/admin/subscriptions" element={<AdminSubscriptions />} />
           <Route path="/admin/people/:personId" element={<FileStub />} />
+          <Route path="/admin/people/:personId/merge" element={<FileStub />} />
         </Routes>
       </MemoryRouter>
     </BackendContext.Provider>,
@@ -394,5 +420,63 @@ describe('AdminSubscriptions reject', () => {
     fireEvent.change(within(dialog).getByLabelText('Motivo'), { target: { value: 'ok' } });
     await user.click(within(dialog).getByRole('button', { name: 'Rechazar inscripción' }));
     expect(await within(dialog).findByText('No hay conexión. Revisa tu internet e inténtalo de nuevo.')).toBeInTheDocument();
+  });
+});
+
+describe('AdminSubscriptions single-class rows', () => {
+  const SINGLES = [
+    single('s8', 'Ana Quispe', { possibleDuplicate: true }),
+    single('s9', 'Lucía Paredes Ñahui'),
+  ];
+  const withSingles = () => setup({
+    admin: {
+      list: vi.fn(async () => ok([...SINGLES, LIST[0]])),
+      listDetails: vi.fn(async () => ok([detail('s8', { plans: [] }), detail('s9', { plans: [] }), DETAILS[0]])),
+    },
+  });
+
+  it('says the new subtitle', async () => {
+    setup();
+    expect(await screen.findByText(/también las de clases sueltas/)).toHaveTextContent(
+      'Solicitudes que las personas hacen desde la web, también las de clases sueltas. Una pendiente de un curso no da lugar en la lista de la clase; una de clase suelta sí ocupa un lugar.',
+    );
+  });
+
+  it('shows the class, when it is, the Clase suelta tag and the price', async () => {
+    withSingles();
+    await screen.findByText('Lucía Paredes Ñahui');
+    const lucia = screen.getByRole('row', { name: /Lucía/ });
+    expect(lucia).toHaveTextContent('Taller de giros de salsa');
+    expect(lucia).toHaveTextContent('sábado 12 de diciembre, 19:00 a 21:00');
+    expect(lucia).toHaveTextContent('Clase suelta');
+    expect(lucia).toHaveTextContent('S/ 35.00');
+    expect(lucia).not.toHaveTextContent('Posible duplicado');
+    expect(screen.getByRole('row', { name: /Bruno/ })).not.toHaveTextContent('Clase suelta');
+  });
+
+  it('says under each name whether the person has an account', async () => {
+    withSingles();
+    await screen.findByText('Lucía Paredes Ñahui');
+    expect(screen.getByRole('row', { name: /Lucía/ })).toHaveTextContent('Sin cuenta');
+    expect(screen.getByRole('row', { name: /Bruno/ })).toHaveTextContent('Con cuenta');
+  });
+
+  it('flags a possible duplicate with a Revisar link to the merge page that keeps the way back', async () => {
+    const { user } = withSingles();
+    const ana = (await screen.findAllByRole('row')).find((r) => /Ana Quispe/.test(r.textContent));
+    expect(ana).toHaveTextContent('Posible duplicado');
+    await user.click(within(ana).getByRole('link', { name: 'Revisar el posible duplicado de Ana Quispe' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/admin/people/person-s8/merge');
+    expect(screen.getByTestId('file-state')).toHaveTextContent('"label":"Volver a inscripciones"');
+  });
+
+  it('confirms and rejects a single-class sign-up as any other', async () => {
+    const { user, subscriptionsAdmin } = withSingles();
+    await screen.findByText('Lucía Paredes Ñahui');
+    await user.click(screen.getByRole('button', { name: 'Rechazar Lucía Paredes Ñahui' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(/Pidió\s*Taller de giros de salsa/);
+    await user.click(within(dialog).getByRole('button', { name: 'Rechazar inscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.reject).toHaveBeenCalledWith('s9', ''));
   });
 });

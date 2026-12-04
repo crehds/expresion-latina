@@ -26,8 +26,11 @@
  * token, so it shows its invalid-link state), the account page (/account,
  * which sends a visitor with no session to the login page) and the pages of
  * the administration (/admin/people, the person file under it and
- * /admin/attendance, which do the same) exist only while the feature is on, so the first build
- * also visits them, expecting the not-found page.
+ * /admin/attendance, which do the same), the terms page and a single class's
+ * page exist only while the feature is on, so the first build also visits them,
+ * expecting the not-found page. The second build visits the terms page, static
+ * like the privacy notice, and a single class's page, which reads only the
+ * public catalog.
  *
  * It reads the tracked content as it is and writes nothing tracked: each build
  * goes to a temporary directory that is removed afterwards. Requests to any
@@ -70,6 +73,7 @@ const CATALOG_TABLES = new Set([
   'genres', 'teachers', 'teacher_genres', 'holidays', 'courses', 'course_cycles', 'cycle_slots', 'rooms',
   'class_cancellations',
   'rental_blocks',
+  'single_class_offers',
 ]);
 const isCatalogRead = (request, pathname) => request.method() === 'GET'
   && pathname.startsWith('/rest/v1/')
@@ -97,6 +101,14 @@ const ADMIN_PEOPLE_PATH = '/admin/people';
 const ADMIN_PERSON_PATH = `${ADMIN_PEOPLE_PATH}/00000000-0000-4000-8000-000000000000`;
 // The attendee list: the same admin check stands in front of it.
 const ADMIN_ATTENDANCE_PATH = '/admin/attendance';
+// The terms page is static, like the privacy notice.
+const TERMS_PATH = '/terms';
+const TERMS_HEADING = 'Términos y condiciones';
+// A single class's page. It reads only the public catalog, and the (fake)
+// catalog read is aborted here, so with the feature on it shows the catalog's
+// error state, which has no heading: what it proves is that the page loads no
+// supabase-js and breaks no policy.
+const SINGLE_CLASS_PATH = '/single-classes/00000000-0000-4000-8000-000000000000';
 
 // The privacy notice goes before the login page: the login page's retries of a
 // request that fails can land after its visit, and the check that attributes a
@@ -113,6 +125,8 @@ const VARIANTS = [
       { path: ADMIN_PEOPLE_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
       { path: ADMIN_PERSON_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
       { path: ADMIN_ATTENDANCE_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
+      { path: TERMS_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
+      { path: SINGLE_CLASS_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
     ],
   },
   {
@@ -125,6 +139,8 @@ const VARIANTS = [
     featureRoutes: [
       { path: PRIVACY_PATH, heading: PRIVACY_HEADING, usesBackend: false },
       { path: CONFIRM_PATH, heading: CONFIRM_HEADING, usesBackend: false },
+      { path: TERMS_PATH, heading: TERMS_HEADING, usesBackend: false },
+      { path: SINGLE_CLASS_PATH, heading: null, usesBackend: false },
       { path: '/login', heading: 'Ingresar', usesBackend: true },
       // No session is stored, so the account page starts one (it loads supabase-js
       // by design) and sends the visitor to the login page.

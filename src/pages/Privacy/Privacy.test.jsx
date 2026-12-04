@@ -77,8 +77,8 @@ describe('Privacy', () => {
         .forEach((name) => {
           expect(section(name).getAllByRole('list').length).toBeGreaterThanOrEqual(1);
         });
-      // One list for an account, one for a person registered without one.
-      expect(section('Qué datos guardamos').getAllByRole('list')).toHaveLength(2);
+      // Lists: an account, a person registered without one, a single-class sign-up.
+      expect(section('Qué datos guardamos').getAllByRole('list')).toHaveLength(3);
     });
   });
 
@@ -241,7 +241,41 @@ describe('Privacy', () => {
       expect(text).toMatch(/Vercel/);
       expect(text).toMatch(/Google/);
       expect(text).toMatch(/servicio de envío de correo electrónico/);
-      expect(items).toHaveLength(4);
+      expect(items).toHaveLength(5);
+    });
+  });
+
+  describe('single-class sign-ups without an account (2026-12-04)', () => {
+    it('lists the data a guest sign-up keeps: names, WhatsApp or email, the marketing choice and the accepted versions', () => {
+      renderPrivacy();
+
+      const datos = section('Qué datos guardamos');
+
+      expect(datos.getByText(/te inscribes a una clase suelta sin crear una cuenta/)).toBeInTheDocument();
+      const text = datos.getAllByRole('list')[2].textContent;
+      expect(text).toMatch(/nombre y apellido/);
+      expect(text).toMatch(/WhatsApp o tu correo/);
+      expect(text).toMatch(/novedades y promociones/);
+      expect(text).toMatch(/versión de este aviso y de los términos y condiciones/);
+    });
+
+    it('says why it is used and how long it is kept, with the figure of the retention terms', () => {
+      renderPrivacy();
+
+      expect(itemsOf('Para qué los usamos').join('\n')).toMatch(/inscripción a una clase suelta/);
+      expect(section('Qué datos guardamos').getByText(/misma regla que a una persona registrada sin cuenta: 2 años/)).toBeInTheDocument();
+    });
+
+    it('says Cloudflare Turnstile checks the sender is a person and Cloudflare processes technical data of the device', () => {
+      renderPrivacy();
+
+      const where = itemsOf('Dónde se guardan').join('\n');
+      const purposes = itemsOf('Para qué los usamos').join('\n');
+
+      expect(where).toMatch(/Cloudflare Turnstile/);
+      expect(where).toMatch(/Cloudflare procesa datos técnicos de tu dispositivo/);
+      expect(purposes).toMatch(/Cloudflare Turnstile/);
+      expect(purposes).toMatch(/es una persona/);
     });
   });
 

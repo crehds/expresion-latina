@@ -155,3 +155,17 @@
   font-weight: 400;
   color: var(--text-secondary);
 }
+
+/* The single class sits under the courses, on the whole width, as the mockup draws it. */
+.my-classes__single {
+  display: flex;
+  flex-direction: column;
+  gap: 2.4rem;
+  margin-top: 2.4rem;
+}
+
+.my-classes__kicker {
+  align-self: flex-start;
+  margin: 0;
+  border: 1px solid var(--surface-border-strong);
+}

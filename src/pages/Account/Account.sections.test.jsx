@@ -57,6 +57,7 @@ const subscription = (overrides = {}) => ({
 
 function renderAccount({
   person = PERSON, subscriptions = [], periods = [], myPerson, mySubscriptions, membership, catalog,
+  mySingleClasses,
 } = {}) {
   const services = {
     auth: {},
@@ -71,6 +72,7 @@ function renderAccount({
     },
     membership: membership ?? { listPeriods: vi.fn(async () => ok(periods)) },
     ...(catalog && { catalog }),
+    ...(mySingleClasses && { mySingleClasses }),
   };
   render(
     <MemoryRouter initialEntries={['/account']}>
@@ -584,5 +586,113 @@ describe('Account: the new sections', () => {
       expect(group).not.toHaveTextContent('Recuperaciones');
       expect(within(group).getByText('Solo la academia registra la asistencia.')).toBeInTheDocument();
     });
+  });
+});
+
+describe('Account: single-class sign-ups', () => {
+  const SIGNUP = {
+    subscriptionId: 'sub-single',
+    classId: 'cl-1',
+    name: 'Bachata: clase abierta',
+    day: '2026-12-20',
+    startsAt: '10:00',
+    endsAt: '12:00',
+    teacherName: 'Diego Alarcón Peña',
+    status: 'confirmed',
+    amount: 30,
+    expiresAt: FUTURE,
+  };
+  const singleSubscription = (overrides = {}) => subscription({
+    id: 'sub-single',
+    origin: 'single',
+    packageId: null,
+    packageName: null,
+    status: 'confirmed',
+    amount: 30,
+    plans: [],
+    payments: [{
+      id: 'pay-1', amount: 30, method: 'cash', paidOn: '2026-12-03',
+    }],
+    ...overrides,
+  });
+  const singles = (signups) => ({ listSignups: vi.fn(async () => ok(signups)) });
+
+  it('shows the class, its state, when, who teaches it and the price, as the mockup does', async () => {
+    renderAccount({
+      subscriptions: [singleSubscription()],
+      mySingleClasses: singles([SIGNUP]),
+    });
+
+    const [item] = await within(await section('Mis suscripciones')).findAllByRole('listitem');
+    expect(item).toHaveTextContent('Bachata: clase abierta');
+    expect(item).toHaveTextContent('Confirmada');
+    expect(item).toHaveTextContent('Clase suelta · domingo 20 de diciembre · 10:00 a 12:00');
+    expect(item).toHaveTextContent('Diego Alarcón Peña · S/ 30.00');
+  });
+
+  it('draws the sign-up once, and the payment of it in Mis pagos under the class name', async () => {
+    renderAccount({
+      subscriptions: [singleSubscription()],
+      mySingleClasses: singles([SIGNUP]),
+    });
+
+    const subs = await section('Mis suscripciones');
+    await within(subs).findByText('Bachata: clase abierta');
+    expect(within(subs).getAllByRole('listitem')).toHaveLength(1);
+    const [payment] = within(await section('Mis pagos')).getAllByRole('listitem');
+    expect(payment).toHaveTextContent('S/ 30.00');
+    expect(payment).toHaveTextContent('Efectivo · 3 de diciembre de 2026');
+    expect(payment).toHaveTextContent('Bachata: clase abierta, clase suelta');
+  });
+
+  it('says a pending one waits for the academy to register the payment', async () => {
+    renderAccount({
+      subscriptions: [singleSubscription({ status: 'pending', payments: [] })],
+      mySingleClasses: singles([{ ...SIGNUP, status: 'pending' }]),
+    });
+
+    const [item] = await within(await section('Mis suscripciones')).findAllByRole('listitem');
+    expect(item).toHaveTextContent('Pendiente');
+    expect(item).toHaveTextContent('La academia confirmará tu inscripción cuando registre tu pago.');
+  });
+
+  it('shows a pending sign-up whose class ended as expired', async () => {
+    renderAccount({
+      subscriptions: [singleSubscription({ status: 'pending', payments: [] })],
+      mySingleClasses: singles([{ ...SIGNUP, status: 'pending', expiresAt: PAST }]),
+    });
+
+    const [item] = await within(await section('Mis suscripciones')).findAllByRole('listitem');
+    expect(item).toHaveTextContent('Vencida');
+  });
+
+  it('keeps the other requests as they were next to the single class', async () => {
+    renderAccount({
+      subscriptions: [subscription(), singleSubscription()],
+      mySingleClasses: singles([SIGNUP]),
+    });
+
+    const items = await within(await section('Mis suscripciones')).findAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Salsa + Bachata');
+    expect(items[1]).toHaveTextContent('Bachata: clase abierta');
+  });
+
+  it('says there is nothing yet when the member has no sign-ups at all', async () => {
+    renderAccount({ mySingleClasses: singles([]) });
+
+    expect(await within(await section('Mis suscripciones')).findByText('Todavía no tienes suscripciones.'))
+      .toBeInTheDocument();
+  });
+
+  it('says the sign-ups could not be loaded, with the other requests still shown', async () => {
+    renderAccount({
+      subscriptions: [subscription()],
+      mySingleClasses: { listSignups: vi.fn(async () => fail('NETWORK')) },
+    });
+
+    const subs = await section('Mis suscripciones');
+    expect(await within(subs).findByRole('alert')).toHaveTextContent('No pudimos cargar tus suscripciones.');
+    expect(within(subs).getAllByRole('listitem')).toHaveLength(1);
   });
 });

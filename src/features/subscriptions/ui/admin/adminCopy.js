@@ -6,7 +6,10 @@ import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import { PLAN_LABEL } from '../subscriptionsCopy';
 
 export const SUBSCRIPTIONS_TITLE = 'Inscripciones';
-export const SUBSCRIPTIONS_DESCRIPTION = 'Solicitudes que las personas hacen desde la web. Una pendiente no da lugar en la lista de la clase.';
+export const SUBSCRIPTIONS_DESCRIPTION = 'Solicitudes que las personas hacen desde la web, también las de clases sueltas. Una pendiente de un curso no da lugar en la lista de la clase; una de clase suelta sí ocupa un lugar.';
+export const WITH_ACCOUNT = 'Con cuenta';
+export const WITHOUT_ACCOUNT = 'Sin cuenta';
+export const SINGLE_CLASS_TAG = 'Clase suelta';
 export const LOADING = 'Cargando…';
 export const LOAD_ERROR = 'No pudimos cargar los datos. Inténtalo de nuevo.';
 
@@ -63,6 +66,27 @@ const MESSAGES = new Map([
   [RESULT_CODES.DUPLICATE, 'Ya existe un registro igual. Recarga la página.'],
 ]);
 export const errorMessage = (code) => MESSAGES.get(code) ?? 'No pudimos guardar los cambios. Inténtalo de nuevo.';
+
+const WEEKDAY_FORMAT = {
+  long: new Intl.DateTimeFormat('es-PE', {
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+  }),
+  short: new Intl.DateTimeFormat('es-PE', {
+    weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC',
+  }),
+};
+
+/** "sábado 12 de diciembre" (or "sáb 12 de diciembre") for a 'YYYY-MM-DD' day. */
+export function weekdayDate(isoDate, style = 'long') {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return WEEKDAY_FORMAT[style].format(new Date(Date.UTC(year, month - 1, day))).replace(',', '');
+}
+
+/** "sábado 12 de diciembre, 19:00 a 21:00" for the day and times a single class comes with. */
+export const singleClassWhen = ({
+  singleClassDay: day, singleClassStartsAt: from, singleClassEndsAt: to,
+}) => (
+  `${weekdayDate(day)}, ${from.slice(0, 5)} a ${to.slice(0, 5)}`);
 
 export const classesLabel = (count) => (count === 1 ? '1 clase' : `${count} clases`);
 

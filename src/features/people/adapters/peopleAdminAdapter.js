@@ -6,8 +6,9 @@
  * carries a code and nothing of the error. Rows come out as camelCase.
  *
  * Codes: 42501 FORBIDDEN; 22023 INVALID (a name, DNI, phone, email or limit); P0002 NOT_FOUND;
- * 23505 DUPLICATE (the registered person already has an account); 23514 INVALID (no longer
- * a match).
+ * 23505 DUPLICATE (the registered person already has an account; on a merge, a live sign-up on
+ * both people); 23514 INVALID (no longer a match; on a merge, two people with accounts);
+ * 23P01 OVERLAP (on a link, a live sign-up on both people to one single class or cycle).
  */
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
 import requireRows from '../../catalog/adapters/requireRows';
@@ -31,6 +32,7 @@ const toPerson = (r) => ({
   paidUntil: r.paid_until,
   isActive: r.is_active,
   hasMatch: Boolean(r.has_match),
+  possibleDuplicate: Boolean(r.possible_duplicate),
 });
 
 const list = (rows, map) => (rows ?? []).map(map);
@@ -110,6 +112,15 @@ export function createPeopleAdminAdapter(getClient) {
         accountFullName: r.account_full_name,
         email: r.email,
       })),
+    ),
+
+    /**
+     * Joins two people into one: the account side survives whichever is passed as `keepId`
+     * (admin_merge_people). Returns `{ id }` of the survivor.
+     */
+    merge: ({ keepId, dropId }) => run(
+      (client) => client.rpc('admin_merge_people', { p_keep: keepId, p_drop: dropId }),
+      id,
     ),
 
     /** Links a registered person to an account's person; returns `{ id }` of the kept person. */

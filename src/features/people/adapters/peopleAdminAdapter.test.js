@@ -53,6 +53,7 @@ const PERSON = {
   paidUntil: null,
   isActive: false,
   hasMatch: true,
+  possibleDuplicate: false,
 };
 
 describe('createPeopleAdminAdapter', () => {
@@ -158,6 +159,34 @@ describe('createPeopleAdminAdapter', () => {
     });
   });
 
+  describe('possible duplicate', () => {
+    it('reads the flag of a guest in the search and in one person', async () => {
+      const { adapter } = adapterWith([
+        { data: [{ ...ROW, possible_duplicate: true }], error: null },
+        { data: [{ ...ROW, possible_duplicate: true }], error: null },
+      ]);
+      expect((await adapter.search('ana')).data[0].possibleDuplicate).toBe(true);
+      expect((await adapter.get('p-1')).data.possibleDuplicate).toBe(true);
+    });
+  });
+
+  describe('merge', () => {
+    it('calls admin_merge_people with the person to keep and the one to drop, and returns the survivor', async () => {
+      const { adapter, statements } = adapterWith([{ data: 'p-2', error: null }]);
+      expect(await adapter.merge({ keepId: 'p-2', dropId: 'p-1' })).toEqual({ ok: true, data: { id: 'p-2' } });
+      expect(statements).toEqual([{ rpc: 'admin_merge_people', args: { p_keep: 'p-2', p_drop: 'p-1' } }]);
+    });
+
+    it('maps the refusals: INVALID (two accounts), DUPLICATE (a live sign-up on both), NOT_FOUND, FORBIDDEN', async () => {
+      const { adapter } = adapterWith([withCode('23514'), withCode('23505'), withCode('P0002'), withCode('42501')]);
+      const args = { keepId: 'a', dropId: 'b' };
+      expect(await adapter.merge(args)).toEqual({ ok: false, code: 'INVALID' });
+      expect(await adapter.merge(args)).toEqual({ ok: false, code: 'DUPLICATE' });
+      expect(await adapter.merge(args)).toEqual({ ok: false, code: 'NOT_FOUND' });
+      expect(await adapter.merge(args)).toEqual({ ok: false, code: 'FORBIDDEN' });
+    });
+  });
+
   describe('remove', () => {
     it('calls admin_delete_person and answers null; P0002 is NOT_FOUND', async () => {
       const { adapter, statements } = adapterWith([{ data: null, error: null }, withCode('P0002'), withCode('42501')]);
@@ -205,13 +234,16 @@ describe('createPeopleAdminAdapter', () => {
       });
     });
 
-    it('maps the link refusals: NOT_FOUND, DUPLICATE (already has an account), INVALID (no longer a match)', async () => {
-      const { adapter } = adapterWith([withCode('P0002'), withCode('23505'), withCode('23514'), withCode('42501')]);
+    it('maps the link refusals: NOT_FOUND, DUPLICATE (already has an account), INVALID (no longer a match), OVERLAP (a live sign-up on both)', async () => {
+      const { adapter } = adapterWith([
+        withCode('P0002'), withCode('23505'), withCode('23514'), withCode('42501'), withCode('23P01'),
+      ]);
       const args = { personId: 'a', accountPersonId: 'b' };
       expect(await adapter.link(args)).toEqual({ ok: false, code: 'NOT_FOUND' });
       expect(await adapter.link(args)).toEqual({ ok: false, code: 'DUPLICATE' });
       expect(await adapter.link(args)).toEqual({ ok: false, code: 'INVALID' });
       expect(await adapter.link(args)).toEqual({ ok: false, code: 'FORBIDDEN' });
+      expect(await adapter.link(args)).toEqual({ ok: false, code: 'OVERLAP' });
     });
   });
 
