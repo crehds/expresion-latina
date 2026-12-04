@@ -349,6 +349,21 @@ describe('AdminPeople', () => {
     await waitFor(() => expect(admin.search).toHaveBeenCalledTimes(2));
   });
 
+  it.each([
+    ['OVERLAP', 'No se pueden vincular todavía: las dos tienen una inscripción pendiente o confirmada a la misma clase suelta o al mismo ciclo. Rechaza una de las dos inscripciones y vuelve a intentarlo.'],
+    ['DUPLICATE', 'Esa persona ya tiene una cuenta.'],
+  ])('says why a link was refused (%s) and keeps the panel open', async (code, message) => {
+    const user = userEvent.setup();
+    renderPage({ link: vi.fn(async () => ({ ok: false, code })) });
+    await screen.findByText('Hugo Campos Tello');
+
+    await user.click(screen.getByRole('button', { name: 'Posible coincidencia: vincular Hugo Campos Tello' }));
+    const panel = await screen.findByRole('dialog', { name: 'Posible coincidencia' });
+    await user.click(within(panel).getByRole('button', { name: 'Vincular con Hugo Campos' }));
+
+    expect(await within(panel).findByText(message)).toBeInTheDocument();
+  });
+
   it('opens the form of the person named by ?edit=', async () => {
     renderPage({}, '/admin/people?edit=p3');
 

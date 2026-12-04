@@ -7,7 +7,8 @@
  *
  * Codes: 42501 FORBIDDEN; 22023 INVALID (a name, DNI, phone, email or limit); P0002 NOT_FOUND;
  * 23505 DUPLICATE (the registered person already has an account; on a merge, a live sign-up on
- * both people); 23514 INVALID (no longer a match; on a merge, two people with accounts).
+ * both people); 23514 INVALID (no longer a match; on a merge, two people with accounts);
+ * 23P01 OVERLAP (on a link, a live sign-up on both people to one single class or cycle).
  */
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
 import requireRows from '../../catalog/adapters/requireRows';

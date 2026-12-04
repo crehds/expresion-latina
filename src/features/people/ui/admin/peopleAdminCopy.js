@@ -7,6 +7,7 @@ const OWN = {
   NOT_FOUND: 'No encontramos a esa persona. Puede que otra persona la haya cambiado. Recarga la página.',
   INVALID: 'Revisa los datos: alguno no es válido.',
   DUPLICATE: 'Esa persona ya tiene una cuenta.',
+  OVERLAP: 'No se pueden vincular todavía: las dos tienen una inscripción pendiente o confirmada a la misma clase suelta o al mismo ciclo. Rechaza una de las dos inscripciones y vuelve a intentarlo.',
 };
 export const errorMessage = (code) => OWN[code] ?? SAVE_ERROR;
 

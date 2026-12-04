@@ -6,7 +6,7 @@
 -- switched with `set local role`; the outer rollback undoes everything.
 begin;
 
-select plan(37);
+select plan(40);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -23,7 +23,14 @@ insert into auth.users (
    '{"full_name":"Account Two","consent_version":"2026-01-01"}', now(), now()),
   ('d7000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'mp-three@example.com', now(), '{"provider":"email","providers":["email"]}',
-   '{"full_name":"Account Three","consent_version":"2026-01-01"}', now(), now());
+   '{"full_name":"Account Three","consent_version":"2026-01-01"}', now(), now()),
+  -- Accounts a guest with the same confirmed email is linked to.
+  ('d7000000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'mp-four@example.com', now(), '{"provider":"email","providers":["email"]}',
+   '{"full_name":"Account Four","consent_version":"2026-01-01"}', now(), now()),
+  ('d7000000-0000-0000-0000-0000000000b5', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'mp-five@example.com', now(), '{"provider":"email","providers":["email"]}',
+   '{"full_name":"Account Five","consent_version":"2026-01-01"}', now(), now());
 update public.profiles set is_admin = true where id = 'd7000000-0000-0000-0000-0000000000a1';
 
 insert into public.genres (id, name) values ('mp-genre', 'Merge Genre');
@@ -311,6 +318,41 @@ select is(
   (select count(*)::int from public.subscriptions where id in ('d7400000-0000-0000-0000-000000000012',
     'd7400000-0000-0000-0000-000000000022') and status = 'rejected'), 2,
   'and kept their state');
+
+-- ---- linking a guest to an account meets the same one-live-sign-up rules ----
+reset role;
+insert into public.people (id, first_name, last_name, email) values
+  ('d7300000-0000-0000-0000-000000000020', 'Lina', 'Link', 'mp-four@example.com'),
+  ('d7300000-0000-0000-0000-000000000021', 'Cyra', 'Link', 'mp-five@example.com');
+insert into public.subscriptions (id, person_id, origin, single_class_id, source, status, amount, expires_at,
+  terms_version, accepted_at) values
+  ('d7400000-0000-0000-0000-000000000041', 'd7300000-0000-0000-0000-000000000020', 'single',
+   'd7200000-0000-0000-0000-000000000001', 'web', 'pending', 30, '2033-03-10 17:00+00', '2026-12-04', now()),
+  ('d7400000-0000-0000-0000-000000000042', pg_temp.acct('b4'), 'single',
+   'd7200000-0000-0000-0000-000000000001', 'web', 'pending', 30, '2033-03-10 17:00+00', '2026-12-04', now());
+insert into public.subscriptions (id, person_id, origin, source, status, amount) values
+  ('d7400000-0000-0000-0000-000000000043', 'd7300000-0000-0000-0000-000000000021', 'course', 'admin', 'pending', 100),
+  ('d7400000-0000-0000-0000-000000000044', pg_temp.acct('b5'), 'course', 'admin', 'pending', 100);
+insert into public.subscription_plans (subscription_id, course_id, cycle_id) values
+  ('d7400000-0000-0000-0000-000000000043', 'd7100000-0000-0000-0000-000000000001', 'd7110000-0000-0000-0000-000000000001'),
+  ('d7400000-0000-0000-0000-000000000044', 'd7100000-0000-0000-0000-000000000001', 'd7110000-0000-0000-0000-000000000001');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"d7000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select throws_ok(
+  format('select public.admin_link_person(%L, %L)', 'd7300000-0000-0000-0000-000000000020', pg_temp.acct('b4')),
+  '23P01', 'both people have a sign-up still pending or confirmed for the same single class: reject one first',
+  'a link refuses two live sign-ups to one single class, and says so');
+select throws_ok(
+  format('select public.admin_link_person(%L, %L)', 'd7300000-0000-0000-0000-000000000021', pg_temp.acct('b5')),
+  '23P01', 'both people have a live subscription on the same cycle: reject one first',
+  'a link refuses two live subscriptions on one cycle');
+reset role;
+select is(
+  (select count(*)::int from public.subscriptions where id in ('d7400000-0000-0000-0000-000000000041',
+    'd7400000-0000-0000-0000-000000000042', 'd7400000-0000-0000-0000-000000000043',
+    'd7400000-0000-0000-0000-000000000044') and person_id in ('d7300000-0000-0000-0000-000000000020',
+    'd7300000-0000-0000-0000-000000000021', pg_temp.acct('b4'), pg_temp.acct('b5'))), 4,
+  'and nothing moved');
 
 select * from finish();
 rollback;

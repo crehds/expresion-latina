@@ -112,3 +112,103 @@ $$;
 
 revoke execute on function public.admin_merge_people (uuid, uuid) from public, anon;
 grant execute on function public.admin_merge_people (uuid, uuid) to authenticated;
+
+-- Linking a person to an account (delivery 3) moves the account's records onto
+-- the person, as a merge does, so it meets the same one-live-sign-up rules
+-- before anything moves. Same body as 20261203140000, plus those two checks;
+-- create or replace keeps its grants.
+create or replace function public.admin_link_person(p_person_id uuid, p_account_person_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_person public.people%rowtype;
+  v_account public.people%rowtype;
+begin
+  if not private.is_admin () then
+    raise exception 'admin role required' using errcode = '42501';
+  end if;
+
+  -- The account's profile first (the final update's foreign key check takes
+  -- the same lock, too late), then both people rows in one order. Every check
+  -- below reads the rows after the locks.
+  perform 1
+  from public.profiles pr
+  where pr.id = (select pe.profile_id from public.people pe where pe.id = p_account_person_id)
+  for key share of pr;
+  perform 1 from public.people pe where pe.id in (p_person_id, p_account_person_id) order by pe.id for update;
+
+  select * into v_person from public.people pe where pe.id = p_person_id;
+  if not found then
+    raise exception 'no person has this id' using errcode = 'P0002';
+  end if;
+  select * into v_account from public.people pe where pe.id = p_account_person_id and pe.profile_id is not null;
+  if not found then
+    raise exception 'no person of an account has this id' using errcode = 'P0002';
+  end if;
+  if v_person.profile_id is not null then
+    raise exception 'this person already has an account' using errcode = '23505';
+  end if;
+  if not exists (
+    select 1
+    from private.person_matches () m
+    where m.person_id = p_person_id and m.account_person_id = p_account_person_id
+  ) then
+    raise exception 'the person''s email is not the account''s confirmed email' using errcode = '23514';
+  end if;
+  -- The account's records move onto the person, so the two must not both hold a
+  -- live sign-up to one single class or a live subscription on one cycle (the same
+  -- rules as a merge). 23P01: the admin rejects one first.
+  if exists (
+    select 1
+    from public.subscriptions a
+    join public.subscriptions b on b.single_class_id = a.single_class_id
+    where a.person_id = p_person_id and b.person_id = p_account_person_id
+      and a.status in ('pending', 'confirmed') and b.status in ('pending', 'confirmed')
+  ) then
+    raise exception 'both people have a sign-up still pending or confirmed for the same single class: reject one first'
+      using errcode = '23P01';
+  end if;
+  if private.holds_any_cycle (
+    p_person_id,
+    array(
+      select p.cycle_id
+      from public.subscription_plans p
+      join public.subscriptions s on s.id = p.subscription_id
+      where s.person_id = p_account_person_id and s.status in ('pending', 'confirmed') and p.cycle_id is not null
+    )
+  ) then
+    raise exception 'both people have a live subscription on the same cycle: reject one first'
+      using errcode = '23P01';
+  end if;
+
+  if coalesce(greatest(v_account.marketing_granted_at, v_account.marketing_withdrawn_at), '-infinity')
+    > coalesce(greatest(v_person.marketing_granted_at, v_person.marketing_withdrawn_at), '-infinity') then
+    v_person.marketing_granted_at := v_account.marketing_granted_at;
+    v_person.marketing_granted_by := v_account.marketing_granted_by;
+    v_person.marketing_withdrawn_at := v_account.marketing_withdrawn_at;
+  end if;
+
+  perform private.move_person_records (p_account_person_id, p_person_id);
+
+  delete from public.people pe where pe.id = p_account_person_id;
+
+  update public.people pe
+  set
+    profile_id = v_account.profile_id,
+    first_name = null,
+    last_name = null,
+    email = null,
+    phone = coalesce(v_person.phone, v_account.phone),
+    dni = coalesce(v_person.dni, v_account.dni),
+    marketing_granted_at = v_person.marketing_granted_at,
+    marketing_granted_by = v_person.marketing_granted_by,
+    marketing_withdrawn_at = v_person.marketing_withdrawn_at,
+    linked_at = now()
+  where pe.id = p_person_id;
+
+  return p_person_id;
+end;
+$$;
