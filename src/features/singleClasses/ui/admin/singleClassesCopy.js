@@ -34,6 +34,7 @@ export const FULL = 'Llena';
 export const placesOf = ({ taken, places }) => `${taken} de ${places}`;
 export const leftText = (left) => (left === 1 ? 'Queda 1 lugar' : `Quedan ${left} lugares`);
 export const pendingText = (count) => (count === 1 ? '1 pendiente' : `${count} pendientes`);
+export const cameText = (count) => (count === 1 ? '1 vino' : `${count} vinieron`);
 export const confirmedText = (count) => (count === 1 ? '1 confirmada' : `${count} confirmadas`);
 export const ofPlaces = (places) => `de ${places} lugares`;
 export const BACK_TO_LIST = 'Volver a clases sueltas';
@@ -163,4 +164,3 @@ export const expiredFoot = (count) => (count === 1
   ? 'La inscripción pendiente venció al terminar la clase: no cuenta como inscrita.'
   : `Las ${count} inscripciones pendientes vencieron al terminar la clase: no cuentan como inscritas.`);
 export const ACTION_ERROR = 'No pudimos guardar el cambio. Inténtalo de nuevo.';
-export const PEOPLE_ERROR = 'No pudimos abrir esa inscripción. Inténtalo de nuevo.';

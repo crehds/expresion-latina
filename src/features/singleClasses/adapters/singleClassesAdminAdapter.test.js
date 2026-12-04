@@ -9,7 +9,9 @@ const adapterWith = (answers) => {
 const ROW = {
   id: 'c-1',
   name: 'Taller de giros',
+  genre_id: 'salsa',
   genre_name: 'Salsa',
+  teacher_id: 't-1',
   teacher_name: 'Valeria',
   day: '2026-12-12',
   starts_at: '19:00:00',
@@ -19,11 +21,14 @@ const ROW = {
   taken: 18,
   confirmed: 12,
   pending: 6,
+  attended: 11,
 };
 const CLASS = {
   id: 'c-1',
   name: 'Taller de giros',
+  genreId: 'salsa',
   genreName: 'Salsa',
+  teacherId: 't-1',
   teacherName: 'Valeria',
   day: '2026-12-12',
   startsAt: '19:00',
@@ -33,6 +38,7 @@ const CLASS = {
   taken: 18,
   confirmed: 12,
   pending: 6,
+  attended: 11,
 };
 
 describe('createSingleClassesAdminAdapter', () => {
@@ -99,14 +105,14 @@ describe('createSingleClassesAdminAdapter', () => {
   it('reads the sign-ups of a class', async () => {
     const { adapter, statements } = adapterWith([{
       data: [{
-        subscription_id: 's-1', person_id: 'p-1', full_name: 'Ana Quispe', has_account: false, contact: 'ana@example.test', kind: 'email', status: 'pending', possible_duplicate: true, absent: false,
+        subscription_id: 's-1', person_id: 'p-1', full_name: 'Ana Quispe', has_account: false, contact: 'ana@example.test', kind: 'email', status: 'pending', possible_duplicate: true, absent: false, amount: '35.00', created_at: '2026-12-02T15:00:00Z',
       }],
       error: null,
     }]);
     expect(await adapter.signups('c-1')).toEqual({
       ok: true,
       data: [{
-        subscriptionId: 's-1', personId: 'p-1', fullName: 'Ana Quispe', hasAccount: false, contact: 'ana@example.test', kind: 'email', status: 'pending', possibleDuplicate: true, absent: false,
+        subscriptionId: 's-1', personId: 'p-1', fullName: 'Ana Quispe', hasAccount: false, contact: 'ana@example.test', kind: 'email', status: 'pending', possibleDuplicate: true, absent: false, amount: 35, createdAt: '2026-12-02T15:00:00Z',
       }],
     });
     expect(statements[0]).toEqual({ rpc: 'admin_single_class_signups', args: { p_class_id: 'c-1' } });

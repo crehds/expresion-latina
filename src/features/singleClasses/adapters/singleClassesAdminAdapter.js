@@ -15,7 +15,9 @@ const cut = (time) => time.slice(0, 5);
 const toClass = (r) => ({
   id: r.id,
   name: r.name,
+  genreId: r.genre_id,
   genreName: r.genre_name,
+  teacherId: r.teacher_id,
   teacherName: r.teacher_name,
   day: r.day,
   startsAt: cut(r.starts_at),
@@ -25,6 +27,7 @@ const toClass = (r) => ({
   taken: r.taken,
   confirmed: r.confirmed,
   pending: r.pending,
+  attended: r.attended,
 });
 
 const toSignup = (r) => ({
@@ -37,6 +40,8 @@ const toSignup = (r) => ({
   status: r.status,
   possibleDuplicate: r.possible_duplicate,
   absent: r.absent,
+  amount: Number(r.amount),
+  createdAt: r.created_at,
 });
 
 const done = () => null;

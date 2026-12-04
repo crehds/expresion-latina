@@ -125,7 +125,7 @@ export default function SingleClassesList() {
         header: copy.COLUMNS.attendance,
         render: (row) => (
           <span className="single-classes__stack">
-            <span className="single-classes__strong">{copy.confirmedText(row.confirmed)}</span>
+            <span className="single-classes__strong">{copy.cameText(row.attended)}</span>
             <span className="single-classes__muted">{copy.ofPlaces(row.places)}</span>
           </span>
         ),

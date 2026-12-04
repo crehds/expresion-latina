@@ -19,7 +19,9 @@ const CATALOG = {
 const KLASS = {
   id: 'c-1',
   name: 'Taller de giros de salsa',
+  genreId: 'salsa',
   genreName: 'Salsa',
+  teacherId: 't-1',
   teacherName: 'Valeria Montoya Ríos',
   day: '2026-12-12',
   startsAt: '19:00',
@@ -40,6 +42,8 @@ const signup = (id, fullName, status, extra = {}) => ({
   status,
   possibleDuplicate: false,
   absent: false,
+  amount: 35,
+  createdAt: '2026-12-02T15:00:00Z',
   ...extra,
 });
 const SIGNUPS = [
@@ -67,9 +71,6 @@ function setup({ admin = {}, subscriptions = {}, now = '2026-12-03T15:00:00Z' } 
     ...admin,
   };
   const subscriptionsAdmin = {
-    listDetails: vi.fn(async () => ok([{
-      id: 's-a', amount: 35, createdAt: '2026-12-02T15:00:00Z', plans: [], payments: [],
-    }])),
     confirm: vi.fn(async () => ok()),
     reject: vi.fn(async () => ok()),
     ...subscriptions,
@@ -124,7 +125,7 @@ describe('AdminSingleClassDetail before the class', () => {
     await screen.findByText('Quedan 2 lugares');
     await click(screen.getByRole('button', { name: 'Rechazar la inscripción de Ana Quispe' }));
     const dialog = await screen.findByRole('dialog', { name: 'Rechazar inscripción' });
-    expect(subscriptionsAdmin.listDetails).toHaveBeenCalledWith({ personId: 'p-a' });
+    expect(subscriptionsAdmin.listDetails).toBeUndefined();
     singleClassesAdmin.get.mockResolvedValue(ok({ ...KLASS, taken: 17, pending: 5 }));
     singleClassesAdmin.signups.mockResolvedValue(ok(SIGNUPS.map((s) => (
       s.subscriptionId === 's-a' ? { ...s, status: 'rejected' } : s

@@ -44,11 +44,11 @@ describe('toFields and valuesOf', () => {
     });
   });
 
-  it('fills the form from a saved class, finding the genre and teacher by name', () => {
+  it('fills the form from a saved class with its genre and teacher ids', () => {
     const klass = {
-      name: 'Taller', genreName: 'Salsa', teacherName: 'Valeria', day: '2026-12-12', startsAt: '19:00', endsAt: '21:00', price: 35, places: 20,
+      name: 'Taller', genreId: 'salsa', teacherId: 't-1', day: '2026-12-12', startsAt: '19:00', endsAt: '21:00', price: 35, places: 20,
     };
-    expect(valuesOf(klass, [{ id: 'salsa', name: 'Salsa' }], [{ id: 't-1', name: 'Valeria' }]))
+    expect(valuesOf(klass))
       .toEqual({ ...FILLED, price: '35.00' });
   });
 });

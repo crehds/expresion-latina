@@ -114,17 +114,14 @@ export default function SingleClassDetail({ classId }) {
   const counts = signupCounts(signups);
   const left = placesLeft(klass);
 
-  // The panels read a subscription (its date and amount); the sign-up row has neither.
-  const openPanel = (setRow) => async (signup) => {
-    setProblem(null);
-    const result = await subscriptions.listDetails({ personId: signup.personId });
-    const detail = result.ok ? result.data.find((d) => d.id === signup.subscriptionId) : null;
-    if (!detail) {
-      setProblem(copy.PEOPLE_ERROR);
-      return;
-    }
-    setRow({ ...detail, personFullName: signup.fullName });
-  };
+  // The panels read a subscription: the sign-up gives what they show (a single class has no plans).
+  const rowOf = (signup) => ({
+    id: signup.subscriptionId,
+    personFullName: signup.fullName,
+    amount: signup.amount,
+    createdAt: signup.createdAt,
+    plans: [],
+  });
   const onConfirm = async (request) => {
     const result = await subscriptions.confirm(request);
     // A request that expired meanwhile is no longer pending: show the class as it is.
@@ -203,13 +200,13 @@ export default function SingleClassDetail({ classId }) {
         <span className="single-classes__row-actions">
           <Button
             aria-label={copy.confirmLabel(signup.fullName)}
-            onClick={() => openPanel(setConfirming)(signup)}
+            onClick={() => setConfirming(rowOf(signup))}
           >
             {copy.CONFIRM_PAYMENT}
           </Button>
           <Button
             aria-label={copy.rejectLabel(signup.fullName)}
-            onClick={() => openPanel(setRejecting)(signup)}
+            onClick={() => setRejecting(rowOf(signup))}
           >
             {copy.REJECT}
           </Button>

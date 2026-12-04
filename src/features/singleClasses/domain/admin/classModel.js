@@ -50,11 +50,11 @@ export const toFields = (values) => ({
   places: Number(values.places),
 });
 
-/** The form of a saved class; the list gives names, so the ids are found by name. */
-export const valuesOf = (klass, genres, teachers) => ({
+/** The form of a saved class. */
+export const valuesOf = (klass) => ({
   name: klass.name,
-  genreId: genres.find((g) => g.name === klass.genreName)?.id ?? '',
-  teacherId: teachers.find((t) => t.name === klass.teacherName)?.id ?? '',
+  genreId: klass.genreId,
+  teacherId: klass.teacherId,
   day: klass.day,
   startsAt: klass.startsAt,
   endsAt: klass.endsAt,

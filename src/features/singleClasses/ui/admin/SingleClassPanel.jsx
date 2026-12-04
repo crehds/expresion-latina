@@ -28,7 +28,7 @@ function ClassForm({
   const formRef = useRef(null);
   const editing = Boolean(klass);
   const [values, setValues] = useState(
-    () => (klass ? valuesOf(klass, genres, teachers) : blankValues()),
+    () => (klass ? valuesOf(klass) : blankValues()),
   );
   const [errors, setErrors] = useState({});
   const [clash, setClash] = useState(null);

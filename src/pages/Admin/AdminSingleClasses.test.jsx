@@ -20,7 +20,9 @@ const CATALOG = {
 const klass = (id, name, extra = {}) => ({
   id,
   name,
+  genreId: 'salsa',
   genreName: 'Salsa',
+  teacherId: 't-1',
   teacherName: 'Valeria Montoya Ríos',
   day: '2026-12-12',
   startsAt: '19:00',
@@ -38,7 +40,7 @@ const UPCOMING = [
     places: 15, taken: 15, confirmed: 15, pending: 0,
   }),
 ];
-const PAST = [klass('c-3', 'Salsa: clase abierta', { day: '2026-11-28', pending: 0 })];
+const PAST = [klass('c-3', 'Salsa: clase abierta', { day: '2026-11-28', pending: 0, attended: 11 })];
 
 function DetailStub() {
   const { state } = useLocation();
@@ -97,7 +99,8 @@ describe('AdminSingleClasses', () => {
     expect(screen.getByText('Llena')).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'Pasadas (1)' }));
     expect(screen.getByText('Salsa: clase abierta')).toBeInTheDocument();
-    expect(screen.getByText('12 confirmadas')).toBeInTheDocument();
+    expect(screen.getByText('11 vinieron')).toBeInTheDocument();
+    expect(screen.getByText('de 20 lugares')).toBeInTheDocument();
     expect(screen.queryByText('Taller de giros de salsa')).not.toBeInTheDocument();
   });
 
