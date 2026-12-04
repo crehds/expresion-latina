@@ -47,6 +47,24 @@ const build = (extra = {}) => roomWeekEvents({
 const hours = (event) => [event.start, event.end].map((d) => `${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`);
 
 describe('roomWeekEvents', () => {
+  // A single class takes its room (L29); the public view has no room: all are in sala-1.
+  it('shows a single class as a class of sala-1 on its date, named as a single class', () => {
+    const offer = {
+      id: 'k1', name: 'Sueltísima', genre_id: 'salsa', teacher_id: 't1', day: THURSDAY, starts_at: '16:00:00', ends_at: '17:00:00',
+    };
+    const event = build({ rows: { ...rows(), singleClassOffers: [offer] } })
+      .find((candidate) => candidate.id === 'class-single-k1');
+    expect(event).toMatchObject({ kind: 'class', title: 'Clase suelta · Sueltísima · Marta Díaz', open: null });
+    expect(hours(event)).toEqual(['5 16:00', '5 17:00']);
+
+    const otherRoom = { id: 'sala-2', name: 'Sala 2' };
+    const elsewhere = build({
+      rows: { ...rows(), rooms: [ROOM, otherRoom], singleClassOffers: [offer] },
+      room: otherRoom,
+    });
+    expect(elsewhere.some((candidate) => candidate.id === 'class-single-k1')).toBe(false);
+  });
+
   it('turns a class into an event on its real date, named with its teacher', () => {
     const [event] = build();
     expect(event).toMatchObject({ kind: 'class', title: 'Salsa · Marta Díaz', open: null });

@@ -86,8 +86,7 @@ class ScheduleView extends Component {
     const { selectedWeekday, isWide } = this.state;
     const currentWeekday = new Date().getDay();
     const {
-      getSessionsForWeekday, hasPublishedSchedule, rentalBlocks, getTeacherById, getGenreById,
-      singleClasses = [],
+      getSessionsForWeekday, rentalBlocks, getTeacherById, getGenreById, singleClasses = [],
     } = this.context;
     const getBlocksForWeekday = (weekday) => blocksForWeekday(rentalBlocks, weekday);
     const getSingleClassesForWeekday = (weekday) => (
@@ -98,7 +97,8 @@ class ScheduleView extends Component {
       genreName: getGenreById(single.genreId)?.name,
     });
 
-    if (!hasPublishedSchedule()) {
+    // Nothing to show only when no day holds a class, a rented space or a single class (L29).
+    if (this.days.length === 0) {
       return (
         <Page title="Horarios" className="schedules">
           <p className="text-md schedules__empty">
