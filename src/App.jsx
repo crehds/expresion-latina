@@ -27,6 +27,8 @@ const AuthConfirm = lazy(() => import('./pages/AuthConfirm/AuthConfirm'));
 const Account = lazy(() => import('./pages/Account/Account'));
 const MyClasses = lazy(() => import('./pages/MyClasses/MyClasses'));
 const Privacy = lazy(() => import('./pages/Privacy/Privacy'));
+const Terms = lazy(() => import('./pages/Terms/Terms'));
+const SingleClass = lazy(() => import('./pages/SingleClass/SingleClass'));
 const AdminFrame = lazy(() => import('./pages/Admin/AdminFrame'));
 const AdminAttendance = lazy(() => import('./pages/Admin/AdminAttendance'));
 const AdminAttendanceClass = lazy(() => import('./pages/Admin/AdminAttendanceClass'));
@@ -45,6 +47,9 @@ const AdminPeople = lazy(() => import('./pages/Admin/AdminPeople'));
 const AdminPersonDetail = lazy(() => import('./pages/Admin/AdminPersonDetail'));
 const AdminSubscriptions = lazy(() => import('./pages/Admin/AdminSubscriptions'));
 const AdminPackages = lazy(() => import('./pages/Admin/AdminPackages'));
+const AdminSingleClasses = lazy(() => import('./pages/Admin/AdminSingleClasses'));
+const AdminSingleClassDetail = lazy(() => import('./pages/Admin/AdminSingleClassDetail'));
+const AdminPeopleMerge = lazy(() => import('./pages/Admin/AdminPeopleMerge'));
 const Enroll = lazy(() => import('./pages/Enroll/Enroll'));
 const NotFound = lazy(() => import('./pages/NotFound/NotFound'));
 
@@ -78,12 +83,18 @@ export default function App() {
               <Route path="/account" element={<BackendRoute><Account /></BackendRoute>} />
               <Route path="/my-classes" element={<BackendRoute><MyClasses /></BackendRoute>} />
               <Route path="/enroll" element={<BackendRoute><Enroll /></BackendRoute>} />
+              {/* A single class takes sign-ups without an account, so it needs the backend. */}
+              <Route
+                path="/single-classes/:classId"
+                element={<BackendRoute><ContentGate><SingleClass /></ContentGate></BackendRoute>}
+              />
               {/*
               * The notice is static and the consent gate lets it through, so a
               * member whose consent is pending can read what they are asked to
               * accept.
               */}
               <Route path="/privacy" element={<BackendRoute><Privacy /></BackendRoute>} />
+              <Route path="/terms" element={<BackendRoute><Terms /></BackendRoute>} />
               {/*
               * The admin pages: behind the kill switch like the account pages and
               * then behind the admin check, which mounts nothing for anyone else.
@@ -97,8 +108,11 @@ export default function App() {
               >
                 <Route path="/admin/people" element={<AdminPeople />} />
                 <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
+                <Route path="/admin/people/merge/:personId/:otherId" element={<AdminPeopleMerge />} />
                 <Route path="/admin/subscriptions" element={<AdminSubscriptions />} />
                 <Route path="/admin/packages" element={<AdminPackages />} />
+                <Route path="/admin/single-classes" element={<AdminSingleClasses />} />
+                <Route path="/admin/single-classes/:classId" element={<AdminSingleClassDetail />} />
                 {/* The member pages retired into the person file; old bookmarks go to Personas. */}
                 <Route path="/admin/members/*" element={<Navigate to="/admin/people" replace />} />
                 <Route
