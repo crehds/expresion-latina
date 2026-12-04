@@ -53,6 +53,19 @@ where single_class_id is not null and status in ('pending', 'confirmed');
 -- 2. Places. A sign-up takes a place while confirmed, or pending and not
 -- expired; rejected, cancelled and expired ones free it.
 -- ------------------------------------------------------------
+-- The one definition of a sign-up that takes a place ("live"): confirmed, or
+-- pending and not expired (the rule of private.subscription_expired, written
+-- inline because the public view reads this one too and a function in a view is
+-- checked against the caller). The counts, the view, the dedupe and the roster
+-- all read it.
+create view private.live_single_signups as
+select s.id, s.person_id, s.single_class_id, s.status
+from public.subscriptions s
+where s.single_class_id is not null
+  and (s.status = 'confirmed' or (s.status = 'pending' and s.expires_at > now ()));
+
+revoke all on private.live_single_signups from public, anon, authenticated;
+
 create function private.single_class_counts(p_class_id uuid)
 returns table (confirmed integer, pending integer)
 language sql
@@ -60,17 +73,31 @@ stable
 set search_path = ''
 as $$
   select
-    (count(*) filter (where s.status = 'confirmed'))::integer,
-    (count(*) filter (where s.status = 'pending' and not private.subscription_expired (s.id, now())))::integer
-  from public.subscriptions s
-  where s.single_class_id = p_class_id;
+    (count(*) filter (where l.status = 'confirmed'))::integer,
+    (count(*) filter (where l.status = 'pending'))::integer
+  from private.live_single_signups l
+  where l.single_class_id = p_class_id;
 $$;
 
 revoke execute on function private.single_class_counts (uuid) from public, anon, authenticated;
 
+-- One normalization of an email for every comparison (the people table keeps
+-- guests' emails lowercase, an account's email is whatever auth holds).
+create function private.email_key(p_email text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select lower(btrim(p_email));
+$$;
+
+revoke execute on function private.email_key (text) from public, anon, authenticated;
+
 -- Guests whose normalized email or phone equals another person's (a guest's or
--- an account's): computed, never stored (D5).
-create function private.possible_duplicates()
+-- an account's): computed, never stored (D5). p_ids limits it to those people
+-- (null = everyone).
+create function private.possible_duplicates(p_ids uuid[] default null)
 returns setof uuid
 language sql
 stable
@@ -79,31 +106,29 @@ as $$
   select g.id
   from public.people g
   where g.profile_id is null
+    and (p_ids is null or g.id = any (p_ids))
     and exists (
       select 1
       from public.people o
       left join auth.users u on u.id = o.profile_id
       where o.id <> g.id
         and (
-          (g.email is not null and g.email = lower(btrim(coalesce(u.email::text, o.email))))
+          (g.email is not null and g.email = private.email_key (coalesce(u.email::text, o.email)))
           or (g.phone is not null and g.phone = o.phone)
         )
     );
 $$;
 
-revoke execute on function private.possible_duplicates () from public, anon, authenticated;
+revoke execute on function private.possible_duplicates (uuid[]) from public, anon, authenticated;
 
--- The view: places_left = places - taken, never below zero. Inline, not
--- through private.*: a function in a view is checked against the caller.
+-- The view: places_left = places - taken, never below zero, from the same
+-- live sign-ups as every other count.
 create or replace view public.single_class_offers
 with (security_barrier = true) as
 select s.id, s.name, s.genre_id, s.teacher_id, s.day, s.starts_at, s.ends_at, s.price, s.places,
   greatest(
     s.places - (
-      select count(*)::integer
-      from public.subscriptions x
-      where x.single_class_id = s.id
-        and (x.status = 'confirmed' or (x.status = 'pending' and x.expires_at > now ()))
+      select count(*)::integer from private.live_single_signups x where x.single_class_id = s.id
     ),
     0
   ) as places_left
@@ -414,7 +439,7 @@ begin
   end if;
 
   return query
-  select d.*, d.id in (select private.possible_duplicates ())
+  select d.*, d.id in (select private.possible_duplicates (array[p_id]))
   from private.people_directory () d
   where d.id = p_id;
 end;
@@ -427,9 +452,11 @@ grant execute on function public.admin_get_person (uuid) to authenticated;
 -- 5. The sign-ups.
 -- web_sign_up_single_class returns 'ok', 'full', 'not_found' (missing or
 -- ended) or 'rate_limited' (10 guest web sign-ups to the class in the last
--- minute already; a member's own sign-up is not counted); 22023 for bad input. A live sign-up of a person with the same
--- email or phone answers 'ok' and writes nothing, so the answer never says
--- whether the data was already there (S11 layer 3).
+-- minute already; a member's own sign-up is not counted); 22023 for bad input.
+-- The checks run in this order: not_found, rate_limited, full, then a live
+-- sign-up of a person with the same email or phone answers 'ok' and writes
+-- nothing. The answer never depends on whether the contact was already there
+-- (S11 layer 3).
 -- ------------------------------------------------------------
 create function public.web_sign_up_single_class(
   p_class_id uuid,
@@ -473,17 +500,8 @@ begin
     return 'not_found';
   end if;
 
-  if exists (
-    select 1
-    from public.subscriptions s
-    join private.people_directory () d on d.id = s.person_id
-    where s.single_class_id = p_class_id
-      and (s.status = 'confirmed' or (s.status = 'pending' and not private.subscription_expired (s.id, now ())))
-      and ((v_email is not null and d.email = v_email) or (v_phone is not null and d.phone = v_phone))
-  ) then
-    return 'ok';
-  end if;
-
+  -- The answer must not depend on whether this email or phone is already
+  -- signed up: the checks that do not look at the contact come first.
   if (
     select count(*) from public.subscriptions s
     where s.single_class_id = p_class_id and s.source = 'web' and s.privacy_version is not null
@@ -494,6 +512,21 @@ begin
 
   if (select c.confirmed + c.pending from private.single_class_counts (p_class_id) c) >= v_class.places then
     return 'full';
+  end if;
+
+  -- Only this class's own live sign-ups are compared.
+  if exists (
+    select 1
+    from private.live_single_signups l
+    join public.people pe on pe.id = l.person_id
+    left join auth.users u on u.id = pe.profile_id
+    where l.single_class_id = p_class_id
+      and (
+        (v_email is not null and private.email_key (coalesce(u.email::text, pe.email)) = v_email)
+        or (v_phone is not null and pe.phone = v_phone)
+      )
+  ) then
+    return 'ok';
   end if;
 
   insert into public.people (first_name, last_name, phone, email)
@@ -533,9 +566,8 @@ begin
     return 'not_found';
   end if;
   if exists (
-    select 1 from public.subscriptions s
-    where s.single_class_id = p_class_id and s.person_id = v_person
-      and (s.status = 'confirmed' or (s.status = 'pending' and not private.subscription_expired (s.id, now ())))
+    select 1 from private.live_single_signups l
+    where l.single_class_id = p_class_id and l.person_id = v_person
   ) then
     return 'ok';
   end if;
@@ -627,7 +659,11 @@ begin
     coalesce(d.email, d.phone),
     case when d.email is not null then 'email' when d.phone is not null then 'phone' end,
     case when s.status = 'pending' and s.expires_at <= now () then 'expired' else s.status end,
-    s.person_id in (select private.possible_duplicates ()),
+    s.person_id in (
+      select private.possible_duplicates (
+        array(select x.person_id from public.subscriptions x where x.single_class_id = p_class_id)
+      )
+    ),
     exists (select 1 from public.single_class_absences a where a.subscription_id = s.id)
   from public.subscriptions s
   left join private.people_directory () d on d.id = s.person_id
@@ -726,7 +762,7 @@ begin
   left join public.people pe on pe.id = s.person_id
   left join public.profiles pr on pr.id = pe.profile_id
   where s.single_class_id = p_class_id
-    and (s.status = 'confirmed' or (s.status = 'pending' and not private.subscription_expired (s.id, now ())))
+    and exists (select 1 from private.live_single_signups l where l.id = s.id)
   order by 1;
 end;
 $$;

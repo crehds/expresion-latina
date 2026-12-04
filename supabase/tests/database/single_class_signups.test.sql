@@ -6,7 +6,7 @@
 -- Roles are switched with `set local role`; the outer rollback undoes all.
 begin;
 
-select plan(87);
+select plan(95);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -23,7 +23,10 @@ insert into auth.users (
    '{"full_name":"Teacher Account","consent_version":"2026-01-01"}', now(), now()),
   ('d6000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'ss-other@example.com', now(), '{"provider":"email","providers":["email"]}',
-   '{"full_name":"Other Member","consent_version":"2026-01-01"}', now(), now());
+   '{"full_name":"Other Member","consent_version":"2026-01-01"}', now(), now()),
+  ('d6000000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'SS-Upper@Example.com', now(), '{"provider":"email","providers":["email"]}',
+   '{"full_name":"Upper Member","consent_version":"2026-01-01"}', now(), now());
 update public.profiles set is_admin = true where id = 'd6000000-0000-0000-0000-0000000000a1';
 
 insert into public.genres (id, name) values ('ss-genre', 'Salsa Signups');
@@ -38,6 +41,7 @@ insert into public.single_classes (id, name, genre_id, teacher_id, day, starts_a
   ('d6100000-0000-0000-0000-00000000000a', 'Class A', 'ss-genre', 'ss-teacher', '2032-03-10', '10:00', '12:00', 35, 2),
   ('d6100000-0000-0000-0000-00000000000b', 'Class R', 'ss-genre', 'ss-teacher', '2032-03-11', '10:00', '12:00', 20, 50),
   ('d6100000-0000-0000-0000-00000000000c', 'Class F', 'ss-genre', 'ss-teacher', '2060-03-10', '10:00', '12:00', 20, 5),
+  ('d6100000-0000-0000-0000-00000000000e', 'Class U', 'ss-genre', 'ss-teacher', '2032-03-15', '10:00', '12:00', 20, 5),
   ('d6100000-0000-0000-0000-00000000000d', 'Class P', 'ss-genre', 'ss-teacher', '2020-01-06', '10:00', '12:00', 25, 5);
 
 -- Ended class P: a confirmed, a pending that expired, a pending expired by
@@ -133,12 +137,12 @@ select is(
 select is(
   public.web_sign_up_single_class('d6100000-0000-0000-0000-00000000000a', 'Gina', 'Again', null,
     'Gina@Example.com', false, '2026-12-04', '2026-12-04'),
-  'ok', 'the same email signs up again and sees the same answer'
+  'full', 'on a full class a contact already signed up gets full, as any other'
 );
 select is(
   public.web_sign_up_single_class('d6100000-0000-0000-0000-00000000000a', 'Gina', 'Again', '+51 987-654-321', null,
     false, '2026-12-04', '2026-12-04'),
-  'ok', 'the same phone, typed differently, sees the same answer'
+  'full', 'a phone already signed up gets full too'
 );
 reset role;
 select is(
@@ -188,7 +192,45 @@ select is(
     '2026-12-04', '2026-12-04'),
   'rate_limited', 'the eleventh in the same minute is refused'
 );
+select is(
+  public.web_sign_up_single_class('d6100000-0000-0000-0000-00000000000b', 'Bot', 'N1', null, 'bot1@ss.test', false,
+    '2026-12-04', '2026-12-04'),
+  'rate_limited', 'a contact already signed up gets rate_limited as well'
+);
 reset role;
+
+-- ---- the same contact again: ok, nothing written (class U has room) ----
+set local role service_role;
+select is(
+  public.web_sign_up_single_class('d6100000-0000-0000-0000-00000000000e', 'Una', 'Guest', '912 345 678', 'una@ss.test',
+    false, '2026-12-04', '2026-12-04'),
+  'ok', 'a guest signs up to a class with room');
+select is(
+  public.web_sign_up_single_class('d6100000-0000-0000-0000-00000000000e', 'Una', 'Again', null, ' UNA@SS.TEST ',
+    false, '2026-12-04', '2026-12-04'),
+  'ok', 'the same email, typed in other case, sees the same answer');
+select is(
+  public.web_sign_up_single_class('d6100000-0000-0000-0000-00000000000e', 'Una', 'Again', '+51-912-345-678', null,
+    false, '2026-12-04', '2026-12-04'),
+  'ok', 'the same phone, typed differently, sees the same answer');
+reset role;
+select is(
+  (select count(*)::int from public.subscriptions where single_class_id = 'd6100000-0000-0000-0000-00000000000e'), 1,
+  'and neither wrote anything');
+-- An account whose email has capitals and a live sign-up: its email matches whatever the case.
+insert into public.subscriptions (person_id, origin, single_class_id, source, status, amount, expires_at, terms_version, accepted_at)
+select pe.id, 'single', 'd6100000-0000-0000-0000-00000000000e', 'web', 'pending', 20, '2032-03-15 17:00+00',
+  '2026-12-04', now()
+from public.people pe where pe.profile_id = 'd6000000-0000-0000-0000-0000000000b4';
+set local role service_role;
+select is(
+  public.web_sign_up_single_class('d6100000-0000-0000-0000-00000000000e', 'Up', 'Per', null, 'ss-upper@example.com',
+    false, '2026-12-04', '2026-12-04'),
+  'ok', 'an account email with capitals is matched');
+reset role;
+select is(
+  (select count(*)::int from public.subscriptions where single_class_id = 'd6100000-0000-0000-0000-00000000000e'), 2,
+  'and nothing was written for it');
 
 -- ---- the member's sign-up ----
 set local role anon;
@@ -226,7 +268,7 @@ set local role service_role;
 select is(
   public.web_sign_up_single_class('d6100000-0000-0000-0000-00000000000b', 'Member', 'One', null, 'ss-member@example.com',
     false, '2026-12-04', '2026-12-04'),
-  'ok', 'the email of a member with a live sign-up answers ok');
+  'rate_limited', 'on a rate-limited class a member''s email already signed up gets rate_limited');
 reset role;
 select is(
   (select count(*)::int from public.subscriptions where single_class_id = 'd6100000-0000-0000-0000-00000000000b'),
@@ -330,6 +372,11 @@ select is(
   array['Dora', 'Eli', 'Elsa'],
   'a guest whose email or phone equals another person''s is a possible duplicate; a unique one is not');
 select is(
+  (select array_agg(g.possible_duplicate order by p.first_name) from (values
+    ('d6200000-0000-0000-0000-000000000010'::uuid), ('d6200000-0000-0000-0000-000000000013')) v (id)
+   cross join lateral public.admin_get_person(v.id) g join public.people p on p.id = g.id),
+  array[true, false], 'admin_get_person flags a possible duplicate and leaves a unique guest alone');
+select is(
   (select s.possible_duplicate from public.admin_search_people('ss-member@example.com', 10) s where s.account_id is not null),
   false, 'the account itself is never marked');
 
@@ -429,7 +476,7 @@ select throws_ok($$select * from public.admin_single_class_signups('d6100000-000
   '42501', null, 'a teacher cannot read the admin sign-ups');
 select is(
   (select array_agg(c.name || '|' || c.signed_up order by c.name) from public.my_single_classes('2032-03-01', '2032-03-31') c),
-  array['Class A|1', 'Class R|12'],
+  array['Class A|1', 'Class R|12', 'Class U|2'],
   'a teacher reads their single classes in the range with the count signed up');
 select throws_ok($$select * from public.my_single_classes('2032-01-01', '2032-12-31')$$,
   '22023', null, 'the range is at most 62 days');
