@@ -48,10 +48,16 @@ export default function RoomAgenda({
   const dayName = (date) => days.find((day) => day.weekday === weekdayOf(date)).name;
 
   const rented = [...rentals, ...occurrencesOf(recurringRentals, cancellations, dates)];
+  const taken = (date) => occupancyOf({
+    date,
+    room,
+    sessions: standing.sessions,
+    timeSlots: standing.timeSlots,
+    rentals: rented,
+    singleClasses: rows.singleClassOffers ?? [],
+  });
   const entriesOf = (date) => {
-    const occupancy = occupancyOf({
-      date, room, sessions: standing.sessions, timeSlots: standing.timeSlots, rentals: rented,
-    });
+    const occupancy = taken(date);
     const cancelled = occupancyOf({
       date, room, sessions: everything.sessions, timeSlots: everything.timeSlots, rentals: [],
     }).filter((item) => !standingIds.has(item.id)).map((item) => ({ ...item, kind: 'cancelled' }));
@@ -61,9 +67,8 @@ export default function RoomAgenda({
     );
   };
 
-  const freeMinutes = (date) => freeGaps(occupancyOf({
-    date, room, sessions: standing.sessions, timeSlots: standing.timeSlots, rentals: rented,
-  })).reduce((sum, gap) => sum + toMinutes(gap.endsAt) - toMinutes(gap.startsAt), 0);
+  const freeMinutes = (date) => freeGaps(taken(date))
+    .reduce((sum, gap) => sum + toMinutes(gap.endsAt) - toMinutes(gap.startsAt), 0);
   const chosen = dates[dayIndex];
 
   const label = (date, item) => {
@@ -152,6 +157,7 @@ RoomAgenda.propTypes = {
     })).isRequired,
     genres: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
     teachers: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+    singleClassOffers: PropTypes.arrayOf(PropTypes.shape({})),
   }).isRequired,
   rentals: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   recurringRentals: PropTypes.arrayOf(PropTypes.shape({})),
