@@ -47,11 +47,22 @@ const PERSON_DATA_KEPT = [
   'Si luego creas una cuenta con el mismo correo, la academia puede unir ese registro a tu cuenta, después de revisarlo.',
 ];
 
+// What a sign-up to a single class without an account keeps (version 2026-12-04).
+const GUEST_SIGNUP_DATA_KEPT = [
+  'Tu nombre y apellido.',
+  'Tu WhatsApp o tu correo (al menos uno).',
+  'Si marcas la casilla, tu elección de recibir novedades y promociones, con su fecha.',
+  'La versión de este aviso y de los términos y condiciones que aceptaste, y la fecha en que los aceptaste.',
+  'Tu inscripción a la clase y su pago.',
+];
+
 const PURPOSES = [
   'Administrar tu cuenta.',
   'Registrar tus inscripciones, tus pagos y el estado de tu membresía.',
   'Saber cuántas personas asisten a cada clase.',
   'Registrar tus faltas y tus recuperaciones en las clases de tus cursos.',
+  'Registrar tu inscripción a una clase suelta sin cuenta y reservar tu lugar.',
+  'Comprobar, con Cloudflare Turnstile, que quien envía el formulario de una clase suelta es una persona y no un programa automático.',
   'Enviarte novedades y promociones de la academia por WhatsApp o correo, solo si lo aceptaste. Puedes retirar ese permiso cuando quieras.',
 ];
 
@@ -66,6 +77,7 @@ const WHERE_KEPT = [
   'Los datos de tu cuenta se guardan en servidores de Supabase ubicados en Virginia del Norte (Estados Unidos).',
   'El sitio web se publica en Vercel.',
   'Si ingresas con Google, Google verifica tu identidad.',
+  'El formulario de una clase suelta usa Cloudflare Turnstile. Cloudflare comprueba que quien lo envía es una persona. Para eso, Cloudflare procesa datos técnicos de tu dispositivo.',
   'Los correos de tu cuenta, como el de confirmación o el de cambio de contraseña, se envían mediante un servicio de envío de correo electrónico.',
 ];
 
@@ -163,6 +175,13 @@ export default function Privacy() {
               persona. Entonces guarda:
             </Paragraph>
             <Bullets items={PERSON_DATA_KEPT} />
+            <Paragraph>
+              Si te inscribes a una clase suelta sin crear una cuenta, la academia guarda:
+            </Paragraph>
+            <Bullets items={GUEST_SIGNUP_DATA_KEPT} />
+            <Paragraph>
+              {`Esos datos se conservan con la misma regla que a una persona registrada sin cuenta: ${amount(DORMANT_PERSON_YEARS, 'año', 'años')} sin inscripciones, pagos, asistencia ni cambios en tus datos.`}
+            </Paragraph>
           </Section>
 
           <Section id="usos">

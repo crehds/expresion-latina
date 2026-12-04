@@ -13,6 +13,9 @@ import PlanAttendance from '../../../courseAttendance/ui/account/PlanAttendance'
 import useMyAttendance from '../../../courseAttendance/ui/account/useMyAttendance';
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import { formatDateOnlyOrNull } from '../../../../shared/dateOnly';
+import useMySingleClasses from '../../../singleClasses/composition/useMySingleClasses';
+import SingleClassSignup from '../../../singleClasses/ui/account/SingleClassSignup';
+import { signupPaymentSubject } from '../../../singleClasses/ui/singleClassCopy';
 import useMySubscriptions from '../../composition/useMySubscriptions';
 import { subscriptionState } from '../../domain/subscriptions';
 import {
@@ -121,8 +124,10 @@ Request.propTypes = {
 
 export default function MyEnrollments({ person = null, loading = false }) {
   const service = useMySubscriptions();
+  const singleService = useMySingleClasses();
   const personId = person?.id;
   const [list, setList] = useState({ status: 'loading', items: [] });
+  const [singles, setSingles] = useState({ status: 'loading', items: [] });
   const names = useCatalogNames();
   const confirmedPlanIds = list.items
     .filter((s) => s.status === 'confirmed')
@@ -140,29 +145,48 @@ export default function MyEnrollments({ person = null, loading = false }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // A single-class sign-up is drawn from its own read: the member cannot read single_classes.
+  useEffect(() => {
+    if (!singleService || !personId) {
+      return;
+    }
+    singleService.listSignups().then((result) => {
+      setSingles(result.ok ? { status: 'ready', items: result.data } : { status: 'error', items: [] });
+    });
+  }, [singleService, personId]);
+
   if (!service) {
     return null;
   }
 
-  const items = personId ? list.items : [];
+  const all = personId ? list.items : [];
+  // A single class is drawn from its sign-up (below); every other request as it always was.
+  const items = singleService ? all.filter((s) => s.origin !== 'single') : all;
+  const signups = personId && singleService ? singles.items : [];
+  const signupNames = new Map(signups.map((u) => [u.subscriptionId, u.name]));
   const now = new Date();
-  const payments = items.flatMap((s) => s.payments.map((p) => ({
-    ...p, name: paymentSubject(s, names),
+  const payments = all.flatMap((s) => s.payments.map((p) => ({
+    ...p,
+    name: signupNames.has(s.id)
+      ? signupPaymentSubject(signupNames.get(s.id))
+      : paymentSubject(s, names),
   })));
-  const waiting = loading || (personId && list.status === 'loading');
+  const waiting = loading || (personId && (list.status === 'loading'
+    || (singleService && singles.status === 'loading')));
+  const loadFailed = personId && (list.status === 'error' || singles.status === 'error');
 
   return (
     <>
       <section className="account__card account__section" aria-labelledby="account-subscriptions-title">
         <h2 className="heading-sm account__heading" id="account-subscriptions-title" ref={heading} tabIndex={-1}>Mis suscripciones</h2>
         {waiting && <p className="text-md account__text" role="status">Cargando…</p>}
-        {list.status === 'error' && personId && (
+        {loadFailed && (
           <p className="account__message" role="alert">{LOAD_FAILED}</p>
         )}
-        {!waiting && list.status !== 'error' && items.length === 0 && (
+        {!waiting && !loadFailed && items.length === 0 && signups.length === 0 && (
           <p className="text-md account__text">{NO_SUBSCRIPTIONS}</p>
         )}
-        {items.length > 0 && (
+        {(items.length > 0 || signups.length > 0) && (
           <ul className="account__list">
             {items.map((s) => (
               <Request
@@ -173,6 +197,13 @@ export default function MyEnrollments({ person = null, loading = false }) {
                 attendance={attendance}
                 now={now}
                 onCancelled={async () => { await load(); heading.current?.focus(); }}
+              />
+            ))}
+            {signups.map((u) => (
+              <SingleClassSignup
+                key={u.subscriptionId}
+                signup={u}
+                state={subscriptionState({ status: u.status, expiresAt: u.expiresAt, now })}
               />
             ))}
           </ul>

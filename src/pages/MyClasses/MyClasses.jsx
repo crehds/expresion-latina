@@ -13,6 +13,8 @@ import {
   INTRO, LOADING, LOAD_FAILED, NO_CLASSES_TITLE, RETRY, TITLE, WHEN, holidaysLine, noClassesText,
 } from '../../features/courseAttendance/ui/teacher/teacherCopy';
 import useIsTeacher from '../../features/courseAttendance/ui/teacher/useIsTeacher';
+import useMySingleClasses from '../../features/singleClasses/composition/useMySingleClasses';
+import SingleClassCard from '../../features/singleClasses/ui/teacher/SingleClassCard';
 import { cycleMonthText } from '../../features/subscriptions/ui/account/accountSubscriptionsCopy';
 import useCatalogNames from '../../features/subscriptions/ui/account/useCatalogNames';
 import { studio } from '../../data';
@@ -45,6 +47,9 @@ export default function MyClasses() {
   const today = todayInLima(now);
   const [list, setList] = useState({ status: 'loading', classes: [] });
   const [picked, setPicked] = useState(null);
+  const singleService = useMySingleClasses();
+  const [singles, setSingles] = useState({ status: 'loading', classes: [] });
+  const [pickedSingle, setPickedSingle] = useState(null);
 
   useEffect(() => { startSession({ start }); }, [start]);
 
@@ -55,6 +60,13 @@ export default function MyClasses() {
   }, [service, today]);
 
   useEffect(() => { if (isTeacher === true) load(); }, [isTeacher, load]);
+
+  useEffect(() => {
+    if (isTeacher !== true || !singleService) return;
+    singleService.listClasses(`${today.slice(0, 7)}-01`, endOfMonth(today)).then((result) => {
+      setSingles(result.ok ? { status: 'ready', classes: result.data } : { status: 'error', classes: [] });
+    });
+  }, [isTeacher, singleService, today]);
 
   if (status === 'signed-out' || (status === 'error' && !session.session)) {
     return <Navigate to="/login" replace />;
@@ -71,6 +83,9 @@ export default function MyClasses() {
   }
 
   const { classes } = list;
+  const singleClasses = singles.classes;
+  const singleSelected = singleClasses.find((c) => c.id === pickedSingle)
+    ?? singleClasses.find((c) => c.day >= today) ?? singleClasses[singleClasses.length - 1] ?? null;
   const upcoming = classes.find((c) => c.date >= today) ?? classes[classes.length - 1] ?? null;
   const selected = classes.find((c) => sameClass(c, picked)) ?? upcoming;
   const courseName = (c) => names?.courses.get(c.courseId) ?? 'Clase';
@@ -98,7 +113,8 @@ export default function MyClasses() {
           <button type="button" className="auth-button my-classes__button" onClick={load}>{RETRY}</button>
         </>
       )}
-      {list.status === 'ready' && classes.length === 0 && (
+      {list.status === 'ready' && classes.length === 0 && singleClasses.length === 0
+        && (!singleService || singles.status !== 'loading') && (
         <section className="my-classes__card" aria-labelledby="my-classes-empty">
           <h2 className="heading-sm" id="my-classes-empty">{NO_CLASSES_TITLE}</h2>
           <p className="text-md">{noClassesText(studio.whatsapp)}</p>
@@ -148,6 +164,35 @@ export default function MyClasses() {
             title={courseName(selected)}
             today={today}
             ended={classEnded({ date: selected.date, endsAt: selected.endsAt, now })}
+          />
+        </div>
+      )}
+      {singles.status === 'error' && (
+        <p className="text-md my-classes__message" role="alert">{LOAD_FAILED}</p>
+      )}
+      {singleSelected && (
+        <div className="my-classes__single">
+          {singleClasses.length > 1 && (
+            <ul className="my-classes__list my-classes__card" aria-label="Clases sueltas del mes">
+              {singleClasses.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    className="my-classes__class"
+                    aria-current={c.id === singleSelected.id ? 'true' : undefined}
+                    onClick={() => setPickedSingle(c.id)}
+                  >
+                    <span>{`${c.name} · ${shortDay(c.day)}`}</span>
+                    <span className="my-classes__when">{whenOf(c.day, today)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <SingleClassCard
+            key={singleSelected.id}
+            singleClass={singleSelected}
+            when={whenOf(singleSelected.day, today)}
           />
         </div>
       )}
