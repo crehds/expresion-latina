@@ -340,6 +340,30 @@ package, with a full or partial plan, and its payments.
 
 The contract (tables, functions, codes) is at the end of the migration.
 
+## Single classes
+
+`20261209120000_single_classes.sql` adds the academy's one-off classes.
+
+- **`single_classes`** holds a class: name, genre, teacher, room (`sala-1`),
+  day, hours (inside 08:00-22:30, as rentals), price above zero, places (at
+  least one), and who created it. Row level security is on and every client
+  privilege is revoked: nobody, the admin included, reads or writes it
+  directly.
+- **Clash rule**: the room is one room. `private.check_room_clashes()` also
+  refuses a single class that overlaps a course class, a rental, an occurrence
+  of a repeating rental or another single class, and a rental, repeating
+  rental or course slot that overlaps a single class (error `23P01`). A
+  cancelled class date or repeating-rental date frees the room; a holiday does
+  not.
+- **Admin RPCs**: `admin_save_single_class` (creates when `p_id` is null,
+  otherwise edits; an ended class cannot be edited), `admin_list_single_classes`
+  (`'upcoming'` or `'past'`), `admin_get_single_class` and
+  `admin_single_class_clashes` (what would clash that day, for the create
+  panel; rentals show only as "Alquiler").
+- **Public read**: the view `single_class_offers` (anon and authenticated)
+  lists classes that have not ended, with `places_left`, and nothing about who
+  signed up.
+
 ## Retention of people and subscriptions
 
 `20261206120000_retention.sql` (S12) adds the fifth purge and widens one:

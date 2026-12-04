@@ -748,6 +748,25 @@ group by
 having
   count(*) > 0;
 
+-- The academy's two sample single classes (20261209120000_single_classes.sql),
+-- on fixed dates like the approved mockups. Each is skipped when a seeded
+-- rental that moves with the reset day lands on its hours (the clash trigger
+-- would refuse it); no seeded course uses these hours.
+insert into
+  public.single_classes (name, genre_id, teacher_id, day, starts_at, ends_at, price, places)
+select v.name, v.genre_id, v.teacher_id, v.day, v.starts_at, v.ends_at, v.price, v.places
+from (
+  values
+    ('Taller de giros de salsa', 'salsa', 'valeria-montoya', date '2026-12-12', time '19:00', time '21:00', 35.00, 20),
+    ('Bachata: clase abierta', 'bachata', 'diego-alarcon', date '2026-12-20', time '10:00', time '12:00', 30.00, 15)
+) as v (name, genre_id, teacher_id, day, starts_at, ends_at, price, places)
+where not exists (
+  select 1
+  from public.rentals r
+  where r.room_id = 'sala-1' and r.cancelled_at is null and r.date = v.day
+    and r.starts_at < v.ends_at and v.starts_at < r.ends_at
+);
+
 -- People, packages and subscriptions (delivery 3). Fictional and relative to
 -- the reset day, like everything above. The cycle helper finds a course's
 -- previous, current or next cycle by date; the web offer is the one the
