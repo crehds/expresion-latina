@@ -23,7 +23,7 @@ import RejectPanel from './RejectPanel';
 import {
   ALL_PEOPLE, COLUMNS, CONFIRM, DELETED_PERSON, EXPIRED_TEXT, FILTERS, FILTER_LEGEND, LOADING,
   LOAD_ERROR, NO_PRICE, ONLY_PERSON, REJECT, SINGLE_CLASS_TAG, SUBSCRIPTIONS_DESCRIPTION,
-  SUBSCRIPTIONS_TITLE, singleClassWhen,
+  SUBSCRIPTIONS_TITLE, WITHOUT_ACCOUNT, WITH_ACCOUNT, singleClassWhen,
 } from './adminCopy';
 import { askedOf, mergeSubscriptions } from './subscriptionRowsView';
 import useCoursesCatalog from './useCoursesCatalog';
@@ -138,12 +138,19 @@ export default function SubscriptionsAdmin() {
                 </Link>
               )
               : <span className="admin-subscriptions__name">{DELETED_PERSON}</span>}
-            {row.personId && row.possibleDuplicate && (
-              <PossibleDuplicate
-                personId={row.personId}
-                personName={row.personFullName ?? DELETED_PERSON}
-                state={fileState}
-              />
+            {row.personId && (
+              <span className="admin-subscriptions__meta">
+                <span className="admin-subscriptions__account">
+                  {row.hasAccount ? WITH_ACCOUNT : WITHOUT_ACCOUNT}
+                </span>
+                {row.possibleDuplicate && (
+                  <PossibleDuplicate
+                    personId={row.personId}
+                    personName={row.personFullName ?? DELETED_PERSON}
+                    state={fileState}
+                  />
+                )}
+              </span>
             )}
           </span>
         </span>

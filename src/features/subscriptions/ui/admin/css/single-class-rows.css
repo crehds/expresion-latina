@@ -14,3 +14,15 @@
   font-weight: 600;
   line-height: 2rem;
 }
+
+.admin-subscriptions__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.admin-subscriptions__account {
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}

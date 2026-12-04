@@ -256,6 +256,7 @@ describe('createSubscriptionsAdminAdapter', () => {
           singleClassStartsAt: null,
           singleClassEndsAt: null,
           possibleDuplicate: false,
+          hasAccount: false,
         }],
       });
       await adapter.list();
@@ -281,6 +282,7 @@ describe('createSubscriptionsAdminAdapter', () => {
           single_class_starts_at: '19:00:00',
           single_class_ends_at: '21:00:00',
           possible_duplicate: true,
+          has_account: false,
         }],
         error: null,
       }]);
@@ -292,6 +294,7 @@ describe('createSubscriptionsAdminAdapter', () => {
         singleClassStartsAt: '19:00:00',
         singleClassEndsAt: '21:00:00',
         possibleDuplicate: true,
+        hasAccount: false,
       });
     });
 

@@ -85,7 +85,21 @@ const plan = (courseId, cycleId) => ({
   id: `p-${courseId}`, courseId, cycleId, firstClass: null, classCount: null,
 });
 const row = (id, personFullName, status, extra = {}) => ({
-  id, personId: `person-${id}`, personFullName, origin: 'course', packageId: null, packageName: null, source: 'web', status, amount: 160, paidTotal: 0, createdAt: '2026-11-30T15:00:00Z', decidedAt: null, rejectionReason: null, ...extra,
+  hasAccount: true,
+  id,
+  personId: `person-${id}`,
+  personFullName,
+  origin: 'course',
+  packageId: null,
+  packageName: null,
+  source: 'web',
+  status,
+  amount: 160,
+  paidTotal: 0,
+  createdAt: '2026-11-30T15:00:00Z',
+  decidedAt: null,
+  rejectionReason: null,
+  ...extra,
 });
 const single = (id, name, extra = {}) => row(id, name, 'pending', {
   origin: 'single',
@@ -95,6 +109,7 @@ const single = (id, name, extra = {}) => row(id, name, 'pending', {
   singleClassStartsAt: '19:00:00',
   singleClassEndsAt: '21:00:00',
   possibleDuplicate: false,
+  hasAccount: false,
   ...extra,
 });
 const detail = (id, extra = {}) => ({
@@ -437,6 +452,13 @@ describe('AdminSubscriptions single-class rows', () => {
     expect(lucia).toHaveTextContent('S/ 35.00');
     expect(lucia).not.toHaveTextContent('Posible duplicado');
     expect(screen.getByRole('row', { name: /Bruno/ })).not.toHaveTextContent('Clase suelta');
+  });
+
+  it('says under each name whether the person has an account', async () => {
+    withSingles();
+    await screen.findByText('Lucía Paredes Ñahui');
+    expect(screen.getByRole('row', { name: /Lucía/ })).toHaveTextContent('Sin cuenta');
+    expect(screen.getByRole('row', { name: /Bruno/ })).toHaveTextContent('Con cuenta');
   });
 
   it('flags a possible duplicate with a Revisar link to the merge page that keeps the way back', async () => {

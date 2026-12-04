@@ -135,6 +135,7 @@ export function createSubscriptionsAdminAdapter(getClient) {
         singleClassStartsAt: r.single_class_starts_at ?? null,
         singleClassEndsAt: r.single_class_ends_at ?? null,
         possibleDuplicate: Boolean(r.possible_duplicate),
+        hasAccount: Boolean(r.has_account),
       })),
     ),
 

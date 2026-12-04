@@ -7,6 +7,8 @@ import { PLAN_LABEL } from '../subscriptionsCopy';
 
 export const SUBSCRIPTIONS_TITLE = 'Inscripciones';
 export const SUBSCRIPTIONS_DESCRIPTION = 'Solicitudes que las personas hacen desde la web, también las de clases sueltas. Una pendiente de un curso no da lugar en la lista de la clase; una de clase suelta sí ocupa un lugar.';
+export const WITH_ACCOUNT = 'Con cuenta';
+export const WITHOUT_ACCOUNT = 'Sin cuenta';
 export const SINGLE_CLASS_TAG = 'Clase suelta';
 export const LOADING = 'Cargando…';
 export const LOAD_ERROR = 'No pudimos cargar los datos. Inténtalo de nuevo.';
