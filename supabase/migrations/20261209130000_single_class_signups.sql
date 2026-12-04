@@ -225,7 +225,8 @@ create function public.admin_list_single_classes(p_view text)
 returns table (
   id uuid, name text, genre_name text, teacher_name text, day date,
   starts_at time, ends_at time, price numeric, places int,
-  taken int, confirmed int, pending int
+  taken int, confirmed int, pending int,
+  genre_id text, teacher_id text, attended int
 )
 language plpgsql
 stable
@@ -241,7 +242,14 @@ begin
   end if;
   return query
   select s.id, s.name, g.name, t.name, s.day, s.starts_at, s.ends_at, s.price, s.places,
-    k.confirmed + k.pending, k.confirmed, k.pending
+    k.confirmed + k.pending, k.confirmed, k.pending,
+    s.genre_id, s.teacher_id,
+    k.confirmed - (
+      select count(*)::int
+      from public.single_class_absences a
+      join public.subscriptions x on x.id = a.subscription_id
+      where x.single_class_id = s.id and x.status = 'confirmed'
+    )
   from public.single_classes s
   join public.genres g on g.id = s.genre_id
   join public.teachers t on t.id = s.teacher_id
@@ -257,7 +265,8 @@ create function public.admin_get_single_class(p_id uuid)
 returns table (
   id uuid, name text, genre_name text, teacher_name text, day date,
   starts_at time, ends_at time, price numeric, places int,
-  taken int, confirmed int, pending int
+  taken int, confirmed int, pending int,
+  genre_id text, teacher_id text, attended int
 )
 language plpgsql
 stable
@@ -270,7 +279,14 @@ begin
   end if;
   return query
   select s.id, s.name, g.name, t.name, s.day, s.starts_at, s.ends_at, s.price, s.places,
-    k.confirmed + k.pending, k.confirmed, k.pending
+    k.confirmed + k.pending, k.confirmed, k.pending,
+    s.genre_id, s.teacher_id,
+    k.confirmed - (
+      select count(*)::int
+      from public.single_class_absences a
+      join public.subscriptions x on x.id = a.subscription_id
+      where x.single_class_id = s.id and x.status = 'confirmed'
+    )
   from public.single_classes s
   join public.genres g on g.id = s.genre_id
   join public.teachers t on t.id = s.teacher_id
@@ -313,7 +329,8 @@ returns table (
   single_class_day date,
   single_class_starts_at time,
   single_class_ends_at time,
-  possible_duplicate boolean
+  possible_duplicate boolean,
+  has_account boolean
 )
 language plpgsql
 security definer
@@ -342,7 +359,8 @@ begin
     sc.day,
     sc.starts_at,
     sc.ends_at,
-    s.person_id in (select private.possible_duplicates ())
+    s.person_id in (select private.possible_duplicates ()),
+    d.account_id is not null
   from public.subscriptions s
   left join private.people_directory () d on d.id = s.person_id
   left join public.packages pk on pk.id = s.package_id
@@ -636,7 +654,8 @@ revoke all on public.single_class_absences from public, anon, authenticated;
 create function public.admin_single_class_signups(p_class_id uuid)
 returns table (
   subscription_id uuid, person_id uuid, full_name text, has_account boolean, contact text, kind text,
-  status text, possible_duplicate boolean, absent boolean
+  status text, possible_duplicate boolean, absent boolean,
+  amount numeric, created_at timestamptz
 )
 language plpgsql
 stable
@@ -664,7 +683,9 @@ begin
         array(select x.person_id from public.subscriptions x where x.single_class_id = p_class_id)
       )
     ),
-    exists (select 1 from public.single_class_absences a where a.subscription_id = s.id)
+    exists (select 1 from public.single_class_absences a where a.subscription_id = s.id),
+    s.amount::numeric,
+    s.created_at
   from public.subscriptions s
   left join private.people_directory () d on d.id = s.person_id
   where s.single_class_id = p_class_id

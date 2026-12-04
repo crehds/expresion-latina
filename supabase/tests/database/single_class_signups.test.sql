@@ -6,7 +6,7 @@
 -- Roles are switched with `set local role`; the outer rollback undoes all.
 begin;
 
-select plan(95);
+select plan(100);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -523,6 +523,29 @@ select private.purge_dormant_people ();
 select is(
   (select count(*)::int from public.people where id = 'd6200000-0000-0000-0000-000000000030'), 1,
   'the people purge keeps a guest whose single class is still ahead');
+
+-- ---- what the admin screens read besides names ----
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"d6000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select is(
+  (select (g.genre_id, g.teacher_id)::text from public.admin_get_single_class('d6100000-0000-0000-0000-00000000000a') g),
+  '(ss-genre,ss-teacher)', 'the admin read gives the genre and teacher ids, so an edit keeps them');
+select is(
+  (select l.attended from public.admin_list_single_classes('past') l where l.id = 'd6100000-0000-0000-0000-00000000000d'),
+  1, 'the past list counts who came: the confirmed sign-ups not marked absent');
+select public.admin_mark_single_class_absence('d6300000-0000-0000-0000-000000000001');
+select is(
+  (select l.attended from public.admin_list_single_classes('past') l where l.id = 'd6100000-0000-0000-0000-00000000000d'),
+  0, 'an absence takes one off who came');
+select is(
+  (select (g.amount, g.created_at is not null)::text from public.admin_single_class_signups('d6100000-0000-0000-0000-00000000000d') g
+   where g.subscription_id = 'd6300000-0000-0000-0000-000000000001'),
+  '(25.00,t)', 'the class sign-ups give the amount and when it was made, as the payment panels need');
+select is(
+  (select array_agg(distinct l.has_account order by l.has_account) from public.admin_list_subscriptions() l
+   where l.person_full_name in ('Pia Confirmed', 'Member One')),
+  array[false, true], 'the subscriptions list says whether the person has an account');
+reset role;
 
 select * from finish();
 rollback;
