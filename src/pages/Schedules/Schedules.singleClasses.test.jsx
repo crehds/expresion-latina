@@ -37,8 +37,8 @@ const OFFER = {
   placesLeft: 2,
 };
 
-const renderWith = (singleClasses) => {
-  const value = { ...readyContent(academy), singleClasses };
+const renderWith = (singleClasses, source = academy) => {
+  const value = { ...readyContent(source), singleClasses };
   function Wrapper({ children }) {
     return (
       <MemoryRouter>
@@ -56,6 +56,29 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.useRealTimers());
+
+// Production started with no course at all (L29): a single class alone must still show.
+describe('Schedules before the academy has any weekly class', () => {
+  const noClasses = { ...academy, sessions: [] };
+  const NOT_PUBLISHED = 'Todavía no publicamos el horario de esta semana.';
+
+  beforeEach(() => mockViewport(true));
+
+  it('shows a single class of this week on its day', () => {
+    renderWith([OFFER], noClasses);
+
+    expect(screen.queryByText(NOT_PUBLISHED)).not.toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /^Clase suelta: Taller de giros/ });
+    expect(screen.getByRole('region', { name: 'Sábado' })).toContainElement(link);
+  });
+
+  it('says the schedule is not published when the week holds nothing', () => {
+    renderWith([], noClasses);
+
+    expect(screen.getByText(NOT_PUBLISHED)).toBeInTheDocument();
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  });
+});
 
 describe('Schedules with a single class, wide screen', () => {
   beforeEach(() => mockViewport(true));
