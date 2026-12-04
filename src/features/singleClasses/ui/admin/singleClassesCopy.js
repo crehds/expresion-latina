@@ -1,0 +1,166 @@
+/** The words of the admin's single-class screens, from the approved mockups. */
+import { formatDateOnly } from '../../../../shared/dateOnly';
+import { weekdayOf } from '../../../../shared/limaCalendar';
+import { WEEKDAYS, classDateText } from '../../../subscriptions/ui/person/personCopy';
+
+export const LIST_TITLE = 'Clases sueltas';
+export const LIST_DESCRIPTION = 'Clases únicas de la academia. Cada una tiene su fecha, su precio y sus lugares.';
+export const NEW_CLASS = 'Nueva clase suelta';
+export const LOADING = 'Cargando las clases sueltas…';
+export const LOAD_ERROR = 'No pudimos cargar las clases sueltas. Inténtalo de nuevo.';
+export const VIEW_LEGEND = 'Mostrar clases';
+export const VIEWS = [
+  {
+    value: 'upcoming', label: 'Próximas', caption: 'Próximas clases sueltas', empty: 'No hay clases sueltas próximas. Crea una con "Nueva clase suelta".',
+  },
+  {
+    value: 'past', label: 'Pasadas', caption: 'Clases sueltas pasadas', empty: 'Todavía no hay clases sueltas pasadas.',
+  },
+];
+export const COLUMNS = {
+  class: 'Clase',
+  teacher: 'Profesor',
+  when: 'Día y hora',
+  price: 'Precio',
+  places: 'Lugares',
+  attendance: 'Asistencia',
+  pending: 'Pendientes',
+  actions: 'Acciones',
+};
+export const OPEN = 'Abrir';
+export const openLabel = (name) => `Abrir ${name}`;
+export const NONE = 'Ninguna';
+export const FULL = 'Llena';
+export const placesOf = ({ taken, places }) => `${taken} de ${places}`;
+export const leftText = (left) => (left === 1 ? 'Queda 1 lugar' : `Quedan ${left} lugares`);
+export const pendingText = (count) => (count === 1 ? '1 pendiente' : `${count} pendientes`);
+export const confirmedText = (count) => (count === 1 ? '1 confirmada' : `${count} confirmadas`);
+export const ofPlaces = (places) => `de ${places} lugares`;
+export const BACK_TO_LIST = 'Volver a clases sueltas';
+export const BACK_TO_CLASS = 'Volver a la clase suelta';
+
+/** "Sábado 12 de diciembre de 2026" (the list). */
+export const listDate = (iso) => `${WEEKDAYS[weekdayOf(iso)]} ${formatDateOnly(iso)}`;
+/** "sábado, 12 de diciembre de 2026" (the detail). */
+export const detailDate = (iso) => `${WEEKDAYS[weekdayOf(iso)].toLowerCase()}, ${formatDateOnly(iso)}`;
+export const longDay = (iso) => {
+  const text = classDateText(iso);
+  return text.charAt(0).toLowerCase() + text.slice(1);
+};
+
+// The panel.
+export const PANEL_NEW = 'Nueva clase suelta';
+export const PANEL_EDIT = 'Editar clase suelta';
+export const PANEL_HINT = 'Una clase única, con sus propios lugares y su propio precio.';
+export const CREATE = 'Crear clase suelta';
+export const SAVE = 'Guardar cambios';
+export const CANCEL = 'Cancelar';
+export const BLOCKED_HINT = 'Resuelve el choque para crearla.';
+export const FIELDS = {
+  name: 'Nombre de la clase',
+  genreId: 'Género',
+  teacherId: 'Profesor',
+  day: 'Fecha',
+  startsAt: 'Hora de inicio',
+  endsAt: 'Hora de fin',
+  price: 'Precio (S/)',
+  places: 'Lugares',
+};
+export const CHOOSE = 'Elige…';
+export const PRICE_HINT = 'Lo que paga cada persona.';
+export const PLACES_HINT = 'Las inscripciones pendientes también ocupan lugar.';
+export const ERRORS = {
+  name: 'Escribe el nombre de la clase.',
+  genreId: 'Elige el género.',
+  teacherId: 'Elige quién da la clase.',
+  day: 'Elige la fecha de la clase.',
+  startsAt: 'Elige la hora de inicio.',
+  endsAt: 'Elige la hora de fin.',
+  price: 'Escribe el precio como un monto mayor que cero.',
+  places: 'Escribe cuántos lugares hay, de 1 en adelante.',
+};
+export const HOURS_ERROR = 'La clase debe estar entre las 08:00 y las 22:30.';
+export const ORDER_ERROR = 'La hora de fin debe ser después de la hora de inicio.';
+export const takenError = (taken) => `Ya hay ${taken} inscripciones que ocupan lugar: los lugares no pueden ser menos.`;
+export const fieldError = (field, code) => {
+  if (code === 'hours') return HOURS_ERROR;
+  if (code === 'order') return ORDER_ERROR;
+  return ERRORS[field];
+};
+export const holidayLines = (day, name) => [
+  `El ${longDay(day)} es feriado (${name}). La clase caería en un feriado.`,
+  'Puedes crearla igual o elegir otra fecha.',
+];
+export const CLASH_HELP = 'Hay un solo salón: una clase suelta no puede coincidir con una clase de un curso, un alquiler u otra clase suelta. Cambia la fecha o la hora.';
+export const SAVE_FAILURES = {
+  FORBIDDEN: 'Solo la cuenta de administración puede guardar clases sueltas.',
+  NOT_FOUND: 'Esa clase suelta ya no existe.',
+  INVALID: 'No pudimos guardar: revisa los datos. Una clase que ya terminó no se edita y los lugares no bajan de las inscripciones que ocupan lugar.',
+  NETWORK: 'No hay conexión. Revisa tu internet e inténtalo de nuevo.',
+  UNKNOWN: 'No pudimos guardar la clase suelta. Inténtalo de nuevo.',
+};
+export const saveFailure = (code) => SAVE_FAILURES[code] ?? SAVE_FAILURES.UNKNOWN;
+export const CLASH_FALLBACK = 'Choca con otra clase o alquiler del salón.';
+
+// The detail.
+export const EDIT = 'Editar';
+export const BACK_NOT_FOUND = 'No encontramos esa clase suelta.';
+export const DETAIL_ERROR = 'No pudimos cargar la clase suelta. Inténtalo de nuevo.';
+export const priceLine = (genre, teacher, price) => `${genre} · ${teacher} · S/ ${price.toFixed(2)} por persona`;
+export const PHASE_BEFORE = 'Próxima';
+export const PHASE_DURING = 'En curso';
+export const PHASE_AFTER = 'Ya ocurrió';
+export const untilText = (days) => {
+  if (days === 0) return 'Es hoy';
+  return days === 1 ? 'Falta 1 día' : `Faltan ${days} días`;
+};
+export const absencesText = (count) => (count === 1 ? '1 falta marcada' : `${count} faltas marcadas`);
+export const leftHeadline = (left) => (left === 0 ? 'Sin lugares' : leftText(left));
+export const takenLine = ({
+  taken, places, confirmed, pending,
+}) => `${taken} de ${places} lugares ocupados · ${confirmedText(confirmed)} · ${pendingText(pending)}`;
+export const PENDING_NOTE = 'Una inscripción pendiente también ocupa lugar. Si la rechazas o vence, el lugar queda libre.';
+export const SIGNUPS_TITLE = 'Inscripciones';
+export const SIGNUPS_CAPTION = 'Inscripciones de la clase';
+export const SIGNUPS_EMPTY = 'Todavía nadie se inscribió.';
+export const signupsSummary = ({ all, pending, confirmed }) => `Todas ${all} · Pendientes ${pending} · Confirmadas ${confirmed}`;
+export const SIGNUP_COLUMNS = {
+  who: 'Inscrito', contact: 'Contacto', state: 'Estado', actions: 'Acciones',
+};
+export const WITH_ACCOUNT = 'Con cuenta';
+export const WITHOUT_ACCOUNT = 'Sin cuenta';
+export const DUPLICATE = 'Posible duplicado';
+export const REVIEW = 'Revisar';
+export const reviewLabel = (name) => `Revisar el posible duplicado de ${name}`;
+export const CONTACT_KIND = { email: 'Correo', phone: 'WhatsApp' };
+export const STATE = {
+  pending: 'Pendiente', confirmed: 'Confirmada', rejected: 'Rechazada', expired: 'Vencida', cancelled: 'Cancelada',
+};
+export const FREED = 'Su lugar quedó libre';
+export const CONFIRM_PAYMENT = 'Confirmar pago';
+export const confirmLabel = (name) => `Confirmar el pago de ${name}`;
+export const REJECT = 'Rechazar';
+export const rejectLabel = (name) => `Rechazar la inscripción de ${name}`;
+export const rejectedNotice = (name) => `Rechazaste la inscripción de ${name}: su lugar quedó libre y se suma a los que quedan.`;
+export const PENDING_EXPIRES = 'Las inscripciones pendientes vencen cuando termina la clase, y su lugar queda libre.';
+export const confirmedPeople = (count) => (count === 1 ? '1 persona confirmada' : `${count} personas confirmadas`);
+export const expiredLine = (count) => (count === 1
+  ? '1 inscripción pendiente venció al terminar la clase'
+  : `${count} inscripciones pendientes vencieron al terminar la clase`);
+export const WHO_CAME = 'Quién vino';
+export const whoCameSummary = (count) => confirmedText(count);
+export const COPY_NAMES = 'Copiar nombres';
+export const ATTENDANCE_HINT = 'Marca solo a quien no vino. Quien no tiene falta cuenta como asistió. Solo la cuenta de administración marca asistencia.';
+export const ATTENDANCE_CAPTION = 'Asistencia de la clase';
+export const ATTENDANCE_COLUMNS = {
+  who: 'Inscrito', contact: 'Contacto', attendance: 'Asistencia', mark: 'Marcar',
+};
+export const CAME = 'Asistió';
+export const ABSENT = 'Faltó';
+export const absenceLabel = (name) => `Marcar falta de ${name}`;
+export const ATTENDANCE_EMPTY = 'Nadie confirmó su inscripción a esta clase.';
+export const expiredFoot = (count) => (count === 1
+  ? 'La inscripción pendiente venció al terminar la clase: no cuenta como inscrita.'
+  : `Las ${count} inscripciones pendientes vencieron al terminar la clase: no cuentan como inscritas.`);
+export const ACTION_ERROR = 'No pudimos guardar el cambio. Inténtalo de nuevo.';
+export const PEOPLE_ERROR = 'No pudimos abrir esa inscripción. Inténtalo de nuevo.';

@@ -1,4 +1,6 @@
-// Placeholder for delivery 5: the page is built in its own task.
+import SingleClassesList from '../../features/singleClasses/ui/admin/SingleClassesList';
+
+/** Clases sueltas: the academy's single classes, next and past, and the panel that creates one. */
 export default function AdminSingleClasses() {
-  return null;
+  return <SingleClassesList />;
 }

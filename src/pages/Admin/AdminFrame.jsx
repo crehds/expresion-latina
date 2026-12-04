@@ -26,6 +26,7 @@ const ADMIN_GROUPS = [
       { to: '/admin/people', label: 'Personas' },
       { to: '/admin/subscriptions', label: 'Inscripciones' },
       { to: '/admin/attendance', label: 'Asistencia' },
+      { to: '/admin/single-classes', label: 'Clases sueltas' },
       { to: '/admin/courses', label: 'Cursos' },
       { to: '/admin/packages', label: 'Paquetes' },
       { to: '/admin/teachers', label: 'Profesores' },

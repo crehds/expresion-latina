@@ -1,0 +1,217 @@
+.single-class-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.single-class-form__warning,
+.single-class-form__clash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--mustard-100);
+  border-radius: var(--radius-md);
+}
+
+.single-class-form__warning p,
+.single-class-form__clash p {
+  margin: 0;
+}
+
+.single-class-form__clash {
+  border-color: var(--error, var(--mustard-100));
+}
+
+.single-classes__stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.single-classes__muted {
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+.single-classes__strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.single-classes__chip {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--text-secondary);
+  border-radius: 999px;
+  color: var(--neutral-200);
+  font-size: 1.3rem;
+  white-space: nowrap;
+}
+
+.single-classes__chip--pending {
+  border-color: var(--mustard-100);
+  color: var(--mustard-100);
+  font-weight: 600;
+}
+
+.single-classes__chip--confirmed {
+  border-color: transparent;
+  background: var(--neutral-700);
+  font-weight: 600;
+}
+
+.single-classes__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.single-classes__tags a {
+  color: var(--text-primary);
+}
+
+.single-classes__summary,
+.single-classes__chips,
+.single-classes__places,
+.single-classes__back,
+.single-classes__notice,
+.single-classes__foot,
+.single-classes__section > p {
+  font-size: 1.5rem;
+}
+
+.single-classes__chip--warn {
+  border-color: var(--mustard-100);
+  color: var(--mustard-100);
+  font-weight: 600;
+}
+
+.single-classes__open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 4rem;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.single-classes__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  align-self: flex-start;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.single-classes__back:hover {
+  color: var(--text-primary);
+}
+
+.single-classes__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  margin: 0;
+}
+
+.single-classes__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.single-classes__places {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.single-classes__places-head {
+  font-weight: 600;
+  font-size: 2rem;
+}
+
+.single-classes__bar {
+  width: 100%;
+  height: 0.8rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--neutral-700);
+  accent-color: var(--accent);
+  appearance: none;
+}
+
+.single-classes__bar::-webkit-progress-bar {
+  border-radius: 999px;
+  background: var(--neutral-700);
+}
+
+.single-classes__bar::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.single-classes__bar::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.single-classes__notice {
+  margin: 0;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--surface-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.single-classes__section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.single-classes__section-head h3 {
+  margin: 0;
+}
+
+.single-classes__foot {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.single-classes__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.single-classes__toggle[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.single-class-form__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.single-classes__toggle {
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.single-classes__summary .single-classes__muted {
+  font-size: 1.5rem;
+}
