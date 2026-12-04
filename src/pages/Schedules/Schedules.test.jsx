@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
 import { ContentTestProvider, withContent } from '../../features/catalog/composition/contentTestUtils';
+import SessionContext from '../../features/accounts/composition/SessionProvider';
 import Schedules from './Schedules';
 
 // Session cards link to a teacher's profile, so the page needs a router even
@@ -108,6 +109,21 @@ describe('Schedules on a wide screen', () => {
 
     expect(screen.getByText('Reggaeton')).toBeInTheDocument();
     expect(screen.getAllByText('Bachata')).toHaveLength(2);
+  });
+
+  // Owner, L32: the notice goes "arriba del calendario".
+  it('puts the sign-up notice above the week', () => {
+    const SignedOut = withContent(({ children }) => (
+      <MemoryRouter>
+        <SessionContext.Provider value={{ status: 'signed-out' }}>{children}</SessionContext.Provider>
+      </MemoryRouter>
+    ));
+    render(<Schedules />, { wrapper: SignedOut });
+
+    const notice = screen.getByRole('complementary', { name: '¿Quieres inscribirte?' });
+    const monday = screen.getByRole('region', { name: 'Lunes' });
+    // eslint-disable-next-line no-bitwise
+    expect(notice.compareDocumentPosition(monday) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('shows a column for each of the seven days, an empty one saying so', () => {

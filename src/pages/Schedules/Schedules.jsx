@@ -12,7 +12,7 @@ import { addDays, todayInLima, weekdayOf } from '../../shared/limaCalendar';
 import { teacherProfileLink } from '../Teachers/components/TeacherProfileOverlay';
 import DayAgenda from './components/DayAgenda';
 import DayPicker from './components/DayPicker';
-import VisitorNotice from './components/VisitorNotice';
+import SignUpNotice from './components/SignUpNotice';
 import WeekColumns from './components/WeekColumns';
 
 import './css/schedules.css';
@@ -115,6 +115,7 @@ class ScheduleView extends Component {
     if (isWide) {
       return (
         <Page title="Horarios" lead="Las clases de la semana, día por día." className="schedules">
+          <SignUpNotice whatsappLink={whatsappLink} />
           <AttendanceReadError />
           <AttendanceLegend />
           <WeekColumns
@@ -127,7 +128,6 @@ class ScheduleView extends Component {
             renderSessionAction={renderSessionAction}
             teacherLink={teacherLink}
           />
-          <VisitorNotice whatsappLink={whatsappLink} />
         </Page>
       );
     }
@@ -136,6 +136,7 @@ class ScheduleView extends Component {
 
     return (
       <Page title="Horarios" lead="Elige un día para ver sus clases." className="schedules">
+        <SignUpNotice whatsappLink={whatsappLink} />
         <AttendanceReadError />
         <AttendanceLegend />
         <DayPicker
@@ -158,7 +159,6 @@ class ScheduleView extends Component {
             />
           </>
         )}
-        <VisitorNotice whatsappLink={whatsappLink} />
       </Page>
     );
   }

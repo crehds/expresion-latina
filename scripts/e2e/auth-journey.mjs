@@ -1278,9 +1278,9 @@ async function adminFreeAccessLeg(page, userId) {
     'un administrador sin pagos ve que su membresía no está activa',
   );
   assert.equal(
-    await page.getByRole('link', { name: 'Escríbenos por WhatsApp' }).count(),
+    await card.getByRole('link', { name: 'Escríbenos por WhatsApp' }).count(),
     0,
-    'un administrador sin pagos ve el enlace de WhatsApp para matricularse',
+    'la clase de un administrador sin pagos ofrece el enlace de WhatsApp para matricularse',
   );
   // An administrator's policy reads everyone's rows, so the own-rows filter of the
   // page is what keeps the cards to the administrator's own confirmations.

@@ -1,23 +1,23 @@
-.visitor-notice {
+.sign-up-notice {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-sm);
-  margin-top: var(--space-xs);
+  margin-bottom: var(--space-xs);
   padding: var(--space-md) var(--space-sm);
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-md);
   background: var(--surface-raised);
 }
 
-.visitor-notice__text {
+.sign-up-notice__text {
   display: flex;
   flex-direction: column;
   gap: var(--space-3xs);
   max-width: 64rem;
 }
 
-.visitor-notice__title {
+.sign-up-notice__title {
   margin: 0;
   font-family: Lato, system-ui, sans-serif;
   font-size: 2.4rem;
@@ -25,22 +25,13 @@
   line-height: 1.2;
 }
 
-.visitor-notice__lead {
+.sign-up-notice__lead {
   margin: 0;
   color: var(--neutral-200);
   font-size: 1.6rem;
 }
 
-.visitor-notice__login {
-  text-decoration: underline;
-  display: flex;
-  align-items: center;
-  min-height: 4.4rem;
-  color: #e3d3f7;
-  font-size: 1.6rem;
-}
-
-.visitor-notice__whatsapp {
+.sign-up-notice__whatsapp {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -55,18 +46,17 @@
   text-decoration: none;
 }
 
-.visitor-notice__whatsapp:hover {
+.sign-up-notice__whatsapp:hover {
   background: var(--accent);
 }
 
-.visitor-notice__whatsapp:focus-visible,
-.visitor-notice__login:focus-visible {
+.sign-up-notice__whatsapp:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 @media (min-width: 768px) {
-  .visitor-notice {
+  .sign-up-notice {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
@@ -75,7 +65,7 @@
     padding: var(--space-md);
   }
 
-  .visitor-notice__title {
+  .sign-up-notice__title {
     font-size: 3rem;
   }
 }

@@ -83,8 +83,8 @@ describe.each([
 
   async function pageHtml(contexts) {
     const view = await renderPage(contexts);
-    // The notice a visitor reads below the schedule is its own feature (VisitorNotice.test).
-    view.container.querySelector('.visitor-notice')?.remove();
+    // The notice a visitor reads below the schedule is its own feature (SignUpNotice.test).
+    view.container.querySelector('.sign-up-notice')?.remove();
     const html = view.container.innerHTML;
     view.unmount();
     return html;
@@ -276,7 +276,7 @@ describe.each([
 
       const attended = visibleSessions().filter((session) => session.genre.kind !== 'rehearsal');
       expect(screen.queryByText(/Tu membresía/)).toBeNull();
-      expect(screen.queryByRole('link', { name: 'Escríbenos por WhatsApp' })).toBeNull();
+      expect(screen.queryByRole('dialog')).toBeNull();
       expect(screen.getAllByRole('button', { name: 'Confirmar asistencia' }))
         .toHaveLength(attended.length);
       expect(scheduleOf(view)).toBeInTheDocument();
