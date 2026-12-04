@@ -391,6 +391,19 @@ and acceptance time (a guest also the privacy notice version) and `expires_at`
   `admin_reject_subscription`. A member reads their own sign-ups with
   `my_single_class_signups`.
 
+### Merging two people
+
+`20261209140000_merge_people.sql` adds `admin_merge_people(p_keep, p_drop)`
+(admin only), which returns the surviving person. Two people with accounts are
+refused; when the dropped one has the account it is the one kept. Subscriptions
+move with their payments, absences and make-ups; the merge is refused (23505,
+nothing moves) when the survivor would hold two live sign-ups to one single
+class or two live subscriptions on one cycle. The survivor takes a phone or DNI
+it lacks, with or without an account; only a surviving guest also takes a
+missing email and a marketing grant never withdrawn (an account's email is its
+sign-in, and its owner sets marketing in Mi cuenta). The dropped person is
+deleted.
+
 ## Retention of people and subscriptions
 
 `20261206120000_retention.sql` (S12) adds the fifth purge and widens one:

@@ -413,6 +413,8 @@ select is(
         ('public', 'my_single_classes', 'authenticated'),
         ('public', 'my_single_class_signups', 'authenticated'),
         ('public', 'request_single_class', 'authenticated'),
+        -- Merging two people (20261209140000_merge_people.sql): the admin's write.
+        ('public', 'admin_merge_people', 'authenticated'),
         -- The link the admin confirms (20261203130000_people_admin_link.sql).
         ('public', 'admin_list_person_matches', 'authenticated'),
         ('public', 'admin_link_person', 'authenticated'),
