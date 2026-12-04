@@ -6,7 +6,7 @@
 -- switched with `set local role`; the outer rollback undoes everything.
 begin;
 
-select plan(40);
+select plan(42);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -348,11 +348,26 @@ select throws_ok(
   'a link refuses two live subscriptions on one cycle');
 reset role;
 select is(
-  (select count(*)::int from public.subscriptions where id in ('d7400000-0000-0000-0000-000000000041',
-    'd7400000-0000-0000-0000-000000000042', 'd7400000-0000-0000-0000-000000000043',
-    'd7400000-0000-0000-0000-000000000044') and person_id in ('d7300000-0000-0000-0000-000000000020',
-    'd7300000-0000-0000-0000-000000000021', pg_temp.acct('b4'), pg_temp.acct('b5'))), 4,
-  'and nothing moved');
+  (select count(*)::int from public.subscriptions s where
+    (s.id = 'd7400000-0000-0000-0000-000000000041' and s.person_id = 'd7300000-0000-0000-0000-000000000020')
+    or (s.id = 'd7400000-0000-0000-0000-000000000042' and s.person_id = pg_temp.acct('b4'))
+    or (s.id = 'd7400000-0000-0000-0000-000000000043' and s.person_id = 'd7300000-0000-0000-0000-000000000021')
+    or (s.id = 'd7400000-0000-0000-0000-000000000044' and s.person_id = pg_temp.acct('b5'))), 4,
+  'and nothing moved: each sign-up keeps its owner');
+-- Once the admin rejects one of the two, the link goes through and moves the account's records.
+update public.subscriptions set status = 'rejected', decided_at = now(), rejection_reason = 'duplicate'
+where id = 'd7400000-0000-0000-0000-000000000042';
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"d7000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select lives_ok(
+  format('select public.admin_link_person(%L, %L)', 'd7300000-0000-0000-0000-000000000020', pg_temp.acct('b4')),
+  'after one sign-up is rejected, the link goes through');
+reset role;
+select is(
+  (select count(*)::int from public.subscriptions
+   where id in ('d7400000-0000-0000-0000-000000000041', 'd7400000-0000-0000-0000-000000000042')
+     and person_id = 'd7300000-0000-0000-0000-000000000020'), 2,
+  'and the account''s rejected sign-up moved to the linked person');
 
 select * from finish();
 rollback;
