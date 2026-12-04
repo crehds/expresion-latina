@@ -5,7 +5,6 @@ import {
 import SessionContext from '../../accounts/composition/SessionProvider';
 import BackendContext from '../../../shared/backend/BackendContext';
 import AttendanceProvider from '../composition/AttendanceProvider';
-import MembershipRequiredModal from './MembershipRequiredModal';
 import SessionAttendance from './SessionAttendance';
 
 const USER = '0b1a4c6e-7d52-4f0a-9d3e-2c5f8a1b7e90';
@@ -84,7 +83,6 @@ async function renderCards(sessions, {
               <SessionAttendance session={one} whatsappLink={whatsappLink} />
             </div>
           ))}
-          <MembershipRequiredModal whatsappLink={whatsappLink} />
         </AttendanceProvider>
       </SessionContext.Provider>
     </BackendContext.Provider>,
@@ -125,7 +123,7 @@ describe('SessionAttendance', () => {
       expect(card('lun-1900')).toBeEmptyDOMElement();
     });
 
-    it('while the data is still loading, so nothing flashes as inactive', async () => {
+    it('while the data is still loading, so nothing flashes before it is known', async () => {
       const services = fakeServices();
       services.membership.listOwnPeriods.mockReturnValue(new Promise(() => {}));
 
@@ -297,88 +295,24 @@ describe('SessionAttendance', () => {
 
       expect(card('lun-1900').querySelector('[role="alert"]')).toBeInTheDocument();
     });
-
-    it('never opens the prompt to enrol, because the free access is theirs', async () => {
-      await renderCards([MONDAY], {
-        services: fakeServices({ periods: [] }), session: SIGNED_IN_ADMIN,
-      });
-
-      fireEvent.click(screen.getByRole('button', { name: 'Confirmar asistencia' }));
-      await act(async () => {});
-
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
   });
 
-  // The prompt says that the membership is not active (the page has no notice for it).
-  // The cards of a member with no active membership show
-  // the same check as everyone's (F2b: they used to show nothing, or lose their check
-  // when it was tapped), and tapping one asks them to enrol without calling the server.
-  describe('for a member whose membership is not active', () => {
-    const NO_PERIOD = () => fakeServices({ periods: [] });
-
-    it('shows the check on every card, with no message and no link of its own', async () => {
-      await renderCards([MONDAY, TUESDAY], { services: NO_PERIOD() });
-
-      expect(buttonOf('lun-1900', 'Confirmar asistencia')).toBeTruthy();
-      expect(buttonOf('mar-1800', 'Confirmar asistencia')).toBeTruthy();
-      expect(screen.queryByText(/Tu membresía/)).toBeNull();
-      expect(screen.queryByRole('link')).toBeNull();
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
-
-    it('opens the prompt on a tap, calls no server, and keeps every check', async () => {
-      const services = NO_PERIOD();
+  // A membership is one way to sign up for classes, not the only one, so a member with no
+  // active membership (someone enrolled in a course, say) sees the schedule as a visitor
+  // does: no check, no message, no dialog.
+  describe('for a member with no active membership today', () => {
+    it.each([
+      ['no period at all', []],
+      ['a period that starts later', [{ startsOn: '2026-10-21', endsOn: '2026-11-20' }]],
+      ['a period that already ended', [{ startsOn: '2026-09-01', endsOn: '2026-09-30' }]],
+    ])('shows nothing on any card: %s', async (_label, periods) => {
+      const services = fakeServices({ periods });
       await renderCards([MONDAY, TUESDAY], { services });
 
-      fireEvent.click(buttonOf('lun-1900', 'Confirmar asistencia'));
-      await act(async () => {});
-
-      expect(screen.getByRole('dialog', { name: 'Necesitas una membresía activa' })).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Escríbenos por WhatsApp' }))
-        .toHaveAttribute('href', WHATSAPP);
-      expect(services.attendance.confirm).not.toHaveBeenCalled();
-      expect(services.attendance.cancel).not.toHaveBeenCalled();
-      // Nothing was read again either: the card knew from the periods it holds.
-      expect(services.membership.listOwnPeriods).toHaveBeenCalledTimes(1);
-      expect(buttonOf('lun-1900', 'Confirmar asistencia')).toBeTruthy();
-      expect(buttonOf('mar-1800', 'Confirmar asistencia')).toBeTruthy();
-    });
-
-    it('gives the focus back to the check that opened the prompt when it closes', async () => {
-      await renderCards([MONDAY, TUESDAY], { services: NO_PERIOD() });
-      const check = buttonOf('mar-1800', 'Confirmar asistencia');
-      check.focus();
-
-      fireEvent.click(check);
-      await act(async () => {});
-      expect(screen.getByRole('button', { name: 'Cerrar' })).toHaveFocus();
-      fireEvent.keyDown(document, { key: 'Escape' });
-      await act(async () => {});
-
+      expect(card('lun-1900')).toBeEmptyDOMElement();
+      expect(card('mar-1800')).toBeEmptyDOMElement();
+      expect(screen.queryByRole('button')).toBeNull();
       expect(screen.queryByRole('dialog')).toBeNull();
-      expect(check).toHaveFocus();
-    });
-
-    it('shows the text of the prompt alone when the studio has no WhatsApp', async () => {
-      await renderCards([MONDAY], { services: NO_PERIOD(), whatsappLink: null });
-
-      fireEvent.click(buttonOf('lun-1900', 'Confirmar asistencia'));
-      await act(async () => {});
-
-      expect(screen.getByRole('dialog')).toHaveTextContent('primero matricúlate');
-      expect(screen.getByRole('dialog')).not.toHaveTextContent('WhatsApp');
-      expect(screen.queryByRole('link')).toBeNull();
-    });
-
-    it('treats a period that has not started yet like no membership', async () => {
-      const services = fakeServices({ periods: [{ startsOn: '2026-10-21', endsOn: '2026-11-20' }] });
-      await renderCards([MONDAY], { services });
-
-      fireEvent.click(buttonOf('lun-1900', 'Confirmar asistencia'));
-      await act(async () => {});
-
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(services.attendance.confirm).not.toHaveBeenCalled();
     });
 
@@ -392,74 +326,54 @@ describe('SessionAttendance', () => {
 
       expect(services.attendance.cancel).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('dialog')).toBeNull();
-      // The card that was cancelled keeps its check, now to be tapped for the prompt.
-      expect(buttonOf('lun-1900', 'Confirmar asistencia')).toBeTruthy();
+      // Cancelled, and with no active membership there is nothing left to tap.
+      expect(card('lun-1900')).toBeEmptyDOMElement();
+      expect(card('mar-1800')).toBeEmptyDOMElement();
     });
 
-    // F2b, the stale page: it was loaded while the payment existed, the payment was
-    // deleted, and the database refuses the confirm. The checks used to vanish.
-    describe('when the page was loaded before the payment was deleted', () => {
-      async function staleConfirm({ code = 'FORBIDDEN', after = ok([]) } = {}) {
-        const services = fakeServices();
-        services.attendance.confirm.mockResolvedValue(fail(code));
-        await renderCards([MONDAY, TUESDAY], { services });
-        services.membership.listOwnPeriods.mockResolvedValue(after);
-        const check = buttonOf('lun-1900', 'Confirmar asistencia');
-        check.focus();
+    // The stale page: it was loaded while the payment existed, the payment was deleted,
+    // and the database refuses the confirm.
+    it('drops the checks after a refused confirm once the fresh read shows no membership', async () => {
+      const services = fakeServices();
+      services.attendance.confirm.mockResolvedValue(fail('FORBIDDEN'));
+      await renderCards([MONDAY, TUESDAY], { services });
+      services.membership.listOwnPeriods.mockResolvedValue(ok([]));
 
-        fireEvent.click(check);
-        await act(async () => {});
-        return { services, check };
-      }
+      fireEvent.click(buttonOf('lun-1900', 'Confirmar asistencia'));
+      await act(async () => {});
 
-      it('opens the prompt instead of letting the checks vanish', async () => {
-        const { services } = await staleConfirm();
+      expect(services.attendance.confirm).toHaveBeenCalledTimes(1);
+      expect(services.membership.listOwnPeriods).toHaveBeenCalledTimes(2);
+      expect(card('lun-1900')).toBeEmptyDOMElement();
+      expect(card('mar-1800')).toBeEmptyDOMElement();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
 
-        expect(services.attendance.confirm).toHaveBeenCalledTimes(1);
-        expect(screen.getByRole('dialog', { name: 'Necesitas una membresía activa' })).toBeInTheDocument();
-        expect(buttonOf('lun-1900', 'Confirmar asistencia')).toBeTruthy();
-        expect(buttonOf('mar-1800', 'Confirmar asistencia')).toBeTruthy();
-        // The prompt says it, so the card does not also show the refusal.
-        expect(screen.queryByRole('alert')).toBeNull();
-      });
+    it('keeps the alert for a refusal when the fresh read says the membership is still active', async () => {
+      const services = fakeServices();
+      services.attendance.confirm.mockResolvedValue(fail('FORBIDDEN'));
+      await renderCards([MONDAY], { services });
 
-      it('says when the membership starts when the fresh read shows only a later period', async () => {
-        await staleConfirm({ after: ok([{ startsOn: '2026-11-03', endsOn: '2026-12-02' }]) });
+      fireEvent.click(buttonOf('lun-1900', 'Confirmar asistencia'));
+      await act(async () => {});
 
-        expect(screen.getByRole('dialog', { name: 'Tu membresía empieza el 3 de noviembre de 2026' }))
-          .toBeInTheDocument();
-        expect(screen.getByText('Si quieres empezar antes, escríbenos por WhatsApp.')).toBeInTheDocument();
-        expect(screen.queryByRole('alert')).toBeNull();
-      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(card('lun-1900').querySelector('[role="alert"]')).toHaveTextContent(
+        'No pudimos confirmar tu asistencia. Revisa que tu membresía cubra esa fecha.',
+      );
+    });
 
-      it('gives the focus back to the check that was tapped', async () => {
-        const { check } = await staleConfirm();
+    it('keeps the alert for any other refusal', async () => {
+      const services = fakeServices();
+      services.attendance.confirm.mockResolvedValue(fail('NETWORK'));
+      await renderCards([MONDAY], { services });
 
-        fireEvent.keyDown(document, { key: 'Escape' });
-        await act(async () => {});
+      fireEvent.click(buttonOf('lun-1900', 'Confirmar asistencia'));
+      await act(async () => {});
 
-        expect(screen.queryByRole('dialog')).toBeNull();
-        expect(buttonOf('lun-1900', 'Confirmar asistencia')).toBe(check);
-        expect(check).toHaveFocus();
-      });
-
-      it('keeps the alert, and no prompt, for any other refusal', async () => {
-        await staleConfirm({ code: 'NETWORK' });
-
-        expect(screen.queryByRole('dialog')).toBeNull();
-        expect(card('lun-1900').querySelector('[role="alert"]')).toHaveTextContent(
-          'No hay conexión. Revisa tu internet e inténtalo de nuevo.',
-        );
-      });
-
-      it('keeps the alert when the fresh read says the membership is still active', async () => {
-        await staleConfirm({ after: ok(OPEN_MONTH) });
-
-        expect(screen.queryByRole('dialog')).toBeNull();
-        expect(card('lun-1900').querySelector('[role="alert"]')).toHaveTextContent(
-          'No pudimos confirmar tu asistencia. Revisa que tu membresía cubra esa fecha.',
-        );
-      });
+      expect(card('lun-1900').querySelector('[role="alert"]')).toHaveTextContent(
+        'No hay conexión. Revisa tu internet e inténtalo de nuevo.',
+      );
     });
   });
 

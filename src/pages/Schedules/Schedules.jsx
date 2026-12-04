@@ -6,7 +6,6 @@ import { ContentContext } from '../../features/catalog/composition/ContentProvid
 import AttendanceProvider from '../../features/attendance/composition/AttendanceProvider';
 import AttendanceLegend from '../../features/attendance/ui/AttendanceLegend';
 import AttendanceReadError from '../../features/attendance/ui/AttendanceReadError';
-import MembershipRequiredModal from '../../features/attendance/ui/MembershipRequiredModal';
 import SessionAttendance from '../../features/attendance/ui/SessionAttendance';
 import { addDays, todayInLima, weekdayOf } from '../../shared/limaCalendar';
 import { teacherProfileLink } from '../Teachers/components/TeacherProfileOverlay';
@@ -173,7 +172,6 @@ function Schedules() {
   return (
     <AttendanceProvider>
       <ScheduleView />
-      <MembershipRequiredModal whatsappLink={whatsappLink} />
     </AttendanceProvider>
   );
 }

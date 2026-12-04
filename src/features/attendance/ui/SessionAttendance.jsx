@@ -12,29 +12,27 @@ const REHEARSAL = 'rehearsal';
 
 /**
  * The attendance control of one class on the public schedule (Spec: Confirm
- * Attendance, Cancel Attendance, Inactive Member Schedule View).
+ * Attendance, Cancel Attendance).
  *
  * Container: it works out the next occurrence of the class, asks the domain what
  * the signed-in member may do with it, and hands the answer and the actions to the
  * presentational control. It renders nothing for a visitor, a signed-out member, a
  * disabled backend, data that is still loading, a rehearsal, or a class whose
  * occurrence cannot be worked out, so the card stays what it is without a
- * membership. The buttons call the provider with this card's occurrence; the
- * element that was tapped goes along only so that the focus can return to it if a
- * prompt opens, and the card never reads anything else from the click.
+ * membership. The buttons call the provider with this card's occurrence and read
+ * nothing from the click.
  *
- * A membership that is not active is said by the prompt, and the card of such a
- * member shows the same check as everyone's: tapping it opens the prompt to enrol
- * (or says when the membership starts) and calls no server. An
- * administrator has free access to classes, so their card is the same as a member's
- * with a paid period (the provider tells whether the viewer is one).
+ * A member with no membership active today sees no check, like a visitor: the
+ * membership is one way to sign up for classes, never a gate. An administrator has
+ * free access to classes, so their card is the same as a member's with a paid period
+ * (the provider tells whether the viewer is one).
  *
  * A failure is shown only on the card whose occurrence it belongs to.
  */
 function SessionAttendance({ session, whatsappLink = null }) {
   const {
     membership, isAdmin, confirmedKeys, now, busyKey, errorCode, errorKey,
-    confirm, cancel, openPrompt,
+    confirm, cancel,
   } = useAttendance();
 
   if (!membership || session.genre.kind === REHEARSAL) {
@@ -62,9 +60,7 @@ function SessionAttendance({ session, whatsappLink = null }) {
       whatsappLink={whatsappLink}
       busy={busyKey === key}
       errorCode={errorKey === key ? errorCode : null}
-      onConfirm={(event) => (state === 'inactive'
-        ? openPrompt(event.currentTarget)
-        : confirm(occurrence, event.currentTarget))}
+      onConfirm={() => confirm(occurrence)}
       onCancel={() => cancel(occurrence)}
     />
   );

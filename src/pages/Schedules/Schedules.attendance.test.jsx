@@ -180,77 +180,49 @@ describe.each([
       expect(start).not.toHaveBeenCalled();
     });
 
-    // The owner took the notice above the schedule out: "Con el modal, el texto ya no
-    // iría". The prompt that a tap opens says it, and nothing says it before.
-    it('has no notice about the membership above the schedule, for an inactive member either', async () => {
-      await renderPage(contextsFor(fakeServices({ periods: ok([]) })));
+    // The membership never blocks anyone: it is not the only way to sign up for classes.
+    // A member with no active membership today (enrolled in a course, say) sees the
+    // schedule as a visitor does: no check, no legend, no dialog, nothing said.
+    describe.each([
+      ['no payment', ok([])],
+      ['a period that starts later', ok([{ startsOn: '2025-11-03', endsOn: '2025-12-02' }])],
+      ['a period that already ended', ok([{ startsOn: '2025-08-01', endsOn: '2025-09-30' }])],
+    ])('for a member with %s', (_name, periods) => {
+      it('sees no check, no legend, no dialog and no message about the membership', async () => {
+        const services = fakeServices({ periods });
+        const view = await renderPage(contextsFor(services));
 
-      expect(screen.queryByRole('status')).toBeNull();
-      expect(screen.queryByText(/Tu membresía no está activa/)).toBeNull();
-      expect(screen.queryByText(/Matricúlate/)).toBeNull();
-      expect(screen.queryByRole('dialog')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Confirmar asistencia' })).toBeNull();
+        expect(screen.queryByText(/^Toca/)).toBeNull();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(screen.queryByRole('status')).toBeNull();
+        expect(screen.queryByText(/Tu membresía/)).toBeNull();
+        expect(screen.queryByText(/Matricúlate/)).toBeNull();
+        expect(view.container.querySelector('.attendance-control')).toBeNull();
+        expect(scheduleOf(view)).toBeInTheDocument();
+        expect(services.attendance.confirm).not.toHaveBeenCalled();
+      });
     });
 
-    // F2b: the checks of a member with no active membership are the same as
-    // everyone's, so they neither vanish nor leave the page with nothing to tap.
-    it('shows the check on the cards of an inactive member, with no message or link of their own', async () => {
-      await renderPage(contextsFor(fakeServices({ periods: ok([]) })));
+    it('still shows the checks and the legend for a member with an active period', async () => {
+      await renderPage(contextsFor(fakeServices()));
 
       const attended = visibleSessions().filter((session) => session.genre.kind !== 'rehearsal');
       expect(screen.getAllByRole('button', { name: 'Confirmar asistencia' }))
         .toHaveLength(attended.length);
-      screen.getAllByRole('article').forEach((card) => {
-        expect(within(card).queryByRole('link', { name: 'Escríbenos por WhatsApp' })).toBeNull();
-        expect(within(card).queryByText(/Tu membresía/)).toBeNull();
-      });
-    });
-
-    it('opens the prompt to enrol on a tap, with the WhatsApp link, and calls no server', async () => {
-      const services = fakeServices({ periods: ok([]) });
-      await renderPage(contextsFor(services));
-
-      fireEvent.click(screen.getAllByRole('button', { name: 'Confirmar asistencia' })[0]);
-      await act(async () => {});
-
-      const dialog = screen.getByRole('dialog', { name: 'Necesitas una membresía activa' });
-      expect(within(dialog).getByRole('link', { name: 'Escríbenos por WhatsApp' }))
-        .toHaveAttribute('href', 'https://wa.me/51960507583');
-      expect(within(dialog).getByText(
-        'Para confirmar tu asistencia, primero matricúlate. Escríbenos por WhatsApp.',
-      )).toBeInTheDocument();
-      expect(services.attendance.confirm).not.toHaveBeenCalled();
-    });
-
-    // Option A (owner): the member asks for an earlier start and the admin moves the dates.
-    it('tells a member whose membership starts later the day it starts, in the same prompt', async () => {
-      const services = fakeServices({ periods: ok([{ startsOn: '2025-11-03', endsOn: '2025-12-02' }]) });
-      await renderPage(contextsFor(services));
-
-      fireEvent.click(screen.getAllByRole('button', { name: 'Confirmar asistencia' })[0]);
-      await act(async () => {});
-
-      const dialog = screen.getByRole('dialog', { name: 'Tu membresía empieza el 3 de noviembre de 2025' });
-      expect(within(dialog).getByText('Si quieres empezar antes, escríbenos por WhatsApp.'))
-        .toBeInTheDocument();
-      expect(within(dialog).getByRole('link', { name: 'Escríbenos por WhatsApp' }))
-        .toHaveAttribute('href', 'https://wa.me/51960507583');
-      expect(services.attendance.confirm).not.toHaveBeenCalled();
+      expect(screen.getByText(/^Toca/)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
 
     describe('the legend that explains the two icons', () => {
       const LEGEND = 'Toca para confirmar tu asistencia y para cancelarla.';
       const legend = () => screen.queryByText(/^Toca/);
 
-      it('is above the schedule for a member, with a paid period or without', async () => {
+      it('is above the schedule for a member with a period that covers today', async () => {
         const view = await renderPage(contextsFor(fakeServices()));
 
         expect(legend()).toHaveTextContent(LEGEND);
         expect(isBefore(legend(), scheduleOf(view))).toBe(true);
-        view.unmount();
-
-        const inactive = await renderPage(contextsFor(fakeServices({ periods: ok([]) })));
-        expect(legend()).toHaveTextContent(LEGEND);
-        expect(isBefore(legend(), scheduleOf(inactive))).toBe(true);
       });
 
       it('is there for an administrator', async () => {
@@ -271,7 +243,7 @@ describe.each([
       });
     });
 
-    it('never opens the prompt for an administrator, who confirms with no paid period', async () => {
+    it('shows an administrator the checks and the legend with no paid period, and confirms', async () => {
       const view = await renderPage(contextsFor(fakeServices({ periods: ok([]) }), vi.fn(), true));
 
       const attended = visibleSessions().filter((session) => session.genre.kind !== 'rehearsal');
@@ -280,6 +252,7 @@ describe.each([
       expect(screen.getAllByRole('button', { name: 'Confirmar asistencia' }))
         .toHaveLength(attended.length);
       expect(scheduleOf(view)).toBeInTheDocument();
+      expect(screen.getByText(/^Toca/)).toBeInTheDocument();
 
       fireEvent.click(screen.getAllByRole('button', { name: 'Confirmar asistencia' })[0]);
       await act(async () => {});
