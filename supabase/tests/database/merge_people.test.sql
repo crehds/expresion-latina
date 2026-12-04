@@ -6,7 +6,7 @@
 -- switched with `set local role`; the outer rollback undoes everything.
 begin;
 
-select plan(33);
+select plan(37);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -51,6 +51,18 @@ insert into public.people (id, first_name, last_name, phone, email, dni, marketi
    '2026-10-01 10:00+00', 'self', null),
   ('d7300000-0000-0000-0000-000000000006', 'Other', 'Grant', '+51911000006', null, null,
    '2026-11-01 10:00+00', 'admin', null),
+  -- A later withdrawal on the dropped record, a guest survivor and an account survivor, and an earlier one.
+  ('d7300000-0000-0000-0000-00000000000d', 'Gk', 'Keep', '+51911000013', null, null, '2026-10-01 10:00+00', 'self', null),
+  ('d7300000-0000-0000-0000-00000000000e', 'Gd', 'Drop', '+51911000014', null, null,
+   '2026-09-01 10:00+00', 'self', '2026-11-05 10:00+00'),
+  ('d7300000-0000-0000-0000-00000000000f', 'Ad', 'Drop', '+51911000015', null, null,
+   '2026-09-01 10:00+00', 'self', '2026-11-05 10:00+00'),
+  ('d7300000-0000-0000-0000-000000000010', 'Ek', 'Keep', '+51911000016', null, null, '2026-12-01 10:00+00', 'self', null),
+  ('d7300000-0000-0000-0000-000000000011', 'Ed', 'Drop', '+51911000017', null, null,
+   '2026-09-01 10:00+00', 'self', '2026-11-05 10:00+00'),
+  -- An expired pending sign-up on one side, a confirmed one on the other.
+  ('d7300000-0000-0000-0000-000000000012', 'Xk', 'Keep', '+51911000018', null, null, null, null, null),
+  ('d7300000-0000-0000-0000-000000000013', 'Xd', 'Drop', '+51911000019', null, null, null, null, null),
   -- Guest into an account, and an account kept over a guest.
   ('d7300000-0000-0000-0000-000000000007', 'Gus', 'Guest', '+51911000007', 'gus@mp.test', '70000007',
    '2026-11-01 10:00+00', 'admin', null),
@@ -61,13 +73,15 @@ insert into public.people (id, first_name, last_name, phone, email, dni, marketi
   ('d7300000-0000-0000-0000-00000000000b', 'Cy', 'Keep', '+51911000011', null, null, null, null, null),
   ('d7300000-0000-0000-0000-00000000000c', 'Cy', 'Drop', '+51911000012', null, null, null, null, null);
 
--- D1's records: a pending single sign-up (absent), and a confirmed course
+-- D1's records: a pending single sign-up, a confirmed one (absent), and a confirmed course
 -- subscription with a payment, a plan, an absence and its make-up.
 insert into public.subscriptions (id, person_id, origin, single_class_id, source, status, amount, expires_at,
   terms_version, accepted_at, decided_at) values
   ('d7400000-0000-0000-0000-000000000001', 'd7300000-0000-0000-0000-000000000002', 'single',
-   'd7200000-0000-0000-0000-000000000001', 'web', 'confirmed', 30, '2033-03-10 17:00+00', '2026-12-04', now(), now());
-insert into public.single_class_absences (subscription_id) values ('d7400000-0000-0000-0000-000000000001');
+   'd7200000-0000-0000-0000-000000000001', 'web', 'pending', 30, '2033-03-10 17:00+00', '2026-12-04', now(), null),
+  ('d7400000-0000-0000-0000-000000000004', 'd7300000-0000-0000-0000-000000000002', 'single',
+   'd7200000-0000-0000-0000-000000000002', 'web', 'confirmed', 30, '2033-03-11 17:00+00', '2026-12-04', now(), now());
+insert into public.single_class_absences (subscription_id) values ('d7400000-0000-0000-0000-000000000004');
 insert into public.subscriptions (id, person_id, origin, source, status, amount, decided_at) values
   ('d7400000-0000-0000-0000-000000000002', 'd7300000-0000-0000-0000-000000000002', 'course', 'admin', 'confirmed', 100, now());
 insert into public.subscription_plans (id, subscription_id, course_id, cycle_id) values
@@ -85,6 +99,13 @@ insert into public.subscriptions (id, person_id, origin, single_class_id, source
   terms_version, accepted_at) values
   ('d7400000-0000-0000-0000-000000000003', 'd7300000-0000-0000-0000-000000000007', 'single',
    'd7200000-0000-0000-0000-000000000002', 'web', 'pending', 30, '2033-03-11 17:00+00', '2026-12-04', now());
+
+insert into public.subscriptions (id, person_id, origin, single_class_id, source, status, amount, expires_at,
+  terms_version, accepted_at, decided_at) values
+  ('d7400000-0000-0000-0000-000000000031', 'd7300000-0000-0000-0000-000000000012', 'single',
+   'd7200000-0000-0000-0000-000000000002', 'web', 'pending', 30, '2020-01-01 00:00+00', '2026-12-04', now(), null),
+  ('d7400000-0000-0000-0000-000000000032', 'd7300000-0000-0000-0000-000000000013', 'single',
+   'd7200000-0000-0000-0000-000000000002', 'web', 'confirmed', 30, '2033-03-11 17:00+00', '2026-12-04', now(), now());
 
 -- Unique rules: both live on class 1 (Uno) and both on the same cycle (Cy).
 insert into public.subscriptions (id, person_id, origin, single_class_id, source, status, amount, expires_at,
@@ -156,8 +177,10 @@ select is(
   '(dani@mp.test,+51911000001,70000001,admin,"2026-11-01 10:00:00+00")',
   'a kept guest takes the missing email and DNI and the marketing grant, and keeps its phone');
 select is(
-  (select count(*)::int from public.subscriptions where person_id = 'd7300000-0000-0000-0000-000000000001'), 2,
-  'both sign-ups moved to the kept person');
+  (select array_agg(s.status order by s.id) from public.subscriptions s
+   where s.person_id = 'd7300000-0000-0000-0000-000000000001'),
+  array['pending', 'confirmed', 'confirmed'],
+  'every sign-up moved to the kept person, the pending single-class one too');
 select is(
   (select (s.status, s.amount, (select sum(x.amount) from public.subscription_payments x where x.subscription_id = s.id))::text
    from public.subscriptions s where s.id = 'd7400000-0000-0000-0000-000000000002'),
@@ -171,7 +194,7 @@ select is(
    join public.subscriptions s on s.id = p.subscription_id where s.person_id = 'd7300000-0000-0000-0000-000000000001'),
   1, 'a make-up follows its subscription');
 select is(
-  (select count(*)::int from public.single_class_absences where subscription_id = 'd7400000-0000-0000-0000-000000000001'),
+  (select count(*)::int from public.single_class_absences where subscription_id = 'd7400000-0000-0000-0000-000000000004'),
   1, 'a single-class absence follows its sign-up');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"d7000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
@@ -190,6 +213,27 @@ select is(
   (select (marketing_granted_by, marketing_granted_at)::text from public.people
    where id = 'd7300000-0000-0000-0000-000000000005'),
   '(self,"2026-10-01 10:00:00+00")', 'the kept guest''s own grant stays');
+
+-- Latest marketing decision wins: a later withdrawal on the dropped record
+-- withdraws the survivor, whether it is a guest or an account.
+update public.people set marketing_granted_at = '2026-10-01 10:00+00', marketing_granted_by = 'self',
+  marketing_withdrawn_at = null where id = pg_temp.acct('b3');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"d7000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select public.admin_merge_people('d7300000-0000-0000-0000-00000000000d', 'd7300000-0000-0000-0000-00000000000e');
+select public.admin_merge_people(pg_temp.acct('b3'), 'd7300000-0000-0000-0000-00000000000f');
+select public.admin_merge_people('d7300000-0000-0000-0000-000000000010', 'd7300000-0000-0000-0000-000000000011');
+reset role;
+select is(
+  (select (marketing_granted_at, marketing_withdrawn_at)::text from public.people
+   where id = 'd7300000-0000-0000-0000-00000000000d'),
+  '("2026-10-01 10:00:00+00","2026-11-05 10:00:00+00")', 'a later withdrawal on the dropped record withdraws a guest survivor');
+select is(
+  (select (marketing_granted_at, marketing_withdrawn_at)::text from public.people where id = pg_temp.acct('b3')),
+  '("2026-10-01 10:00:00+00","2026-11-05 10:00:00+00")', 'and an account survivor');
+select is(
+  (select marketing_withdrawn_at from public.people where id = 'd7300000-0000-0000-0000-000000000010'), null,
+  'an older withdrawal does not undo a later grant');
 
 -- ---- an account survives ----
 update public.people set phone = '+51933000002' where id = pg_temp.acct('b2');
@@ -238,6 +282,14 @@ select is(
 select is((select count(*)::int from public.people where id in
   ('d7300000-0000-0000-0000-00000000000a', 'd7300000-0000-0000-0000-00000000000c')), 2,
   'and deletes nobody');
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"d7000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select throws_ok(
+  $$select public.admin_merge_people('d7300000-0000-0000-0000-000000000012', 'd7300000-0000-0000-0000-000000000013')$$,
+  '23505', 'both people have a sign-up still pending or confirmed for the same single class: reject one first',
+  'an expired pending sign-up still blocks the merge (the unique index covers it)');
+reset role;
 
 -- After the admin rejects one of the two, the merge goes through.
 update public.subscriptions set status = 'rejected', decided_at = now()

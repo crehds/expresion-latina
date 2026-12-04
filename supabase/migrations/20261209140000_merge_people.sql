@@ -67,7 +67,7 @@ begin
     where a.person_id = v_keep.id and b.person_id = v_drop.id
       and a.status in ('pending', 'confirmed') and b.status in ('pending', 'confirmed')
   ) then
-    raise exception 'both people have a live sign-up to the same single class: reject one first'
+    raise exception 'both people have a sign-up still pending or confirmed for the same single class: reject one first'
       using errcode = '23505';
   end if;
   if private.holds_any_cycle (
@@ -86,12 +86,19 @@ begin
   perform private.move_person_records (v_drop.id, v_keep.id);
   delete from public.people pe where pe.id = v_drop.id;
 
+  -- Across both records the latest marketing decision wins: a withdrawal on the
+  -- dropped record later than the survivor's latest decision withdraws the
+  -- survivor too, account or guest (a withdrawal only protects the person).
   -- A phone or DNI the survivor lacks is taken whoever survives; an email and a
   -- marketing grant only by a guest (an account's email is its sign-in).
   update public.people pe
   set phone = coalesce(pe.phone, v_drop.phone),
     dni = coalesce(pe.dni, v_drop.dni),
     email = case when pe.profile_id is null then coalesce(pe.email, v_drop.email) else pe.email end,
+    marketing_withdrawn_at = case
+      when pe.marketing_granted_at is not null
+        and v_drop.marketing_withdrawn_at > greatest(pe.marketing_granted_at, coalesce(pe.marketing_withdrawn_at, '-infinity'))
+        then v_drop.marketing_withdrawn_at else pe.marketing_withdrawn_at end,
     marketing_granted_at = case
       when pe.profile_id is null and pe.marketing_granted_at is null and v_drop.marketing_withdrawn_at is null
         then v_drop.marketing_granted_at else pe.marketing_granted_at end,
