@@ -1228,10 +1228,13 @@ The public single-class form needs a Cloudflare Turnstile widget and the Edge
 Function that checks it. Nothing here runs by itself and nothing here may be
 done against the hosted project without the owner's go-ahead.
 
-1. **The academy opens a Cloudflare account** (the free plan is enough; it does
-   not have to move the domain to Cloudflare) and, under Turnstile, creates a
-   widget for the site's domain (`expresion-latina.vercel.app`, plus the custom
-   domain when there is one), in Managed mode. Cloudflare shows a **site key**
+1. **Whoever runs the site's IT creates the widget in their Cloudflare
+   account** (the free plan is enough; the domain does not have to move to
+   Cloudflare): under Turnstile, a widget of its own, shared with no other
+   site, for the site's domain (`expresion-latina.vercel.app`, plus the custom
+   domain when there is one), in Managed mode. Moving to another Cloudflare
+   account later means a new widget: replace both keys together (steps 3 and
+   4), or guest sign-ups fail with `verification_failed`. Cloudflare shows a **site key**
    (public) and a **secret key** (private). Add `localhost` to a separate test
    widget if a real widget is wanted locally; the test keys in `.env.example`
    need none.
