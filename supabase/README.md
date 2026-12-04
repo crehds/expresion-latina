@@ -1245,12 +1245,14 @@ done against the hosted project without the owner's go-ahead.
    `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to the function
    by the platform; do not set them. The secret key never goes in the
    repository, Vercel or GitHub.
-   Optionally also pin the site: `npx --yes supabase@2.117.0 secrets set
+   Also pin the site (required in production): `npx --yes supabase@2.117.0 secrets set
 TURNSTILE_HOSTNAME=<the site's host, e.g. expresion-latina.vercel.app>`.
    When set, the function accepts a token only if Cloudflare reports that the
    widget ran on exactly that hostname; unset, the check is off. Set it only
    with the real widget (Cloudflare's test keys answer with a dummy hostname,
-   so locally it would refuse every sign-up).
+   so locally it would refuse every sign-up). **In production it must be set**
+   to the site's domain: without it a token from a widget on another site is
+   accepted.
 4. **Add the site key in Vercel**: `VITE_TURNSTILE_SITE_KEY` with the site key,
    for **Production** (and **Preview** for `develop`, as the other `VITE_`
    values), then redeploy: Vite inlines it at build time. The CSP already

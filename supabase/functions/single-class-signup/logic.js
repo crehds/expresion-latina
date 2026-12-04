@@ -89,3 +89,73 @@ export function isVerified(answer, expectedHostname) {
   if (answer === null || typeof answer !== 'object' || answer.success !== true) return false;
   return !expectedHostname || answer.hostname === expectedHostname;
 }
+
+const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+const TIMEOUT_MS = 8000;
+const REQUIRED_ENV = ['TURNSTILE_SECRET_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'];
+
+const reply = (body, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+});
+const unavailable = () => reply({ error: 'unavailable' }, 500);
+
+/**
+ * The whole request: preflight, input checks, the hidden field, Turnstile, then the RPC. `env` has
+ * `get(name)` (Deno.env) and `fetch` is the outbound fetch, so a test stubs both. Whatever is
+ * unexpected answers 500 with no detail to the visitor; the cause goes to the log as a status, a
+ * code, an error name and message, or the name of a missing variable, never the token, a secret,
+ * the body or anything personal.
+ */
+export async function handleRequest(req, { env, fetch }) {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+  if (req.method !== 'POST') return reply({ error: 'method' }, 405);
+
+  try {
+    const signUp = parseSignUp(await req.json().catch(() => null));
+    if (!signUp) return reply({ result: 'invalid' });
+    // A bot is told it worked and nothing is written.
+    if (signUp.bot) return reply({ result: 'ok' });
+
+    const missing = REQUIRED_ENV.filter((name) => !env.get(name));
+    if (missing.length > 0) {
+      console.error(`single-class-signup: missing environment variable ${missing.join(', ')}`);
+      return unavailable();
+    }
+
+    const form = new URLSearchParams({
+      secret: env.get('TURNSTILE_SECRET_KEY'),
+      response: signUp.token,
+    });
+    const ip = clientIp(req.headers);
+    if (ip) form.set('remoteip', ip);
+    const check = await fetch(SITEVERIFY, {
+      method: 'POST', body: form, signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!check.ok) {
+      console.error(`single-class-signup: siteverify answered ${check.status}`);
+      return unavailable();
+    }
+    if (!isVerified(await check.json(), env.get('TURNSTILE_HOSTNAME'))) {
+      return reply({ result: 'verification_failed' });
+    }
+
+    const key = env.get('SUPABASE_SERVICE_ROLE_KEY');
+    const rpc = await fetch(`${env.get('SUPABASE_URL')}/rest/v1/rpc/web_sign_up_single_class`, {
+      method: 'POST',
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(rpcArguments(signUp)),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const answer = await rpc.json().catch(() => null);
+    const result = resultOfRpc(rpc.status, answer);
+    if (!result) {
+      console.error(`single-class-signup: rpc answered ${rpc.status} code ${answer?.code ?? 'none'}`);
+      return unavailable();
+    }
+    return reply({ result });
+  } catch (error) {
+    console.error(`single-class-signup: ${error?.name}: ${error?.message}`);
+    return unavailable();
+  }
+}
