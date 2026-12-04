@@ -90,6 +90,41 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+describe('AdminCourseDetail: where "Volver" goes', () => {
+  it('returns to the page the user came from, with its search', async () => {
+    setup({
+      path: {
+        pathname: '/admin/courses/c-1',
+        state: { back: { to: '/admin/courses?view=focus&value=Salsa', label: 'Volver a cursos' } },
+      },
+    });
+    const link = await screen.findByRole('link', { name: 'Volver a cursos' });
+
+    expect(link).toHaveAttribute('href', '/admin/courses?view=focus&value=Salsa');
+  });
+
+  it('uses the origin label when it differs', async () => {
+    setup({
+      path: {
+        pathname: '/admin/courses/c-1',
+        state: { back: { to: '/admin/attendance', label: 'Volver a asistencia' } },
+      },
+    });
+
+    expect(await screen.findByRole('link', { name: 'Volver a asistencia' }))
+      .toHaveAttribute('href', '/admin/attendance');
+  });
+
+  it('falls back to the list with no state, and refuses an external target', async () => {
+    setup({
+      path: { pathname: '/admin/courses/c-1', state: { back: { to: '//evil.example', label: 'Fuera' } } },
+    });
+
+    expect(await screen.findByRole('link', { name: 'Volver a cursos' }))
+      .toHaveAttribute('href', '/admin/courses');
+  });
+});
+
 describe('AdminCourseDetail', () => {
   it('shows the course name, its identity and a link back to the list', async () => {
     setup();

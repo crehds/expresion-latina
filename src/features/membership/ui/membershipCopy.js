@@ -1,7 +1,6 @@
 /**
- * The Spanish copy of the membership screens, for the administrator: the member
- * directory, the page of one member with the payments recorded for them, and the
- * keep-alive notice above the admin pages.
+ * The Spanish copy of the membership screens: the payments of a person in the person file,
+ * the pass in Mi cuenta, and the keep-alive notice above the admin pages.
  *
  * Every message is fixed text. A failed call shows the message of its result
  * code and nothing the backend said, so no raw error and no member data can
@@ -13,42 +12,12 @@
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
 
-export const SEARCH_LABEL = 'Buscar por nombre o correo';
-export const SEARCH_BUTTON = 'Buscar';
-export const SEARCHING = 'Buscando…';
-export const NO_MATCHES = 'No encontramos miembros con esa búsqueda.';
-export const NO_MEMBERS = 'Todavía no hay miembros.';
-// Why a person who signed up may be missing: the directory is the members who
-// accepted the privacy notice and confirmed their email.
-export const DIRECTORY_SCOPE = 'Solo aparecen quienes aceptaron el aviso de privacidad y confirmaron su correo.';
-
 export const ACTIVE = 'Activo';
 export const INACTIVE = 'Inactivo';
 export const NO_PAYMENTS = 'Sin pagos registrados';
 
-export const DEFAULT_SEARCH_ERROR = 'No pudimos buscar a los miembros. Inténtalo de nuevo.';
-
 // What every failed call says when there was no answer at all.
 const CONNECTION_LOST = 'No hay conexión. Revisa tu internet e inténtalo de nuevo.';
-
-// A Map, so that an inherited name such as "constructor" is never a code.
-const SEARCH_ERRORS = new Map([
-  [RESULT_CODES.NETWORK, CONNECTION_LOST],
-  [
-    RESULT_CODES.FORBIDDEN,
-    'No tienes permiso para ver a los miembros o tu sesión venció. Vuelve a ingresar.',
-  ],
-]);
-
-/** The message for the code of a failed search; any code without its own gets the generic one. */
-export const searchErrorMessage = (code) => SEARCH_ERRORS.get(code) ?? DEFAULT_SEARCH_ERROR;
-
-export const membersFound = (count) => (count === 1 ? '1 miembro' : `${count} miembros`);
-
-export const resultsLimited = (limit) => (
-  `Mostramos solo los primeros ${limit} resultados. `
-  + 'Escribe más del nombre o del correo para afinar la búsqueda.'
-);
 
 // What a payment line says when the server sent a date that is no calendar day.
 export const PAYMENT_DATE_UNAVAILABLE = 'Fecha de pago no disponible';
@@ -95,6 +64,7 @@ export const ADD_ONE_YEAR = '+1 año';
 export const SAVE_PERIOD = 'Guardar';
 export const SAVING_PERIOD = 'Guardando…';
 export const CANCEL = 'Cancelar';
+export const START_HINT = 'Empieza el día siguiente al último pago vigente.';
 
 // What is wrong with a field, by the key `validatePeriod` gives. A Map, so that
 // an inherited name such as "constructor" is never a key.
@@ -145,6 +115,10 @@ export const savePeriodErrorMessage = (code) => (
   SAVE_PERIOD_ERRORS.get(code) ?? DEFAULT_SAVE_PERIOD_ERROR
 );
 
+// The state of each payment in the list, by the key `periodState` gives.
+export const PERIOD_STATE_LABEL = { past: 'Vencido', current: 'En curso', upcoming: 'Próximo' };
+export const periodDaysText = (days) => (days === 1 ? '1 día' : `${days} días`);
+
 // The list of the payments of a member, and what can be done to each.
 export const PERIODS_TITLE = 'Pagos registrados';
 export const NO_PERIODS = 'Todavía no hay pagos registrados.';
@@ -184,29 +158,6 @@ const DELETE_PERIOD_ERRORS = new Map([
 export const deletePeriodErrorMessage = (code) => (
   DELETE_PERIOD_ERRORS.get(code) ?? DEFAULT_DELETE_PERIOD_ERROR
 );
-
-// The page of one member: the member and their payments.
-export const MEMBER_TITLE = 'Miembro';
-export const BACK_TO_MEMBERS = 'Volver a miembros';
-export const LOADING_MEMBER = 'Cargando al miembro…';
-export const RETRY = 'Reintentar';
-
-// A member who is not in the directory, or an address that holds no member id.
-export const MEMBER_NOT_FOUND_TITLE = 'Miembro no encontrado';
-export const MEMBER_NOT_FOUND = 'No encontramos a este miembro.';
-
-export const DEFAULT_MEMBER_ERROR = 'No pudimos cargar al miembro. Inténtalo de nuevo.';
-
-const MEMBER_ERRORS = new Map([
-  [RESULT_CODES.NETWORK, CONNECTION_LOST],
-  [
-    RESULT_CODES.FORBIDDEN,
-    'No tienes permiso para ver a este miembro o tu sesión venció. Vuelve a ingresar.',
-  ],
-]);
-
-/** The message for the code of a member who could not be read. */
-export const memberErrorMessage = (code) => MEMBER_ERRORS.get(code) ?? DEFAULT_MEMBER_ERROR;
 
 // The notice above the admin pages when the last keep-alive ping is too old. It
 // only reports what is recorded and never says that the workflow failed:

@@ -5,17 +5,15 @@
  */
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import { dayLabel } from '../../../attendance/ui/attendanceCopy';
-import { WEEKDAYS, monthName } from '../../../subscriptions/ui/person/personCopy';
+import { WEEKDAYS, classDateText, monthName } from '../../../subscriptions/ui/person/personCopy';
 import { weekdayOf } from '../../../../shared/limaCalendar';
 
 export const COURSE_CLASSES_INTRO = 'Abre una clase para ver su lista y marcar las faltas.';
-export const FREE_PASS_CONFIRMED = 'Pase libre confirmados';
-export const FREE_PASS_TITLE = 'Pase libre';
-export const FREE_PASS_NOTE = 'Confirmaron desde su cuenta. Solo lectura.';
-export const FREE_PASS_NOBODY = 'Nadie del pase libre confirmó esta clase.';
-export const FREE_PASS_ERROR = 'No pudimos cargar los confirmados del pase libre.';
-export const CONFIRMED_LABEL = 'Confirmó';
-export const confirmedCount = (count) => (count === 1 ? '1 confirmado' : `${count} confirmados`);
+export const ENDING_TITLE = 'Por terminar su plan';
+export const ENDING_NOTE = 'Su plan termina en esta clase o en la siguiente. Avísales para que renueven.';
+export const NOBODY_ENDING = 'Nadie está por terminar su plan.';
+export const ENDING_ERROR = 'No pudimos saber quién está por terminar su plan.';
+export const COPY_ENDING_LABEL = 'Copiar nombres de quienes terminan su plan';
 export const TODAY = 'hoy';
 
 const lower = (text) => text.toLowerCase();
@@ -44,6 +42,10 @@ export const summaryLine = (classes, absences, upcoming) => [
   plural(absences, 'falta marcada', 'faltas marcadas'),
   `${plural(upcoming, 'clase', 'clases')} aún no ${upcoming === 1 ? 'ocurre' : 'ocurren'}`,
 ].join(' · ');
+/** The summary of a day row: "3 clases · 1 falta marcada", or "2 clases · aún no ocurren". */
+export const daySummary = (classes, absences, upcoming) => (upcoming === classes
+  ? `${plural(classes, 'clase', 'clases')} · aún no ${classes === 1 ? 'ocurre' : 'ocurren'}`
+  : `${plural(classes, 'clase', 'clases')} · ${plural(absences, 'falta marcada', 'faltas marcadas')}`);
 export const CHANGED_SHEET = 'Clases que cambiaron: a quién avisar';
 export const noAttendanceYet = (name, count) => (count === 1
   ? `${name}: 1 clase inscrita, sin asistencias todavía.`
@@ -86,6 +88,12 @@ export const makeupOn = (day) => `recupera el ${day}`;
 export const planLine = ({ planKind, planClassCount }) => {
   if (planKind === 'partial') return `Parcial · ${planClassCount} clases`;
   return planKind === 'full' ? 'Completo' : '';
+};
+
+/** "Parcial · 4 clases · termina el miércoles 23 de diciembre", or "… · termina en esta clase". */
+export const endingLine = (row, lastDate, isLast) => {
+  const day = classDateText(lastDate);
+  return `${planLine(row)} · ${isLast ? 'termina en esta clase' : `termina el ${day.charAt(0).toLowerCase()}${day.slice(1)}`}`;
 };
 
 const MARK_MESSAGE = new Map([

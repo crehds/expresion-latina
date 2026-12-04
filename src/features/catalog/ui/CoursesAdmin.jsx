@@ -11,7 +11,7 @@
 import {
   useCallback, useContext, useEffect, useState,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { AdminPage, Button, SlideOver } from '../../../components';
 // Not in the components barrel: public pages import it, and would carry the calendar library.
@@ -23,7 +23,7 @@ import { courseEvents, fromLocalDate, holidayEvents } from '../domain/courseEven
 import CourseQuickCreate from './CourseQuickCreate';
 import { loadCoursesData, namedCourses } from './CoursesAdminData';
 import {
-  CALENDAR_LABEL, LOAD_ERROR, LOADING, NEW_COURSE, TABLE_TITLE, TITLE,
+  BACK_TO_COURSES, CALENDAR_LABEL, LOAD_ERROR, LOADING, NEW_COURSE, TABLE_TITLE, TITLE,
 } from './coursesAdminCopy';
 import CoursesList from './CoursesList';
 
@@ -51,6 +51,7 @@ export default function CoursesAdmin() {
   const { services } = useContext(BackendContext);
   const catalog = services?.catalog ?? null;
   const navigate = useNavigate();
+  const location = useLocation();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [range, setRange] = useState(null);
@@ -67,7 +68,9 @@ export default function CoursesAdmin() {
   }, [catalog, coursesAdmin, load]);
 
   const close = () => setCreating(null);
-  const open = (id) => navigate(`/admin/courses/${id}`);
+  const open = (id) => navigate(`/admin/courses/${id}`, {
+    state: { back: { to: location.pathname + location.search, label: BACK_TO_COURSES } },
+  });
 
   let body = null;
   let panel = null;

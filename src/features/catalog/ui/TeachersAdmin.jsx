@@ -5,7 +5,7 @@
  * adapter or the catalog reader it renders nothing.
  */
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import {
   AdminPage, Button, DataTable, RowActions, SlideOver,
@@ -14,7 +14,7 @@ import { toSlug } from '../domain/slug';
 import TeacherQuickCreate from './TeacherQuickCreate';
 import useTeachersAdminData from './TeachersAdminData';
 import {
-  ACCOUNT_HEADER, ACTIONS_HEADER, CAPTION, DELETE, EDIT, GENRES_LABEL, IN_USE, LOADING,
+  ACCOUNT_HEADER, ACTIONS_HEADER, BACK, CAPTION, DELETE, EDIT, GENRES_LABEL, IN_USE, LOADING,
   LOAD_ERROR, NAME_LABEL, NEW_TEACHER, NO, NO_TEACHERS, RETRY, SHORT_NAME_LABEL, TITLE, YES,
   saveErrorMessage,
 } from './teachersAdminCopy';
@@ -28,6 +28,8 @@ export default function TeachersAdmin() {
     admin, catalogReader, state, reload, retry,
   } = useTeachersAdminData();
   const navigate = useNavigate();
+  const location = useLocation();
+  const backState = { back: { to: location.pathname + location.search, label: BACK } };
   const [panelOpen, setPanelOpen] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -55,7 +57,7 @@ export default function TeachersAdmin() {
     const position = Math.max(0, ...teachers.map((row) => row.position)) + 1;
     const created = await admin.create({ ...input, id, position });
     if (created.ok) {
-      navigate(`/admin/teachers/${id}`);
+      navigate(`/admin/teachers/${id}`, { state: backState });
     }
     return created;
   };
@@ -90,7 +92,13 @@ export default function TeachersAdmin() {
       key: 'name',
       header: NAME_LABEL,
       render: (row) => (
-        <Link className="teachers-admin__name-link" to={`/admin/teachers/${row.id}`}>{row.name}</Link>
+        <Link
+          className="teachers-admin__name-link"
+          to={`/admin/teachers/${row.id}`}
+          state={backState}
+        >
+          {row.name}
+        </Link>
       ),
     },
     { key: 'short_name', header: SHORT_NAME_LABEL },
@@ -106,7 +114,13 @@ export default function TeachersAdmin() {
       align: 'end',
       render: (row) => (
         <RowActions>
-          <Button size="sm" onClick={() => navigate(`/admin/teachers/${row.id}`)} aria-label={`${EDIT} ${row.name}`}>{EDIT}</Button>
+          <Button
+            size="sm"
+            onClick={() => navigate(`/admin/teachers/${row.id}`, { state: backState })}
+            aria-label={`${EDIT} ${row.name}`}
+          >
+            {EDIT}
+          </Button>
           <Button size="sm" variant="danger" onClick={() => handleDelete(row)} aria-label={`${DELETE} ${row.name}`}>{DELETE}</Button>
         </RowActions>
       ),

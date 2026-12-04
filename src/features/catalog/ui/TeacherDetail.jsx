@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { AdminPage, Button, Card } from '../../../components';
+import useBack from '../../../shared/navigation/useBack';
 import TeacherAccountLink from './TeacherAccountLink';
 import TeacherDetailCard from './TeacherDetailCard';
 import TeacherDetailForm from './TeacherDetailForm';
@@ -23,7 +24,11 @@ import './css/teachers-admin.css';
 import './css/teacher-detail.css';
 
 const byPosition = (a, b) => a.position - b.position;
-const backLink = <Link className="button button--secondary button--md" to="/admin/teachers">{BACK}</Link>;
+function BackLink() {
+  const { to, label } = useBack({ to: '/admin/teachers', label: BACK });
+  return <Link className="button button--secondary button--md" to={to}>{label}</Link>;
+}
+const backLink = <BackLink />;
 
 export default function TeacherDetail({ teacherId }) {
   const {

@@ -1,7 +1,7 @@
 /**
  * The attendance overview of the admin frame (odd/tasks/business-model-d4-attendance S2, S3, as
- * the approved mockup draws it): the course classes of the week with their counts and the pase
- * libre confirmed for each, and, apart, the confirmations whose class left the schedule
+ * the approved mockup draws it): the course classes of the week with their counts and, apart,
+ * the confirmations whose class left the schedule
  * (Spec: Schedule Changes, odd/tasks/admin-polish S14), who to contact. The frame brings the
  * heading of the area and the landmark, so this one adds only its own level 2 heading.
  *
@@ -17,6 +17,7 @@ import {
 } from 'react';
 
 import { SlideOver } from '../../components';
+import usePeopleAdmin from '../../features/people/composition/usePeopleAdmin';
 import { useContent } from '../../features/catalog/composition/ContentProvider';
 import { occurrenceKey } from '../../features/attendance/domain/occurrences';
 import { flagScheduleMismatch, scheduledOccurrences } from '../../features/attendance/domain/scheduleMatch';
@@ -40,6 +41,10 @@ const WINDOW_DAYS = 7;
 
 const LOADING = { phase: 'loading' };
 
+// The most people one read of the directory returns (`admin_search_people` allows up to 200).
+const PEOPLE_LIMIT = 200;
+const NO_PEOPLE = new Map();
+
 // The confirmations that match no class of the schedule, or none when the comparison cannot run
 // (one malformed confirmation fails it for the whole list).
 function compareWithSchedule(rows, { fromDate, toDate }, getSessionsForDate) {
@@ -52,16 +57,6 @@ function compareWithSchedule(rows, { fromDate, toDate }, getSessionsForDate) {
   }
 }
 
-// How many confirmations each class has, by the identity every confirmation carries.
-function countByClass(rows) {
-  const counts = new Map();
-  rows.forEach((row) => {
-    const key = occurrenceKey(row);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  });
-  return counts;
-}
-
 // Monday to Sunday of the week `today` falls in.
 const weekOf = (today) => {
   const monday = addDays(today, -((weekdayOf(today) + 6) % 7));
@@ -72,7 +67,10 @@ export default function AdminAttendance() {
   const { services } = useContext(BackendContext);
   const attendance = services?.attendance ?? null;
   const { getSessionsForDate } = useContent();
+  const peopleAdmin = usePeopleAdmin();
   const titleId = useId();
+  // Account id to person id: the confirmations carry the account, the file is the person's.
+  const [personIds, setPersonIds] = useState(NO_PEOPLE);
   const [state, setState] = useState(LOADING);
   const [sheet, setSheet] = useState(false);
   // Counts the reads, so that only the latest one may write its answer, and an
@@ -111,11 +109,23 @@ export default function AdminAttendance() {
     };
   }, [attendance, load]);
 
+  // Read once; a failed read leaves every name as plain text (no file to open).
+  useEffect(() => {
+    if (!peopleAdmin) return undefined;
+    let current = true;
+    peopleAdmin.search('', PEOPLE_LIMIT).then((result) => {
+      if (current && result.ok) {
+        const withAccount = result.data.filter((p) => p.accountId);
+        setPersonIds(new Map(withAccount.map((p) => [p.accountId, p.id])));
+      }
+    });
+    return () => { current = false; };
+  }, [peopleAdmin]);
+
   const view = useMemo(
     () => (state.phase === 'done' ? compareWithSchedule(state.rows, state.window, getSessionsForDate) : null),
     [state, getSessionsForDate],
   );
-  const libre = useMemo(() => (state.phase === 'done' ? countByClass(state.rows) : null), [state]);
 
   if (!attendance) {
     return null;
@@ -142,16 +152,15 @@ export default function AdminAttendance() {
         from={week.from}
         to={week.to}
         today={today}
-        libre={libre}
         changedCount={view ? new Set(view.mismatched.map(occurrenceKey)).size : 0}
         onOpenChanged={() => setSheet(true)}
       />
       {/* The phone shows it in a sheet from the summary bar; the desktop, in the page. */}
       {view && (
-        <div className="attendance-changed__inline"><MismatchList rows={view.mismatched} /></div>
+        <div className="attendance-changed__inline"><MismatchList rows={view.mismatched} personIds={personIds} /></div>
       )}
       <SlideOver open={sheet} title={MISMATCH_TITLE} onClose={() => setSheet(false)}>
-        {view && <MismatchList rows={view.mismatched} inSheet />}
+        {view && <MismatchList rows={view.mismatched} personIds={personIds} inSheet />}
       </SlideOver>
     </section>
   );

@@ -18,14 +18,14 @@
  *     supabase-js and asks the (fake, here aborted) origin which providers are
  *     on, so on that page those requests are expected and only the policy
  *     violations count. The account page and the pages of the administration
- *     (the member directory, the page of one member and the attendance page) start a session on
+ *     (the people list, the person file and the attendance page) start a session on
  *     mount, which loads supabase-js by design too, before they send a visitor
  *     with no session to the login page.
  *
  * The privacy notice, the email link page (/auth/confirm, visited with no
  * token, so it shows its invalid-link state), the account page (/account,
  * which sends a visitor with no session to the login page) and the pages of
- * the administration (/admin/members, the page of one member under it and
+ * the administration (/admin/people, the person file under it and
  * /admin/attendance, which do the same) exist only while the feature is on, so the first build
  * also visits them, expecting the not-found page.
  *
@@ -90,11 +90,11 @@ const CONFIRM_HEADING = 'Enlace no válido';
 const ACCOUNT_PATH = '/account';
 // Same as the account page: with the feature on and no session the admin check
 // starts one and redirects to the login page, so no administrator is needed.
-const ADMIN_MEMBERS_PATH = '/admin/members';
-// The page of one member. The id is well formed and belongs to nobody, which
+const ADMIN_PEOPLE_PATH = '/admin/people';
+// The person file. The id is well formed and belongs to nobody, which
 // changes nothing here: the admin check turns the visitor away before the page
 // asks for anything.
-const ADMIN_MEMBER_PATH = `${ADMIN_MEMBERS_PATH}/00000000-0000-4000-8000-000000000000`;
+const ADMIN_PERSON_PATH = `${ADMIN_PEOPLE_PATH}/00000000-0000-4000-8000-000000000000`;
 // The attendee list: the same admin check stands in front of it.
 const ADMIN_ATTENDANCE_PATH = '/admin/attendance';
 
@@ -110,8 +110,8 @@ const VARIANTS = [
       { path: PRIVACY_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
       { path: CONFIRM_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
       { path: ACCOUNT_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
-      { path: ADMIN_MEMBERS_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
-      { path: ADMIN_MEMBER_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
+      { path: ADMIN_PEOPLE_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
+      { path: ADMIN_PERSON_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
       { path: ADMIN_ATTENDANCE_PATH, heading: NOT_FOUND_HEADING, usesBackend: false },
     ],
   },
@@ -132,8 +132,8 @@ const VARIANTS = [
       // The same for the admin pages: no session is stored, so the admin check
       // starts one and sends the visitor to the login page before anything of the
       // administration is requested or shown.
-      { path: ADMIN_MEMBERS_PATH, heading: 'Ingresar', usesBackend: true },
-      { path: ADMIN_MEMBER_PATH, heading: 'Ingresar', usesBackend: true },
+      { path: ADMIN_PEOPLE_PATH, heading: 'Ingresar', usesBackend: true },
+      { path: ADMIN_PERSON_PATH, heading: 'Ingresar', usesBackend: true },
       { path: ADMIN_ATTENDANCE_PATH, heading: 'Ingresar', usesBackend: true },
     ],
   },
@@ -319,8 +319,8 @@ async function main() {
     '\nNinguna ruta pública viola la política de seguridad, con la función apagada y encendida, '
     + 'ni tampoco el aviso de privacidad ni la página del enlace del correo (no encontrados con la '
     + 'función apagada, sin pedir al backend más que el catálogo público con la función encendida) ni la página de '
-    + 'ingreso ni las de la cuenta y de administración (el directorio de miembros, la página de '
-    + 'un miembro y la de asistencia: no encontradas con la función apagada; con la función encendida y sin sesión '
+    + 'ingreso ni las de la cuenta y de administración (Personas, la ficha de una persona y '
+    + 'la de asistencia: no encontradas con la función apagada; con la función encendida y sin sesión '
     + 'llevan al ingreso).',
   );
 }

@@ -121,7 +121,7 @@ export const SCHEDULE_COMPARE_ERROR = 'No pudimos comparar las confirmaciones co
 export const MISMATCH_TITLE = 'Clases que cambiaron: a quién avisar';
 export const MISMATCH_INTRO = 'Confirmaciones de clases que ya no están en el horario porque se '
   + 'cancelaron o se movieron. Comunícate con estos miembros para llegar a un acuerdo.';
-export const NOT_IN_SCHEDULE = 'Ya no está en el horario';
+export const NOT_IN_SCHEDULE_PLURAL = 'Ya no están en el horario';
 export const COPY_NAMES = 'Copiar nombres';
 export const NAMES_COPIED = 'Nombres copiados';
 export const COPY_FAILED = 'No pudimos copiar los nombres. Selecciónalos en la lista.';
@@ -176,8 +176,8 @@ export const matchCount = (count) => (count === 1
   ? '1 clase coincide con tu búsqueda.'
   : `${count} clases coinciden con tu búsqueda.`);
 
-/** The line under a class that changed: it left the schedule, and how many confirmed it. */
-export const notInScheduleLine = (count) => `${NOT_IN_SCHEDULE} · ${attendeeCount(count)}`;
+/** The amber summary of the section: "Ya no están en el horario · 3 clases · 6 personas". */
+export const changedSummary = (classes, people) => `${NOT_IN_SCHEDULE_PLURAL} · ${groupNumbers(classes, people)}`;
 
 /** The name of the button that copies the names of a class that changed. */
 export const copyNamesLabel = ({ genreName, classDate, startTime }) => (

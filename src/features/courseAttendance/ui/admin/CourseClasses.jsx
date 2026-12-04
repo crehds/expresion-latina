@@ -1,24 +1,24 @@
 /**
  * The week of the academy's course classes (odd/tasks/business-model-d4-attendance S2, S3), as the
- * approved overview draws it: the week in words, three counters, the classes of each day with
- * their teacher, their counts and the pase libre confirmed for them, and the holidays that left
- * the week without classes. Each class links to its list. `libre` maps a class's identity
- * (`classKey`) to its confirmations, or is null while they are not known. Without the attendance
- * service (the backend is off) it renders nothing.
+ * approved overview draws it: the week in words, three counters, a folded row per day (today
+ * open, the open days kept in the URL) with the classes of the day, their teacher and their
+ * counts, and the holidays that left the week without classes. Each
+ * class links to its list. Without the attendance service (the backend is off) it renders nothing.
  */
 import PropTypes from 'prop-types';
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import {
+  Link, useLocation, useNavigate, useSearchParams,
+} from 'react-router-dom';
 
 import { dayLabel } from '../../../attendance/ui/attendanceCopy';
 import useCoursesCatalog from '../../../subscriptions/ui/admin/useCoursesCatalog';
 import useCourseAttendance from '../../composition/useCourseAttendance';
 import { classEnded } from '../../domain/courseAttendance';
-import courseClassKey from './classKey';
 import {
-  COURSE_CLASSES_ERROR, ENROLLED, FREE_PASS_CONFIRMED, HAPPENED, MAKING_UP_HERE, MARKED_ABSENCES,
+  COURSE_CLASSES_ERROR, ENROLLED, HAPPENED, MAKING_UP_HERE, MARKED_ABSENCES,
   NOT_YET, NOT_YET_HAPPENED, OPEN_LIST, TODAY, UPCOMING_CLASSES, WEEK_CLASSES, holidayNote,
-  CHANGED_SHEET, openListLabel, summaryLine, weekLine,
+  CHANGED_SHEET, daySummary, openListLabel, summaryLine, weekLine,
 } from './adminAttendanceCopy';
 
 import './css/course-attendance-admin.css';
@@ -37,12 +37,20 @@ Counter.propTypes = {
   value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
 };
 
+const OPEN_DAYS = 'dias';
+const upcomingOf = (ofDay) => ofDay.filter((c) => !c.ended).length;
+const markedAbsences = (ofDay) => ofDay.reduce((sum, c) => sum + (c.ended ? c.absences : 0), 0);
+const BACK_LABEL = 'Asistencia de la semana';
+
 export default function CourseClasses({
-  from, to, today, libre = null, changedCount = 0, onOpenChanged = undefined,
+  from, to, today, changedCount = 0, onOpenChanged = undefined,
 }) {
   const service = useCourseAttendance();
   const catalog = useCoursesCatalog();
   const [state, setState] = useState({ phase: 'loading' });
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
 
   const load = useCallback(async () => {
     const result = await service.summaries({ from, to });
@@ -65,6 +73,16 @@ export default function CourseClasses({
     .sort((a, b) => `${a.date} ${a.startsAt}`.localeCompare(`${b.date} ${b.startsAt}`));
   const days = [...new Set(classes.map((c) => c.date))];
   const absences = classes.filter((c) => c.ended).reduce((sum, c) => sum + c.absences, 0);
+  // The open days live in the URL, so coming back to it finds the page as it was; with none, today.
+  const open = new Set(params.has(OPEN_DAYS) ? params.get(OPEN_DAYS).split(',') : [today]);
+  const toggle = (day) => {
+    const next = new Set(open);
+    if (!next.delete(day)) next.add(day);
+    const copy = new URLSearchParams(params);
+    copy.set(OPEN_DAYS, [...next].sort().join(','));
+    // Commas stay readable in the URL: `?dias=2026-12-07,2026-12-10`.
+    navigate({ search: copy.toString().replaceAll('%2C', ',') }, { replace: true });
+  };
   const holidays = catalog.holidays.map((h) => h.day).filter((d) => d >= from && d <= to).sort();
 
   return (
@@ -77,15 +95,31 @@ export default function CourseClasses({
       </dl>
       {days.map((day) => {
         const heading = day === today ? `${dayLabel(day)} · ${TODAY}` : dayLabel(day);
+        const ofDay = classes.filter((c) => c.date === day);
+        const isOpen = open.has(day);
+        const listId = `course-classes-${day}`;
         return (
           <section key={day} className="course-classes__day">
-            <h3 className="heading-xs">{heading}</h3>
-            <ul className="course-classes__list" aria-label={`Clases de ${heading}`}>
-              {classes.filter((c) => c.date === day).map((c) => {
+            <h3 className="heading-xs course-classes__day-head">
+              <button
+                type="button"
+                className="course-classes__toggle"
+                aria-expanded={isOpen}
+                aria-controls={listId}
+                onClick={() => toggle(day)}
+              >
+                <span className="course-classes__day-name">{heading}</span>
+                <span className="course-classes__day-summary">
+                  {daySummary(ofDay.length, markedAbsences(ofDay), upcomingOf(ofDay))}
+                </span>
+                <span className="course-classes__chevron" aria-hidden="true">›</span>
+              </button>
+            </h3>
+            <ul className="course-classes__list" id={listId} aria-label={`Clases de ${heading}`} hidden={!isOpen}>
+              {ofDay.map((c) => {
                 const range = `${c.startsAt} a ${c.endsAt}`;
                 const course = courses.get(c.courseId);
                 const name = course?.name ?? '';
-                const key = course && courseClassKey({ course, rooms: catalog.rooms, ...c });
                 return (
                   <li className="course-classes__item" key={`${c.courseId} ${c.date} ${c.startsAt}`}>
                     <span className="course-classes__what">
@@ -99,11 +133,11 @@ export default function CourseClasses({
                       <Counter term={ENROLLED} value={c.enrolled} />
                       <Counter term={MARKED_ABSENCES} value={c.ended ? c.absences : NOT_YET} />
                       <Counter term={MAKING_UP_HERE} value={c.makeups} />
-                      <Counter term={FREE_PASS_CONFIRMED} value={libre ? libre.get(key) ?? 0 : '—'} />
                     </dl>
                     <Link
                       className="button button--secondary button--md"
                       to={`/admin/attendance/class/${c.courseId}/${c.date}/${c.startsAt}`}
+                      state={{ back: { to: `${pathname}${search}`, label: BACK_LABEL } }}
                       aria-label={openListLabel(name, range)}
                     >
                       {OPEN_LIST}
@@ -134,7 +168,6 @@ CourseClasses.propTypes = {
   from: PropTypes.string.isRequired,
   to: PropTypes.string.isRequired,
   today: PropTypes.string.isRequired,
-  libre: PropTypes.instanceOf(Map),
   changedCount: PropTypes.number,
   onOpenChanged: PropTypes.func,
 };

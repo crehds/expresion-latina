@@ -1,7 +1,9 @@
 import {
   fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import {
+  createMemoryRouter, RouterProvider, useLocation, useNavigationType,
+} from 'react-router-dom';
 
 import academy from '../../data/academy.json';
 import { getSessionsForWeekday } from '../../data/selectors';
@@ -62,13 +64,38 @@ const catalogWith = ({ holidays = [] } = {}) => ({
   },
 });
 
+// Shows what the router received on arriving somewhere else (the origin a link passes).
+function Arrived() {
+  const { pathname, state } = useLocation();
+  return <p data-testid="arrived">{`${pathname} ${JSON.stringify(state)}`}</p>;
+}
+
+// The URL the page is at, to see the days it keeps in the search params.
+function Where() {
+  const { search } = useLocation();
+  return <p data-testid="where" data-navigation={useNavigationType()}>{search}</p>;
+}
+
 function renderPage(
   listUpcomingConfirmations,
-  { attendance = { listUpcomingConfirmations }, source, extra = {} } = {},
+  {
+    attendance = { listUpcomingConfirmations }, source, extra = {}, url = PAGE,
+  } = {},
 ) {
   const router = createMemoryRouter(
-    [{ path: PAGE, element: <AdminAttendance /> }],
-    { initialEntries: [PAGE] },
+    [
+      {
+        path: PAGE,
+        element: (
+          <>
+            <AdminAttendance />
+            <Where />
+          </>
+        ),
+      },
+      { path: '*', element: <Arrived /> },
+    ],
+    { initialEntries: [url] },
   );
   return render(
     <BackendContext.Provider value={{ enabled: true, services: { attendance, ...extra } }}>
@@ -134,7 +161,10 @@ describe('AdminAttendance', () => {
       }),
     ])) => {
       const summaries = vi.fn(async () => ok([SUMMARY]));
-      renderPage(list, { extra: { ...catalogWith(extra), courseAttendance: { summaries } } });
+      renderPage(list, {
+        url: `${PAGE}?dias=${THURSDAY}`,
+        extra: { ...catalogWith(extra), courseAttendance: { summaries } },
+      });
       return summaries;
     };
 
@@ -148,7 +178,7 @@ describe('AdminAttendance', () => {
       expect(dd('Clases que aún no ocurren')).toHaveTextContent('1');
     });
 
-    it('writes each class with its teacher, its counts and the pase libre confirmed for it', async () => {
+    it('writes each class with its teacher, its counts and no pase libre count', async () => {
       render1();
       const list = await screen.findByRole('list', { name: /Clases de jueves, 22 de octubre/ });
       expect(within(list).getByText('19:00 a 20:30 · Salsa · Principiantes')).toBeInTheDocument();
@@ -157,8 +187,7 @@ describe('AdminAttendance', () => {
       expect(within(list).getByText('Inscritos').nextElementSibling).toHaveTextContent('5');
       expect(within(list).getByText('Faltas marcadas').nextElementSibling).toHaveTextContent('Aún no');
       expect(within(list).getByText('Recuperan aquí').nextElementSibling).toHaveTextContent('2');
-      await waitFor(() => expect(within(list).getByText('Pase libre confirmados').nextElementSibling)
-        .toHaveTextContent('2'));
+      expect(within(list).queryByText('Pase libre confirmados')).toBeNull();
       expect(within(list).getByRole('link', { name: 'Abrir la lista de Salsa · Principiantes, 19:00 a 20:30' }))
         .toHaveAttribute('href', `/admin/attendance/class/c-1/${THURSDAY}/19:00`);
     });
@@ -170,23 +199,142 @@ describe('AdminAttendance', () => {
     });
   });
 
+  describe('the days of the week, one folded row each', () => {
+    const SUMMARIES = [
+      {
+        courseId: 'c-1', date: '2026-10-19', startsAt: '18:00', endsAt: '19:00', enrolled: 5, absences: 1, makeups: 0,
+      },
+      {
+        courseId: 'c-2', date: '2026-10-19', startsAt: '19:00', endsAt: '20:00', enrolled: 4, absences: 0, makeups: 0,
+      },
+      {
+        courseId: 'c-1', date: '2026-10-21', startsAt: '19:00', endsAt: '20:30', enrolled: 5, absences: 0, makeups: 0,
+      },
+      {
+        courseId: 'c-1', date: THURSDAY, startsAt: '19:00', endsAt: '20:30', enrolled: 5, absences: 0, makeups: 0,
+      },
+      {
+        courseId: 'c-2', date: THURSDAY, startsAt: '20:30', endsAt: '21:30', enrolled: 3, absences: 0, makeups: 0,
+      },
+    ];
+    const dayButton = (name) => screen.getByRole('button', { name: new RegExp(name) });
+    const renderDays = (url = PAGE) => {
+      renderPage(answer([]), {
+        url,
+        extra: {
+          ...catalogWith(),
+          courseAttendance: { summaries: vi.fn(async () => ok(SUMMARIES)) },
+        },
+      });
+      return screen.findByRole('button', { name: /lunes, 19 de octubre/ });
+    };
+
+    it('writes the day, its summary and a button that says whether it is open', async () => {
+      await renderDays();
+
+      expect(dayButton('lunes, 19 de octubre')).toHaveTextContent('2 clases · 1 falta marcada');
+      expect(dayButton('miércoles, 21 de octubre')).toHaveTextContent('miércoles, 21 de octubre · hoy');
+      expect(dayButton('miércoles, 21 de octubre')).toHaveTextContent('1 clase · aún no ocurre');
+      expect(dayButton('jueves, 22 de octubre')).toHaveTextContent('2 clases · aún no ocurren');
+    });
+
+    it('opens today and folds every other day when the URL names none', async () => {
+      await renderDays();
+
+      expect(dayButton('miércoles, 21 de octubre')).toHaveAttribute('aria-expanded', 'true');
+      expect(dayButton('lunes, 19 de octubre')).toHaveAttribute('aria-expanded', 'false');
+      expect(dayButton('jueves, 22 de octubre')).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('list', { name: /Clases de miércoles, 21 de octubre/ })).toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: /Clases de lunes, 19 de octubre/ })).toBeNull();
+      expect(screen.queryByRole('list', { name: /Clases de jueves, 22 de octubre/ })).toBeNull();
+      expect(screen.getByTestId('where').textContent).toBe('');
+    });
+
+    it('opens a folded day on its button, keeps it in the URL and folds it again', async () => {
+      await renderDays();
+
+      fireEvent.click(dayButton('jueves, 22 de octubre'));
+
+      expect(dayButton('jueves, 22 de octubre')).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('list', { name: /Clases de jueves, 22 de octubre/ })).toBeInTheDocument();
+      expect(screen.getByTestId('where')).toHaveTextContent('?dias=2026-10-21,2026-10-22');
+
+      fireEvent.click(dayButton('jueves, 22 de octubre'));
+
+      expect(dayButton('jueves, 22 de octubre')).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByTestId('where')).toHaveTextContent('?dias=2026-10-21');
+    });
+
+    it('keeps no open day in the URL when the last one is folded, and today does not come back', async () => {
+      await renderDays();
+
+      fireEvent.click(dayButton('miércoles, 21 de octubre'));
+
+      expect(dayButton('miércoles, 21 de octubre')).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByTestId('where').textContent).toBe('?dias=');
+    });
+
+    it('opens the days the URL names and only those, so coming back finds the page as it was', async () => {
+      await renderDays(`${PAGE}?dias=2026-10-19,2026-10-22`);
+
+      expect(dayButton('lunes, 19 de octubre')).toHaveAttribute('aria-expanded', 'true');
+      expect(dayButton('jueves, 22 de octubre')).toHaveAttribute('aria-expanded', 'true');
+      expect(dayButton('miércoles, 21 de octubre')).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('replaces the history entry instead of adding one', async () => {
+      await renderDays();
+
+      fireEvent.click(dayButton('jueves, 22 de octubre'));
+
+      expect(screen.getByTestId('where')).toHaveAttribute('data-navigation', 'REPLACE');
+    });
+
+    it('passes the page, with its open days, as the origin of the "Abrir lista" links', async () => {
+      await renderDays(`${PAGE}?dias=2026-10-22`);
+
+      const list = screen.getByRole('list', { name: /Clases de jueves, 22 de octubre/ });
+      fireEvent.click(within(list).getAllByRole('link', { name: /^Abrir la lista de/ })[0]);
+
+      expect(screen.getByTestId('arrived')).toHaveTextContent(
+        '/admin/attendance/class/c-1/2026-10-22/19:00 '
+        + '{"back":{"to":"/admin/attendance?dias=2026-10-22","label":"Asistencia de la semana"}}',
+      );
+    });
+  });
+
   describe('Clases que cambiaron (S14)', () => {
-    it('groups by class the confirmations that left the schedule, each name a link to the member page', async () => {
+    // The people of the directory: the accounts of the confirmations, but Dani's, have a person.
+    const peopleAdmin = () => ({
+      search: vi.fn(async () => ok(['Ana Perez', 'Beto Ruiz', 'Carla Soto'].map((name) => ({
+        id: `p-${name.split(' ')[0]}`, accountId: `id-${name}`, fullName: name,
+      })))),
+    });
+    const withPeople = (extra = {}) => ({ extra: { peopleAdmin: peopleAdmin(), ...extra } });
+
+    it('groups by class what left the schedule, folded, each name a link to the person file', async () => {
       renderPage(answer([
         row('Ana Perez'),
         offSchedule('Beto Ruiz', { email: 'beto@example.test', phone: '+51 999 888 777' }),
         offSchedule('Carla Soto'),
         offSchedule('Dani Paz', { classDate: '2026-10-22' }),
-      ]));
+      ]), withPeople());
 
       const section = await screen.findByRole('region', { name: CHANGED });
-      expect(within(section).getAllByText(/^Ya no está en el horario · /).map((line) => line.textContent))
-        .toEqual(['Ya no está en el horario · 1 persona', 'Ya no está en el horario · 2 personas']);
+      expect(within(section).getByText('Ya no están en el horario · 2 clases · 3 personas')).toBeInTheDocument();
+      expect(within(section).getByText('1 persona')).toBeInTheDocument();
+      expect(within(section).getByText('2 personas')).toBeInTheDocument();
       expect(within(section).getByText('22 de octubre de 2026 · 23:30 a 00:30 · Sala 1')).toBeInTheDocument();
+      // All folded at first: no name is shown until its class opens.
+      expect(within(section).queryByRole('link')).toBeNull();
+      within(section).getAllByRole('button', { expanded: false }).forEach((b) => fireEvent.click(b));
       expect(within(section).getByRole('link', { name: 'Beto Ruiz' }))
-        .toHaveAttribute('href', '/admin/members/id-Beto%20Ruiz');
+        .toHaveAttribute('href', '/admin/people/p-Beto');
+      // Dani's account has no person: plain text.
+      expect(within(section).getByText('Dani Paz').closest('a')).toBeNull();
       expect(within(section).getByRole('button', { name: /^Copiar nombres de .*, viernes, 23 de octubre, 23:30$/ }))
         .toBeInTheDocument();
+      expect(section.innerHTML).not.toMatch(/\/admin\/members/);
       expect(section.innerHTML).not.toMatch(/beto@example\.test|999 888 777|mailto:|tel:/);
     });
 
@@ -194,8 +342,33 @@ describe('AdminAttendance', () => {
       renderPage(answer([row('Ana Perez'), offSchedule('Beto Ruiz')]));
 
       const mismatch = await screen.findByRole('region', { name: CHANGED });
+      fireEvent.click(within(mismatch).getByRole('button', { expanded: false }));
       expect(within(mismatch).getByText('Beto Ruiz')).toBeInTheDocument();
       expect(within(mismatch).queryByText('Ana Perez')).not.toBeInTheDocument();
+    });
+
+    it('reads the people once and passes the page as the origin of a name link', async () => {
+      const { extra } = withPeople();
+      renderPage(answer([offSchedule('Beto Ruiz')]), { extra, url: `${PAGE}?dias=2026-10-21` });
+      const mismatch = await screen.findByRole('region', { name: CHANGED });
+      fireEvent.click(within(mismatch).getByRole('button', { expanded: false }));
+
+      fireEvent.click(await within(mismatch).findByRole('link', { name: 'Beto Ruiz' }));
+
+      expect(screen.getByTestId('arrived')).toHaveTextContent(
+        '/admin/people/p-Beto {"back":{"to":"/admin/attendance?dias=2026-10-21","label":"Volver a asistencia"}}',
+      );
+      expect(extra.peopleAdmin.search).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows every name as plain text when the people cannot be read', async () => {
+      const extra = { peopleAdmin: { search: vi.fn(async () => ({ ok: false, code: 'UNKNOWN' })) } };
+      renderPage(answer([offSchedule('Beto Ruiz')]), { extra });
+      const mismatch = await screen.findByRole('region', { name: CHANGED });
+      fireEvent.click(within(mismatch).getByRole('button', { expanded: false }));
+
+      expect(within(mismatch).getByText('Beto Ruiz')).toBeInTheDocument();
+      expect(within(mismatch).queryByRole('link')).toBeNull();
     });
 
     it('shows nothing when no confirmation left the schedule', async () => {
@@ -230,6 +403,7 @@ describe('AdminAttendance', () => {
           { source },
         );
         const mismatch = await screen.findByRole('region', { name: CHANGED });
+        fireEvent.click(within(mismatch).getByRole('button', { expanded: false }));
         expect(within(mismatch).getByText('Beto Ruiz')).toBeInTheDocument();
         expect(within(mismatch).queryByText('Ana Perez')).not.toBeInTheDocument();
       });
@@ -255,6 +429,7 @@ describe('AdminAttendance', () => {
       renderPage(list);
       fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
 
+      fireEvent.click(await screen.findByRole('button', { expanded: false }));
       expect(await screen.findByText('Beto Ruiz')).toBeInTheDocument();
       expect(list).toHaveBeenCalledTimes(2);
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -299,6 +474,6 @@ describe('AdminAttendance', () => {
   it('renders nothing, asking for nothing, without an attendance adapter', () => {
     const { container } = renderPage(vi.fn(), { attendance: null });
 
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('section')).toBeNull();
   });
 });

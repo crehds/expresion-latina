@@ -8,7 +8,7 @@
 import {
   useCallback, useEffect, useMemo, useState,
 } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import {
   AdminPage, Button, DataTable, PageState, RowActions, SegmentedControl,
@@ -53,6 +53,10 @@ export default function SubscriptionsAdmin() {
   const admin = useSubscriptionsAdmin();
   const catalog = useCoursesCatalog();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const fileState = {
+    back: { to: location.pathname + location.search, label: 'Volver a inscripciones' },
+  };
   const person = params.get('person');
   const status = FILTERS.some((f) => f.value === params.get('status')) ? params.get('status') : 'pending';
   const [rows, setRows] = useState(null);
@@ -118,7 +122,15 @@ export default function SubscriptionsAdmin() {
         <span className="admin-subscriptions__who">
           <span className="admin-subscriptions__avatar" aria-hidden="true">{initials(row.personFullName)}</span>
           {row.personId
-            ? <Link className="admin-subscriptions__name" to={`/admin/people/${row.personId}`}>{row.personFullName ?? DELETED_PERSON}</Link>
+            ? (
+              <Link
+                className="admin-subscriptions__name"
+                to={`/admin/people/${row.personId}`}
+                state={fileState}
+              >
+                {row.personFullName ?? DELETED_PERSON}
+              </Link>
+            )
             : <span className="admin-subscriptions__name">{DELETED_PERSON}</span>}
         </span>
       ),

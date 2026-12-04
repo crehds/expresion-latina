@@ -95,7 +95,7 @@ function Where() {
 }
 
 function setup({
-  path = '/admin/people/p-1', person = ROSA, subscriptions = SUBSCRIPTIONS, overrides = {}, courseAttendance = null, cancelledAll = false,
+  path = '/admin/people/p-1', person = ROSA, subscriptions = SUBSCRIPTIONS, overrides = {}, courseAttendance = null, cancelledAll = false, periods = PERIODS,
 } = {}) {
   const subscriptionsAdmin = {
     listDetails: vi.fn(async () => ok(subscriptions)),
@@ -106,7 +106,7 @@ function setup({
   };
   const peopleAdmin = { get: vi.fn(async () => (person ? ok(person) : fail('NOT_FOUND'))) };
   const membership = {
-    listPeriods: vi.fn(async () => ok(PERIODS)),
+    listPeriods: vi.fn(async () => ok(periods)),
     createPeriod: vi.fn(async () => ok()),
     updatePeriod: vi.fn(async () => ok()),
     deletePeriod: vi.fn(async () => ok()),
@@ -151,6 +151,51 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+describe('AdminPersonDetail: where "Volver" goes', () => {
+  const entry = (back) => ({ pathname: '/admin/people/p-1', state: { back } });
+
+  it.each([
+    ['la clase', { to: '/admin/attendance/class/c-1/2026-12-07/19:00', label: 'Volver a la clase' }],
+    ['asistencia', { to: '/admin/attendance?open=2026-12-07', label: 'Volver a asistencia' }],
+    ['inscripciones', { to: '/admin/subscriptions?status=pending', label: 'Volver a inscripciones' }],
+  ])('returns to %s, the page the user came from', async (_name, back) => {
+    setup({ path: entry(back) });
+
+    expect(await screen.findByRole('link', { name: back.label })).toHaveAttribute('href', back.to);
+    expect(screen.queryByRole('link', { name: 'Volver a personas' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the origin after switching tabs', async () => {
+    const back = { to: '/admin/attendance/class/c-1/2026-12-07/19:00', label: 'Volver a la clase' };
+    const { user } = setup({ path: entry(back) });
+
+    await user.click(await screen.findByRole('tab', { name: 'Pagos' }));
+
+    expect(await screen.findByRole('link', { name: back.label })).toHaveAttribute('href', back.to);
+  });
+
+  it('returns to the people list with no state', async () => {
+    setup();
+
+    expect(await screen.findByRole('link', { name: 'Volver a personas' }))
+      .toHaveAttribute('href', '/admin/people');
+  });
+
+  it('keeps the origin while the file is missing', async () => {
+    setup({ person: null, path: entry({ to: '/admin/people?q=ana', label: 'Volver a personas' }) });
+
+    expect(await screen.findByRole('link', { name: 'Volver a personas' }))
+      .toHaveAttribute('href', '/admin/people?q=ana');
+  });
+
+  it('refuses an external target', async () => {
+    setup({ path: entry({ to: 'https://evil.example', label: 'Fuera' }) });
+
+    expect(await screen.findByRole('link', { name: 'Volver a personas' }))
+      .toHaveAttribute('href', '/admin/people');
+  });
+});
+
 describe('AdminPersonDetail: the file', () => {
   it('shows the person, a way to edit them and the three tabs', async () => {
     setup();
@@ -161,11 +206,11 @@ describe('AdminPersonDetail: the file', () => {
     expect(screen.getByRole('link', { name: 'Volver a personas' })).toHaveAttribute('href', '/admin/people');
     expect(screen.getByRole('link', { name: 'Editar' })).toHaveAttribute('href', '/admin/people?edit=p-1&from=file');
     expect(screen.getAllByRole('tab').map((t) => t.textContent))
-      .toEqual(['Suscripciones', 'Pagos', 'Pase libre']);
+      .toEqual(['Suscripciones', 'Pagos', 'Membresía']);
     expect(screen.getByRole('tab', { name: 'Suscripciones' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('a person without an account has no Pase libre, even asked by address', async () => {
+  it('a person without an account has no Membresía, even asked by address', async () => {
     const { membership } = setup({ person: BRUNO, path: '/admin/people/p-2?tab=pass' });
     await screen.findByRole('heading', { name: 'Bruno Díaz' });
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Suscripciones', 'Pagos']);
@@ -183,7 +228,7 @@ describe('AdminPersonDetail: the file', () => {
     await screen.findByRole('tab', { name: 'Pagos' });
     await user.click(screen.getByRole('tab', { name: 'Pagos' }));
     expect(where()).toBe('/admin/people/p-1?tab=payments');
-    await user.click(screen.getByRole('tab', { name: 'Pase libre' }));
+    await user.click(screen.getByRole('tab', { name: 'Membresía' }));
     expect(where()).toBe('/admin/people/p-1?tab=pass');
   });
 });
@@ -256,12 +301,125 @@ describe('AdminPersonDetail: Pagos', () => {
   });
 });
 
-describe('AdminPersonDetail: Pase libre', () => {
-  it('shows the pase libre of the account with its periods', async () => {
+describe('AdminPersonDetail: Membresía', () => {
+  it('shows the membresía of the account with its periods', async () => {
     const { membership } = setup({ path: '/admin/people/p-1?tab=pass' });
     expect(await screen.findByText('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).toBeInTheDocument();
     expect(membership.listPeriods).toHaveBeenCalledWith('a-1');
     expect(screen.getByText('Inactivo')).toBeInTheDocument();
+  });
+});
+
+describe('AdminPersonDetail: Membresía payments', () => {
+  const THREE = [
+    {
+      id: 'q-3', memberId: 'a-1', startsOn: '2027-01-01', endsOn: '2027-01-31',
+    },
+    {
+      id: 'q-2', memberId: 'a-1', startsOn: '2026-12-01', endsOn: '2026-12-31',
+    },
+    ...PERIODS,
+  ];
+  const openTab = async (periods) => {
+    const ctx = setup({ path: '/admin/people/p-1?tab=pass', periods });
+    await screen.findByRole('heading', { name: 'Pagos registrados' });
+    return ctx;
+  };
+
+  it('draws the state line, the payments table with duration and state, and the actions', async () => {
+    await openTab(THREE);
+    expect(screen.getByRole('button', { name: 'Registrar pago' })).toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent))
+      .toEqual(['Pago', 'Duración', 'Estado', 'Acciones']);
+    const first = rowOf('Del 1 de enero de 2027 al 31 de enero de 2027');
+    expect(within(first).getByText('31 días')).toBeInTheDocument();
+    expect(within(first).getByText('Próximo')).toBeInTheDocument();
+    const second = rowOf('Del 1 de diciembre de 2026 al 31 de diciembre de 2026');
+    expect(within(second).getByText('En curso')).toBeInTheDocument();
+    const last = rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026');
+    expect(within(last).getByText('32 días')).toBeInTheDocument();
+    expect(within(last).getByText('Vencido')).toBeInTheDocument();
+    expect(within(last).getByRole('button', { name: /^Editar/ })).toBeInTheDocument();
+    expect(within(last).getByRole('button', { name: /^Eliminar/ })).toBeInTheDocument();
+  });
+
+  it('registers a payment in the side panel, shows every error at once, then reads again', async () => {
+    const { user, membership } = await openTab(PERIODS);
+    await user.click(screen.getByRole('button', { name: 'Registrar pago' }));
+    const dialog = screen.getByRole('dialog', { name: 'Registrar pago' });
+    expect(within(dialog).getByLabelText('Fecha de inicio')).toHaveValue('2026-12-02');
+    fireEvent.change(within(dialog).getByLabelText('Fecha de inicio'), { target: { value: '' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    expect(within(dialog).getByText('Indica la fecha de inicio.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Indica la fecha de fin.')).toBeInTheDocument();
+    expect(membership.createPeriod).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText('Fecha de inicio'), { target: { value: '2026-12-02' } });
+    await user.click(within(dialog).getByRole('button', { name: '+1 mes' }));
+    expect(within(dialog).getByLabelText('Fecha de fin')).toHaveValue('2027-01-01');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    expect(membership.createPeriod).toHaveBeenCalledWith({
+      memberId: 'a-1', startsOn: '2026-12-02', endsOn: '2027-01-01',
+    });
+    await waitFor(() => expect(membership.listPeriods).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Registrar pago' })).toBeNull());
+  });
+
+  it('starts a new payment the day after the one still running, and says so', async () => {
+    const { user } = await openTab(THREE);
+    await user.click(screen.getByRole('button', { name: 'Registrar pago' }));
+    const dialog = screen.getByRole('dialog', { name: 'Registrar pago' });
+    expect(within(dialog).getByLabelText('Fecha de inicio')).toHaveValue('2027-02-01');
+    expect(within(dialog).getByText('Empieza el día siguiente al último pago vigente.')).toBeInTheDocument();
+  });
+
+  it('gives no such note when no payment is running', async () => {
+    const { user } = await openTab(PERIODS);
+    await user.click(screen.getByRole('button', { name: 'Registrar pago' }));
+    const dialog = screen.getByRole('dialog', { name: 'Registrar pago' });
+    expect(within(dialog).queryByText('Empieza el día siguiente al último pago vigente.')).toBeNull();
+  });
+
+  it('edits a payment in the side panel with its own dates', async () => {
+    const { user, membership } = await openTab(PERIODS);
+    await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Editar/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Editar pago' });
+    expect(within(dialog).getByLabelText('Fecha de inicio')).toHaveValue('2026-10-15');
+    expect(within(dialog).getByLabelText('Fecha de fin')).toHaveValue('2026-11-15');
+    fireEvent.change(within(dialog).getByLabelText('Fecha de fin'), { target: { value: '2026-11-20' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    expect(membership.updatePeriod).toHaveBeenCalledWith('q-1', { startsOn: '2026-10-15', endsOn: '2026-11-20' });
+    await waitFor(() => expect(membership.listPeriods).toHaveBeenCalledTimes(2));
+  });
+
+  it('asks under the row before deleting, and Cancelar leaves the payment', async () => {
+    const { user, membership } = await openTab(PERIODS);
+    await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Eliminar/ }));
+    expect(screen.getByText('¿Eliminar este pago? Esta acción no se puede deshacer.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByText('¿Eliminar este pago? Esta acción no se puede deshacer.')).toBeNull();
+    expect(membership.deletePeriod).not.toHaveBeenCalled();
+  });
+
+  it('deletes the payment on "Sí, eliminar el pago" and reads again', async () => {
+    const { user, membership } = await openTab(PERIODS);
+    await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Eliminar/ }));
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar el pago' }));
+    expect(membership.deletePeriod).toHaveBeenCalledWith('q-1');
+    await waitFor(() => expect(membership.listPeriods).toHaveBeenCalledTimes(2));
+  });
+
+  it.each([
+    ['refused', () => Promise.resolve({ ok: false, code: 'FORBIDDEN' }), 'No tienes permiso para eliminar este pago o tu sesión venció. Vuelve a ingresar.'],
+    ['thrown', () => Promise.reject(new Error('boom')), 'No pudimos eliminar el pago. Inténtalo de nuevo.'],
+  ])('says so and keeps the question open when the delete is %s', async (_name, answer, message) => {
+    const { user, membership } = await openTab(PERIODS);
+    membership.deletePeriod.mockImplementationOnce(answer);
+    await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Eliminar/ }));
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar el pago' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByRole('button', { name: 'Sí, eliminar el pago' })).toBeEnabled();
+    expect(membership.listPeriods).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -479,11 +637,11 @@ describe('AdminPersonDetail: the Asistencia tab', () => {
     recordMakeup: vi.fn(async () => ok({ id: 'mk-2' })),
   });
 
-  it('appears after Pase libre when attendance by course is on', async () => {
+  it('appears after Membresía when attendance by course is on', async () => {
     setup({ courseAttendance: attendance() });
     await screen.findByRole('tab', { name: 'Asistencia' });
     expect(screen.getAllByRole('tab').map((t) => t.textContent))
-      .toEqual(['Suscripciones', 'Pagos', 'Pase libre', 'Asistencia']);
+      .toEqual(['Suscripciones', 'Pagos', 'Membresía', 'Asistencia']);
   });
 
   it('shows each class of the plan with its state and the make-ups used', async () => {

@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route } from 'react-router-dom';
 
 import Loader from './components/Loader/Loader';
 import AdminRoute from './composition/AdminRoute';
@@ -28,8 +28,6 @@ const Account = lazy(() => import('./pages/Account/Account'));
 const MyClasses = lazy(() => import('./pages/MyClasses/MyClasses'));
 const Privacy = lazy(() => import('./pages/Privacy/Privacy'));
 const AdminFrame = lazy(() => import('./pages/Admin/AdminFrame'));
-const AdminMembers = lazy(() => import('./pages/Admin/AdminMembers'));
-const AdminMemberDetail = lazy(() => import('./pages/Admin/AdminMemberDetail'));
 const AdminAttendance = lazy(() => import('./pages/Admin/AdminAttendance'));
 const AdminAttendanceClass = lazy(() => import('./pages/Admin/AdminAttendanceClass'));
 const AdminCourses = lazy(() => import('./pages/Admin/AdminCourses'));
@@ -101,9 +99,8 @@ export default function App() {
                 <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
                 <Route path="/admin/subscriptions" element={<AdminSubscriptions />} />
                 <Route path="/admin/packages" element={<AdminPackages />} />
-                {/* Off the menu since Personas; attendance still links a member's page. */}
-                <Route path="/admin/members" element={<AdminMembers />} />
-                <Route path="/admin/members/:memberId" element={<AdminMemberDetail />} />
+                {/* The member pages retired into the person file; old bookmarks go to Personas. */}
+                <Route path="/admin/members/*" element={<Navigate to="/admin/people" replace />} />
                 <Route
                   path="/admin/attendance"
                   element={<ContentGate><AdminAttendance /></ContentGate>}

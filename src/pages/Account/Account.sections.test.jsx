@@ -102,7 +102,7 @@ describe('Account: the new sections', () => {
     await section('Mis suscripciones');
     const regions = screen.getAllByRole('region');
     expect(regions.map((r) => within(r).getByRole('heading', { level: 2 }).textContent)).toEqual([
-      'Mis suscripciones', 'Mis pagos', 'Pase libre', 'Mis datos', 'Cambiar contraseña', 'Eliminar mi cuenta',
+      'Mis suscripciones', 'Mis pagos', 'Membresía', 'Mis datos', 'Cambiar contraseña', 'Eliminar mi cuenta',
     ]);
     regions.forEach((r) => expect(r).toHaveClass('account__card'));
     // One column on a phone: the cards are plain grid items, none but the deletion is wide.
@@ -123,6 +123,14 @@ describe('Account: the new sections', () => {
     expect(items[1]).not.toHaveTextContent('Motivo');
   });
 
+  it('asks to renew a subscription in the words of a subscription, not a membership', async () => {
+    renderAccount({ subscriptions: [subscription()] });
+
+    expect(within(await section('Mis suscripciones'))
+      .getByText('Si tu suscripción está por terminar o ya terminó, escríbenos por WhatsApp para renovarla.'))
+      .toBeInTheDocument();
+  });
+
   it('says since when a pending request is asked for', async () => {
     renderAccount({ subscriptions: [subscription()] });
 
@@ -138,7 +146,7 @@ describe('Account: the new sections', () => {
       expect(within(subs).getByText('Todavía no tienes suscripciones.')).toBeInTheDocument();
       expect(within(await section('Mis pagos')).getByText('Todavía no hay pagos registrados.'))
         .toBeInTheDocument();
-      expect(within(await section('Pase libre')).getByText('Sin pagos registrados'))
+      expect(within(await section('Membresía')).getByText('Sin pagos registrados'))
         .toBeInTheDocument();
       expect(within(await section('Mis datos')).queryByLabelText('Teléfono')).toBeNull();
       expect(within(await section('Mis datos')).getByText('Todavía no tienes datos de contacto.'))
@@ -357,7 +365,7 @@ describe('Account: the new sections', () => {
     });
   });
 
-  describe('Pase libre', () => {
+  describe('Membresía', () => {
     it('shows the last due date and every period when the pass is over', async () => {
       const services = renderAccount({
         periods: [
@@ -370,7 +378,7 @@ describe('Account: the new sections', () => {
         ],
       });
 
-      const pase = await section('Pase libre');
+      const pase = await section('Membresía');
       const items = await within(pase).findAllByRole('listitem');
 
       expect(services.membership.listPeriods).toHaveBeenCalledWith('user-1');
@@ -387,7 +395,7 @@ describe('Account: the new sections', () => {
         }],
       });
 
-      const pase = await section('Pase libre');
+      const pase = await section('Membresía');
       expect(await within(pase).findByText('Activo')).toBeInTheDocument();
       expect(within(pase).getByText('Pagado hasta 1 de enero de 2999')).toBeInTheDocument();
     });
@@ -395,7 +403,7 @@ describe('Account: the new sections', () => {
     it('says there are no payments for a member who never paid', async () => {
       renderAccount({ periods: [] });
 
-      const pase = await section('Pase libre');
+      const pase = await section('Membresía');
       expect(await within(pase).findByText('Sin pagos registrados')).toBeInTheDocument();
       expect(within(pase).getByText('Todavía no hay pagos registrados.')).toBeInTheDocument();
     });

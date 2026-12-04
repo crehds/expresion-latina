@@ -228,7 +228,7 @@
     align-self: stretch;
   }
 
-  /* Four tabs (with the pase libre) are a 2 by 2 grid, as the phone mockup draws them. */
+  /* Four tabs (with Membresía) are a 2 by 2 grid, as the phone mockup draws them. */
   .person-file__tabs:has(> :nth-child(4)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -276,4 +276,144 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-3xs);
+}
+
+/* The Membresía tab: the state line with its button, and the payments table. */
+.person-file__pass-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.person-file__pass-title {
+  margin: var(--space-sm) 0 0;
+  font-weight: 700;
+}
+
+.person-file__period-days {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.person-file__periods td {
+  vertical-align: top;
+}
+
+/* The delete question is a box under the payment's range, as the mockup draws it. */
+.person-file__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  max-width: 58rem;
+  margin-block-start: var(--space-xs);
+  padding: var(--space-xs) 1.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.person-file__confirm:focus {
+  outline: none;
+}
+
+.person-file__confirm-question {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.person-file__confirm-alert {
+  max-width: 60rem;
+  margin: 0;
+  padding-left: var(--space-xs);
+  border-left: 3px solid var(--accent);
+  color: var(--text-primary);
+}
+
+.person-file__confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+.person-file__periods th:nth-child(2),
+.person-file__periods th:last-child {
+  text-align: end;
+}
+
+/* A table cell stays a table cell (a flex cell loses its column), so the buttons sit inline. */
+.person-file__period-actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.person-file__period-actions .button + .button {
+  margin-inline-start: var(--space-2xs);
+}
+
+@media (max-width: 899.98px) {
+  .person-file__pass-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .person-file__periods {
+    overflow-x: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .person-file__periods thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .person-file__periods table,
+  .person-file__periods tbody {
+    display: block;
+  }
+
+  /* A payment is a card: chip and days, the range, then the actions. */
+  .person-file__periods tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3xs) var(--space-2xs);
+    margin-block-end: var(--space-xs);
+    padding: var(--space-xs) 1.4rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+  }
+
+  .person-file__periods .data-table__cell {
+    display: block;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .person-file__period-state {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .person-file__period-days {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .person-file__period-range {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .person-file__period-actions {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    text-align: start;
+  }
 }

@@ -1,7 +1,7 @@
 /**
  * The admin's file of one person (S4, S5, S6, S10): who they are, their subscriptions with the
  * plan, the classes it covers, the state and what is paid; the payments of those subscriptions;
- * and, only for a person with an account, the pase libre as delivery 1 left it. The tab and the
+ * and, only for a person with an account, the membership as delivery 1 left it. The tab and the
  * new-subscription panel live in the address (`?tab=subscriptions|payments|pass|attendance`,
  * `?subscribe=1`).
  * Everything is read again after a change, so the screen shows what is stored.
@@ -10,7 +10,9 @@ import PropTypes from 'prop-types';
 import {
   useCallback, useContext, useEffect, useMemo, useState,
 } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+
+import useBack from '../../../../shared/navigation/useBack';
 
 import {
   AdminPage, Button, PageState,
@@ -23,9 +25,8 @@ import { loadCoursesData, namedCourses } from '../../../catalog/ui/CoursesAdminD
 import useCourseAttendance from '../../../courseAttendance/composition/useCourseAttendance';
 import { ATTENDANCE_TAB } from '../../../courseAttendance/ui/admin/adminAttendanceCopy';
 import PersonAttendance from '../../../courseAttendance/ui/admin/PersonAttendance';
-import MemberPeriods from '../../../membership/ui/MemberPeriods';
-import { ACTIVE, INACTIVE, paymentLine } from '../../../membership/ui/membershipCopy';
 import NewSubscriptionPanel from '../../../subscriptions/ui/person/NewSubscriptionPanel';
+import MembershipTab from './MembershipTab';
 import { describeSubscription, paymentRows, sellableCourses } from './personFileModel';
 import { PaymentsTable, SubscriptionsTable } from './PersonTables';
 import RecordPaymentPanel from './RecordPaymentPanel';
@@ -33,7 +34,7 @@ import RecordPaymentPanel from './RecordPaymentPanel';
 import './css/person-file.css';
 
 const TABS = {
-  subscriptions: 'Suscripciones', payments: 'Pagos', pass: 'Pase libre', attendance: ATTENDANCE_TAB,
+  subscriptions: 'Suscripciones', payments: 'Pagos', pass: 'Membresía', attendance: ATTENDANCE_TAB,
 };
 const initials = (name) => {
   const words = name.split(/\s+/).filter(Boolean).slice(0, 2);
@@ -50,6 +51,8 @@ export default function PersonFile({ personId }) {
   const coursesAdmin = services?.coursesAdmin ?? null;
   const courseAttendance = useCourseAttendance();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const origin = useBack({ to: '/admin/people', label: 'Volver a personas' });
   const [state, setState] = useState({ phase: 'loading' });
   const [payTarget, setPayTarget] = useState(null);
 
@@ -100,7 +103,7 @@ export default function PersonFile({ personId }) {
 
   if (!people || !subscriptionsAdmin || !catalog || !coursesAdmin) return null;
 
-  const back = <Link className="button button--ghost button--md" to="/admin/people">Volver a personas</Link>;
+  const back = <Link className="button button--ghost button--md" to={origin.to}>{origin.label}</Link>;
   if (state.phase !== 'ready') {
     const states = {
       loading: <PageState kind="loading" message="Cargando la ficha…" />,
@@ -128,7 +131,8 @@ export default function PersonFile({ personId }) {
   const change = (edit) => {
     const next = new URLSearchParams(params);
     edit(next);
-    setParams(next);
+    // Keeps the router state, so "Volver" still returns to where the user came from.
+    setParams(next, { state: location.state });
   };
   const closePanel = () => change((next) => next.delete('subscribe'));
 
@@ -137,9 +141,9 @@ export default function PersonFile({ personId }) {
 
   return (
     <section className="admin-page person-file" aria-labelledby={headingId}>
-      <Link className="person-file__back" to="/admin/people">
+      <Link className="person-file__back" to={origin.to}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-        Volver a personas
+        {origin.label}
       </Link>
       <div className="person-file__head">
         <div className="person-file__who">
@@ -215,15 +219,7 @@ export default function PersonFile({ personId }) {
               named={named}
             />
           )}
-          {tab === 'pass' && (
-            <>
-              <p className="person-file__pass-state">
-                <span className="person-file__chip">{person.isActive ? ACTIVE : INACTIVE}</span>
-                <strong>{paymentLine(person)}</strong>
-              </p>
-              <MemberPeriods memberId={person.accountId} periods={periods} reload={read} />
-            </>
-          )}
+          {tab === 'pass' && <MembershipTab person={person} periods={periods} reload={read} />}
         </div>
       </div>
       <NewSubscriptionPanel
