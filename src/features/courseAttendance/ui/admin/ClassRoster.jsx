@@ -10,7 +10,9 @@ import {
 } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
-import { Button, PageState } from '../../../../components';
+import {
+  AdminBar, Button, PageState, useAdminBar,
+} from '../../../../components';
 import useBack from '../../../../shared/navigation/useBack';
 import { useCopyNames } from '../../../attendance/ui/MismatchList';
 import useSubscriptionsAdmin from '../../../subscriptions/composition/useSubscriptionsAdmin';
@@ -128,6 +130,7 @@ export default function ClassRoster({ courseId, date, startsAt }) {
   const [state, setState] = useState({ phase: 'loading' });
   const [message, setMessage] = useState('');
   const origin = useBack({ to: '/admin/attendance', label: BACK_TO_WEEK });
+  const inBar = useAdminBar();
   const subscriptions = useSubscriptionsAdmin();
   const [plans, setPlans] = useState(null);
   const mounted = useRef(true);
@@ -197,9 +200,9 @@ export default function ClassRoster({ courseId, date, startsAt }) {
 
   return (
     <section className="admin-page class-roster" aria-labelledby="class-roster-title">
-      {back}
+      {inBar ? <AdminBar title={course.name} titleId="class-roster-title" back={origin} /> : back}
       <div className="class-roster__head">
-        <h2 className="heading-sm" id="class-roster-title">{course.name}</h2>
+        {!inBar && <h2 className="heading-sm" id="class-roster-title">{course.name}</h2>}
         <p className="class-roster__when">{dateLine(date, `${startsAt} a ${endsAt}`)}</p>
         {teacher && <p className="class-roster__teacher">{teacher}</p>}
         <p className="class-roster__chips">

@@ -17,8 +17,8 @@
 .admin-frame__bar {
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-2xs) var(--page-gutter);
+  gap: var(--space-2xs);
+  padding: 0.6rem var(--space-xs);
   border-bottom: 1px solid var(--surface-border);
   background: var(--surface-raised);
 }
@@ -28,7 +28,17 @@
 }
 
 .admin-frame__opener {
+  flex-shrink: 0;
+  min-width: 4.4rem;
   min-height: 4.4rem;
+  padding: 0;
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+}
+
+/* Where the page puts its own top bar on a phone (AdminBar); a wide screen leaves it empty. */
+.admin-frame__page-bar {
+  display: contents;
 }
 
 .admin-frame__scrim {
@@ -230,6 +240,17 @@
   .admin-frame__main {
     grid-column: 2;
     grid-row: 1 / span 2;
+  }
+}
+
+/* A page that fills the bar brings its title, and a detail page its way back in place of the menu. */
+@media (max-width: 899.98px) {
+  .admin-frame__bar:has(.admin-bar) .admin-frame__title {
+    display: none;
+  }
+
+  .admin-frame__bar:has(.admin-bar__back) .admin-frame__opener {
+    display: none;
   }
 }
 

@@ -6,6 +6,7 @@ import {
   MemoryRouter, Route, Routes, useLocation,
 } from 'react-router-dom';
 
+import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminPeople from './AdminPeople';
 
@@ -48,7 +49,7 @@ function FileStub() {
   return <p data-testid="file-state">{JSON.stringify(state?.back ?? null)}</p>;
 }
 
-function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = undefined) {
+function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = undefined, bar = null) {
   const peopleAdmin = {
     search: vi.fn(async () => ({ ok: true, data: [ROSA, ANA, HUGO] })),
     get: vi.fn(async (id) => ({ ok: true, data: [ROSA, ANA, HUGO].find((p) => p.id === id) })),
@@ -69,11 +70,13 @@ function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = unde
       value={{ enabled: true, services: { peopleAdmin, subscriptionsAdmin } }}
     >
       <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/admin/people" element={<AdminPeople />} />
-          <Route path="/admin/people/:personId" element={<FileStub />} />
-          <Route path="/admin/people/:personId/merge" element={<FileStub />} />
-        </Routes>
+        <AdminBarContext.Provider value={bar}>
+          <Routes>
+            <Route path="/admin/people" element={<AdminPeople />} />
+            <Route path="/admin/people/:personId" element={<FileStub />} />
+            <Route path="/admin/people/:personId/merge" element={<FileStub />} />
+          </Routes>
+        </AdminBarContext.Provider>
       </MemoryRouter>
     </BackendContext.Provider>,
   );
@@ -421,5 +424,22 @@ describe('AdminPeople', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByTestId('file-state')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Personas' })).toBeInTheDocument();
+  });
+});
+
+// The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminPeople on a phone', () => {
+  it('puts the title, how many people there are and "Nueva persona" in the top bar', async () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    renderPage({}, '/admin/people', undefined, bar);
+
+    expect(within(bar).getByRole('heading', { level: 1, name: 'Personas' })).toBeInTheDocument();
+    expect(await within(bar).findByText('3 personas')).toBeInTheDocument();
+    const list = screen.getByRole('region', { name: 'Personas' });
+    expect(within(list).queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(within(list).queryByRole('button', { name: 'Nueva persona' })).not.toBeInTheDocument();
+
+    await userEvent.setup().click(within(bar).getByRole('button', { name: 'Nueva persona' }));
+    expect(await screen.findByRole('dialog', { name: 'Nueva persona' })).toBeInTheDocument();
   });
 });

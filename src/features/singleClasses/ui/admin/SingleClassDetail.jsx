@@ -11,7 +11,7 @@ import {
 import { Link, useLocation } from 'react-router-dom';
 
 import {
-  AdminPage, Button, DataTable, PageState,
+  AdminPage, Button, DataTable, PageState, useAdminBar,
 } from '../../../../components';
 import useBack from '../../../../shared/navigation/useBack';
 import { useCopyNames } from '../../../attendance/ui/MismatchList';
@@ -73,6 +73,7 @@ export default function SingleClassDetail({ classId }) {
   const options = useClassOptions();
   const location = useLocation();
   const back = useBack({ to: '/admin/single-classes', label: copy.BACK_TO_LIST });
+  const inBar = useAdminBar();
   const here = { back: { to: location.pathname + location.search, label: copy.BACK_TO_CLASS } };
   const [state, setState] = useState({ status: 'loading' });
   const [notice, setNotice] = useState(null);
@@ -244,9 +245,10 @@ export default function SingleClassDetail({ classId }) {
   }[moment.phase];
   return (
     <>
-      <Link className="single-classes__back" to={back.to}>{`‹ ${back.label}`}</Link>
+      {!inBar && <Link className="single-classes__back" to={back.to}>{`‹ ${back.label}`}</Link>}
       <AdminPage
         title={klass.name}
+        back={back}
         actions={<Button onClick={() => setEditing(true)}>{copy.EDIT}</Button>}
       >
         <p className="single-classes__summary">

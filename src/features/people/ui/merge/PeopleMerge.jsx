@@ -9,7 +9,9 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-import { Button, PageState } from '../../../../components';
+import {
+  AdminBar, Button, PageState, useAdminBar,
+} from '../../../../components';
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import useBack from '../../../../shared/navigation/useBack';
 import useSubscriptionsAdmin from '../../../subscriptions/composition/useSubscriptionsAdmin';
@@ -84,6 +86,7 @@ export default function PeopleMerge({ personId }) {
   const navigate = useNavigate();
   const location = useLocation();
   const origin = useBack({ to: '/admin/people', label: 'Volver a personas' });
+  const inBar = useAdminBar();
   const pickId = useId();
   const [head, setHead] = useState({ phase: 'loading' });
   const [chosenId, setChosenId] = useState(null);
@@ -164,7 +167,8 @@ export default function PeopleMerge({ personId }) {
       {origin.label}
     </Link>
   );
-  const header = (
+  const bar = <AdminBar title={copy.TITLE} subtitle={copy.DESCRIPTION} back={origin} />;
+  const header = inBar ? bar : (
     <>
       {back}
       <div className="people-merge__title">

@@ -9,7 +9,9 @@ import PropTypes from 'prop-types';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { AdminPage, Button, Card } from '../../../components';
+import {
+  AdminPage, Button, Card, useAdminBar,
+} from '../../../components';
 import useBack from '../../../shared/navigation/useBack';
 import TeacherAccountLink from './TeacherAccountLink';
 import TeacherDetailCard from './TeacherDetailCard';
@@ -24,8 +26,12 @@ import './css/teachers-admin.css';
 import './css/teacher-detail.css';
 
 const byPosition = (a, b) => a.position - b.position;
+const useTeacherBack = () => useBack({ to: '/admin/teachers', label: BACK });
+
+// On a phone the way back leads the frame's top bar (AdminPage's `back`), not the actions.
 function BackLink() {
-  const { to, label } = useBack({ to: '/admin/teachers', label: BACK });
+  const { to, label } = useTeacherBack();
+  if (useAdminBar()) return null;
   return <Link className="button button--secondary button--md" to={to}>{label}</Link>;
 }
 const backLink = <BackLink />;
@@ -35,6 +41,7 @@ export default function TeacherDetail({ teacherId }) {
     admin, catalogReader, state, reload, retry,
   } = useTeachersAdminData();
   const navigate = useNavigate();
+  const back = useTeacherBack();
   const [notice, setNotice] = useState('');
 
   if (!admin || !catalogReader) {
@@ -42,7 +49,7 @@ export default function TeacherDetail({ teacherId }) {
   }
   if (state.phase !== 'ready') {
     return (
-      <AdminPage title={TITLE} actions={backLink}>
+      <AdminPage title={TITLE} back={back} actions={backLink}>
         {state.phase === 'loading' ? <p className="text-md" role="status">{LOADING}</p> : (
           <div>
             <p className="text-md teachers-admin__alert" role="alert">{LOAD_ERROR}</p>
@@ -57,7 +64,7 @@ export default function TeacherDetail({ teacherId }) {
   const teacher = catalog.teachers.find((row) => row.id === teacherId);
   if (!teacher) {
     return (
-      <AdminPage title={TITLE} actions={backLink}>
+      <AdminPage title={TITLE} back={back} actions={backLink}>
         <p className="text-md" role="alert">{NOT_FOUND}</p>
       </AdminPage>
     );
@@ -103,6 +110,7 @@ export default function TeacherDetail({ teacherId }) {
   return (
     <AdminPage
       title={teacher.name}
+      back={back}
       actions={(
         <>
           {backLink}

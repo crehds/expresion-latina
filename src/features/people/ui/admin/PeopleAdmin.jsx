@@ -12,7 +12,7 @@ import {
 } from 'react-router-dom';
 
 import {
-  Button, DataTable, PageState, SlideOver,
+  AdminBar, Button, DataTable, PageState, SlideOver, useAdminBar,
 } from '../../../../components';
 import usePeopleAdmin from '../../composition/usePeopleAdmin';
 import formatPhone from '../../domain/phone';
@@ -47,6 +47,7 @@ export default function PeopleAdmin() {
   const subscriptions = usePeopleSubscriptions();
   const titleId = useId();
   const searchId = useId();
+  const inBar = useAdminBar();
   const queryRef = useRef(query);
   queryRef.current = query;
 
@@ -223,16 +224,26 @@ export default function PeopleAdmin() {
   if (kind !== 'match') subtitle = person?.accountId ? copy.ACCOUNT_HINT : copy.REQUIRED_HINT;
   return (
     <section className="admin-page people-page" aria-labelledby={titleId}>
-      <div className="people-page__head">
-        <div className="people-page__text">
-          <div className="people-page__title">
-            <h2 className="heading-sm" id={titleId}>{copy.TITLE}</h2>
-            {people && <span className="people-muted">{copy.peopleCount(people.length)}</span>}
+      {inBar ? (
+        <AdminBar
+          title={copy.TITLE}
+          titleId={titleId}
+          subtitle={people ? copy.peopleCount(people.length) : undefined}
+        >
+          {newButton}
+        </AdminBar>
+      ) : (
+        <div className="people-page__head">
+          <div className="people-page__text">
+            <div className="people-page__title">
+              <h2 className="heading-sm" id={titleId}>{copy.TITLE}</h2>
+              {people && <span className="people-muted">{copy.peopleCount(people.length)}</span>}
+            </div>
+            <p className="people-muted">{copy.DESCRIPTION}</p>
           </div>
-          <p className="people-muted">{copy.DESCRIPTION}</p>
+          {newButton}
         </div>
-        {newButton}
-      </div>
+      )}
       <form
         className="people-search"
         role="search"

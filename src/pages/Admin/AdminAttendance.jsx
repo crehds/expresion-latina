@@ -16,7 +16,7 @@ import {
   useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
 } from 'react';
 
-import { SlideOver } from '../../components';
+import { AdminBar, SlideOver, useAdminBar } from '../../components';
 import usePeopleAdmin from '../../features/people/composition/usePeopleAdmin';
 import { useContent } from '../../features/catalog/composition/ContentProvider';
 import { occurrenceKey } from '../../features/attendance/domain/occurrences';
@@ -67,6 +67,7 @@ export default function AdminAttendance() {
   const { getSessionsForDate } = useContent();
   const peopleAdmin = usePeopleAdmin();
   const titleId = useId();
+  const inBar = useAdminBar();
   // Account id to person id: the confirmations carry the account, the file is the person's.
   const [personIds, setPersonIds] = useState(NO_PEOPLE);
   const [state, setState] = useState(LOADING);
@@ -130,7 +131,9 @@ export default function AdminAttendance() {
 
   return (
     <section className="admin-attendance" aria-labelledby={titleId}>
-      <h2 className="heading-sm admin-attendance__title" id={titleId}>{ADMIN_ATTENDANCE_TITLE}</h2>
+      {inBar ? <AdminBar title={ADMIN_ATTENDANCE_TITLE} titleId={titleId} /> : (
+        <h2 className="heading-sm admin-attendance__title" id={titleId}>{ADMIN_ATTENDANCE_TITLE}</h2>
+      )}
       {state.phase === 'loading' && (
         <p className="text-md admin-attendance__status" role="status">{LOADING_ATTENDEES}</p>
       )}

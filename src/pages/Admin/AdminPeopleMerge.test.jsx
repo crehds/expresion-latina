@@ -4,6 +4,7 @@ import {
   MemoryRouter, Route, Routes, useLocation,
 } from 'react-router-dom';
 
+import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminPeopleMerge from './AdminPeopleMerge';
 
@@ -66,6 +67,7 @@ function setup({
   matches = [match(ACCOUNT)],
   merge = vi.fn(async ({ keepId }) => ok({ id: keepId })),
   state,
+  bar = null,
 } = {}) {
   const peopleAdmin = {
     get: vi.fn(async (id) => {
@@ -85,11 +87,13 @@ function setup({
     >
       <MemoryRouter initialEntries={[{ pathname: '/admin/people/p-1/merge', state }]}>
         <Where />
-        <Routes>
-          <Route path="/admin/people/:personId/merge" element={<AdminPeopleMerge />} />
-          <Route path="/admin/people/:personId" element={<p>Ficha</p>} />
-          <Route path="/admin/subscriptions" element={<p>Inscripciones</p>} />
-        </Routes>
+        <AdminBarContext.Provider value={bar}>
+          <Routes>
+            <Route path="/admin/people/:personId/merge" element={<AdminPeopleMerge />} />
+            <Route path="/admin/people/:personId" element={<p>Ficha</p>} />
+            <Route path="/admin/subscriptions" element={<p>Inscripciones</p>} />
+          </Routes>
+        </AdminBarContext.Provider>
       </MemoryRouter>
     </BackendContext.Provider>,
   );
@@ -217,5 +221,20 @@ describe('AdminPeopleMerge: two accounts', () => {
     expect(unir()).toBeDisabled();
     expect(screen.queryByRole('region', { name: 'Qué pasa al unir' })).not.toBeInTheDocument();
     expect(merge).not.toHaveBeenCalled();
+  });
+});
+
+// The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminPeopleMerge on a phone', () => {
+  it('puts the way back, the title and its description in the top bar', async () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    setup({ bar });
+
+    expect(await within(bar).findByRole('link', { name: 'Volver a personas' })).toHaveAttribute('href', '/admin/people');
+    expect(within(bar).getByRole('heading', { level: 1, name: 'Unir personas' })).toBeInTheDocument();
+    expect(within(bar).getByText(/Nada se une solo/)).toBeInTheDocument();
+    const page = screen.getByRole('region', { name: 'Unir personas' });
+    expect(within(page).queryByRole('link', { name: 'Volver a personas' })).not.toBeInTheDocument();
+    expect(within(page).queryByRole('heading', { name: 'Unir personas' })).not.toBeInTheDocument();
   });
 });

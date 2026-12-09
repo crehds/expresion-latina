@@ -6,6 +6,7 @@ import {
   MemoryRouter, Route, Routes, useLocation,
 } from 'react-router-dom';
 
+import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
 import { CATALOG, catalogServices } from '../../features/subscriptions/ui/planFixtures.testutil';
 import AdminPersonDetail from './AdminPersonDetail';
@@ -106,6 +107,7 @@ function Where() {
 
 function setup({
   path = '/admin/people/p-1', person = ROSA, subscriptions = SUBSCRIPTIONS, overrides = {}, courseAttendance = null, cancelledAll = false, periods = PERIODS,
+  bar = null,
 } = {}) {
   const subscriptionsAdmin = {
     listDetails: vi.fn(async () => ok(subscriptions)),
@@ -139,11 +141,13 @@ function setup({
   render(
     <BackendContext.Provider value={{ enabled: true, services }}>
       <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
-          <Route path="/admin/people" element={<ListStub />} />
-          <Route path="/admin/people/:personId/merge" element={<p>Unir personas</p>} />
-        </Routes>
+        <AdminBarContext.Provider value={bar}>
+          <Routes>
+            <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
+            <Route path="/admin/people" element={<ListStub />} />
+            <Route path="/admin/people/:personId/merge" element={<p>Unir personas</p>} />
+          </Routes>
+        </AdminBarContext.Provider>
         <Where />
       </MemoryRouter>
     </BackendContext.Provider>,
@@ -818,5 +822,35 @@ describe('AdminPersonDetail: possible duplicate', () => {
     setup({ person: BRUNO });
     await screen.findByText('Bruno Díaz');
     expect(screen.queryByText('Posible duplicado')).not.toBeInTheDocument();
+  });
+});
+
+// The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminPersonDetail on a phone', () => {
+  it('puts the way back, the name, whether they have an account and "Nueva suscripción" in the top bar', async () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    const { user } = setup({ bar });
+
+    expect(await within(bar).findByRole('heading', { level: 1, name: 'Rosa Huamán Torres' })).toBeInTheDocument();
+    expect(within(bar).getByRole('link', { name: 'Volver a personas' })).toHaveAttribute('href', '/admin/people');
+    expect(within(bar).getByText('Con cuenta')).toBeInTheDocument();
+    // Moved, not copied: the file keeps its region and "Editar", and no second way back or name.
+    const file = screen.getByRole('region', { name: 'Rosa Huamán Torres' });
+    expect(within(file).queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(within(file).queryByRole('link', { name: 'Volver a personas' })).not.toBeInTheDocument();
+    expect(within(file).queryByRole('button', { name: 'Nueva suscripción' })).not.toBeInTheDocument();
+    expect(within(file).getByRole('link', { name: 'Editar' })).toBeInTheDocument();
+
+    await user.click(within(bar).getByRole('button', { name: 'Nueva suscripción' }));
+    expect(where()).toBe('/admin/people/p-1?subscribe=1');
+  });
+
+  it('keeps the way back in the top bar while the file loads', () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    setup({ bar });
+
+    expect(within(bar).getByRole('heading', { level: 1, name: 'Persona' })).toBeInTheDocument();
+    expect(within(bar).getByRole('link', { name: 'Volver a personas' })).toHaveAttribute('href', '/admin/people');
+    expect(within(screen.getByRole('region', { name: 'Persona' })).queryByRole('link')).not.toBeInTheDocument();
   });
 });

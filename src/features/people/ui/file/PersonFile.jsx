@@ -15,7 +15,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import useBack from '../../../../shared/navigation/useBack';
 
 import {
-  AdminPage, Button, PageState,
+  AdminBar, AdminPage, Button, PageState, useAdminBar,
 } from '../../../../components';
 import formatPhone from '../../domain/phone';
 import { todayInLima } from '../../../../shared/limaCalendar';
@@ -54,6 +54,7 @@ export default function PersonFile({ personId }) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const origin = useBack({ to: '/admin/people', label: 'Volver a personas' });
+  const inBar = useAdminBar();
   const [state, setState] = useState({ phase: 'loading' });
   const [payTarget, setPayTarget] = useState(null);
 
@@ -117,7 +118,11 @@ export default function PersonFile({ personId }) {
         />
       ),
     };
-    return <AdminPage title="Persona" actions={back}>{states[state.phase]}</AdminPage>;
+    return (
+      <AdminPage title="Persona" back={origin} actions={inBar ? undefined : back}>
+        {states[state.phase]}
+      </AdminPage>
+    );
   }
 
   const { person, periods } = state;
@@ -139,21 +144,29 @@ export default function PersonFile({ personId }) {
 
   const headingId = 'person-file-title';
   const subscribe = () => change((next) => next.set('subscribe', '1'));
+  const subscribeButton = <Button variant="primary" onClick={subscribe}>Nueva suscripción</Button>;
+  const account = person.accountId ? 'Con cuenta' : 'Sin cuenta';
 
   return (
     <section className="admin-page person-file" aria-labelledby={headingId}>
-      <Link className="person-file__back" to={origin.to}>
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-        {origin.label}
-      </Link>
+      {inBar ? (
+        <AdminBar title={person.fullName} titleId={headingId} subtitle={account} back={origin}>
+          {subscribeButton}
+        </AdminBar>
+      ) : (
+        <Link className="person-file__back" to={origin.to}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+          {origin.label}
+        </Link>
+      )}
       <div className="person-file__head">
         <div className="person-file__who">
           <span className="person-file__avatar" aria-hidden="true">{initials(person.fullName)}</span>
           <div className="person-file__identity">
-            <h2 className="heading-sm person-file__name" id={headingId}>{person.fullName}</h2>
+            {!inBar && <h2 className="heading-sm person-file__name" id={headingId}>{person.fullName}</h2>}
             <p className="person-file__account">
               <span className={`person-file__chip${person.accountId ? ' person-file__chip--violet' : ' person-file__chip--outline'}`}>
-                {person.accountId ? 'Con cuenta' : 'Sin cuenta'}
+                {account}
               </span>
               {!person.accountId && <span className="person-file__muted">La registró el administrador</span>}
               {person.possibleDuplicate && (
@@ -168,7 +181,7 @@ export default function PersonFile({ personId }) {
         </div>
         <div className="person-file__actions">
           <Link className="button button--secondary button--md" to={`/admin/people?edit=${person.id}&from=file`} state={location.state}>Editar</Link>
-          <Button variant="primary" onClick={subscribe}>Nueva suscripción</Button>
+          {!inBar && subscribeButton}
         </div>
       </div>
       <div className="person-file__body">

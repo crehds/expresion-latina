@@ -10,6 +10,7 @@ import { getSessionsForWeekday } from '../../data/selectors';
 import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
 import { occurrenceOn } from '../../features/attendance/domain/occurrences';
 import { CATALOG, COURSES } from '../../features/subscriptions/ui/planFixtures.testutil';
+import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminAttendance from './AdminAttendance';
 
@@ -79,7 +80,7 @@ function Where() {
 function renderPage(
   listUpcomingConfirmations,
   {
-    attendance = { listUpcomingConfirmations }, source, extra = {}, url = PAGE,
+    attendance = { listUpcomingConfirmations }, source, extra = {}, url = PAGE, bar = null,
   } = {},
 ) {
   const router = createMemoryRouter(
@@ -100,7 +101,9 @@ function renderPage(
   return render(
     <BackendContext.Provider value={{ enabled: true, services: { attendance, ...extra } }}>
       <ContentTestProvider source={source}>
-        <RouterProvider router={router} />
+        <AdminBarContext.Provider value={bar}>
+          <RouterProvider router={router} />
+        </AdminBarContext.Provider>
       </ContentTestProvider>
     </BackendContext.Provider>,
   );
@@ -484,5 +487,18 @@ describe('AdminAttendance', () => {
     const { container } = renderPage(vi.fn(), { attendance: null });
 
     expect(container.querySelector('section')).toBeNull();
+  });
+});
+
+// The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminAttendance on a phone', () => {
+  it('puts the title in the top bar, and none in the page', async () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    renderPage(answer([]), { bar });
+
+    expect(within(bar).getByRole('heading', { level: 1, name: 'Asistencia' })).toBeInTheDocument();
+    const page = screen.getByRole('region', { name: 'Asistencia' });
+    expect(within(page).queryByRole('heading', { level: 2, name: 'Asistencia' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Cargando las confirmaciones…')).toBeNull());
   });
 });
