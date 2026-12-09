@@ -17,7 +17,7 @@ import PlanEditor from '../PlanEditor';
 import {
   AMOUNT_HINT, CANCEL, CONFIRM_TITLE,
   PAYMENT_TITLE, PLAN_ERROR, PLAN_HINT, errorMessage,
-  paymentErrors, pendingSince, planInvalid,
+  paymentErrors, pendingSubtitle, planInvalid,
 } from './adminCopy';
 import { subscriptionShape } from './shapes';
 
@@ -130,7 +130,7 @@ export default function ConfirmPanel({
     <SlideOver
       open={Boolean(row)}
       title={CONFIRM_TITLE}
-      subtitle={row && pendingSince(row)}
+      subtitle={row && pendingSubtitle(row)}
       onClose={onClose}
     >
       {row && (

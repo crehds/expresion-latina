@@ -7,7 +7,7 @@ import {
 } from '../../../../components';
 import { formatSoles } from '../subscriptionsCopy';
 import {
-  CANCEL, REASON_HINT, REASON_LABEL, REASON_TOO_LONG, REJECT_TITLE, errorMessage, pendingSince,
+  CANCEL, REASON_HINT, REASON_LABEL, REASON_TOO_LONG, REJECT_TITLE, errorMessage, pendingSubtitle,
 } from './adminCopy';
 import { subscriptionShape } from './shapes';
 
@@ -81,7 +81,7 @@ export default function RejectPanel({
     <SlideOver
       open={Boolean(row)}
       title={REJECT_TITLE}
-      subtitle={row && pendingSince(row)}
+      subtitle={row && pendingSubtitle(row)}
       onClose={onClose}
     >
       {row && (

@@ -47,9 +47,6 @@ export const REASON_HINT = 'Opcional. La persona verá el motivo en Mi cuenta.';
 export const REASON_TOO_LONG = 'Escribe un motivo de hasta 500 caracteres.';
 export const ONLY_PERSON = 'Solo las inscripciones de';
 export const DELETED_PERSON = 'Persona eliminada';
-
-/** The subtitle of the confirm and reject panels: who asked, and since when it waits. */
-export const pendingSince = (row) => `${row.personFullName ?? DELETED_PERSON} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`;
 export const ALL_PEOPLE = 'Ver todas';
 export const EXPIRED_TEXT = 'El ciclo terminó sin confirmación';
 export const NO_PRICE = 'Sin precio';
@@ -71,6 +68,9 @@ const MESSAGES = new Map([
   [RESULT_CODES.DUPLICATE, 'Ya existe un registro igual. Recarga la página.'],
 ]);
 export const errorMessage = (code) => MESSAGES.get(code) ?? 'No pudimos guardar los cambios. Inténtalo de nuevo.';
+
+/** The subtitle of the confirm and reject panels: who asked, and since when it waits. */
+export const pendingSubtitle = (row) => `${row.personFullName ?? DELETED_PERSON} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`;
 
 const WEEKDAY_FORMAT = {
   long: new Intl.DateTimeFormat('es-PE', {
