@@ -52,7 +52,6 @@ describe('AttendanceLegend', () => {
   describe('where the controls show', () => {
     it.each([
       ['a member with a paid period', member, fakeServices()],
-      ['a member with no active membership, whose cards show the check too', member, fakeServices({ periods: ok([]) })],
       ['an administrator', admin, fakeServices({ periods: ok([]) })],
     ])('explains the two icons to %s', async (_label, session, services) => {
       await renderLegend({ session, services });
@@ -90,6 +89,16 @@ describe('AttendanceLegend', () => {
       ['a session that is loading', { status: 'loading', session: null, profile: null }],
     ])('says nothing to %s', async (_label, session) => {
       const { container } = await renderLegend({ session });
+
+      expect(container).toBeEmptyDOMElement();
+    });
+
+    it.each([
+      ['no period at all', ok([])],
+      ['a period that starts later', ok([{ startsOn: '2026-11-01', endsOn: '2026-11-30' }])],
+      ['a period that already ended', ok([{ startsOn: '2026-09-01', endsOn: '2026-09-30' }])],
+    ])('says nothing to a member whose periods do not cover today: %s', async (_label, periods) => {
+      const { container } = await renderLegend({ services: fakeServices({ periods }) });
 
       expect(container).toBeEmptyDOMElement();
     });

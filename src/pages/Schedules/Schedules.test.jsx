@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
 import { ContentTestProvider, withContent } from '../../features/catalog/composition/contentTestUtils';
+import SessionContext from '../../features/accounts/composition/SessionProvider';
 import Schedules from './Schedules';
 
 // Session cards link to a teacher's profile, so the page needs a router even
@@ -38,14 +39,16 @@ afterEach(() => {
 describe('Schedules on a narrow screen', () => {
   beforeEach(() => mockViewport(false));
 
-  it('offers only the days the academy teaches', () => {
+  // Owner, L33: "mostrá los 7 días con "Sin clases este día"".
+  it('offers the seven days of the week, and an empty day says so', async () => {
+    const user = userEvent.setup();
     renderSchedules();
 
-    ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'].forEach((day) => {
+    ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].forEach((day) => {
       expect(screen.getByRole('button', { name: new RegExp(`^${day}`) })).toBeInTheDocument();
     });
-    expect(screen.queryByRole('button', { name: /^Sábado/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Domingo/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Domingo/ }));
+    expect(screen.getByText('Sin clases este día.')).toBeInTheDocument();
   });
 
   it('starts on today', () => {
@@ -53,6 +56,13 @@ describe('Schedules on a narrow screen', () => {
 
     expect(screen.getByRole('button', { name: /^Martes/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /^Lunes/ })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('starts on the first day with classes when today has none', () => {
+    vi.setSystemTime(new Date('2025-10-12T12:00:00'));
+    renderSchedules();
+
+    expect(screen.getByRole('button', { name: /^Lunes/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it("shows today's classes, earliest first", () => {
@@ -99,6 +109,28 @@ describe('Schedules on a wide screen', () => {
 
     expect(screen.getByText('Reggaeton')).toBeInTheDocument();
     expect(screen.getAllByText('Bachata')).toHaveLength(2);
+  });
+
+  // Owner, L32: the notice goes "arriba del calendario".
+  it('puts the sign-up notice above the week', () => {
+    const SignedOut = withContent(({ children }) => (
+      <MemoryRouter>
+        <SessionContext.Provider value={{ status: 'signed-out' }}>{children}</SessionContext.Provider>
+      </MemoryRouter>
+    ));
+    render(<Schedules />, { wrapper: SignedOut });
+
+    const notice = screen.getByRole('complementary', { name: '¿Quieres inscribirte?' });
+    const monday = screen.getByRole('region', { name: 'Lunes' });
+    // eslint-disable-next-line no-bitwise
+    expect(notice.compareDocumentPosition(monday) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows a column for each of the seven days, an empty one saying so', () => {
+    renderSchedules();
+
+    expect(screen.getAllByRole('region')).toHaveLength(7);
+    expect(screen.getByRole('region', { name: 'Domingo' })).toHaveTextContent('Sin clases este día.');
   });
 
   it('offers no day picker', () => {

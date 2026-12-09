@@ -6,13 +6,12 @@ import { ContentContext } from '../../features/catalog/composition/ContentProvid
 import AttendanceProvider from '../../features/attendance/composition/AttendanceProvider';
 import AttendanceLegend from '../../features/attendance/ui/AttendanceLegend';
 import AttendanceReadError from '../../features/attendance/ui/AttendanceReadError';
-import MembershipRequiredModal from '../../features/attendance/ui/MembershipRequiredModal';
 import SessionAttendance from '../../features/attendance/ui/SessionAttendance';
 import { addDays, todayInLima, weekdayOf } from '../../shared/limaCalendar';
 import { teacherProfileLink } from '../Teachers/components/TeacherProfileOverlay';
 import DayAgenda from './components/DayAgenda';
 import DayPicker from './components/DayPicker';
-import VisitorNotice from './components/VisitorNotice';
+import SignUpNotice from './components/SignUpNotice';
 import WeekColumns from './components/WeekColumns';
 
 import './css/schedules.css';
@@ -54,16 +53,18 @@ class ScheduleView extends Component {
   constructor(props, context) {
     super(props, context);
 
-    // A day holding only a rented space is still a day of the schedule.
+    // Every day of the week shows, an empty one saying so (owner, L33). A day holding only a rented
+    // space or a single class still holds something.
     const active = new Set(context.getActiveDays().map((day) => day.id));
     const singleClasses = context.singleClasses ?? [];
-    this.days = context.days.filter((day) => active.has(day.id)
+    this.days = context.days;
+    this.daysWithSomething = context.days.filter((day) => active.has(day.id)
       || blocksForWeekday(context.rentalBlocks, day.weekday).length > 0
       || blocksForWeekday(singleClasses, day.weekday).length > 0);
     this.mediaQuery = window.matchMedia(WIDE_SCREEN);
 
     this.state = {
-      selectedWeekday: initialWeekday(this.days),
+      selectedWeekday: initialWeekday(this.daysWithSomething),
       // Read before the first paint, so the right layout renders straight away
       // instead of flashing the other one.
       isWide: this.mediaQuery.matches,
@@ -98,7 +99,7 @@ class ScheduleView extends Component {
     });
 
     // Nothing to show only when no day holds a class, a rented space or a single class (L29).
-    if (this.days.length === 0) {
+    if (this.daysWithSomething.length === 0) {
       return (
         <Page title="Horarios" className="schedules">
           <p className="text-md schedules__empty">
@@ -113,6 +114,7 @@ class ScheduleView extends Component {
     if (isWide) {
       return (
         <Page title="Horarios" lead="Las clases de la semana, día por día." className="schedules">
+          <SignUpNotice whatsappLink={whatsappLink} />
           <AttendanceReadError />
           <AttendanceLegend />
           <WeekColumns
@@ -125,7 +127,6 @@ class ScheduleView extends Component {
             renderSessionAction={renderSessionAction}
             teacherLink={teacherLink}
           />
-          <VisitorNotice whatsappLink={whatsappLink} />
         </Page>
       );
     }
@@ -134,6 +135,7 @@ class ScheduleView extends Component {
 
     return (
       <Page title="Horarios" lead="Elige un día para ver sus clases." className="schedules">
+        <SignUpNotice whatsappLink={whatsappLink} />
         <AttendanceReadError />
         <AttendanceLegend />
         <DayPicker
@@ -156,7 +158,6 @@ class ScheduleView extends Component {
             />
           </>
         )}
-        <VisitorNotice whatsappLink={whatsappLink} />
       </Page>
     );
   }
@@ -171,7 +172,6 @@ function Schedules() {
   return (
     <AttendanceProvider>
       <ScheduleView />
-      <MembershipRequiredModal whatsappLink={whatsappLink} />
     </AttendanceProvider>
   );
 }

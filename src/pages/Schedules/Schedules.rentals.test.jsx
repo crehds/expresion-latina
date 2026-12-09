@@ -106,7 +106,7 @@ describe('Schedules with rented spaces on a narrow screen', () => {
     await user.click(screen.getByRole('button', { name: 'Sábado' }));
 
     expect(screen.getByRole('heading', { level: 3, name: 'Espacio alquilado' })).toBeInTheDocument();
-    expect(screen.queryByText(/No hay clases/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Sin clases este día.')).not.toBeInTheDocument();
   });
 
   it('ignores a block of a date outside the week shown', () => {
@@ -144,6 +144,6 @@ describe('Schedules with rented spaces on a wide screen', () => {
 
     const saturday = screen.getByRole('region', { name: 'Sábado' });
     expect(within(saturday).getByText('Espacio alquilado')).toBeInTheDocument();
-    expect(within(saturday).queryByText(/No hay clases/)).not.toBeInTheDocument();
+    expect(within(saturday).queryByText('Sin clases este día.')).not.toBeInTheDocument();
   });
 });

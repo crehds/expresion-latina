@@ -726,15 +726,11 @@ filter).
 Open `/schedules` on a wide window and look at the first class of a weekday that
 is not today (in Lima). Run the SQL in the SQL editor of Studio.
 
-1. **No payment.** The page has no notice about the membership. A legend above
-   the schedule says "Toca ✓ para confirmar tu asistencia y ✕ para cancelarla." with
-   the two icons drawn. Every class has the same round button with a check as
-   anyone's, and the cards have no message of their own. Press one: a dialog opens,
-   "Necesitas una membresía activa" with the text "Para confirmar tu asistencia,
-   primero matricúlate. Escríbenos por WhatsApp." and the button "Escríbenos por
-   WhatsApp", and nothing is written to the database. Escape, "Cerrar" and a click
-   outside close it, and the focus goes back to the button. Signed out, the page is
-   the same as ever: no legend and no button.
+1. **No payment.** The membership never blocks anyone (it is not the only way to
+   sign up for classes), so the page is the one a visitor sees: no legend, no
+   "Confirmar asistencia" button on any class, no message about the membership and
+   no dialog, and nothing is written to the database. Signed out, the page is the
+   same as ever.
 2. **Record a payment** that covers today and the next month, and reload:
 
    ```sql
@@ -743,7 +739,8 @@ is not today (in Lima). Run the SQL in the SQL editor of Studio.
    from auth.users where email = '...';
    ```
 
-   The legend stays. The class shows "Próxima clase: ..."
+   The legend appears above the schedule, saying "Toca ✓ para confirmar tu
+   asistencia y ✕ para cancelarla." with the two icons drawn. The class shows "Próxima clase: ..."
    with its date and, at the right of the card, a light round button with a check
    whose name is "Confirmar asistencia" (it has no visible text; hover it or use a
    screen reader to read it). A rehearsal ("Ensayo Elenco") shows neither a button
@@ -772,10 +769,9 @@ is not today (in Lima). Run the SQL in the SQL editor of Studio.
    where member_id = (select id from auth.users where email = '...');
    ```
 
-   Press the check without reloading. The database refuses the confirm, and the
-   dialog "Necesitas una membresía activa" opens: the checks stay on every card and
-   no error is shown. Close the dialog and record the payment again (step 2) to go
-   on.
+   Press the check without reloading. The database refuses the confirm and
+   nothing is written. The page reads the data again, so the checks and the legend
+   disappear, with no dialog. Record the payment again (step 2) and reload to go on.
 
 7. **Shorten the payment** to end today and reload:
 
@@ -788,9 +784,8 @@ is not today (in Lima). Run the SQL in the SQL editor of Studio.
    no button. The member is active today, so nothing else says anything about
    the membership.
 
-8. **Delete the payment** and reload: the checks are back on the cards, and
-   pressing one opens the dialog of step 1 (a class that was already confirmed keeps
-   its X, which still cancels).
+8. **Delete the payment** and reload: the checks and the legend are gone, as in
+   step 1 (a class that was already confirmed keeps its X, which still cancels).
 9. **A payment that starts later.** With no payment that covers today, record one
    that starts in ten days:
 
@@ -800,12 +795,8 @@ is not today (in Lima). Run the SQL in the SQL editor of Studio.
    from auth.users where email = '...';
    ```
 
-   Reload and press a check: the dialog says "Tu membresía empieza el ..." with that
-   day (for example "3 de noviembre de 2026") and "Si quieres empezar antes,
-   escríbenos por WhatsApp.", with the same button. An earlier start is something
-   the member asks for and the administrator does, by editing the dates of the
-   payment on the member's page. Several later payments give the earliest start.
-   Delete the payment to go on.
+   Reload: there is no check and no legend, as in step 1, until the day the
+   payment starts, when they appear. Delete the payment to go on.
 
 10. **Administrator.** Make the member an administrator (step 1 of "Manual
     checklist (admin area)") and reload `/schedules` with still no payment: the
