@@ -87,6 +87,8 @@ describe('Lista (/admin/rentals/list)', () => {
     setup();
     await screen.findByText('Ana Ruiz');
     expect(screen.getByRole('radio', { name: 'Próximos' })).toBeChecked();
+    // It creates a rental: on a phone the bar draws it as the "+" square.
+    expect(screen.getByRole('button', { name: 'Nuevo alquiler' })).toHaveAttribute('data-creates');
     await user.click(screen.getByRole('button', { name: 'Nuevo alquiler' }));
     expect(screen.getByRole('dialog', { name: 'Nuevo alquiler' })).toBeInTheDocument();
   });

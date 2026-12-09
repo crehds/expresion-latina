@@ -163,7 +163,7 @@ export default function RatesCard({
     <AdminPage
       title={copy.RATES_PAGE_TITLE}
       description={ratesCopy.RATES_CONTEXT}
-      actions={<Button variant="primary" onClick={() => open('new')}>{copy.ADD_RATE}</Button>}
+      actions={<Button variant="primary" data-creates onClick={() => open('new')}>{copy.ADD_RATE}</Button>}
     >
       {message && <p className="text-md" role="alert">{message}</p>}
       {rates.length === 0 ? (

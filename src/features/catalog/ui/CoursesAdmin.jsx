@@ -136,7 +136,7 @@ export default function CoursesAdmin() {
     <AdminPage
       title={TITLE}
       actions={data && (
-        <Button variant="primary" onClick={() => setCreating({})}>{NEW_COURSE}</Button>
+        <Button variant="primary" data-creates onClick={() => setCreating({})}>{NEW_COURSE}</Button>
       )}
     >
       {body}

@@ -144,7 +144,7 @@ export default function PersonFile({ personId }) {
 
   const headingId = 'person-file-title';
   const subscribe = () => change((next) => next.set('subscribe', '1'));
-  const subscribeButton = <Button variant="primary" onClick={subscribe}>Nueva suscripción</Button>;
+  const subscribeButton = <Button variant="primary" data-creates onClick={subscribe}>Nueva suscripción</Button>;
   const account = person.accountId ? 'Con cuenta' : 'Sin cuenta';
 
   return (
