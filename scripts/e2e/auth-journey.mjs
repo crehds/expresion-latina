@@ -611,16 +611,21 @@ const deleteQuestion = (page) => page.getByRole('group', {
   name: '¿Eliminar este pago? Esta acción no se puede deshacer.',
 });
 
+// The tab's notice for a payment deleted behind the page's back.
+const paymentGoneNotice = (page) => page.getByRole('status').filter({
+  hasText: 'Este pago ya no existe. Mostramos la lista al día.',
+});
+
 // What happens when the payment they act on has been deleted behind the page's
 // back: the page is still showing it, and the database answers that no row
-// matched. The tab says nothing: the panel or the question that found out closes
-// and the list is read again without the row.
+// matched. The panel or the question that found out closes, the list is read
+// again without the row, and the tab says why.
 async function expectPaymentGone(page, answer, gone, step) {
   const response = await answer;
   assert.equal(response.status(), 200, `${step}: la base no contestó con un 200`);
   assert.deepEqual(await response.json(), [], `${step}: la base debía contestar que ninguna fila coincidió`);
   await page.getByText(gone, { exact: true }).waitFor({ state: 'detached' });
-  await page.getByRole('status').filter({ hasText: 'Este pago ya no existe. Mostramos la lista al día.' }).waitFor();
+  await paymentGoneNotice(page).waitFor();
 }
 
 // Before the account is promoted, and the promotion itself.
@@ -762,9 +767,11 @@ async function adminPayments(page, userId) {
   psql(`delete from public.paid_periods where member_id = '${userId}' and starts_on = '${thirdStart}'`);
   await deleteButton(page, thirdStart, thirdEnd).click();
   await deleteQuestion(page).waitFor();
+  const staleDelete = 'la eliminación de un pago que ya no existe';
+  // The notice of the correction above must be gone, or the wait below proves nothing.
+  await expectCount(paymentGoneNotice(page), 0, `${staleDelete}: el aviso de la corrección seguía en pantalla`);
   const erased = nextRequest(page, 'DELETE', 'paid_periods');
   await page.getByRole('button', { name: 'Sí, eliminar el pago', exact: true }).click();
-  const staleDelete = 'la eliminación de un pago que ya no existe';
   await expectPaymentGone(page, erased, rangeText(thirdStart, thirdEnd), staleDelete);
   await expectCount(
     paymentRows(page),
