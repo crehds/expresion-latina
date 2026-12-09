@@ -28,6 +28,7 @@ const hide = (dialog) => (typeof dialog.close === 'function'
 export default function SlideOver({
   open,
   title,
+  subtitle = undefined,
   onClose,
   footer = undefined,
   children = undefined,
@@ -92,7 +93,10 @@ export default function SlideOver({
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <header className="slide-over__header">
-        <h2 className="heading-xs slide-over__title" id={titleId}>{title}</h2>
+        <div className="slide-over__heading">
+          <h2 className="heading-xs slide-over__title" id={titleId}>{title}</h2>
+          {visible && subtitle && <p className="slide-over__subtitle">{subtitle}</p>}
+        </div>
         <Button ref={closeRef} onClick={onClose}>Cerrar</Button>
       </header>
       {visible && <div className="slide-over__body">{children}</div>}
@@ -102,8 +106,8 @@ export default function SlideOver({
 }
 
 /**
- * The buttons of a form inside the panel: they stay in view at the panel's bottom
- * edge while the fields scroll. Put it last in the form, so a submit still submits.
+ * The buttons of a form inside the panel: they sit at the panel's bottom edge, short
+ * form or long (the fields scroll above them). Put it last in the form, so a submit still submits.
  * (`footer` above is for actions that belong to no form.)
  */
 export function SlideOverActions({ children }) {
@@ -115,6 +119,7 @@ SlideOverActions.propTypes = { children: PropTypes.node.isRequired };
 SlideOver.propTypes = {
   open: PropTypes.bool.isRequired,
   title: PropTypes.string.isRequired,
+  subtitle: PropTypes.node,
   onClose: PropTypes.func.isRequired,
   footer: PropTypes.node,
   children: PropTypes.node,

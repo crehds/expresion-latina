@@ -587,16 +587,8 @@
 }
 
 /* ---- The make-up panel ---- */
-/* The form fills the panel, so its buttons sit at the bottom edge as the mockup draws them,
+/* The buttons sit at the panel bottom (SlideOver pins them), as the mockup draws them,
  * Cancelar on the right. */
-.makeup-panel {
-  min-height: 100%;
-}
-
-.makeup-panel .slide-over__actions {
-  margin-top: auto;
-}
-
 .makeup-panel .slide-over__actions > :last-child {
   margin-left: auto;
 }
@@ -613,11 +605,6 @@
 
 .makeup-panel p {
   margin: 0;
-}
-
-.makeup-panel__subject {
-  color: #9a9aa6;
-  font-size: 1.3rem;
 }
 
 .makeup-panel__usage {

@@ -129,19 +129,17 @@ export default function MembershipTab({ person, periods, reload }) {
       <SlideOver
         open={Boolean(panel)}
         title={panel?.period ? EDIT_PERIOD_TITLE : CREATE_PERIOD_TITLE}
+        subtitle={person.fullName}
         onClose={() => setPanel(null)}
       >
         {panel && (
-          <>
-            <p className="text-md">{person.fullName}</p>
-            <PeriodForm
-              key={panel.period?.id ?? 'new'}
-              period={panel.period}
-              periods={periods}
-              onSubmit={save}
-              onCancel={() => setPanel(null)}
-            />
-          </>
+          <PeriodForm
+            key={panel.period?.id ?? 'new'}
+            period={panel.period}
+            periods={periods}
+            onSubmit={save}
+            onCancel={() => setPanel(null)}
+          />
         )}
       </SlideOver>
     </>

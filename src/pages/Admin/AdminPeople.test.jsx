@@ -364,6 +364,20 @@ describe('AdminPeople', () => {
     expect(await within(panel).findByText(message)).toBeInTheDocument();
   });
 
+  it('says under the panel title which fields a new person needs, or who edits an account', async () => {
+    const user = userEvent.setup();
+    renderPage({}, '/admin/people?edit=p2');
+    await screen.findByRole('dialog', { name: /^Editar/ });
+    expect(within(dialog()).getByText('Esta persona tiene cuenta: su nombre y su correo los cambia ella.').closest('header'))
+      .not.toBeNull();
+    await user.click(within(dialog()).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: 'Nueva persona' }));
+    expect(within(dialog()).getByText('Solo el nombre y el apellido son obligatorios.').closest('header'))
+      .not.toBeNull();
+  });
+
   it('opens the form of the person named by ?edit=', async () => {
     renderPage({}, '/admin/people?edit=p3');
 

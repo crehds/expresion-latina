@@ -40,7 +40,7 @@ html:has(dialog.slide-over[open]) {
 
 .slide-over__header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
@@ -51,11 +51,32 @@ html:has(dialog.slide-over[open]) {
   margin: 0;
 }
 
+.slide-over__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+
+.slide-over__subtitle {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
 .slide-over__body {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   padding: var(--space-md);
   overflow-y: auto;
+}
+
+/* A short form still fills the body, so its actions sit at the panel's bottom edge. */
+.slide-over__body > form {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
 }
 
 .slide-over__footer {
@@ -70,6 +91,7 @@ html:has(dialog.slide-over[open]) {
 .slide-over__actions {
   position: sticky;
   bottom: 0;
+  margin-top: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -101,6 +123,14 @@ html:has(dialog.slide-over[open]) {
   }
   to {
     transform: translateX(100%);
+  }
+}
+
+/* On the phone the panel is the mockups' full-screen sheet. */
+@media (max-width: 899.98px) {
+  .slide-over {
+    width: 100%;
+    border-inline-start: 0;
   }
 }
 

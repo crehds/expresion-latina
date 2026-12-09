@@ -95,7 +95,6 @@ function Form({ target, onClose, onSaved }) {
 
   return (
     <form className="makeup-panel" onSubmit={submit} noValidate>
-      <p className="makeup-panel__subject">{makeupSubject(target.person, target.course)}</p>
       {limit && (
         <div className="makeup-panel__alert" role="alert">
           <Warning />
@@ -200,7 +199,12 @@ Form.propTypes = {
 
 export default function MakeupPanel({ target = null, onClose, onSaved }) {
   return (
-    <SlideOver open={Boolean(target)} title={MAKEUP_TITLE} onClose={onClose}>
+    <SlideOver
+      open={Boolean(target)}
+      title={MAKEUP_TITLE}
+      subtitle={target && makeupSubject(target.person, target.course)}
+      onClose={onClose}
+    >
       {target && <Form key={target.planId} target={target} onClose={onClose} onSaved={onSaved} />}
     </SlideOver>
   );

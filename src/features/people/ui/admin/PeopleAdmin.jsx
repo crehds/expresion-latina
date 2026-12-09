@@ -219,6 +219,8 @@ export default function PeopleAdmin() {
   let title = copy.NEW;
   if (kind === 'match') title = copy.MATCH_TITLE;
   else if (person) title = copy.editTitle(person.fullName);
+  let subtitle;
+  if (kind !== 'match') subtitle = person?.accountId ? copy.ACCOUNT_HINT : copy.REQUIRED_HINT;
   return (
     <section className="admin-page people-page" aria-labelledby={titleId}>
       <div className="people-page__head">
@@ -251,7 +253,7 @@ export default function PeopleAdmin() {
       </form>
       {!panel.open && message && <p className="text-md" role="alert">{message}</p>}
       {content}
-      <SlideOver open={panel.open} title={title} onClose={() => close()}>
+      <SlideOver open={panel.open} title={title} subtitle={subtitle} onClose={() => close()}>
         {kind === 'match' ? (
           <PersonMatches
             key={person?.id}
