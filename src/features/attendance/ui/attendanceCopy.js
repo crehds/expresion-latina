@@ -24,6 +24,8 @@ export const CONFIRMED = 'Vas a esta clase';
 export const LEGEND_TOUCH = 'Toca';
 export const LEGEND_CONFIRM_WORDS = 'para confirmar tu asistencia y';
 export const LEGEND_CANCEL_WORDS = 'para cancelarla.';
+// The legend of a member who can no longer confirm, but still cancel a class confirmed before.
+export const LEGEND_CANCEL_ONLY_WORDS = 'para cancelar tu asistencia.';
 export const LEGEND_CHECK_NAME = 'el check';
 export const LEGEND_CROSS_NAME = 'la equis';
 

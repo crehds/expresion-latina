@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { AdminPage, Button } from '../../../components';
+import { AdminPage, Button, useAdminBar } from '../../../components';
 import useBack from '../../../shared/navigation/useBack';
 import BackendContext from '../../../shared/backend/BackendContext';
 import { todayInLima } from '../../../shared/limaCalendar';
@@ -30,8 +30,12 @@ import './css/course-detail.css';
 
 const LIST_PATH = '/admin/courses';
 
+const useCourseBack = () => useBack({ to: LIST_PATH, label: BACK_TO_COURSES });
+
+// On a phone the way back leads the frame's top bar (AdminPage's `back`), not the actions.
 function BackLink() {
-  const { to, label } = useBack({ to: LIST_PATH, label: BACK_TO_COURSES });
+  const { to, label } = useCourseBack();
+  if (useAdminBar()) return null;
   return <Link className="button button--ghost button--md" to={to}>{label}</Link>;
 }
 
@@ -40,6 +44,7 @@ export default function CourseDetail({ courseId }) {
   const { services } = useContext(BackendContext);
   const catalog = services?.catalog ?? null;
   const navigate = useNavigate();
+  const back = useCourseBack();
   const [data, setData] = useState(null);
   // The course's cancelled class dates, for the summary's next class; empty when unread.
   const [cancellations, setCancellations] = useState([]);
@@ -63,17 +68,17 @@ export default function CourseDetail({ courseId }) {
     if (catalog && coursesAdmin) load();
   }, [catalog, coursesAdmin, load]);
 
-  if (!catalog || !coursesAdmin) return <AdminPage title={TITLE_DETAIL} />;
+  if (!catalog || !coursesAdmin) return <AdminPage title={TITLE_DETAIL} back={back} />;
   if (failed) {
-    return <AdminPage title={TITLE_DETAIL}><p role="alert">{LOAD_ERROR}</p></AdminPage>;
+    return <AdminPage title={TITLE_DETAIL} back={back}><p role="alert">{LOAD_ERROR}</p></AdminPage>;
   }
-  if (!data) return <AdminPage title={TITLE_DETAIL}><p role="status">{LOADING}</p></AdminPage>;
+  if (!data) return <AdminPage title={TITLE_DETAIL} back={back}><p role="status">{LOADING}</p></AdminPage>;
 
   const courses = namedCourses(data);
   const course = courses.find((c) => c.id === courseId);
   if (!course) {
     return (
-      <AdminPage title={TITLE_DETAIL} actions={<BackLink />}>
+      <AdminPage title={TITLE_DETAIL} back={back} actions={<BackLink />}>
         <p>{NOT_FOUND_COURSE}</p>
       </AdminPage>
     );
@@ -91,6 +96,7 @@ export default function CourseDetail({ courseId }) {
   return (
     <AdminPage
       title={course.name}
+      back={back}
       actions={(
         <>
           <BackLink />

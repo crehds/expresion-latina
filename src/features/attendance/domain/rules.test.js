@@ -1,4 +1,4 @@
-import { controlState } from './rules';
+import { cancelsLeft, controlState, controlsShown } from './rules';
 import { occurrenceKey } from './occurrences';
 
 const NOW = new Date('2026-09-28T12:00:00Z'); // Lima today: 2026-09-28
@@ -271,5 +271,73 @@ describe('controlState for an administrator', () => {
 
   it('is hidden while the membership data is not there yet, as for any viewer', () => {
     expect(asAdmin({ membership: null })).toBe('hidden');
+  });
+});
+
+describe('controlsShown', () => {
+  it('shows none to a visitor', () => {
+    expect(controlsShown({ membership: null, now: NOW })).toBe(false);
+    expect(controlsShown({ membership: null, now: NOW, isAdmin: true })).toBe(false);
+  });
+
+  it('shows them to an administrator with no payment at all', () => {
+    expect(controlsShown({ membership: { periods: [] }, now: NOW, isAdmin: true })).toBe(true);
+  });
+
+  it('counts only the exact true as an administrator', () => {
+    expect(controlsShown({ membership: { periods: [] }, now: NOW, isAdmin: 'yes' })).toBe(false);
+  });
+
+  it('shows them to a member whose payment covers today in Lima, its last day included', () => {
+    expect(controlsShown({ membership: { periods: [period('2026-09-01', '2026-09-28')] }, now: NOW })).toBe(true);
+  });
+
+  it('shows none to a member whose payment ended or starts later', () => {
+    const periods = [period('2026-08-01', '2026-09-27'), period('2026-09-29', '2026-10-28')];
+    expect(controlsShown({ membership: { periods }, now: NOW })).toBe(false);
+  });
+});
+
+describe('cancelsLeft', () => {
+  const key = (classDate, startTime) => occurrenceKey({
+    classDate, startTime, genreId: 'salsa', roomKey: 'sala-1',
+  });
+  const lapsed = { periods: [period('2026-08-01', '2026-08-31')] };
+
+  it('is false for a visitor', () => {
+    expect(cancelsLeft({ membership: null, now: NOW, confirmedKeys: new Set([key('2026-09-30', '19:00')]) }))
+      .toBe(false);
+  });
+
+  it('is true while a confirmed class has not started, later today included', () => {
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set([key('2026-09-28', '19:00')]) }))
+      .toBe(true);
+  });
+
+  it('is false when every confirmed class has started, or there is none', () => {
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set([key('2026-09-28', '06:00')]) }))
+      .toBe(false);
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set() })).toBe(false);
+  });
+
+  it('is false for a class that starts exactly now: it has started', () => {
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set([key('2026-09-28', '07:00')]) }))
+      .toBe(false);
+  });
+
+  it('is true exactly when such a card shows the X and the full legend does not show', () => {
+    const later = occurrence({ classDate: '2026-09-30', startTime: '19:00' });
+    const confirmedKeys = new Set([occurrenceKey(later)]);
+
+    expect(controlState({
+      occurrence: later, now: NOW, membership: lapsed, confirmedKeys,
+    })).toBe('cancel');
+    expect(controlsShown({ membership: lapsed, now: NOW })).toBe(false);
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys })).toBe(true);
+  });
+
+  it('is false, and does not throw, for a key that is no date and time', () => {
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set(['x|y|salsa|sala-1']) }))
+      .toBe(false);
   });
 });

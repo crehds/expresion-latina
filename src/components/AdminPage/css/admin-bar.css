@@ -1,0 +1,87 @@
+/* A page's own top bar on a phone (AdminBar): it fills the admin frame's bar after the menu button. */
+.admin-bar {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+/* Where the menu button would be, and its size: one 4.4rem square. */
+.admin-bar__back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 4.4rem;
+  height: 4.4rem;
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+}
+
+.admin-bar__back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.admin-bar__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  /* Room for the title however many actions follow: they wrap instead. */
+  min-width: 10rem;
+}
+
+.admin-bar__title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 1.8rem;
+  font-weight: 900;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-bar__subtitle {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+  line-height: 1.4;
+}
+
+.admin-bar__actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2xs);
+}
+
+.admin-bar__actions .button {
+  border-radius: var(--radius-md);
+}
+
+/*
+ * A page's primary action is always a new one (a person, a course, a rental...): the mockups
+ * draw it as a 4.4rem "+" square. Its words stay its accessible name; the plus is drawn, not
+ * written, so it adds nothing to that name.
+ */
+.admin-bar__actions .button--primary {
+  position: relative;
+  width: 4.4rem;
+  min-width: 4.4rem;
+  padding: 0;
+  font-size: 0;
+}
+
+.admin-bar__actions .button--primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(currentColor, currentColor) center / 1.6rem 0.25rem
+      no-repeat,
+    linear-gradient(currentColor, currentColor) center / 0.25rem 1.6rem
+      no-repeat;
+}

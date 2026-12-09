@@ -5,6 +5,7 @@ export { default as Page } from './Page/Page';
 export { default as VideoCard } from './VideoCard/VideoCard';
 export { default as VideoPlayer } from './VideoPlayer/VideoPlayer';
 export { default as AdminPage } from './AdminPage/AdminPage';
+export { default as AdminBar, useAdminBar } from './AdminPage/AdminBar';
 export { default as Button } from './Button/Button';
 export { default as DataTable } from './DataTable/DataTable';
 export { default as Field } from './Field/Field';

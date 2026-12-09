@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import { Button, Page, PageState } from '../../components';
 import { useSession } from '../../features/accounts/composition/SessionProvider';
@@ -117,6 +117,7 @@ export default function Enroll() {
   const session = useSession();
   const { start, status } = session;
   const [params] = useSearchParams();
+  const { pathname, search } = useLocation();
   const mine = useMySubscriptions();
   const content = useContent();
   const { status: offersStatus, offers, reload } = usePublicOffers();
@@ -174,8 +175,10 @@ export default function Enroll() {
             Ingresa o crea una cuenta para enviar tu solicitud. Al volver, elige de nuevo.
           </p>
           <div className="enroll__actions">
-            <Link className="enroll__button" to="/login">Ingresar</Link>
-            <Link className="enroll__button enroll__button--ghost" to="/login?vista=registro">Crear una cuenta</Link>
+            <Link className="enroll__button" to="/login" state={{ from: pathname + search }}>Ingresar</Link>
+            <Link className="enroll__button enroll__button--ghost" to="/login?vista=registro" state={{ from: pathname + search }}>
+              Crear una cuenta
+            </Link>
           </div>
         </div>
         <aside className="enroll__aside" aria-labelledby="enroll-chosen">

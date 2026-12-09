@@ -16,7 +16,7 @@ import {
   useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
 } from 'react';
 
-import { SlideOver } from '../../components';
+import { AdminBar, SlideOver, useAdminBar } from '../../components';
 import usePeopleAdmin from '../../features/people/composition/usePeopleAdmin';
 import { useContent } from '../../features/catalog/composition/ContentProvider';
 import { occurrenceKey } from '../../features/attendance/domain/occurrences';
@@ -41,8 +41,6 @@ const WINDOW_DAYS = 7;
 
 const LOADING = { phase: 'loading' };
 
-// The most people one read of the directory returns (`admin_search_people` allows up to 200).
-const PEOPLE_LIMIT = 200;
 const NO_PEOPLE = new Map();
 
 // The confirmations that match no class of the schedule, or none when the comparison cannot run
@@ -69,6 +67,7 @@ export default function AdminAttendance() {
   const { getSessionsForDate } = useContent();
   const peopleAdmin = usePeopleAdmin();
   const titleId = useId();
+  const inBar = useAdminBar();
   // Account id to person id: the confirmations carry the account, the file is the person's.
   const [personIds, setPersonIds] = useState(NO_PEOPLE);
   const [state, setState] = useState(LOADING);
@@ -109,23 +108,22 @@ export default function AdminAttendance() {
     };
   }, [attendance, load]);
 
-  // Read once; a failed read leaves every name as plain text (no file to open).
-  useEffect(() => {
-    if (!peopleAdmin) return undefined;
-    let current = true;
-    peopleAdmin.search('', PEOPLE_LIMIT).then((result) => {
-      if (current && result.ok) {
-        const withAccount = result.data.filter((p) => p.accountId);
-        setPersonIds(new Map(withAccount.map((p) => [p.accountId, p.id])));
-      }
-    });
-    return () => { current = false; };
-  }, [peopleAdmin]);
-
   const view = useMemo(
     () => (state.phase === 'done' ? compareWithSchedule(state.rows, state.window, getSessionsForDate) : null),
     [state, getSessionsForDate],
   );
+
+  // The people of the listed accounts only, read once per list; a failed read leaves every name
+  // as plain text (no file to open).
+  const accountKey = view ? [...new Set(view.mismatched.map((r) => r.memberId))].sort().join(',') : '';
+  useEffect(() => {
+    if (!peopleAdmin || !accountKey) return undefined;
+    let current = true;
+    peopleAdmin.personIdsOf(accountKey.split(',')).then((result) => {
+      if (current && result.ok) setPersonIds(new Map(result.data.map((p) => [p.accountId, p.id])));
+    });
+    return () => { current = false; };
+  }, [peopleAdmin, accountKey]);
 
   if (!attendance) {
     return null;
@@ -133,7 +131,9 @@ export default function AdminAttendance() {
 
   return (
     <section className="admin-attendance" aria-labelledby={titleId}>
-      <h2 className="heading-sm admin-attendance__title" id={titleId}>{ADMIN_ATTENDANCE_TITLE}</h2>
+      {inBar ? <AdminBar title={ADMIN_ATTENDANCE_TITLE} titleId={titleId} /> : (
+        <h2 className="heading-sm admin-attendance__title" id={titleId}>{ADMIN_ATTENDANCE_TITLE}</h2>
+      )}
       {state.phase === 'loading' && (
         <p className="text-md admin-attendance__status" role="status">{LOADING_ATTENDEES}</p>
       )}

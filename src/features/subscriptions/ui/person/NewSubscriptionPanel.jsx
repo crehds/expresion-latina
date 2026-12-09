@@ -48,7 +48,7 @@ function planError(p) {
 }
 
 function Form({
-  personId, personName = undefined, courses, cycles, onClose, onCreated,
+  personId, courses, cycles, onClose, onCreated,
 }) {
   const admin = useSubscriptionsAdmin();
   const [origin, setOrigin] = useState('course');
@@ -156,7 +156,6 @@ function Form({
 
   return (
     <form className="new-subscription" onSubmit={submit} noValidate>
-      {personName && <p className="new-subscription__person">{personName}</p>}
       <SegmentedControl
         legend={COPY.origin}
         options={COPY.originOptions}
@@ -258,7 +257,6 @@ const listShape = PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string.isReq
 
 Form.propTypes = {
   personId: PropTypes.string.isRequired,
-  personName: PropTypes.string,
   courses: listShape.isRequired,
   cycles: listShape.isRequired,
   onClose: PropTypes.func.isRequired,
@@ -269,10 +267,9 @@ export default function NewSubscriptionPanel({
   open, personId, personName = undefined, courses, cycles, onClose, onCreated,
 }) {
   return (
-    <SlideOver open={open} title={COPY.panelTitle} onClose={onClose}>
+    <SlideOver open={open} title={COPY.panelTitle} subtitle={personName} onClose={onClose}>
       <Form
         personId={personId}
-        personName={personName}
         courses={courses}
         cycles={cycles}
         onClose={onClose}

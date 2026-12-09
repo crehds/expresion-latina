@@ -4,6 +4,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
+import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminCourseDetail from './AdminCourseDetail';
 
@@ -46,6 +47,7 @@ const DECEMBER = {
 
 function setup({
   catalog = CATALOG, courses = [COURSE], cycles = [NOVEMBER], admin = {}, path = '/admin/courses/c-1',
+  bar = null,
 } = {}) {
   const coursesAdmin = {
     listCourses: vi.fn(async () => ok(courses)),
@@ -68,10 +70,12 @@ function setup({
   render(
     <BackendContext.Provider value={{ enabled: true, services }}>
       <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/admin/courses/:courseId" element={<AdminCourseDetail />} />
-          <Route path="/admin/courses" element={<p>Lista de cursos</p>} />
-        </Routes>
+        <AdminBarContext.Provider value={bar}>
+          <Routes>
+            <Route path="/admin/courses/:courseId" element={<AdminCourseDetail />} />
+            <Route path="/admin/courses" element={<p>Lista de cursos</p>} />
+          </Routes>
+        </AdminBarContext.Provider>
       </MemoryRouter>
     </BackendContext.Provider>,
   );
@@ -667,5 +671,19 @@ describe('AdminCourseDetail class dates (S7, A6)', () => {
     restore.mockResolvedValueOnce(ok());
     await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Restaurar/ }));
     await waitFor(() => expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(3));
+  });
+});
+
+// The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminCourseDetail on a phone', () => {
+  it('puts the way back first in the top bar, not among the actions', async () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    setup({ bar });
+
+    expect(await within(bar).findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(within(bar).getAllByRole('link', { name: 'Volver a cursos' })).toHaveLength(1);
+    expect(within(bar).getByRole('link', { name: 'Volver a cursos' })).toHaveClass('admin-bar__back');
+    expect(within(bar).getByRole('button', { name: 'Eliminar curso' })).toBeInTheDocument();
+    bar.remove();
   });
 });

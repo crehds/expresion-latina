@@ -10,10 +10,12 @@ const USER = '0b1a4c6e-7d52-4f0a-9d3e-2c5f8a1b7e90';
 const ok = (data) => ({ ok: true, data });
 const fail = (code) => ({ ok: false, code });
 
-function fakeServices({ periods = ok([{ startsOn: '2026-10-01', endsOn: '2026-10-31' }]) } = {}) {
+function fakeServices({
+  periods = ok([{ startsOn: '2026-10-01', endsOn: '2026-10-31' }]), confirmations = [],
+} = {}) {
   return {
     attendance: {
-      listOwnConfirmations: vi.fn(async () => ok([])),
+      listOwnConfirmations: vi.fn(async () => ok(confirmations)),
       confirm: vi.fn(async () => ok(null)),
       cancel: vi.fn(async () => ok(null)),
     },
@@ -79,6 +81,31 @@ describe('AttendanceLegend', () => {
       expect(screen.queryByRole('status')).toBeNull();
       expect(screen.queryByRole('alert')).toBeNull();
       expect(screen.getByText(/Toca/).tagName).toBe('P');
+    });
+  });
+
+  describe('where only the X of a class confirmed before the membership lapsed shows', () => {
+    const lapsed = ok([{ startsOn: '2026-09-01', endsOn: '2026-09-30' }]);
+    const confirmed = (classDate, startTime) => ({
+      classDate, startTime, genreId: 'salsa', roomKey: 'sala-1',
+    });
+
+    it('explains the X alone, with no word about confirming', async () => {
+      await renderLegend({
+        services: fakeServices({ periods: lapsed, confirmations: [confirmed('2026-10-22', '19:00')] }),
+      });
+
+      expect(screen.getByText(/Toca/)).toHaveTextContent('Toca para cancelar tu asistencia.');
+      expect(screen.getByRole('img', { name: 'la equis' })).toBeInTheDocument();
+      expect(screen.queryByRole('img', { name: 'el check' })).toBeNull();
+    });
+
+    it('says nothing when the only confirmed class has already started', async () => {
+      const { container } = await renderLegend({
+        services: fakeServices({ periods: lapsed, confirmations: [confirmed('2026-10-20', '09:00')] }),
+      });
+
+      expect(container).toBeEmptyDOMElement();
     });
   });
 

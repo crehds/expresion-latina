@@ -37,7 +37,8 @@ const endsOn = () => screen.getByLabelText('Fecha de fin');
 const saveButton = () => screen.getByRole('button', { name: /^(Guardar|Guardando…)$/ });
 const cancelButton = () => screen.getByRole('button', { name: 'Cancelar' });
 const shortcut = (name) => screen.getByRole('button', { name });
-const form = () => screen.getByRole('form');
+// The panel's title names the form, so a test reaches it through its button.
+const form = () => saveButton().closest('form');
 
 // A date field only takes a complete 'YYYY-MM-DD', so the tests set it whole.
 const setDate = (field, value) => fireEvent.change(field, { target: { value } });
@@ -53,10 +54,9 @@ describe('PeriodForm', () => {
   });
 
   describe('recording a payment', () => {
-    it('is a form named after what it does, with two date fields and two buttons', () => {
+    it('has two date fields and two buttons', () => {
       renderForm();
 
-      expect(screen.getByRole('form', { name: 'Registrar pago' })).toBeInTheDocument();
       expect(startsOn()).toHaveAttribute('type', 'date');
       expect(endsOn()).toHaveAttribute('type', 'date');
       expect(saveButton()).toHaveAttribute('type', 'submit');
@@ -472,10 +472,9 @@ describe('PeriodForm', () => {
   describe('correcting a payment', () => {
     const period = { id: 'p-1', startsOn: '2026-10-01', endsOn: '2026-10-31' };
 
-    it('is a form named after what it does, with the dates of the payment', () => {
+    it('starts from the dates of the payment', () => {
       renderForm({ period });
 
-      expect(screen.getByRole('form', { name: 'Editar pago' })).toBeInTheDocument();
       expect(startsOn()).toHaveValue('2026-10-01');
       expect(endsOn()).toHaveValue('2026-10-31');
     });

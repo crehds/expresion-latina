@@ -1,6 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  MemoryRouter, Route, Routes, useLocation,
+} from 'react-router-dom';
 import SessionContext from '../../features/accounts/composition/SessionProvider';
 import BackendContext from '../../shared/backend/BackendContext';
 import MyClasses from './MyClasses';
@@ -27,6 +29,17 @@ const ROSTER = [
   { kind: 'enrolled', name: 'Carla Mendoza Pérez', absent: true },
   { kind: 'makeup', name: 'Rosa Huamán Torres', absent: false },
 ];
+
+// The login page, showing where it was told to come back to after signing in.
+function LoginProbe() {
+  const { state } = useLocation();
+  return (
+    <>
+      <p>Pantalla de ingreso</p>
+      <p>{`back to ${state?.from ?? 'nowhere'}`}</p>
+    </>
+  );
+}
 
 function renderPage({ session = signedIn, teacher = { teacherId: 't-1' }, mySingleClasses } = {}) {
   const courseAttendance = {
@@ -57,7 +70,7 @@ function renderPage({ session = signedIn, teacher = { teacherId: 't-1' }, mySing
         <SessionContext.Provider value={session}>
           <Routes>
             <Route path="/my-classes" element={<MyClasses />} />
-            <Route path="/login" element={<p>Pantalla de ingreso</p>} />
+            <Route path="/login" element={<LoginProbe />} />
           </Routes>
         </SessionContext.Provider>
       </BackendContext.Provider>
@@ -120,10 +133,11 @@ describe('MyClasses', () => {
     expect(screen.getByText(/escríbenos por WhatsApp al \+51 999 888 777\./)).toBeInTheDocument();
   });
 
-  it('sends a visitor to sign in', async () => {
+  it('sends a visitor to sign in, and back to Mis clases afterwards', async () => {
     renderPage({ session: signedOut });
 
     expect(await screen.findByText('Pantalla de ingreso')).toBeInTheDocument();
+    expect(screen.getByText('back to /my-classes')).toBeInTheDocument();
   });
 
   describe('the single classes of the month', () => {

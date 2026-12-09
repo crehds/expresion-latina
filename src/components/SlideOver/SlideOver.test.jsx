@@ -84,6 +84,17 @@ describe.each([['without native showModal', stripNative], ['with native showModa
   });
 });
 
+describe('SlideOver subtitle', () => {
+  it('renders the subtitle in the header under the title, and names the dialog by the title only', () => {
+    render(<SlideOver open title="Registrar pago" subtitle="Ana Torres" onClose={() => {}}>x</SlideOver>);
+    const dialog = screen.getByRole('dialog', { name: 'Registrar pago' });
+    const header = dialog.querySelector('header');
+    expect(header).toContainElement(screen.getByText('Ana Torres'));
+    const texts = [...header.querySelectorAll('h2, p')].map((node) => node.textContent);
+    expect(texts).toEqual(['Registrar pago', 'Ana Torres']);
+  });
+});
+
 describe('SlideOver styles', () => {
   // jsdom applies no CSS. Giving `.slide-over` a display overrides the browser's
   // own `dialog:not([open]) { display: none }`, which left the closed panel visible
@@ -109,6 +120,23 @@ describe('SlideOver styles', () => {
     const css = readFileSync('src/components/SlideOver/css/slide-over.css', 'utf8');
     expect(css).toMatch(/\.slide-over__actions\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0;/);
     expect(css).toMatch(/\.slide-over__body:has\(\.slide-over__actions\)\s*\{\s*padding-bottom:\s*0;\s*\}/);
+  });
+});
+
+describe('SlideOver layout', () => {
+  // A title alone stays centered with "Cerrar"; a subtitle under it aligns the pair to the top.
+  it('centers a lone title with the close button, and tops a title with a subtitle', () => {
+    const css = readFileSync('src/components/SlideOver/css/slide-over.css', 'utf8');
+    expect(css).toMatch(/\.slide-over__header\s*\{[^}]*align-items:\s*center;/);
+    expect(css).toMatch(/\.slide-over__header:has\(\.slide-over__subtitle\)\s*\{\s*align-items:\s*flex-start;\s*\}/);
+  });
+
+  // A short form still ends at the panel's bottom edge, and on the phone the panel is the
+  // full-screen sheet of the mockups.
+  it('pins the actions to the bottom of a short form and covers the screen on the phone', () => {
+    const css = readFileSync('src/components/SlideOver/css/slide-over.css', 'utf8');
+    expect(css).toMatch(/\.slide-over__actions\s*\{[^}]*margin-top:\s*auto;/);
+    expect(css).toMatch(/@media \(max-width: 899\.98px\)\s*\{\s*\.slide-over\s*\{[^}]*width:\s*100%;/);
   });
 });
 

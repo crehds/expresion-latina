@@ -6,6 +6,7 @@ import {
   MemoryRouter, Route, Routes, useLocation,
 } from 'react-router-dom';
 
+import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminSingleClassDetail from './AdminSingleClassDetail';
 
@@ -58,7 +59,9 @@ function PersonStub() {
   return <p data-testid="person-state">{JSON.stringify(state?.back ?? null)}</p>;
 }
 
-function setup({ admin = {}, subscriptions = {}, now = '2026-12-03T15:00:00Z' } = {}) {
+function setup({
+  admin = {}, subscriptions = {}, now = '2026-12-03T15:00:00Z', bar = null,
+} = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(now));
   const singleClassesAdmin = {
@@ -83,11 +86,13 @@ function setup({ admin = {}, subscriptions = {}, now = '2026-12-03T15:00:00Z' } 
   render(
     <BackendContext.Provider value={{ enabled: true, services }}>
       <MemoryRouter initialEntries={['/admin/single-classes/c-1']}>
-        <Routes>
-          <Route path="/admin/single-classes/:classId" element={<AdminSingleClassDetail />} />
-          <Route path="/admin/people/:personId" element={<PersonStub />} />
-          <Route path="/admin/people/:personId/merge" element={<PersonStub />} />
-        </Routes>
+        <AdminBarContext.Provider value={bar}>
+          <Routes>
+            <Route path="/admin/single-classes/:classId" element={<AdminSingleClassDetail />} />
+            <Route path="/admin/people/:personId" element={<PersonStub />} />
+            <Route path="/admin/people/:personId/merge" element={<PersonStub />} />
+          </Routes>
+        </AdminBarContext.Provider>
       </MemoryRouter>
     </BackendContext.Provider>,
   );
@@ -196,5 +201,18 @@ describe('AdminSingleClassDetail after the class started', () => {
     await userEvent.click(button);
     expect(writeText).toHaveBeenCalledWith('Bruno Salas Vidal\nRosa Huamán Torres');
     expect(await screen.findByText('Nombres copiados')).toBeInTheDocument();
+  });
+});
+
+// The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminSingleClassDetail on a phone', () => {
+  it('puts the way back, the name of the class and "Editar" in the top bar', async () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    setup({ bar });
+
+    expect(await within(bar).findByRole('heading', { level: 1, name: 'Taller de giros de salsa' })).toBeInTheDocument();
+    expect(within(bar).getByRole('link', { name: 'Volver a clases sueltas' })).toHaveAttribute('href', '/admin/single-classes');
+    expect(within(bar).getByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Volver a clases sueltas/ })).toHaveLength(1);
   });
 });

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import {
+  Link, Navigate, useLocation, useNavigate,
+} from 'react-router-dom';
 
 import { Page } from '../../components';
 import { useSession } from '../../features/accounts/composition/SessionProvider';
@@ -51,6 +53,7 @@ export default function Account() {
   const session = useSession();
   const { status, profile, start } = session;
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [deleted, setDeleted] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);
   // Set before this device signs out, so the signed-out status that follows goes
@@ -75,7 +78,7 @@ export default function Account() {
 
   const noSession = status === 'signed-out' || (status === 'error' && !session.session);
   if (noSession && !leavingRef.current) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: pathname }} />;
   }
 
   if (status === 'error') {

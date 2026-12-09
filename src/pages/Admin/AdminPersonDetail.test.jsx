@@ -6,6 +6,7 @@ import {
   MemoryRouter, Route, Routes, useLocation,
 } from 'react-router-dom';
 
+import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
 import { CATALOG, catalogServices } from '../../features/subscriptions/ui/planFixtures.testutil';
 import AdminPersonDetail from './AdminPersonDetail';
@@ -89,6 +90,16 @@ const PERIODS = [{
   id: 'q-1', memberId: 'a-1', startsOn: '2026-10-15', endsOn: '2026-11-15',
 }];
 
+function ListStub() {
+  const { state } = useLocation();
+  return (
+    <>
+      <p>Lista de personas</p>
+      <p data-testid="list-state">{JSON.stringify(state?.back ?? null)}</p>
+    </>
+  );
+}
+
 function Where() {
   const { pathname, search } = useLocation();
   return <p data-testid="where">{`${pathname}${search}`}</p>;
@@ -96,6 +107,7 @@ function Where() {
 
 function setup({
   path = '/admin/people/p-1', person = ROSA, subscriptions = SUBSCRIPTIONS, overrides = {}, courseAttendance = null, cancelledAll = false, periods = PERIODS,
+  bar = null,
 } = {}) {
   const subscriptionsAdmin = {
     listDetails: vi.fn(async () => ok(subscriptions)),
@@ -129,11 +141,13 @@ function setup({
   render(
     <BackendContext.Provider value={{ enabled: true, services }}>
       <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
-          <Route path="/admin/people" element={<p>Lista de personas</p>} />
-          <Route path="/admin/people/:personId/merge" element={<p>Unir personas</p>} />
-        </Routes>
+        <AdminBarContext.Provider value={bar}>
+          <Routes>
+            <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
+            <Route path="/admin/people" element={<ListStub />} />
+            <Route path="/admin/people/:personId/merge" element={<p>Unir personas</p>} />
+          </Routes>
+        </AdminBarContext.Provider>
         <Where />
       </MemoryRouter>
     </BackendContext.Provider>,
@@ -209,6 +223,16 @@ describe('AdminPersonDetail: the file', () => {
     expect(screen.getAllByRole('tab').map((t) => t.textContent))
       .toEqual(['Suscripciones', 'Pagos', 'Membresía']);
     expect(screen.getByRole('tab', { name: 'Suscripciones' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('hands its own "Volver" to the edit form, so a save comes back with it', async () => {
+    const user = userEvent.setup();
+    const back = { to: '/admin/people?q=rosa', label: 'Volver a personas' };
+    setup({ path: { pathname: '/admin/people/p-1', state: { back } } });
+
+    await user.click(await screen.findByRole('link', { name: 'Editar' }));
+
+    expect(await screen.findByTestId('list-state')).toHaveTextContent(JSON.stringify(back));
   });
 
   it('a person without an account has no Membresía, even asked by address', async () => {
@@ -407,6 +431,29 @@ describe('AdminPersonDetail: Membresía payments', () => {
     await user.click(screen.getByRole('button', { name: 'Sí, eliminar el pago' }));
     expect(membership.deletePeriod).toHaveBeenCalledWith('q-1');
     await waitFor(() => expect(membership.listPeriods).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Este pago ya no existe. Mostramos la lista al día.')).toBeNull();
+  });
+
+  it('says the payment is gone when it was deleted elsewhere before the delete', async () => {
+    const { user, membership } = await openTab(PERIODS);
+    membership.deletePeriod.mockResolvedValueOnce({ ok: false, code: 'NOT_FOUND' });
+    await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Eliminar/ }));
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar el pago' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Este pago ya no existe. Mostramos la lista al día.');
+    expect(screen.queryByText('¿Eliminar este pago? Esta acción no se puede deshacer.')).toBeNull();
+    expect(membership.listPeriods).toHaveBeenCalledTimes(2);
+  });
+
+  it('says the payment is gone when it was deleted elsewhere before a correction', async () => {
+    const { user, membership } = await openTab(PERIODS);
+    membership.updatePeriod.mockResolvedValueOnce({ ok: false, code: 'NOT_FOUND' });
+    await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Editar/ }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Editar pago' })).getByRole('button', { name: 'Guardar' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Este pago ya no existe. Mostramos la lista al día.');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar pago' })).toBeNull());
+    expect(membership.listPeriods).toHaveBeenCalledTimes(2);
   });
 
   it.each([
@@ -775,5 +822,35 @@ describe('AdminPersonDetail: possible duplicate', () => {
     setup({ person: BRUNO });
     await screen.findByText('Bruno Díaz');
     expect(screen.queryByText('Posible duplicado')).not.toBeInTheDocument();
+  });
+});
+
+// The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminPersonDetail on a phone', () => {
+  it('puts the way back, the name, whether they have an account and "Nueva suscripción" in the top bar', async () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    const { user } = setup({ bar });
+
+    expect(await within(bar).findByRole('heading', { level: 1, name: 'Rosa Huamán Torres' })).toBeInTheDocument();
+    expect(within(bar).getByRole('link', { name: 'Volver a personas' })).toHaveAttribute('href', '/admin/people');
+    expect(within(bar).getByText('Con cuenta')).toBeInTheDocument();
+    // Moved, not copied: the file keeps its region and "Editar", and no second way back or name.
+    const file = screen.getByRole('region', { name: 'Rosa Huamán Torres' });
+    expect(within(file).queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(within(file).queryByRole('link', { name: 'Volver a personas' })).not.toBeInTheDocument();
+    expect(within(file).queryByRole('button', { name: 'Nueva suscripción' })).not.toBeInTheDocument();
+    expect(within(file).getByRole('link', { name: 'Editar' })).toBeInTheDocument();
+
+    await user.click(within(bar).getByRole('button', { name: 'Nueva suscripción' }));
+    expect(where()).toBe('/admin/people/p-1?subscribe=1');
+  });
+
+  it('keeps the way back in the top bar while the file loads', () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    setup({ bar });
+
+    expect(within(bar).getByRole('heading', { level: 1, name: 'Persona' })).toBeInTheDocument();
+    expect(within(bar).getByRole('link', { name: 'Volver a personas' })).toHaveAttribute('href', '/admin/people');
+    expect(within(screen.getByRole('region', { name: 'Persona' })).queryByRole('link')).not.toBeInTheDocument();
   });
 });

@@ -4,7 +4,9 @@ import {
 import userEvent from '@testing-library/user-event';
 import PropTypes from 'prop-types';
 import { useEffect, useMemo, useState } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  MemoryRouter, Route, Routes, useLocation,
+} from 'react-router-dom';
 import SessionContext from '../../features/accounts/composition/SessionProvider';
 import BackendContext from '../../shared/backend/BackendContext';
 import Account from './Account';
@@ -30,8 +32,14 @@ const SIGNED_OUT = {
 // Counts every time the login page is shown, even for an instant.
 const loginVisits = vi.fn();
 function LoginPage() {
+  const { state } = useLocation();
   useEffect(() => { loginVisits(); }, []);
-  return <p>login page</p>;
+  return (
+    <>
+      <p>login page</p>
+      <p>{`back to ${state?.from ?? 'nowhere'}`}</p>
+    </>
+  );
 }
 
 function fakeAuth(overrides = {}) {
@@ -144,6 +152,12 @@ describe('Account', () => {
       renderAccount({ initial: SIGNED_OUT });
 
       expect(await screen.findByText('login page')).toBeInTheDocument();
+    });
+
+    it('tells the login page to come back to the account after signing in', async () => {
+      renderAccount({ initial: SIGNED_OUT });
+
+      expect(await screen.findByText('back to /account')).toBeInTheDocument();
     });
 
     it('sends an error with no session to the login page', async () => {

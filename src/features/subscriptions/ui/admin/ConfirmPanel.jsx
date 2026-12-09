@@ -83,7 +83,6 @@ function ConfirmForm({
 
   return (
     <form className="admin-subscriptions__form" noValidate aria-label={CONFIRM_TITLE} onSubmit={submit}>
-      <p className="field__hint">{`${row.personFullName ?? DELETED_PERSON} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`}</p>
       <dl className="admin-subscriptions__facts">
         <dt>Pidió</dt>
         <dd>{asked.title}</dd>
@@ -130,7 +129,12 @@ export default function ConfirmPanel({
   row = null, asked = { title: '', plan: '' }, onConfirm, onClose,
 }) {
   return (
-    <SlideOver open={Boolean(row)} title={CONFIRM_TITLE} onClose={onClose}>
+    <SlideOver
+      open={Boolean(row)}
+      title={CONFIRM_TITLE}
+      subtitle={row && `${row.personFullName ?? DELETED_PERSON} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`}
+      onClose={onClose}
+    >
       {row && (
         <ConfirmForm
           key={row.id}

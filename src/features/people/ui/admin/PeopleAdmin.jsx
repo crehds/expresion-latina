@@ -12,7 +12,7 @@ import {
 } from 'react-router-dom';
 
 import {
-  Button, DataTable, PageState, SlideOver,
+  AdminBar, Button, DataTable, PageState, SlideOver, useAdminBar,
 } from '../../../../components';
 import usePeopleAdmin from '../../composition/usePeopleAdmin';
 import formatPhone from '../../domain/phone';
@@ -47,6 +47,7 @@ export default function PeopleAdmin() {
   const subscriptions = usePeopleSubscriptions();
   const titleId = useId();
   const searchId = useId();
+  const inBar = useAdminBar();
   const queryRef = useRef(query);
   queryRef.current = query;
 
@@ -77,11 +78,12 @@ export default function PeopleAdmin() {
 
   if (!admin) return null;
 
-  // `?edit=<id>&from=file` comes from the person's file: closing or saving goes back to it.
+  // `?edit=<id>&from=file` comes from the person's file: closing or saving goes back to it, with
+  // the file's own origin, which the file handed over in the router state.
   const close = ({ stay = false } = {}) => {
     setPanel((previous) => ({ ...previous, open: false }));
     if (editId && searchParams.get('from') === 'file' && !stay) {
-      navigate(`/admin/people/${editId}`, { replace: true });
+      navigate(`/admin/people/${editId}`, { replace: true, state: location.state });
     } else if (editId) {
       searchParams.delete('from');
       searchParams.delete('edit');
@@ -218,18 +220,30 @@ export default function PeopleAdmin() {
   let title = copy.NEW;
   if (kind === 'match') title = copy.MATCH_TITLE;
   else if (person) title = copy.editTitle(person.fullName);
+  let subtitle;
+  if (kind !== 'match') subtitle = person?.accountId ? copy.ACCOUNT_HINT : copy.REQUIRED_HINT;
   return (
     <section className="admin-page people-page" aria-labelledby={titleId}>
-      <div className="people-page__head">
-        <div className="people-page__text">
-          <div className="people-page__title">
-            <h2 className="heading-sm" id={titleId}>{copy.TITLE}</h2>
-            {people && <span className="people-muted">{copy.peopleCount(people.length)}</span>}
+      {inBar ? (
+        <AdminBar
+          title={copy.TITLE}
+          titleId={titleId}
+          subtitle={people ? copy.peopleCount(people.length) : undefined}
+        >
+          {newButton}
+        </AdminBar>
+      ) : (
+        <div className="people-page__head">
+          <div className="people-page__text">
+            <div className="people-page__title">
+              <h2 className="heading-sm" id={titleId}>{copy.TITLE}</h2>
+              {people && <span className="people-muted">{copy.peopleCount(people.length)}</span>}
+            </div>
+            <p className="people-muted">{copy.DESCRIPTION}</p>
           </div>
-          <p className="people-muted">{copy.DESCRIPTION}</p>
+          {newButton}
         </div>
-        {newButton}
-      </div>
+      )}
       <form
         className="people-search"
         role="search"
@@ -250,7 +264,7 @@ export default function PeopleAdmin() {
       </form>
       {!panel.open && message && <p className="text-md" role="alert">{message}</p>}
       {content}
-      <SlideOver open={panel.open} title={title} onClose={() => close()}>
+      <SlideOver open={panel.open} title={title} subtitle={subtitle} onClose={() => close()}>
         {kind === 'match' ? (
           <PersonMatches
             key={person?.id}
