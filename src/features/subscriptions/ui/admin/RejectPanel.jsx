@@ -5,11 +5,9 @@ import { useState } from 'react';
 import {
   Button, Field, SlideOver, SlideOverActions,
 } from '../../../../components';
-import { formatDateOnlyOrNull } from '../../../../shared/dateOnly';
-import { todayInLima } from '../../../../shared/limaCalendar';
-import { STATE_LABEL, formatSoles } from '../subscriptionsCopy';
+import { formatSoles } from '../subscriptionsCopy';
 import {
-  CANCEL, DELETED_PERSON, REASON_HINT, REASON_LABEL, REASON_TOO_LONG, REJECT_TITLE, errorMessage,
+  CANCEL, REASON_HINT, REASON_LABEL, REASON_TOO_LONG, REJECT_TITLE, errorMessage, pendingSince,
 } from './adminCopy';
 import { subscriptionShape } from './shapes';
 
@@ -83,7 +81,7 @@ export default function RejectPanel({
     <SlideOver
       open={Boolean(row)}
       title={REJECT_TITLE}
-      subtitle={row && `${row.personFullName ?? DELETED_PERSON} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`}
+      subtitle={row && pendingSince(row)}
       onClose={onClose}
     >
       {row && (

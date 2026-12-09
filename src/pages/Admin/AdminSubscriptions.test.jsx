@@ -322,6 +322,18 @@ const pay = (dialog, { amount = '160', method = 'transfer', paidOn = '2026-12-01
 };
 
 describe('AdminSubscriptions confirm', () => {
+  it('names who asked and since when under the title of both panels', async () => {
+    const { user } = setup();
+    const subtitle = 'Carla Mendoza Ruiz · Pendiente desde el 1 de diciembre de 2026';
+    const confirm = await openConfirm(user);
+    expect(within(confirm).getByText(subtitle)).toHaveClass('slide-over__subtitle');
+    await user.click(within(confirm).getByRole('button', { name: 'Cancelar' }));
+
+    await user.click(within(screen.getByRole('row', { name: /Carla/ })).getByRole('button', { name: /^Rechazar / }));
+    const reject = await screen.findByRole('dialog', { name: 'Rechazar inscripción' });
+    expect(within(reject).getByText(subtitle)).toHaveClass('slide-over__subtitle');
+  });
+
   it('confirms the full plan with its payment, sends no plans, and reloads', async () => {
     const { user, subscriptionsAdmin } = setup();
     const dialog = await openConfirm(user);

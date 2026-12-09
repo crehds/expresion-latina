@@ -11,15 +11,13 @@ import {
   Button, SlideOver, SlideOverActions,
 } from '../../../../components';
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
-import { formatDateOnlyOrNull } from '../../../../shared/dateOnly';
 import { todayInLima } from '../../../../shared/limaCalendar';
 import PaymentFields from '../PaymentFields';
 import PlanEditor from '../PlanEditor';
-import { STATE_LABEL } from '../subscriptionsCopy';
 import {
-  AMOUNT_HINT, CANCEL, CONFIRM_TITLE, DELETED_PERSON,
+  AMOUNT_HINT, CANCEL, CONFIRM_TITLE,
   PAYMENT_TITLE, PLAN_ERROR, PLAN_HINT, errorMessage,
-  paymentErrors, planInvalid,
+  paymentErrors, pendingSince, planInvalid,
 } from './adminCopy';
 import { subscriptionShape } from './shapes';
 
@@ -132,7 +130,7 @@ export default function ConfirmPanel({
     <SlideOver
       open={Boolean(row)}
       title={CONFIRM_TITLE}
-      subtitle={row && `${row.personFullName ?? DELETED_PERSON} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`}
+      subtitle={row && pendingSince(row)}
       onClose={onClose}
     >
       {row && (

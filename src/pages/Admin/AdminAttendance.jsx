@@ -114,7 +114,8 @@ export default function AdminAttendance() {
   );
 
   // The people of the listed accounts only, read once per list; a failed read leaves every name
-  // as plain text (no file to open).
+  // as plain text (no file to open). The ids travel as one sorted string so the effect below
+  // reads again only when the set of accounts changes, not on every new array.
   const accountKey = view ? [...new Set(view.mismatched.map((r) => r.memberId))].sort().join(',') : '';
   useEffect(() => {
     if (!peopleAdmin || !accountKey) return undefined;
