@@ -1,6 +1,6 @@
 /**
- * What a viewer sees of attendance on the public schedule (Design D4): the control
- * state of one occurrence (`controlState`).
+ * What a viewer sees of attendance on the public schedule (Design D4): whether they get
+ * controls at all (`controlsShown`), and the control state of one occurrence (`controlState`).
  *
  * `controlState` mirrors the RLS policies in
  * supabase/migrations/20260924150000_attendance_confirmations.sql:
@@ -18,6 +18,23 @@ import { occurrenceKey } from './occurrences';
 const CONFIRM_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
+ * Whether the viewer gets attendance controls at all: an administrator (only the exact `true`),
+ * or a member with a period covering today in Lima. A membership is one way to sign up, never a
+ * gate: anyone else sees the schedule as a visitor does.
+ *
+ * @param {object} params
+ * @param {{periods: {startsOn: string, endsOn: string}[]}|null} params.membership
+ *   null for a visitor
+ * @param {Date} params.now
+ * @param {boolean} [params.isAdmin]
+ * @returns {boolean}
+ */
+export function controlsShown({ membership, now, isAdmin = false }) {
+  if (membership == null) return false;
+  return isAdmin === true || isActiveOn(membership.periods, todayInLima(now));
+}
+
+/**
  * @param {object} params
  * @param {object} params.occurrence one occurrence, from occurrenceOn/nextOccurrence
  * @param {Date} params.now
@@ -30,7 +47,6 @@ const CONFIRM_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
  *   Only the exact `true` counts, and the database stays the authority.
  * @returns {'hidden'|'uncovered'|'confirm'|'cancel'|'started'}
  */
-// eslint-disable-next-line import/prefer-default-export
 export function controlState({
   occurrence, now, membership, confirmedKeys, isAdmin = false,
 }) {
@@ -52,12 +68,8 @@ export function controlState({
   // above, are the only rules left for them.
   if (isAdmin === true) return 'confirm';
 
-  const { periods } = membership;
-
-  // A membership is one way to sign up, never a gate: with none active today the member
-  // sees the schedule as a visitor does.
-  if (!isActiveOn(periods, todayInLima(now))) return 'hidden';
-  if (!isActiveOn(periods, occurrence.classDate)) return 'uncovered';
+  if (!controlsShown({ membership, now })) return 'hidden';
+  if (!isActiveOn(membership.periods, occurrence.classDate)) return 'uncovered';
 
   return 'confirm';
 }

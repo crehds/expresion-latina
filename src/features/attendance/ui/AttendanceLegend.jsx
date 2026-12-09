@@ -1,6 +1,5 @@
-import { todayInLima } from '../../../shared/limaCalendar';
-import { isActiveOn } from '../../membership/domain/rules';
 import { useAttendance } from '../composition/AttendanceProvider';
+import { controlsShown } from '../domain/rules';
 import { CheckIcon, CrossIcon } from './AttendanceIcons';
 import {
   LEGEND_CANCEL_WORDS,
@@ -20,8 +19,8 @@ import './css/attendance-legend.css';
  * circle with the X), each with a name for a screen reader, so the sentence reads
  * the same aloud.
  *
- * It shows only where the controls show: an administrator, or a signed-in member
- * whose data was read and who has a period covering today in Lima. For a visitor, a
+ * It shows only where the controls show (`controlsShown`): an administrator, or a signed-in
+ * member whose data was read and who has a period covering today in Lima. For a visitor, a
  * member with no membership active today, a session that is loading, a disabled
  * backend, and data that is not there yet or could not be read, it renders nothing,
  * so the page stays what it was.
@@ -29,7 +28,7 @@ import './css/attendance-legend.css';
 function AttendanceLegend() {
   const { membership, isAdmin, now } = useAttendance();
 
-  if (!membership || !(isAdmin || isActiveOn(membership.periods, todayInLima(now)))) {
+  if (!controlsShown({ membership, isAdmin, now })) {
     return null;
   }
 
