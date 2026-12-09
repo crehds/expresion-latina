@@ -1,9 +1,11 @@
 -- class_roster names an account only where private.people_directory would (d4-follow-ups S6):
 -- the rule is repeated in its enrolled and makeup branches, so both are pinned here. It names a
 -- guest, lists the same people class_summaries counts as enrolled for a class not cancelled, and
--- gives the course's teacher the same people with no ids and no email.
+-- gives the course's teacher the same people with no ids and no email. A teacher sees an account's
+-- name only with its consent (the owner, 2026-12-09), here and in the single-class roster, which
+-- shares private.roster_name.
 begin;
-select plan(10);
+select plan(13);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data,
@@ -75,6 +77,11 @@ select results_eq(
   $$values ('Olga Ok'::text)$$,
   'fixture: the directory hides the account with no consent and the unconfirmed one');
 
+select is(private.roster_name(false, null, 'ffff0000-0000-0000-0000-0000000000b1', null, null, 'Nora NoConsent'),
+  null, 'roster_name: a teacher gets no name for an account without consent');
+select is(private.roster_name(false, null, 'ffff0000-0000-0000-0000-0000000000b3', null, null, 'Olga Ok'),
+  'Olga Ok', 'roster_name: a teacher gets the name of an account with consent');
+
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"ffff0000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select is(
@@ -111,6 +118,11 @@ select is(
   (select count(*)::int from public.class_roster('ffff0000-0000-0000-0000-000000000101', '2026-11-09', '19:00')
    where display_name like '%@%'),
   0, 'the teacher never gets an email');
+select results_eq(
+  $$select display_name from public.class_roster('ffff0000-0000-0000-0000-000000000101', '2026-11-02', '19:00')
+    order by display_name nulls last$$,
+  $$values ('Gina Guest'::text), ('Olga Ok'::text), ('Ugo Unconfirmed'::text), (null::text)$$,
+  'the teacher sees no name for the account without consent, and the others');
 select results_eq(
   $$select display_name from public.class_roster('ffff0000-0000-0000-0000-000000000101', '2026-11-09', '19:00')
     where kind = 'makeup' and display_name = 'Gina Guest'$$,

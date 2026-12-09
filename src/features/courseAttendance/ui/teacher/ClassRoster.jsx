@@ -7,8 +7,8 @@ import { useEffect, useState } from 'react';
 import useCourseAttendance from '../../composition/useCourseAttendance';
 import { longDay } from '../account/attendanceWords';
 import {
-  ABSENT, ATTENDED, ENROLLED, MAKEUP_HERE, MAKEUP_NOTE, ROSTER_FAILED, ROSTER_LABEL,
-  afterSummary, beforeSummary, momentLine,
+  ABSENT, ATTENDED, ENROLLED, HIDDEN_NAME_NOTE, MAKEUP_HERE, MAKEUP_NOTE, PARTICIPANT,
+  ROSTER_FAILED, ROSTER_LABEL, afterSummary, beforeSummary, momentLine,
 } from './teacherCopy';
 
 const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2)
@@ -69,12 +69,15 @@ export default function ClassRoster({
             <strong>{summaryLine()}</strong>
           </p>
           <ul className="my-classes__roster" aria-label={ROSTER_LABEL}>
-            {roster.map((row) => {
+            {roster.map((row, index) => {
               const [state, modifier] = stateOf(row);
+              const name = row.name ?? PARTICIPANT;
               return (
-                <li key={`${row.kind} ${row.name}`} className="my-classes__person">
-                  <span className="my-classes__avatar" aria-hidden="true">{initials(row.name)}</span>
-                  <span className="my-classes__name">{row.name}</span>
+                // Hidden names repeat "Participante"; the order is stable, so the index keys.
+                // eslint-disable-next-line react/no-array-index-key
+                <li key={`${row.kind} ${index}`} className="my-classes__person">
+                  <span className="my-classes__avatar" aria-hidden="true">{initials(name)}</span>
+                  <span className="my-classes__name">{name}</span>
                   {row.kind === 'makeup' && <span className="my-classes__chip my-classes__chip--makeup">{MAKEUP_HERE}</span>}
                   <span className={`my-classes__chip${modifier}`}>{state}</span>
                 </li>
@@ -82,6 +85,7 @@ export default function ClassRoster({
             })}
           </ul>
           <p className="my-classes__note">{MAKEUP_NOTE}</p>
+          {roster.some((row) => row.name == null) && <p className="my-classes__note">{HIDDEN_NAME_NOTE}</p>}
         </>
       )}
     </section>
