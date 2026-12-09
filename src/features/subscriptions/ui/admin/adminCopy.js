@@ -3,7 +3,9 @@
  * S8, S13), as the delivery 3 mockups write them. Shared labels live in `../subscriptionsCopy`.
  */
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
-import { PLAN_LABEL } from '../subscriptionsCopy';
+import { formatDateOnlyOrNull } from '../../../../shared/dateOnly';
+import { todayInLima } from '../../../../shared/limaCalendar';
+import { PLAN_LABEL, STATE_LABEL } from '../subscriptionsCopy';
 
 export const SUBSCRIPTIONS_TITLE = 'Inscripciones';
 export const SUBSCRIPTIONS_DESCRIPTION = 'Solicitudes que las personas hacen desde la web, también las de clases sueltas. Una pendiente de un curso no da lugar en la lista de la clase; una de clase suelta sí ocupa un lugar.';
@@ -66,6 +68,9 @@ const MESSAGES = new Map([
   [RESULT_CODES.DUPLICATE, 'Ya existe un registro igual. Recarga la página.'],
 ]);
 export const errorMessage = (code) => MESSAGES.get(code) ?? 'No pudimos guardar los cambios. Inténtalo de nuevo.';
+
+/** The subtitle of the confirm and reject panels: who asked, and since when it waits. */
+export const pendingSubtitle = (row) => `${row.personFullName ?? DELETED_PERSON} · ${STATE_LABEL.pending} desde el ${formatDateOnlyOrNull(todayInLima(new Date(row.createdAt)))}`;
 
 const WEEKDAY_FORMAT = {
   long: new Intl.DateTimeFormat('es-PE', {

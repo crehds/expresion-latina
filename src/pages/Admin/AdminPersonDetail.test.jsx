@@ -445,6 +445,17 @@ describe('AdminPersonDetail: Membresía payments', () => {
     expect(membership.listPeriods).toHaveBeenCalledTimes(2);
   });
 
+  it('takes the notice away when the admin starts something else', async () => {
+    const { user, membership } = await openTab(PERIODS);
+    membership.deletePeriod.mockResolvedValueOnce({ ok: false, code: 'NOT_FOUND' });
+    await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Eliminar/ }));
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar el pago' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Este pago ya no existe. Mostramos la lista al día.');
+
+    await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Editar/ }));
+    expect(screen.queryByText('Este pago ya no existe. Mostramos la lista al día.')).toBeNull();
+  });
+
   it('says the payment is gone when it was deleted elsewhere before a correction', async () => {
     const { user, membership } = await openTab(PERIODS);
     membership.updatePeriod.mockResolvedValueOnce({ ok: false, code: 'NOT_FOUND' });

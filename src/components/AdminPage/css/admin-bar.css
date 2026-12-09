@@ -60,6 +60,8 @@
 
 .admin-bar__actions .button {
   border-radius: var(--radius-md);
+  /* A worded action keeps one line; the title's ellipsis gives way instead. */
+  white-space: nowrap;
 }
 
 /*

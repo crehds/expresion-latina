@@ -1,8 +1,19 @@
+import { readFileSync } from 'node:fs';
+
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import AdminPage from './AdminPage';
 import { AdminBarContext } from './AdminBar';
+
+// A worded action in the phone bar stays on one line ("Eliminar profesor" broke in two);
+// the title, not the action, gives way.
+describe('AdminBar stylesheet', () => {
+  it('keeps a worded action on one line', () => {
+    const css = readFileSync('src/components/AdminPage/css/admin-bar.css', 'utf8');
+    expect(css).toMatch(/\.admin-bar__actions \.button\s*\{[^}]*white-space:\s*nowrap;/);
+  });
+});
 
 describe('AdminPage', () => {
   it('is a region named by the toolbar title', () => {
