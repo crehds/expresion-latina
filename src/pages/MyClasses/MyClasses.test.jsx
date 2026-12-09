@@ -41,11 +41,13 @@ function LoginProbe() {
   );
 }
 
-function renderPage({ session = signedIn, teacher = { teacherId: 't-1' }, mySingleClasses } = {}) {
+function renderPage({
+  session = signedIn, teacher = { teacherId: 't-1' }, mySingleClasses, roster = ROSTER,
+} = {}) {
   const courseAttendance = {
     myTeacher: vi.fn(async () => ok(teacher)),
     summaries: vi.fn(async () => ok([CLASS])),
-    roster: vi.fn(async () => ok(ROSTER)),
+    roster: vi.fn(async () => ok(roster)),
   };
   const services = {
     courseAttendance,
@@ -105,6 +107,29 @@ describe('MyClasses', () => {
     expect(within(roster).queryAllByRole('button')).toHaveLength(0);
     expect(within(roster).queryAllByRole('checkbox')).toHaveLength(0);
     expect(service.roster).toHaveBeenCalledWith({ courseId: 'c-1', date: '2026-12-21', startsAt: '19:00' });
+    expect(screen.queryByText(/«Participante»/)).not.toBeInTheDocument();
+  });
+
+  // The owner, 2026-12-09: an account that did not give its consent shows no name to a teacher;
+  // the teacher still counts it, as "Participante", and a note says why.
+  it('shows a person whose name is hidden as "Participante", and says why', async () => {
+    renderPage({
+      roster: [
+        { kind: 'enrolled', name: 'Ana Quispe Mamani', absent: false },
+        { kind: 'enrolled', name: null, absent: false },
+        { kind: 'enrolled', name: null, absent: true },
+      ],
+    });
+
+    const roster = await screen.findByRole('list', { name: 'Lista de la clase' });
+    const rows = within(roster).getAllByRole('listitem').map((row) => row.textContent);
+    expect(rows).toEqual([
+      expect.stringContaining('Ana Quispe MamaniAsistió'),
+      expect.stringContaining('ParticipanteAsistió'),
+      expect.stringContaining('ParticipanteFaltó'),
+    ]);
+    expect(screen.getByText('«Participante» es una persona que no dio su consentimiento para mostrar su nombre.'))
+      .toBeInTheDocument();
   });
 
   it('colours each chip of an ended class by its state, as the mockup does', async () => {
@@ -175,6 +200,17 @@ describe('MyClasses', () => {
 
       expect(within(card).getAllByRole('listitem')).toHaveLength(18);
       expect(within(card).queryAllByRole('checkbox')).toHaveLength(0);
+    });
+
+    it('shows a person whose name is hidden as "Participante", and says why', async () => {
+      renderPage({ mySingleClasses: singles([SINGLE], [{ name: null, absent: false }, { name: 'Carla Mendoza', absent: false }]) });
+
+      const list = await screen.findByRole('list', { name: 'Inscritos a la clase suelta' });
+      expect(await within(list).findByText('Participante')).toBeInTheDocument();
+      expect(within(list).getByText('Carla Mendoza')).toBeInTheDocument();
+      const card = list.closest('section');
+      expect(within(card).getByText('«Participante» es una persona que no dio su consentimiento para mostrar su nombre.'))
+        .toBeInTheDocument();
     });
 
     it('marks who did not come', async () => {

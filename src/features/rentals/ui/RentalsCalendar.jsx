@@ -70,7 +70,7 @@ export default function RentalsCalendar() {
   return (
     <AdminPage
       title={copy.CALENDAR_TITLE}
-      actions={<Button variant="primary" onClick={() => openRental('new')}>{copy.NEW_RENTAL}</Button>}
+      actions={<Button variant="primary" data-creates onClick={() => openRental('new')}>{copy.NEW_RENTAL}</Button>}
     >
       <RoomAgenda
         rows={data.rows}

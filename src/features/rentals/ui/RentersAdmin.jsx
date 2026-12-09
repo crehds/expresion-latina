@@ -110,7 +110,7 @@ export default function RentersAdmin() {
     <AdminPage
       title={copy.RENTERS_TITLE}
       description={renterCopy.rentersSummary(renters.length)}
-      actions={<Button variant="primary" onClick={() => open('new')}>{copy.NEW_RENTER}</Button>}
+      actions={<Button variant="primary" data-creates onClick={() => open('new')}>{copy.NEW_RENTER}</Button>}
     >
       {!panel.open && message && <p className="text-md" role="alert">{message}</p>}
       {renters.length === 0 ? (

@@ -35,7 +35,7 @@ export default function RentalsList() {
   }
 
   const newRental = (variant) => (
-    <Button variant={variant} onClick={() => openRental('new')}>{copy.NEW_RENTAL}</Button>
+    <Button variant={variant} data-creates onClick={() => openRental('new')}>{copy.NEW_RENTAL}</Button>
   );
   const nothing = data.rentals.length === 0 && data.recurringRentals.length === 0;
 

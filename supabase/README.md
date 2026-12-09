@@ -478,7 +478,10 @@ deleted.
   the admin and for the teacher linked to the course; cancelled classes are
   left out of the summaries. A linked teacher also reads their own
   `teacher_accounts` row. A teacher sees names only: no email, phone or id, and
-  no plan kind or class count; the admin also gets the person and plan ids.
+  no plan kind or class count; the admin also gets the person and plan ids. A
+  teacher gets an account's name only when it gave its consent (in both
+  rosters, through `private.roster_name`); the screens show "Participante"
+  instead and say why.
   The screens: `/admin/attendance` (the week), `/admin/attendance/class/:courseId/:date/:startsAt`
   (one class's list, where the admin marks "Faltó"), the "Asistencia" tab of a
   person's file (`/admin/people/:id`, with "Registrar recuperación" and

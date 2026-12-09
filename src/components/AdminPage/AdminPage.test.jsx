@@ -13,6 +13,15 @@ describe('AdminBar stylesheet', () => {
     const css = readFileSync('src/components/AdminPage/css/admin-bar.css', 'utf8');
     expect(css).toMatch(/\.admin-bar__actions \.button\s*\{[^}]*white-space:\s*nowrap;/);
   });
+
+  // The owner, 2026-12-09: the "+" shows only on an action that creates something, so a
+  // primary "Guardar" in the bar keeps its words.
+  it('draws the "+" only on an action marked as creating something', () => {
+    const css = readFileSync('src/components/AdminPage/css/admin-bar.css', 'utf8');
+    expect(css).not.toMatch(/\.admin-bar__actions \.button--primary\s*[{:]/);
+    expect(css).toMatch(/\.admin-bar__actions \.button\[data-creates\]\s*\{[^}]*font-size:\s*0;/);
+    expect(css).toMatch(/\.admin-bar__actions \.button\[data-creates\]::after\s*\{/);
+  });
 });
 
 describe('AdminPage', () => {

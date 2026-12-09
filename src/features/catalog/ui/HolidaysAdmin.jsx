@@ -100,7 +100,7 @@ export default function HolidaysAdmin() {
   return (
     <AdminPage
       title={copy.HOLIDAYS_TITLE}
-      actions={<Button variant="primary" onClick={() => open('new')}>{copy.NEW_TITLE}</Button>}
+      actions={<Button variant="primary" data-creates onClick={() => open('new')}>{copy.NEW_TITLE}</Button>}
     >
       {!panel.open && message && <p role="alert">{message}</p>}
       <DataTable

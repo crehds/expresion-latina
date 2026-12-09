@@ -130,7 +130,7 @@ export default function TeachersAdmin() {
   return (
     <AdminPage
       title={TITLE}
-      actions={<Button variant="primary" onClick={() => { setNotice(''); setPanelOpen(true); }}>{NEW_TEACHER}</Button>}
+      actions={<Button variant="primary" data-creates onClick={() => { setNotice(''); setPanelOpen(true); }}>{NEW_TEACHER}</Button>}
     >
       {notice && <p className="text-md teachers-admin__alert" role="alert">{notice}</p>}
       <DataTable

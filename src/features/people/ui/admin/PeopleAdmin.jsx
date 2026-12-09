@@ -199,7 +199,7 @@ export default function PeopleAdmin() {
     },
   ];
 
-  const newButton = <Button variant="primary" onClick={() => open('form', undefined)}>{copy.NEW}</Button>;
+  const newButton = <Button variant="primary" data-creates onClick={() => open('form', undefined)}>{copy.NEW}</Button>;
   let content;
   if (loadFailed) content = <PageState kind="error" message={copy.LOAD_ERROR} onRetry={() => load()} />;
   else if (!people) content = <PageState kind="loading" message={copy.LOADING} />;

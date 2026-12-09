@@ -27,6 +27,9 @@ export const ROSTER_LABEL = 'Lista de la clase';
 export const ROSTER_FAILED = 'No pudimos cargar la lista de esta clase.';
 export const MAKEUP_HERE = 'Recupera aquí';
 export const MAKEUP_NOTE = '«Recupera aquí» es una persona que falta a otra clase y la recupera en esta. Solo ves nombres y asistencia.';
+// The owner, 2026-12-09: a person who did not give consent shows no name, only this word.
+export const PARTICIPANT = 'Participante';
+export const HIDDEN_NAME_NOTE = '«Participante» es una persona que no dio su consentimiento para mostrar su nombre.';
 export const ATTENDED = 'Asistió';
 export const ABSENT = 'Faltó';
 export const ENROLLED = 'Inscrito';

@@ -852,6 +852,7 @@ describe('AdminPersonDetail on a phone', () => {
     expect(within(file).queryByRole('button', { name: 'Nueva suscripción' })).not.toBeInTheDocument();
     expect(within(file).getByRole('link', { name: 'Editar' })).toBeInTheDocument();
 
+    expect(within(bar).getByRole('button', { name: 'Nueva suscripción' })).toHaveAttribute('data-creates');
     await user.click(within(bar).getByRole('button', { name: 'Nueva suscripción' }));
     expect(where()).toBe('/admin/people/p-1?subscribe=1');
   });

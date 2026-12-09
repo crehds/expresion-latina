@@ -64,7 +64,7 @@ export default function RoomWeek({
     <AdminPage
       title={copy.CALENDAR_TITLE}
       description={calendarCopy.roomAndWeek(room.name, dates[0], dates[6])}
-      actions={<Button variant="primary" onClick={onNewRental}>{copy.NEW_RENTAL}</Button>}
+      actions={<Button variant="primary" data-creates onClick={onNewRental}>{copy.NEW_RENTAL}</Button>}
     >
       <div className="rentals-week__bar">
         {rows.rooms.length > 1 && (
