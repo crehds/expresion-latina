@@ -77,11 +77,12 @@ export default function PeopleAdmin() {
 
   if (!admin) return null;
 
-  // `?edit=<id>&from=file` comes from the person's file: closing or saving goes back to it.
+  // `?edit=<id>&from=file` comes from the person's file: closing or saving goes back to it, with
+  // the file's own origin, which the file handed over in the router state.
   const close = ({ stay = false } = {}) => {
     setPanel((previous) => ({ ...previous, open: false }));
     if (editId && searchParams.get('from') === 'file' && !stay) {
-      navigate(`/admin/people/${editId}`, { replace: true });
+      navigate(`/admin/people/${editId}`, { replace: true, state: location.state });
     } else if (editId) {
       searchParams.delete('from');
       searchParams.delete('edit');

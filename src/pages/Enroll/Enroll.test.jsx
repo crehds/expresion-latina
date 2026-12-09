@@ -6,7 +6,9 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PropTypes from 'prop-types';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  MemoryRouter, Route, Routes, useLocation,
+} from 'react-router-dom';
 
 import SessionContext from '../../features/accounts/composition/SessionProvider';
 import { ContentContext } from '../../features/catalog/composition/ContentProvider';
@@ -25,6 +27,17 @@ const CONTENT = {
   studio: { whatsapp: '+51 960 507 583' },
   whatsappLink: 'https://wa.me/51960507583',
 };
+
+// The login page, showing where it was told to come back to after signing in.
+function LoginProbe() {
+  const { state } = useLocation();
+  return (
+    <>
+      <p>login</p>
+      <p>{`back to ${state?.from ?? 'nowhere'}`}</p>
+    </>
+  );
+}
 
 function setup({
   session = SIGNED_IN, now = BEFORE, subscriptions = {}, path = '/enroll', loadCatalog = undefined,
@@ -51,7 +64,7 @@ function setup({
               <Routes>
                 <Route path="/enroll" element={children} />
                 <Route path="/account" element={<p>mi cuenta</p>} />
-                <Route path="/login" element={<p>login</p>} />
+                <Route path="/login" element={<LoginProbe />} />
               </Routes>
             </SessionContext.Provider>
           </ContentContext.Provider>
@@ -144,6 +157,15 @@ describe('a visitor', () => {
     expect(screen.queryByRole('button', { name: 'Enviar solicitud' })).not.toBeInTheDocument();
     expect(screen.getByText(/Al volver, elige de nuevo/)).toBeInTheDocument();
     expect(screen.queryByText(/se queda aquí/)).not.toBeInTheDocument();
+  });
+
+  it.each(['Ingresar', 'Crear una cuenta'])('"%s" tells the login page to come back to this choice', async (name) => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    setup({ session: SIGNED_OUT, path: '/enroll?course=c-salsa' });
+
+    await user.click(await screen.findByRole('link', { name }));
+
+    expect(await screen.findByText('back to /enroll?course=c-salsa')).toBeInTheDocument();
   });
 
   it('links back to all the classes', async () => {

@@ -89,6 +89,16 @@ const PERIODS = [{
   id: 'q-1', memberId: 'a-1', startsOn: '2026-10-15', endsOn: '2026-11-15',
 }];
 
+function ListStub() {
+  const { state } = useLocation();
+  return (
+    <>
+      <p>Lista de personas</p>
+      <p data-testid="list-state">{JSON.stringify(state?.back ?? null)}</p>
+    </>
+  );
+}
+
 function Where() {
   const { pathname, search } = useLocation();
   return <p data-testid="where">{`${pathname}${search}`}</p>;
@@ -131,7 +141,7 @@ function setup({
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
-          <Route path="/admin/people" element={<p>Lista de personas</p>} />
+          <Route path="/admin/people" element={<ListStub />} />
           <Route path="/admin/people/:personId/merge" element={<p>Unir personas</p>} />
         </Routes>
         <Where />
@@ -209,6 +219,16 @@ describe('AdminPersonDetail: the file', () => {
     expect(screen.getAllByRole('tab').map((t) => t.textContent))
       .toEqual(['Suscripciones', 'Pagos', 'Membresía']);
     expect(screen.getByRole('tab', { name: 'Suscripciones' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('hands its own "Volver" to the edit form, so a save comes back with it', async () => {
+    const user = userEvent.setup();
+    const back = { to: '/admin/people?q=rosa', label: 'Volver a personas' };
+    setup({ path: { pathname: '/admin/people/p-1', state: { back } } });
+
+    await user.click(await screen.findByRole('link', { name: 'Editar' }));
+
+    expect(await screen.findByTestId('list-state')).toHaveTextContent(JSON.stringify(back));
   });
 
   it('a person without an account has no Membresía, even asked by address', async () => {

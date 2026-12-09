@@ -380,6 +380,17 @@ describe('AdminPeople', () => {
     expect(await screen.findByTestId('file-state')).toBeInTheDocument();
   });
 
+  it('gives the file back its own "Volver" after a save', async () => {
+    const user = userEvent.setup();
+    const back = { to: '/admin/people?q=rosa', label: 'Volver a personas' };
+    const admin = renderPage({}, { pathname: '/admin/people', search: '?edit=p1&from=file', state: { back } });
+    await screen.findByRole('dialog', { name: 'Editar Rosa Huamán Torres' });
+    await user.click(within(dialog()).getByRole('button', { name: 'Guardar persona' }));
+    await waitFor(() => expect(admin.save).toHaveBeenCalled());
+
+    expect(await screen.findByTestId('file-state')).toHaveTextContent(JSON.stringify(back));
+  });
+
   it('goes back to the file when the panel is closed, and stays on the list without from=file', async () => {
     const user = userEvent.setup();
     renderPage({}, '/admin/people?edit=p1&from=file');

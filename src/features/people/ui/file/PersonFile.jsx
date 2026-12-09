@@ -167,7 +167,7 @@ export default function PersonFile({ personId }) {
           </div>
         </div>
         <div className="person-file__actions">
-          <Link className="button button--secondary button--md" to={`/admin/people?edit=${person.id}&from=file`}>Editar</Link>
+          <Link className="button button--secondary button--md" to={`/admin/people?edit=${person.id}&from=file`} state={location.state}>Editar</Link>
           <Button variant="primary" onClick={subscribe}>Nueva suscripción</Button>
         </div>
       </div>
