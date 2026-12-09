@@ -427,6 +427,29 @@ describe('AdminPersonDetail: Membresía payments', () => {
     await user.click(screen.getByRole('button', { name: 'Sí, eliminar el pago' }));
     expect(membership.deletePeriod).toHaveBeenCalledWith('q-1');
     await waitFor(() => expect(membership.listPeriods).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Este pago ya no existe. Mostramos la lista al día.')).toBeNull();
+  });
+
+  it('says the payment is gone when it was deleted elsewhere before the delete', async () => {
+    const { user, membership } = await openTab(PERIODS);
+    membership.deletePeriod.mockResolvedValueOnce({ ok: false, code: 'NOT_FOUND' });
+    await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Eliminar/ }));
+    await user.click(screen.getByRole('button', { name: 'Sí, eliminar el pago' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Este pago ya no existe. Mostramos la lista al día.');
+    expect(screen.queryByText('¿Eliminar este pago? Esta acción no se puede deshacer.')).toBeNull();
+    expect(membership.listPeriods).toHaveBeenCalledTimes(2);
+  });
+
+  it('says the payment is gone when it was deleted elsewhere before a correction', async () => {
+    const { user, membership } = await openTab(PERIODS);
+    membership.updatePeriod.mockResolvedValueOnce({ ok: false, code: 'NOT_FOUND' });
+    await user.click(within(rowOf('Del 15 de octubre de 2026 al 15 de noviembre de 2026')).getByRole('button', { name: /^Editar/ }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Editar pago' })).getByRole('button', { name: 'Guardar' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Este pago ya no existe. Mostramos la lista al día.');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar pago' })).toBeNull());
+    expect(membership.listPeriods).toHaveBeenCalledTimes(2);
   });
 
   it.each([

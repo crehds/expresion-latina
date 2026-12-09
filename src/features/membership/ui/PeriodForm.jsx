@@ -19,6 +19,9 @@
  * stays off while it waits, and a second submit in the same instant is ignored,
  * so one press cannot record a payment twice. The dates stay as they were after a
  * failure, so they can be changed and sent again.
+ *
+ * It lives in a side panel (`SlideOver`), whose title names it, and its buttons are the
+ * panel's (`SlideOverActions`).
  */
 import PropTypes from 'prop-types';
 import {
@@ -34,8 +37,6 @@ import {
   ADD_ONE_MONTH,
   ADD_ONE_YEAR,
   CANCEL,
-  CREATE_PERIOD_TITLE,
-  EDIT_PERIOD_TITLE,
   END_SHORTCUTS_LABEL,
   ENDS_ON_LABEL,
   SAVE_PERIOD,
@@ -107,9 +108,8 @@ DateField.propTypes = {
 };
 
 export default function PeriodForm({
-  periods = [], period = undefined, panel = false, onSubmit, onCancel,
+  periods = [], period = undefined, onSubmit, onCancel,
 }) {
-  const titleId = useId();
   const [values, setValues] = useState(() => initialValues(period, periods));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -167,17 +167,7 @@ export default function PeriodForm({
   };
 
   return (
-    <form
-      className={panel ? 'period-form period-form--panel' : 'period-form'}
-      noValidate
-      aria-labelledby={panel ? undefined : titleId}
-      onSubmit={handleSubmit}
-    >
-      {!panel && (
-        <h4 className="heading-xs period-form__title" id={titleId}>
-          {period ? EDIT_PERIOD_TITLE : CREATE_PERIOD_TITLE}
-        </h4>
-      )}
+    <form className="period-form" noValidate onSubmit={handleSubmit}>
       {failureCode && (
         <p className="period-form__alert" role="alert">{savePeriodErrorMessage(failureCode)}</p>
       )}
@@ -187,7 +177,7 @@ export default function PeriodForm({
         onChange={setField('startsOn')}
         error={periodFieldMessage('startsOn', errors.startsOn)}
         inputRef={startsOnRef}
-        hint={panel && !period && startAfter(periods) !== todayInLima(new Date())
+        hint={!period && startAfter(periods) !== todayInLima(new Date())
           ? START_HINT : undefined}
       />
       <DateField
@@ -206,23 +196,12 @@ export default function PeriodForm({
           </button>
         </div>
       </DateField>
-      {panel ? (
-        <SlideOverActions>
-          <Button variant="primary" type="submit" disabled={saving}>
-            {saving ? SAVING_PERIOD : SAVE_PERIOD}
-          </Button>
-          <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
-        </SlideOverActions>
-      ) : (
-        <div className="period-form__actions">
-          <button type="submit" className="period-form__button period-form__button--primary" disabled={saving}>
-            {saving ? SAVING_PERIOD : SAVE_PERIOD}
-          </button>
-          <button type="button" className="period-form__button" disabled={saving} onClick={onCancel}>
-            {CANCEL}
-          </button>
-        </div>
-      )}
+      <SlideOverActions>
+        <Button variant="primary" type="submit" disabled={saving}>
+          {saving ? SAVING_PERIOD : SAVE_PERIOD}
+        </Button>
+        <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
+      </SlideOverActions>
     </form>
   );
 }
@@ -232,8 +211,6 @@ PeriodForm.propTypes = {
   periods: PropTypes.arrayOf(PropTypes.shape({ endsOn: PropTypes.string })),
   /** The payment to correct; without it the form records a new one. */
   period: PropTypes.shape({ startsOn: PropTypes.string, endsOn: PropTypes.string }),
-  /** Inside a side panel: no title or card, the buttons pinned at the bottom. */
-  panel: PropTypes.bool,
   /** Takes `{ startsOn, endsOn }` and resolves to a result (`{ ok }` or `{ ok: false, code }`). */
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,

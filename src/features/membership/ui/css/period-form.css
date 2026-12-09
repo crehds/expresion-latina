@@ -1,25 +1,14 @@
 /*
- * The form of one payment: a title, the two dates with the shortcuts for the end
- * under the second, and the buttons. The fields and the buttons follow the ones
- * of the sign-in forms (auth-forms.css); the accent goes to the one thing the
- * administrator presses. The form is a card, so its fields sit on the page
- * colour to stand out from it.
+ * The form of one payment, inside a side panel that is its card: the two dates with
+ * the shortcuts for the end under the second, then the panel's buttons. The fields
+ * follow the ones of the sign-in forms (auth-forms.css).
  */
 .period-form {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  max-width: 44rem;
-  padding: var(--space-sm);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
   font-size: 1.6rem;
   line-height: 2.4rem;
-}
-
-.period-form__title {
-  margin: 0;
 }
 
 .period-form__field {
@@ -70,15 +59,13 @@
   line-height: 2rem;
 }
 
-.period-form__shortcuts,
-.period-form__actions {
+.period-form__shortcuts {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2xs);
 }
 
-.period-form__shortcut,
-.period-form__button {
+.period-form__shortcut {
   min-height: 4.4rem;
   padding: 1.2rem 2rem;
   border: 1px solid var(--surface-border-strong);
@@ -88,34 +75,13 @@
   cursor: pointer;
 }
 
-.period-form__button--primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--text-on-accent);
-}
-
-.period-form__shortcut:hover,
-.period-form__button:hover:not(:disabled) {
+.period-form__shortcut:hover {
   border-color: var(--accent);
 }
 
-.period-form__shortcut:focus-visible,
-.period-form__button:focus-visible {
+.period-form__shortcut:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-.period-form__button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-/* In a side panel the panel is the card: no frame, no width cap. */
-.period-form--panel {
-  max-width: none;
-  padding: 0;
-  border: 0;
-  background: transparent;
 }
 
 .period-form__hint {

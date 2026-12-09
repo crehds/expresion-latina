@@ -38,7 +38,7 @@
  * refused when it overlaps (the real 23P01, read off the response). A payment
  * deleted with SQL behind the page's back is then corrected, and another one
  * deleted, to see the real answer of no row matched (NOT_FOUND) twice (the tab closes
- * the panel or the question and shows the list again, with no notice); the last
+ * the panel or the question, shows the list again and says "Este pago ya no existe."); the last
  * payment is deleted with its two-step confirmation.
  * Then the keep-alive notice: a heartbeat four days old shows it,
  * `public.keepalive()` takes it away, and no row at all shows none either.
@@ -620,6 +620,7 @@ async function expectPaymentGone(page, answer, gone, step) {
   assert.equal(response.status(), 200, `${step}: la base no contestó con un 200`);
   assert.deepEqual(await response.json(), [], `${step}: la base debía contestar que ninguna fila coincidió`);
   await page.getByText(gone, { exact: true }).waitFor({ state: 'detached' });
+  await page.getByRole('status').filter({ hasText: 'Este pago ya no existe. Mostramos la lista al día.' }).waitFor();
 }
 
 // Before the account is promoted, and the promotion itself.

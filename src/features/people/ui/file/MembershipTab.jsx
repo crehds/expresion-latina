@@ -23,6 +23,7 @@ import {
   INACTIVE,
   NO_PERIODS,
   PERIODS_TITLE,
+  PERIOD_GONE,
   PERIOD_STATE_LABEL,
   deletePeriodLabel,
   editPeriodLabel,
@@ -39,11 +40,14 @@ export default function MembershipTab({ person, periods, reload }) {
   const membership = useMembership();
   const [panel, setPanel] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [notice, setNotice] = useState(null);
   const today = todayInLima(new Date());
 
-  // Reads again when the stored payments may differ from the screen; says whether to close.
+  // Reads again when the stored payments may differ from the screen; says whether to close. A
+  // payment deleted elsewhere closes too, and the tab says so above the list read again.
   const settle = async (result) => {
     const gone = result.code === RESULT_CODES.NOT_FOUND;
+    setNotice(gone ? PERIOD_GONE : null);
     if (result.ok || gone || result.code === RESULT_CODES.OVERLAP) await reload();
     return result.ok || gone;
   };
@@ -70,6 +74,7 @@ export default function MembershipTab({ person, periods, reload }) {
         <Button variant="primary" onClick={() => setPanel({})}>{ADD_PERIOD}</Button>
       </div>
       <h3 className="text-md person-file__pass-title">{PERIODS_TITLE}</h3>
+      {notice && <p className="text-md" role="status">{notice}</p>}
       <div className="person-file__periods data-table">
         <table className="data-table__table">
           <caption className="sr-only">{PERIODS_TITLE}</caption>
@@ -130,7 +135,6 @@ export default function MembershipTab({ person, periods, reload }) {
           <>
             <p className="text-md">{person.fullName}</p>
             <PeriodForm
-              panel
               key={panel.period?.id ?? 'new'}
               period={panel.period}
               periods={periods}

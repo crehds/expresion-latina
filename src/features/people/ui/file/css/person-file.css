@@ -298,7 +298,13 @@
   white-space: nowrap;
 }
 
+/* A row's text sits level with its buttons; while the delete question is open under the
+   range, the row's cells line up at the top instead. */
 .person-file__periods td {
+  vertical-align: middle;
+}
+
+.person-file__periods tr:has(.person-file__confirm) td {
   vertical-align: top;
 }
 
