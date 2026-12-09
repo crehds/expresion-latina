@@ -26,21 +26,17 @@ WhatsappLink.propTypes = { href: PropTypes.string };
 
 /**
  * What a signed-in member sees under one class of the public schedule
- * (Spec: Confirm Attendance, Cancel Attendance, Inactive Member Schedule View).
+ * (Spec: Confirm Attendance, Cancel Attendance).
  * Presentational: the container decides the state and runs the actions.
  *
  * - `confirm`: a light round toggle that is not pressed, an outline with a CHECK
  *   (the action is to confirm), and the date of the class it is for;
- * - `inactive`: the very same toggle, for a member with no active membership. What a
- *   tap does is the container's business (it asks the member to enrol and calls no
- *   server), and the control cannot tell the difference;
  * - `cancel`: the same toggle pressed, filled with an X (the action is to cancel), the
  *   caption "Vas a esta clase" with a small check, and the date;
  * - `uncovered`: the membership runs out before this class, with the last day it
  *   covers and the link to WhatsApp, when there is one;
- * - anything else (`hidden`, `started`): nothing. A membership that is not active
- *   today is said by the prompt that a tap on the check opens, and a card does not
- *   repeat it.
+ * - anything else (`hidden`, `started`): nothing. A member with no membership active
+ *   today gets `hidden`: the membership is never a gate, so the card says nothing.
  *
  * The toggle has no text. Its accessible name is the action it performs, so it
  * changes with the state ("Confirmar asistencia", "Cancelar asistencia"), and
@@ -65,7 +61,7 @@ function AttendanceControl({
   const date = classDateText(classDate);
 
   let body = null;
-  if (state === 'confirm' || state === 'inactive' || state === 'cancel') {
+  if (state === 'confirm' || state === 'cancel') {
     const confirming = state !== 'cancel';
     body = (
       <div className="attendance-control__row">

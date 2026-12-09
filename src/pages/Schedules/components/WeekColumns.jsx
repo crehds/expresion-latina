@@ -5,7 +5,7 @@ import DayAgenda from './DayAgenda';
 import '../css/week-columns.css';
 
 /**
- * The whole week side by side, one column per day that holds classes.
+ * The whole week side by side, one column per day it is given.
  *
  * Columns are independent lists, not rows of a grid. The academy runs sixty
  * and ninety minute classes from the same start time, and one lone morning

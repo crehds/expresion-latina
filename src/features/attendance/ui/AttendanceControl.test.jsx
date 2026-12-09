@@ -147,41 +147,6 @@ describe('AttendanceControl', () => {
     });
   });
 
-  // The card of a member with no active membership shows the same check as everyone's:
-  // the container decides that tapping it opens the prompt to enrol and calls no server.
-  describe('state inactive', () => {
-    it('shows the same check toggle as a member who can confirm, with the date', () => {
-      renderControl({ state: 'inactive' });
-
-      const toggle = screen.getByRole('button', { name: 'Confirmar asistencia' });
-      expect(toggle).toBeEnabled();
-      expect(toggle).toHaveAttribute('aria-pressed', 'false');
-      expect(toggle.querySelector('svg.attendance-icon--check')).toBeInTheDocument();
-      expect(toggle).toHaveAccessibleDescription('Próxima clase: 26 de octubre de 2026');
-    });
-
-    it('says nothing of its own: no message and no link', () => {
-      renderControl({ state: 'inactive' });
-
-      expect(screen.queryByText(/Tu membresía/)).toBeNull();
-      expect(screen.queryByRole('link')).toBeNull();
-      expect(screen.queryByText('Vas a esta clase')).toBeNull();
-    });
-
-    it('hands the tap to onConfirm, like the confirm state, and is busy like it', async () => {
-      const { onConfirm, onCancel, rerender } = renderControl({ state: 'inactive' });
-
-      await userEvent.click(screen.getByRole('button', { name: 'Confirmar asistencia' }));
-      expect(onConfirm).toHaveBeenCalledTimes(1);
-      expect(onCancel).not.toHaveBeenCalled();
-
-      rerender(
-        <AttendanceControl state="inactive" classDate="2026-10-26" busy onConfirm={onConfirm} onCancel={onCancel} />,
-      );
-      expect(screen.getByRole('button', { name: 'Confirmar asistencia' })).toBeDisabled();
-    });
-  });
-
   describe('state uncovered', () => {
     it('says the day the membership runs to, with the link and no button', () => {
       renderControl({ state: 'uncovered', coveredThrough: '2026-10-31' });
@@ -218,16 +183,6 @@ describe('AttendanceControl', () => {
       renderControl({ state: 'confirm', errorCode: 'STARTED' });
 
       expect(screen.getByRole('alert')).toHaveTextContent('Esta clase ya empezó.');
-    });
-
-    // The data may have just changed under the member: a refusal can sit on a card
-    // the page has already moved to "inactive", and it still says which class failed.
-    it('shows next to the check of an inactive card, since the data may have just changed', () => {
-      renderControl({ state: 'inactive', errorCode: 'NETWORK' });
-
-      expect(screen.getByRole('alert')).toHaveTextContent('No hay conexión.');
-      expect(screen.getByRole('button', { name: 'Confirmar asistencia' })).toBeInTheDocument();
-      expect(screen.queryByRole('link')).toBeNull();
     });
 
     it('shows next to the toggle of a confirmed class too', () => {

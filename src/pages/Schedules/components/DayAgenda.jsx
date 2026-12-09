@@ -36,12 +36,7 @@ function DayAgenda({
   return (
     <section className="day-agenda" aria-label={day.name}>
       {entries.length === 0 ? (
-        <p className="text-sm day-agenda__empty">
-          No hay clases los
-          {' '}
-          {day.name.toLowerCase()}
-          .
-        </p>
+        <p className="text-sm day-agenda__empty">Sin clases este día.</p>
       ) : (
         <ol className="day-agenda__list">
           {entries.map(({
