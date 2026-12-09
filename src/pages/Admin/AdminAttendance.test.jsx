@@ -306,9 +306,9 @@ describe('AdminAttendance', () => {
   describe('Clases que cambiaron (S14)', () => {
     // The people of the directory: the accounts of the confirmations, but Dani's, have a person.
     const peopleAdmin = () => ({
-      search: vi.fn(async () => ok(['Ana Perez', 'Beto Ruiz', 'Carla Soto'].map((name) => ({
-        id: `p-${name.split(' ')[0]}`, accountId: `id-${name}`, fullName: name,
-      })))),
+      personIdsOf: vi.fn(async (accountIds) => ok(['Ana Perez', 'Beto Ruiz', 'Carla Soto']
+        .map((name) => ({ id: `p-${name.split(' ')[0]}`, accountId: `id-${name}` }))
+        .filter((p) => accountIds.includes(p.accountId)))),
     });
     const withPeople = (extra = {}) => ({ extra: { peopleAdmin: peopleAdmin(), ...extra } });
 
@@ -358,11 +358,20 @@ describe('AdminAttendance', () => {
       expect(screen.getByTestId('arrived')).toHaveTextContent(
         '/admin/people/p-Beto {"back":{"to":"/admin/attendance?dias=2026-10-21","label":"Volver a asistencia"}}',
       );
-      expect(extra.peopleAdmin.search).toHaveBeenCalledTimes(1);
+      expect(extra.peopleAdmin.personIdsOf).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks only for the people of the confirmations that left the schedule', async () => {
+      const { extra } = withPeople();
+      renderPage(answer([row('Ana Perez'), offSchedule('Carla Soto'), offSchedule('Beto Ruiz')]), { extra });
+      await screen.findByRole('region', { name: CHANGED });
+
+      await waitFor(() => expect(extra.peopleAdmin.personIdsOf)
+        .toHaveBeenCalledWith(['id-Beto Ruiz', 'id-Carla Soto']));
     });
 
     it('shows every name as plain text when the people cannot be read', async () => {
-      const extra = { peopleAdmin: { search: vi.fn(async () => ({ ok: false, code: 'UNKNOWN' })) } };
+      const extra = { peopleAdmin: { personIdsOf: vi.fn(async () => ({ ok: false, code: 'UNKNOWN' })) } };
       renderPage(answer([offSchedule('Beto Ruiz')]), { extra });
       const mismatch = await screen.findByRole('region', { name: CHANGED });
       fireEvent.click(within(mismatch).getByRole('button', { expanded: false }));
