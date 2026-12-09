@@ -51,6 +51,15 @@ export function createPeopleAdminAdapter(getClient) {
       (rows) => list(rows, toPerson),
     ),
 
+    /**
+     * The people of the given accounts, `{ id, accountId }`, read from the table: its policy lets
+     * an admin see every row, and an account with no person is left out.
+     */
+    personIdsOf: (accountIds) => run(
+      (client) => client.from('people').select('id, profile_id').in('profile_id', accountIds),
+      (rows) => list(rows, (r) => ({ id: r.id, accountId: r.profile_id })),
+    ),
+
     /** One person; NOT_FOUND when nobody has that id. */
     get: (personId) => run(
       async (client) => requireRows(await client.rpc('admin_get_person', { p_id: personId })),

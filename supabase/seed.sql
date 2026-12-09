@@ -19,6 +19,9 @@ values
   ('2026-12-03')
 on conflict (version) do nothing;
 
+-- Every seed account accepts the newest version in that table, read when it is inserted, so a
+-- notice version that a later migration adds never stops them at the consent screen.
+
 -- One fake member, so a fresh local stack has something to look at (e.g.
 -- in Supabase Studio) without running a real sign-up first. `example.test`
 -- is the RFC 6761 reserved test domain, not a real address.
@@ -51,7 +54,7 @@ values
     'seed-member@example.test',
     now(),
     '{"provider":"email","providers":["email"]}',
-    '{"full_name":"Seed Member","consent_version":"2026-12-03"}',
+    jsonb_build_object('full_name', 'Seed Member', 'consent_version', (select max(version) from public.privacy_notice_versions)),
     now(),
     now()
   )
@@ -97,7 +100,7 @@ values
     '',
     '',
     '{"provider":"email","providers":["email"]}',
-    '{"full_name":"Admin Local","consent_version":"2026-12-03"}',
+    jsonb_build_object('full_name', 'Admin Local', 'consent_version', (select max(version) from public.privacy_notice_versions)),
     now(),
     now()
   )
@@ -418,7 +421,7 @@ select
   '',
   '',
   '{"provider":"email","providers":["email"]}',
-  jsonb_build_object('full_name', v.full_name, 'consent_version', '2026-12-03'),
+  jsonb_build_object('full_name', v.full_name, 'consent_version', (select max(version) from public.privacy_notice_versions)),
   now(),
   now()
 from
@@ -979,7 +982,7 @@ values
     now(),
     '', '', '', '',
     '{"provider":"email","providers":["email"]}',
-    '{"full_name":"Valeria Montoya Ríos","consent_version":"2026-12-03"}',
+    jsonb_build_object('full_name', 'Valeria Montoya Ríos', 'consent_version', (select max(version) from public.privacy_notice_versions)),
     now(),
     now()
   )

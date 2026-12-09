@@ -4,6 +4,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
+import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminTeacherDetail from './AdminTeacherDetail';
 
@@ -50,7 +51,7 @@ const MEMBERS = {
 };
 
 function setup({
-  id = 'ana-perez', links = [], overrides = {}, state = undefined,
+  id = 'ana-perez', links = [], overrides = {}, state = undefined, bar = null,
 } = {}) {
   const teachersAdmin = {
     updateProfile: vi.fn(async () => ok()),
@@ -72,10 +73,12 @@ function setup({
   render(
     <MemoryRouter initialEntries={[{ pathname: `/admin/teachers/${id}`, state }]}>
       <BackendContext.Provider value={{ enabled: true, services }}>
-        <Routes>
-          <Route path="/admin/teachers/:teacherId" element={<AdminTeacherDetail />} />
-          <Route path="/admin/teachers" element={<p>list page</p>} />
-        </Routes>
+        <AdminBarContext.Provider value={bar}>
+          <Routes>
+            <Route path="/admin/teachers/:teacherId" element={<AdminTeacherDetail />} />
+            <Route path="/admin/teachers" element={<p>list page</p>} />
+          </Routes>
+        </AdminBarContext.Provider>
       </BackendContext.Provider>
     </MemoryRouter>,
   );
@@ -305,5 +308,19 @@ describe('AdminTeacherDetail layout (odd/tasks/admin-polish S8)', () => {
     expect(within(account).queryByRole('button', { name: 'Guardar cambios' })).not.toBeInTheDocument();
     expect(within(account).getByRole('searchbox')).toBeInTheDocument();
     expect(profile.contains(account) || account.contains(profile)).toBe(false);
+  });
+});
+
+// The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminTeacherDetail on a phone', () => {
+  it('puts the way back first in the top bar, also while the teacher loads', async () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    setup({ bar });
+
+    expect(within(bar).getAllByRole('link', { name: 'Volver a profesores' })).toHaveLength(1);
+    expect(await within(bar).findByRole('button', { name: 'Eliminar profesor' })).toBeInTheDocument();
+    expect(within(bar).getAllByRole('link', { name: 'Volver a profesores' })).toHaveLength(1);
+    expect(within(bar).getByRole('link', { name: 'Volver a profesores' })).toHaveClass('admin-bar__back');
+    bar.remove();
   });
 });

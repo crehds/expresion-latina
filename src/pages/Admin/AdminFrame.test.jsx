@@ -6,6 +6,7 @@ import {
   Link, MemoryRouter, Route, Routes,
 } from 'react-router-dom';
 
+import AdminPage from '../../components/AdminPage/AdminPage';
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminFrame from './AdminFrame';
 
@@ -313,6 +314,94 @@ describe('AdminFrame', () => {
       fireEvent.keyDown(document, { key: 'Escape' });
 
       expect(isOpen()).toBe(false);
+    });
+
+    it('draws the menu button as an icon, named "Abrir el menú"', () => {
+      renderFrame();
+
+      expect(opener()).toHaveTextContent(/^$/);
+      expect(opener().querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    });
+  });
+
+  // Each page's own top bar, as the phone mockups draw it (odd/tasks/d4-follow-ups S8).
+  describe('the top bar of the page on a phone', () => {
+    const original = window.matchMedia;
+    afterEach(() => { window.matchMedia = original; });
+
+    // Answers the phone query with `phone`; `change(next)` fires its listeners.
+    const stubPhone = (phone) => {
+      const listeners = new Set();
+      window.matchMedia = (query) => ({
+        matches: query === '(max-width: 899.98px)' ? phone : false,
+        media: query,
+        addEventListener: (_type, fn) => listeners.add(fn),
+        removeEventListener: (_type, fn) => listeners.delete(fn),
+      });
+      return (next) => act(() => listeners.forEach((fn) => fn({ matches: next })));
+    };
+
+    const renderPage = (page, path = '/admin/people') => render(
+      <BackendContext.Provider value={{ enabled: false, services: null }}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route element={<AdminFrame />}>
+              <Route path={path} element={page} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </BackendContext.Provider>,
+    );
+    const bar = () => screen.getByRole('button', { name: 'Abrir el menú' }).parentElement;
+    const PEOPLE = (
+      <AdminPage title="Personas" description="21 personas" actions={<button type="button">Nueva persona</button>}>
+        <p>la lista</p>
+      </AdminPage>
+    );
+
+    it('shows the page\'s title, its subtitle and its action in the bar', () => {
+      stubPhone(true);
+      renderPage(PEOPLE);
+
+      expect(within(bar()).getByRole('heading', { level: 1, name: 'Personas' })).toBeInTheDocument();
+      expect(within(bar()).getByText('21 personas')).toBeInTheDocument();
+      expect(within(bar()).getByRole('button', { name: 'Nueva persona' })).toBeInTheDocument();
+      expect(within(screen.getByRole('main')).getByRole('region', { name: 'Personas' })).toHaveTextContent('la lista');
+      expect(within(screen.getByRole('main')).queryByRole('heading')).not.toBeInTheDocument();
+    });
+
+    it('keeps the page\'s heading in the page on a wide screen, and follows the width', () => {
+      const change = stubPhone(false);
+      renderPage(PEOPLE);
+
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 2, name: 'Personas' })).toBeInTheDocument();
+      expect(within(bar()).queryByText('Personas')).not.toBeInTheDocument();
+
+      change(true);
+      expect(within(bar()).getByRole('heading', { level: 1, name: 'Personas' })).toBeInTheDocument();
+      change(false);
+      expect(within(bar()).queryByText('Personas')).not.toBeInTheDocument();
+      expect(within(screen.getByRole('main')).getByRole('heading', { level: 2, name: 'Personas' })).toBeInTheDocument();
+    });
+
+    it('shows a detail page\'s back link in the bar', () => {
+      stubPhone(true);
+      renderPage(
+        <AdminPage title="Ana Quispe" back={{ to: '/admin/people', label: 'Volver a personas' }} />,
+        '/admin/people/p-1',
+      );
+
+      expect(within(bar()).getByRole('link', { name: 'Volver a personas' })).toHaveAttribute('href', '/admin/people');
+      expect(within(bar()).getByRole('heading', { level: 1, name: 'Ana Quispe' })).toBeInTheDocument();
+    });
+
+    // jsdom applies no CSS: the frame's own title and menu button give way in the stylesheet.
+    it('gives the frame\'s title way to the page\'s, and the menu button to a back link', () => {
+      const css = readFileSync('src/pages/Admin/css/admin-frame.css', 'utf8');
+      const phone = css.slice(css.indexOf('@media (max-width: 899.98px)'));
+
+      expect(phone).toMatch(/\.admin-frame__bar:has\(\.admin-bar\) \.admin-frame__title\s*{[^}]*display: none/);
+      expect(phone).toMatch(/\.admin-frame__bar:has\(\.admin-bar__back\) \.admin-frame__opener\s*{[^}]*display: none/);
     });
   });
 

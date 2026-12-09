@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 
 import { Page } from '../../components';
 import { useSession } from '../../features/accounts/composition/SessionProvider';
@@ -40,6 +40,7 @@ const whenOf = (date, today) => {
 export default function MyClasses() {
   const session = useSession();
   const { status, start } = session;
+  const { pathname } = useLocation();
   const service = useCourseAttendance();
   const isTeacher = useIsTeacher(session);
   const names = useCatalogNames();
@@ -69,7 +70,7 @@ export default function MyClasses() {
   }, [isTeacher, singleService, today]);
 
   if (status === 'signed-out' || (status === 'error' && !session.session)) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: pathname }} />;
   }
   if (status !== 'signed-in' || isTeacher === null) {
     return (

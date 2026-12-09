@@ -1,15 +1,24 @@
 import { createPeopleAdminAdapter } from './peopleAdminAdapter';
 
-// A stand-in for the client: every rpc is logged as { rpc, args }; it resolves to the next
-// programmed answer, or an empty success.
+// A stand-in for the client: every rpc is logged as { rpc, args }, and a table read as
+// { from, select, in }; each resolves to the next programmed answer, or an empty success.
 function fakeClient(answers = []) {
   const statements = [];
   const queue = [...answers];
+  const next = async () => (queue.length ? queue.shift() : { data: null, error: null });
   const client = {
     rpc: async (name, args) => {
       statements.push({ rpc: name, args });
-      return queue.length ? queue.shift() : { data: null, error: null };
+      return next();
     },
+    from: (table) => ({
+      select: (columns) => ({
+        in: async (column, values) => {
+          statements.push({ from: table, select: columns, in: [column, values] });
+          return next();
+        },
+      }),
+    }),
   };
   return { client, statements };
 }
@@ -76,6 +85,26 @@ describe('createPeopleAdminAdapter', () => {
       const { adapter } = adapterWith([withCode('42501'), withCode('22023')]);
       expect(await adapter.search('')).toEqual({ ok: false, code: 'FORBIDDEN' });
       expect(await adapter.search('', 500)).toEqual({ ok: false, code: 'INVALID' });
+    });
+  });
+
+  describe('personIdsOf', () => {
+    it('reads the people of the given accounts, however many the directory holds', async () => {
+      const { adapter, statements } = adapterWith([
+        { data: [{ id: 'p-1', profile_id: 'a-1' }, { id: 'p-2', profile_id: 'a-2' }], error: null },
+      ]);
+
+      expect(await adapter.personIdsOf(['a-1', 'a-2', 'a-3'])).toEqual({
+        ok: true, data: [{ id: 'p-1', accountId: 'a-1' }, { id: 'p-2', accountId: 'a-2' }],
+      });
+      expect(statements).toEqual([
+        { from: 'people', select: 'id, profile_id', in: ['profile_id', ['a-1', 'a-2', 'a-3']] },
+      ]);
+    });
+
+    it('turns a refusal into its code', async () => {
+      const { adapter } = adapterWith([withCode('42501')]);
+      expect(await adapter.personIdsOf(['a-1'])).toEqual({ ok: false, code: 'FORBIDDEN' });
     });
   });
 

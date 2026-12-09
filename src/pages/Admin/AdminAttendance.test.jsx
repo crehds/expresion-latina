@@ -10,6 +10,7 @@ import { getSessionsForWeekday } from '../../data/selectors';
 import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
 import { occurrenceOn } from '../../features/attendance/domain/occurrences';
 import { CATALOG, COURSES } from '../../features/subscriptions/ui/planFixtures.testutil';
+import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminAttendance from './AdminAttendance';
 
@@ -79,7 +80,7 @@ function Where() {
 function renderPage(
   listUpcomingConfirmations,
   {
-    attendance = { listUpcomingConfirmations }, source, extra = {}, url = PAGE,
+    attendance = { listUpcomingConfirmations }, source, extra = {}, url = PAGE, bar = null,
   } = {},
 ) {
   const router = createMemoryRouter(
@@ -100,7 +101,9 @@ function renderPage(
   return render(
     <BackendContext.Provider value={{ enabled: true, services: { attendance, ...extra } }}>
       <ContentTestProvider source={source}>
-        <RouterProvider router={router} />
+        <AdminBarContext.Provider value={bar}>
+          <RouterProvider router={router} />
+        </AdminBarContext.Provider>
       </ContentTestProvider>
     </BackendContext.Provider>,
   );
@@ -306,9 +309,9 @@ describe('AdminAttendance', () => {
   describe('Clases que cambiaron (S14)', () => {
     // The people of the directory: the accounts of the confirmations, but Dani's, have a person.
     const peopleAdmin = () => ({
-      search: vi.fn(async () => ok(['Ana Perez', 'Beto Ruiz', 'Carla Soto'].map((name) => ({
-        id: `p-${name.split(' ')[0]}`, accountId: `id-${name}`, fullName: name,
-      })))),
+      personIdsOf: vi.fn(async (accountIds) => ok(['Ana Perez', 'Beto Ruiz', 'Carla Soto']
+        .map((name) => ({ id: `p-${name.split(' ')[0]}`, accountId: `id-${name}` }))
+        .filter((p) => accountIds.includes(p.accountId)))),
     });
     const withPeople = (extra = {}) => ({ extra: { peopleAdmin: peopleAdmin(), ...extra } });
 
@@ -358,11 +361,20 @@ describe('AdminAttendance', () => {
       expect(screen.getByTestId('arrived')).toHaveTextContent(
         '/admin/people/p-Beto {"back":{"to":"/admin/attendance?dias=2026-10-21","label":"Volver a asistencia"}}',
       );
-      expect(extra.peopleAdmin.search).toHaveBeenCalledTimes(1);
+      expect(extra.peopleAdmin.personIdsOf).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks only for the people of the confirmations that left the schedule', async () => {
+      const { extra } = withPeople();
+      renderPage(answer([row('Ana Perez'), offSchedule('Carla Soto'), offSchedule('Beto Ruiz')]), { extra });
+      await screen.findByRole('region', { name: CHANGED });
+
+      await waitFor(() => expect(extra.peopleAdmin.personIdsOf)
+        .toHaveBeenCalledWith(['id-Beto Ruiz', 'id-Carla Soto']));
     });
 
     it('shows every name as plain text when the people cannot be read', async () => {
-      const extra = { peopleAdmin: { search: vi.fn(async () => ({ ok: false, code: 'UNKNOWN' })) } };
+      const extra = { peopleAdmin: { personIdsOf: vi.fn(async () => ({ ok: false, code: 'UNKNOWN' })) } };
       renderPage(answer([offSchedule('Beto Ruiz')]), { extra });
       const mismatch = await screen.findByRole('region', { name: CHANGED });
       fireEvent.click(within(mismatch).getByRole('button', { expanded: false }));
@@ -475,5 +487,18 @@ describe('AdminAttendance', () => {
     const { container } = renderPage(vi.fn(), { attendance: null });
 
     expect(container.querySelector('section')).toBeNull();
+  });
+});
+
+// The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminAttendance on a phone', () => {
+  it('puts the title in the top bar, and none in the page', async () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    renderPage(answer([]), { bar });
+
+    expect(within(bar).getByRole('heading', { level: 1, name: 'Asistencia' })).toBeInTheDocument();
+    const page = screen.getByRole('region', { name: 'Asistencia' });
+    expect(within(page).queryByRole('heading', { level: 2, name: 'Asistencia' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Cargando las confirmaciones…')).toBeNull());
   });
 });

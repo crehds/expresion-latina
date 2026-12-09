@@ -6,6 +6,7 @@ import {
   MemoryRouter, Route, Routes, useLocation,
 } from 'react-router-dom';
 
+import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
 import AdminPeople from './AdminPeople';
 
@@ -48,7 +49,7 @@ function FileStub() {
   return <p data-testid="file-state">{JSON.stringify(state?.back ?? null)}</p>;
 }
 
-function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = undefined) {
+function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = undefined, bar = null) {
   const peopleAdmin = {
     search: vi.fn(async () => ({ ok: true, data: [ROSA, ANA, HUGO] })),
     get: vi.fn(async (id) => ({ ok: true, data: [ROSA, ANA, HUGO].find((p) => p.id === id) })),
@@ -69,11 +70,13 @@ function renderPage(over = {}, path = '/admin/people', subscriptionsAdmin = unde
       value={{ enabled: true, services: { peopleAdmin, subscriptionsAdmin } }}
     >
       <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/admin/people" element={<AdminPeople />} />
-          <Route path="/admin/people/:personId" element={<FileStub />} />
-          <Route path="/admin/people/:personId/merge" element={<FileStub />} />
-        </Routes>
+        <AdminBarContext.Provider value={bar}>
+          <Routes>
+            <Route path="/admin/people" element={<AdminPeople />} />
+            <Route path="/admin/people/:personId" element={<FileStub />} />
+            <Route path="/admin/people/:personId/merge" element={<FileStub />} />
+          </Routes>
+        </AdminBarContext.Provider>
       </MemoryRouter>
     </BackendContext.Provider>,
   );
@@ -364,6 +367,20 @@ describe('AdminPeople', () => {
     expect(await within(panel).findByText(message)).toBeInTheDocument();
   });
 
+  it('says under the panel title which fields a new person needs, or who edits an account', async () => {
+    const user = userEvent.setup();
+    renderPage({}, '/admin/people?edit=p2');
+    await screen.findByRole('dialog', { name: /^Editar/ });
+    expect(within(dialog()).getByText('Esta persona tiene cuenta: su nombre y su correo los cambia ella.').closest('header'))
+      .not.toBeNull();
+    await user.click(within(dialog()).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: 'Nueva persona' }));
+    expect(within(dialog()).getByText('Solo el nombre y el apellido son obligatorios.').closest('header'))
+      .not.toBeNull();
+  });
+
   it('opens the form of the person named by ?edit=', async () => {
     renderPage({}, '/admin/people?edit=p3');
 
@@ -378,6 +395,17 @@ describe('AdminPeople', () => {
     await user.click(within(dialog()).getByRole('button', { name: 'Guardar persona' }));
     await waitFor(() => expect(admin.save).toHaveBeenCalled());
     expect(await screen.findByTestId('file-state')).toBeInTheDocument();
+  });
+
+  it('gives the file back its own "Volver" after a save', async () => {
+    const user = userEvent.setup();
+    const back = { to: '/admin/people?q=rosa', label: 'Volver a personas' };
+    const admin = renderPage({}, { pathname: '/admin/people', search: '?edit=p1&from=file', state: { back } });
+    await screen.findByRole('dialog', { name: 'Editar Rosa Huamán Torres' });
+    await user.click(within(dialog()).getByRole('button', { name: 'Guardar persona' }));
+    await waitFor(() => expect(admin.save).toHaveBeenCalled());
+
+    expect(await screen.findByTestId('file-state')).toHaveTextContent(JSON.stringify(back));
   });
 
   it('goes back to the file when the panel is closed, and stays on the list without from=file', async () => {
@@ -396,5 +424,22 @@ describe('AdminPeople', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByTestId('file-state')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Personas' })).toBeInTheDocument();
+  });
+});
+
+// The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminPeople on a phone', () => {
+  it('puts the title, how many people there are and "Nueva persona" in the top bar', async () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    renderPage({}, '/admin/people', undefined, bar);
+
+    expect(within(bar).getByRole('heading', { level: 1, name: 'Personas' })).toBeInTheDocument();
+    expect(await within(bar).findByText('3 personas')).toBeInTheDocument();
+    const list = screen.getByRole('region', { name: 'Personas' });
+    expect(within(list).queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(within(list).queryByRole('button', { name: 'Nueva persona' })).not.toBeInTheDocument();
+
+    await userEvent.setup().click(within(bar).getByRole('button', { name: 'Nueva persona' }));
+    expect(await screen.findByRole('dialog', { name: 'Nueva persona' })).toBeInTheDocument();
   });
 });

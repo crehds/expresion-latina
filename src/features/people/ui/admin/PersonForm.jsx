@@ -120,7 +120,6 @@ export default function PersonForm({
 
   return (
     <form className="people-form" noValidate onSubmit={submit}>
-      <p className="text-md people-muted">{hasAccount ? copy.ACCOUNT_HINT : copy.REQUIRED_HINT}</p>
       {message && <p className="text-md" role="alert">{message}</p>}
       <PersonField label={copy.FIRST_NAME} mark={hasAccount ? '' : copy.REQUIRED} error={errors.firstName}>
         {({ id, describedBy, invalid }) => (

@@ -6,6 +6,7 @@ import {
   MemoryRouter, Route, Routes, useLocation,
 } from 'react-router-dom';
 
+import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
 import { CATALOG, COURSES, catalogServices } from '../../features/subscriptions/ui/planFixtures.testutil';
 import AdminAttendanceClass from './AdminAttendanceClass';
@@ -75,7 +76,7 @@ const withTeacher = () => {
 
 function setup({
   roster = ROSTER, now = AFTER_END, overrides = {}, plans = PLANS, plansRead = undefined,
-  entry = PATH,
+  entry = PATH, bar = null,
 } = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(now));
@@ -99,10 +100,12 @@ function setup({
       }}
     >
       <MemoryRouter initialEntries={[entry]}>
-        <Routes>
-          <Route path="/admin/attendance/class/:courseId/:date/:startsAt" element={<AdminAttendanceClass />} />
-          <Route path="/admin/people/:personId" element={<PersonStub />} />
-        </Routes>
+        <AdminBarContext.Provider value={bar}>
+          <Routes>
+            <Route path="/admin/attendance/class/:courseId/:date/:startsAt" element={<AdminAttendanceClass />} />
+            <Route path="/admin/people/:personId" element={<PersonStub />} />
+          </Routes>
+        </AdminBarContext.Provider>
       </MemoryRouter>
     </BackendContext.Provider>,
   );
@@ -255,5 +258,19 @@ describe('AdminAttendanceClass', () => {
     expect(screen.getAllByRole('link', { name: 'Rosa Huamán Torres' }).map((a) => a.getAttribute('href')))
       .toEqual(['/admin/people/p-l-2', '/admin/people/p-l-2']);
     expect(screen.getByRole('link', { name: 'Marco Ríos Tello' })).toHaveAttribute('href', '/admin/people/p-9');
+  });
+});
+
+// The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminAttendanceClass on a phone', () => {
+  it('puts the way back to the week and the name of the class in the top bar', async () => {
+    const bar = document.body.appendChild(document.createElement('div'));
+    setup({ bar });
+
+    expect(await within(bar).findByRole('heading', { level: 1, name: 'Salsa · Principiantes' })).toBeInTheDocument();
+    expect(within(bar).getByRole('link', { name: 'Asistencia de la semana' })).toHaveAttribute('href', '/admin/attendance');
+    const page = screen.getByRole('region', { name: 'Salsa · Principiantes' });
+    expect(within(page).queryByRole('link', { name: 'Asistencia de la semana' })).not.toBeInTheDocument();
+    expect(within(page).queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
   });
 });

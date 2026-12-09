@@ -14,7 +14,7 @@
 --   Course B (teacher att-tb), Tuesday 19:00-20:30, 1-30 Nov 2026: 3 10 17 24.
 begin;
 
-select plan(97);
+select plan(98);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data,
@@ -370,6 +370,9 @@ select results_eq(
 select is(
   (select count(*)::int from public.class_roster('eeee0000-0000-0000-0000-000000000101', '2026-11-10', '19:00')),
   0, 'a day with no class has an empty roster');
+select is(
+  (select count(*)::int from public.class_roster('eeee0000-0000-0000-0000-000000000101', '2026-11-18', '19:00')),
+  0, 'a cancelled class has an empty roster');
 
 select is(
   (select display_name from public.class_roster('eeee0000-0000-0000-0000-000000000102', '2026-11-03', '19:00')),

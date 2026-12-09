@@ -43,7 +43,6 @@ function Form({ target, onClose, onSaved }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <p className="text-md">{target.name}</p>
       <PaymentFields value={payment} errors={errors} onChange={setPayment} />
       {refusal && <p className="text-md" role="alert">{refusal}</p>}
       <SlideOverActions>
@@ -66,7 +65,7 @@ Form.propTypes = {
 
 export default function RecordPaymentPanel({ target = null, onClose, onSaved }) {
   return (
-    <SlideOver open={Boolean(target)} title={TITLE} onClose={onClose}>
+    <SlideOver open={Boolean(target)} title={TITLE} subtitle={target?.name} onClose={onClose}>
       {target && <Form key={target.id} target={target} onClose={onClose} onSaved={onSaved} />}
     </SlideOver>
   );
