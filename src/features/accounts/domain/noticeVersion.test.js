@@ -8,6 +8,7 @@ import {
 } from './noticeVersion';
 
 const MIGRATIONS = path.resolve(__dirname, '../../../../supabase/migrations');
+const SEED = path.resolve(__dirname, '../../../../supabase/seed.sql');
 
 // Every version a migration seeds, in the order the migrations apply.
 const seededVersions = () => readdirSync(MIGRATIONS)
@@ -34,6 +35,16 @@ describe('CURRENT_NOTICE_VERSION', () => {
     seededVersions().slice(0, -1).forEach((older) => {
       expect(older < CURRENT_NOTICE_VERSION).toBe(true);
     });
+  });
+});
+
+describe('the local seed', () => {
+  it('gives its accounts the newest version in the table, never a fixed one that goes stale', () => {
+    const seed = readFileSync(SEED, 'utf8');
+
+    expect(seed).not.toMatch(/consent_version['"]?\s*[:,]\s*['"]\d{4}-\d{2}-\d{2}/);
+    expect(seed.match(/'consent_version', \(select max\(version\) from public\.privacy_notice_versions\)/g))
+      .toHaveLength(4);
   });
 });
 
