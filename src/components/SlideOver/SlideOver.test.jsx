@@ -124,6 +124,13 @@ describe('SlideOver styles', () => {
 });
 
 describe('SlideOver layout', () => {
+  // A title alone stays centered with "Cerrar"; a subtitle under it aligns the pair to the top.
+  it('centers a lone title with the close button, and tops a title with a subtitle', () => {
+    const css = readFileSync('src/components/SlideOver/css/slide-over.css', 'utf8');
+    expect(css).toMatch(/\.slide-over__header\s*\{[^}]*align-items:\s*center;/);
+    expect(css).toMatch(/\.slide-over__header:has\(\.slide-over__subtitle\)\s*\{\s*align-items:\s*flex-start;\s*\}/);
+  });
+
   // A short form still ends at the panel's bottom edge, and on the phone the panel is the
   // full-screen sheet of the mockups.
   it('pins the actions to the bottom of a short form and covers the screen on the phone', () => {

@@ -40,11 +40,16 @@ html:has(dialog.slide-over[open]) {
 
 .slide-over__header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--surface-border);
+}
+
+/* A subtitle makes the heading two lines: "Cerrar" stays with the title, at the top. */
+.slide-over__header:has(.slide-over__subtitle) {
+  align-items: flex-start;
 }
 
 .slide-over__title {
