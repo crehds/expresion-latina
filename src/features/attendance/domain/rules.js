@@ -1,6 +1,7 @@
 /**
  * What a viewer sees of attendance on the public schedule (Design D4): whether they get
- * controls at all (`controlsShown`), and the control state of one occurrence (`controlState`).
+ * controls at all (`controlsShown`), whether a member without them still has a class to cancel
+ * (`cancelsLeft`), and the control state of one occurrence (`controlState`).
  *
  * `controlState` mirrors the RLS policies in
  * supabase/migrations/20260924150000_attendance_confirmations.sql:
@@ -11,9 +12,9 @@
  * period.
  */
 
-import { todayInLima } from '../../../shared/limaCalendar';
+import { limaInstant, todayInLima } from '../../../shared/limaCalendar';
 import { isActiveOn } from '../../membership/domain/rules';
-import { occurrenceKey } from './occurrences';
+import { OCCURRENCE_KEY_FIELDS, occurrenceKey } from './occurrences';
 
 const CONFIRM_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -32,6 +33,29 @@ const CONFIRM_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export function controlsShown({ membership, now, isAdmin = false }) {
   if (membership == null) return false;
   return isAdmin === true || isActiveOn(membership.periods, todayInLima(now));
+}
+
+/**
+ * Whether a member without controls still has a class to cancel: one confirmed before the
+ * membership lapsed that has not started (cancel_own_before_start), whose X stays on the card.
+ *
+ * @param {object} params
+ * @param {{periods: object[]}|null} params.membership null for a visitor
+ * @param {Date} params.now
+ * @param {Set<string>} params.confirmedKeys occurrence keys (occurrenceKey)
+ * @returns {boolean}
+ */
+export function cancelsLeft({ membership, now, confirmedKeys }) {
+  if (membership == null) return false;
+  const at = (parts, field) => parts[OCCURRENCE_KEY_FIELDS.indexOf(field)];
+  return [...confirmedKeys].some((key) => {
+    const parts = key.split('|');
+    try {
+      return limaInstant(at(parts, 'classDate'), at(parts, 'startTime')) > now;
+    } catch {
+      return false; // A malformed confirmation must not break the schedule; it explains nothing.
+    }
+  });
 }
 
 /**

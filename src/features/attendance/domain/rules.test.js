@@ -1,4 +1,4 @@
-import { controlState, controlsShown } from './rules';
+import { cancelsLeft, controlState, controlsShown } from './rules';
 import { occurrenceKey } from './occurrences';
 
 const NOW = new Date('2026-09-28T12:00:00Z'); // Lima today: 2026-09-28
@@ -295,5 +295,33 @@ describe('controlsShown', () => {
   it('shows none to a member whose payment ended or starts later', () => {
     const periods = [period('2026-08-01', '2026-09-27'), period('2026-09-29', '2026-10-28')];
     expect(controlsShown({ membership: { periods }, now: NOW })).toBe(false);
+  });
+});
+
+describe('cancelsLeft', () => {
+  const key = (classDate, startTime) => occurrenceKey({
+    classDate, startTime, genreId: 'salsa', roomKey: 'sala-1',
+  });
+  const lapsed = { periods: [period('2026-08-01', '2026-08-31')] };
+
+  it('is false for a visitor', () => {
+    expect(cancelsLeft({ membership: null, now: NOW, confirmedKeys: new Set([key('2026-09-30', '19:00')]) }))
+      .toBe(false);
+  });
+
+  it('is true while a confirmed class has not started, later today included', () => {
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set([key('2026-09-28', '19:00')]) }))
+      .toBe(true);
+  });
+
+  it('is false when every confirmed class has started, or there is none', () => {
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set([key('2026-09-28', '06:00')]) }))
+      .toBe(false);
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set() })).toBe(false);
+  });
+
+  it('is false, and does not throw, for a key that is no date and time', () => {
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set(['x|y|salsa|sala-1']) }))
+      .toBe(false);
   });
 });
