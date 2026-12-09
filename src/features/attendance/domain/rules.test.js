@@ -320,6 +320,22 @@ describe('cancelsLeft', () => {
     expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set() })).toBe(false);
   });
 
+  it('is false for a class that starts exactly now: it has started', () => {
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set([key('2026-09-28', '07:00')]) }))
+      .toBe(false);
+  });
+
+  it('is true exactly when such a card shows the X and the full legend does not show', () => {
+    const later = occurrence({ classDate: '2026-09-30', startTime: '19:00' });
+    const confirmedKeys = new Set([occurrenceKey(later)]);
+
+    expect(controlState({
+      occurrence: later, now: NOW, membership: lapsed, confirmedKeys,
+    })).toBe('cancel');
+    expect(controlsShown({ membership: lapsed, now: NOW })).toBe(false);
+    expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys })).toBe(true);
+  });
+
   it('is false, and does not throw, for a key that is no date and time', () => {
     expect(cancelsLeft({ membership: lapsed, now: NOW, confirmedKeys: new Set(['x|y|salsa|sala-1']) }))
       .toBe(false);
