@@ -3,31 +3,16 @@
  * from 900px up the room's week on the calendar component, below it one day at
  * a time as a list. Only one of the two is in the document.
  */
-import { useEffect, useState } from 'react';
-
 import { AdminPage, Button, PageState } from '../../../components';
 import RoomAgenda from './RoomAgenda';
 import RoomWeek from './RoomWeek';
 import { useRentalsWorkspace } from './RentalsWorkspace';
+import useWide from './useWide';
 import * as copy from './rentalsAdminCopy';
 
 import './css/rentals-calendar.css';
 
-const WIDE = '(min-width: 900px)';
 const LOADING_DAYS = [0, 1, 2, 3, 4, 5, 6];
-
-// Without matchMedia (or when it answers nothing) the list is shown: it works at any width.
-function useWide() {
-  const [wide, setWide] = useState(() => window.matchMedia?.(WIDE)?.matches ?? false);
-  useEffect(() => {
-    const query = window.matchMedia?.(WIDE);
-    if (!query?.addEventListener) return undefined;
-    const follow = (event) => setWide(event.matches);
-    query.addEventListener('change', follow);
-    return () => query.removeEventListener('change', follow);
-  }, []);
-  return wide;
-}
 
 export default function RentalsCalendar() {
   const {

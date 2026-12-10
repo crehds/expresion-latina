@@ -1,5 +1,4 @@
-.rentals-form,
-.rent-payments {
+.rentals-form {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
@@ -30,11 +29,237 @@
   margin: 0;
 }
 
-.rent-payments__summary {
+/* The panel's body is a column: this fills it, so the bar sits at the bottom edge. */
+.rent-payments {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--space-md);
+  font-size: 1.5rem;
+  line-height: 2.2rem;
+}
+
+.rent-payments__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.rent-payments__title {
+  margin: 0;
+  font-size: 1.8rem;
+  line-height: 2.6rem;
+}
+
+.rent-payments__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.rent-payments__muted {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+  line-height: 2rem;
+}
+
+.rent-payments__block {
+  display: block;
+}
+
+.rent-payments__amount {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The legend names the group for assistive technology; the chips say the rest. */
+.rent-payments__months .chip-group__legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* One tray with the chosen month raised; months that do not fit the width scroll sideways. */
+.rent-payments__months .chip-group__chips {
+  flex-wrap: nowrap;
+  gap: var(--space-3xs);
+  padding: var(--space-3xs);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  overflow-x: auto;
+}
+
+.rent-payments__months .chip-group__chip {
+  flex: 1 0 auto;
+}
+
+.rent-payments__months .chip-group__label {
+  justify-content: center;
+  width: 100%;
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  white-space: nowrap;
+}
+
+.rent-payments__months .chip-group__input:checked + .chip-group__label {
+  background: var(--neutral-700);
+  color: var(--text-primary);
+}
+
+.rent-payments__pill {
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--text-secondary);
+  border-radius: var(--radius-pill);
+  color: var(--neutral-200);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 2.2rem;
+}
+
+.rent-payments__pill--pending {
+  border-color: var(--mustard-100);
+  color: var(--mustard-100);
+}
+
+.rent-payments__pill--paid,
+.rent-payments__pill--overpaid {
+  border-color: transparent;
+  background: #302241;
+  color: #e3d3f7;
+}
+
+.rent-payments__tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-xs);
   margin: 0;
+}
+
+.rent-payments__tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rent-payments__tile dt {
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+  font-weight: 400;
+}
+
+.rent-payments__tile dd {
+  margin: 0;
+}
+
+.rent-payments__tile--missing {
+  border-color: var(--mustard-100);
+}
+
+.rent-payments__tile--missing dd {
+  color: var(--mustard-100);
+}
+
+.rent-payments__bar {
+  height: 0.8rem;
+  border-radius: var(--radius-pill);
+  background: var(--neutral-700);
+  overflow: hidden;
+}
+
+.rent-payments__fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.rent-payments__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 6rem;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.rent-payments__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rent-payments__item-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rent-payments__total {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding-top: var(--space-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.rent-payments__fields {
+  gap: var(--space-sm);
+}
+
+.rent-payments__help {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+  line-height: 2rem;
+}
+
+.rent-payments__message {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* Phone: the amount to be paid takes its own row under the two buttons. */
+.rent-payments__submit {
+  flex: 1 1 auto;
+}
+
+.rent-payments__will-be {
+  order: 3;
+  flex: 1 0 100%;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+@media (min-width: 900px) {
+  .rent-payments__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .rent-payments__submit {
+    flex: none;
+  }
+
+  .rent-payments__will-be {
+    order: 0;
+    flex: 0 1 auto;
+  }
+
+  .rent-payments__close {
+    margin-left: auto;
+  }
 }
 
 .room-agenda__bar {

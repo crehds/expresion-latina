@@ -21,7 +21,8 @@ export function repeatingWhen(dayNames, startsAt, endsAt) {
 export const singleWhen = (date, startsAt, endsAt) => `${date}, de ${startsAt} a ${endsAt}`;
 // The label already says "Desde", so the value starts at the date.
 export const since = (startsOn, endsOn) => (endsOn ? `${startsOn} hasta ${endsOn}` : `${startsOn}, sin fecha de fin`);
-export const hourlyCost = (hourly, perDate) => `${hourly} por hora, ${perDate} por fecha`;
+export const perDate = (rent) => `${rent} por fecha`;
+export const hourlyCost = (hourly, perDateRent) => `${hourly} por hora, ${perDate(perDateRent)}`;
 export const monthlyCost = (rent) => `Renta mensual acordada: ${rent}`;
 export const prorated = (kept, total) => `proporcional: ${kept} de ${total} fechas`;
 export const monthLine = (count, rent, paid, proratedText = null) => `${count} ${count === 1 ? 'fecha' : 'fechas'} · ${rent} · pagado ${paid}${proratedText ? ` · ${proratedText}` : ''}`;
