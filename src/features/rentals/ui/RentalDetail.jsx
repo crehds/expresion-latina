@@ -10,14 +10,12 @@ import PropTypes from 'prop-types';
 import { useId, useState } from 'react';
 
 import { Button, SlideOverActions } from '../../../components';
-import { days } from '../../../data';
 import { formatDateOnly } from '../../../shared/dateOnly';
-import { weekOrder } from '../../catalog/ui/coursesAdminCopy';
 import paymentStatus from '../domain/payments';
 import { defaultRentCents, toCents } from '../domain/rent';
 import { money } from './RentPayments';
 import {
-  monthRowsOf, nameOf, recurringName, upcomingDatesOf,
+  dayNamesOf, monthRowsOf, nameOf, recurringName, upcomingDatesOf,
 } from './recurringView';
 import * as copy from './rentalsAdminCopy';
 import * as detail from './rentalDetailCopy';
@@ -73,9 +71,7 @@ function Months({
                 <Button
                   size="sm"
                   aria-label={`${copy.PAYMENTS} ${label}`}
-                  onClick={() => openPayments({
-                    kind: 'recurring', recurringId: recurring.id, month: row.month, name: label, rentCents: row.rentCents,
-                  })}
+                  onClick={() => openPayments({ kind: 'recurring', recurringId: recurring.id, month: row.month })}
                 >
                   {copy.PAYMENTS}
                 </Button>
@@ -243,10 +239,7 @@ export function RecurringDetail({ recurring, workspace }) {
     data, act, admin, openRental, openCancel,
   } = workspace;
   const own = data.cancellations.filter((c) => c.recurringRentalId === recurring.id);
-  const dayNames = days
-    .filter((day) => recurring.weekdays.includes(day.weekday))
-    .sort((a, b) => weekOrder(a.weekday) - weekOrder(b.weekday))
-    .map((day) => day.name);
+  const dayNames = dayNamesOf(recurring);
   return (
     <div className="rental-detail text-md">
       <p className="rental-detail__pill">{copy.REPEATS_LABEL}</p>

@@ -105,7 +105,7 @@ describe('the rental detail panel', () => {
 
       await user.click(within(dialogOf('Beto Luna')).getByRole('button', { name: 'Pagos Beto Luna (se repite) Marzo de 2099' }));
 
-      expect(dialogOf('Pagos Beto Luna (se repite) Marzo de 2099')).toBeInTheDocument();
+      expect(dialogOf('Pagos Beto Luna')).toBeInTheDocument();
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beto Luna' })).not.toBeInTheDocument());
     });
 

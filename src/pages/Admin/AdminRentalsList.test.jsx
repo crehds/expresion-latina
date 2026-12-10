@@ -59,7 +59,7 @@ describe('Lista (/admin/rentals/list)', () => {
 
     await inDetail(user, 'Ana Ruiz', 'Pagos Ana Ruiz');
     const dialog = screen.getByRole('dialog', { name: 'Pagos Ana Ruiz' });
-    expect(within(dialog).getByText('Estado: Pagado de más: S/ 50.00')).toBeInTheDocument();
+    expect(within(dialog).getByText('Pagado de más: S/ 50.00')).toBeInTheDocument();
   });
 
   it('gives each row one action, "Ver", named after its row', async () => {
@@ -117,11 +117,9 @@ describe('Lista (/admin/rentals/list)', () => {
     await inDetail(user, 'Ana Ruiz', 'Pagos Ana Ruiz');
 
     const dialog = screen.getByRole('dialog', { name: 'Pagos Ana Ruiz' });
-    expect(within(dialog).getByText('Alquiler: S/ 80.00')).toBeInTheDocument();
-    expect(within(dialog).getByText('Pagado: S/ 30.00')).toBeInTheDocument();
-    expect(within(dialog).getByText('Falta: S/ 50.00')).toBeInTheDocument();
-    expect(within(dialog).getByText('Estado: Pendiente')).toBeInTheDocument();
-    expect(within(dialog).getByRole('row', { name: /Adelanto/ })).toHaveTextContent('Efectivo');
+    expect(within(dialog).getByText('Falta', { selector: 'dt' }).closest('div')).toHaveTextContent('S/ 50.00');
+    expect(within(dialog).getByText('Pendiente')).toBeInTheDocument();
+    expect(within(dialog).getByText('1 ene 2099 · Efectivo · Adelanto')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Monto')).toHaveValue('50.00');
 
     await user.selectOptions(within(dialog).getByLabelText('Medio'), 'qr');
@@ -155,7 +153,7 @@ describe('Lista (/admin/rentals/list)', () => {
     await inDetail(user, 'Ana Ruiz', 'Pagos Ana Ruiz');
 
     const dialog = screen.getByRole('dialog', { name: 'Pagos Ana Ruiz' });
-    await user.click(within(dialog).getByRole('button', { name: 'Eliminar pago del 1 de enero de 2099' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar pago del 1 ene 2099' }));
 
     expect(window.confirm).toHaveBeenCalledWith('¿Eliminar este pago?');
     expect(services.rentalsAdmin.removeRentPayment).toHaveBeenCalledWith('p1');
@@ -268,7 +266,7 @@ describe('Lista (/admin/rentals/list)', () => {
       const services = setup({ recurring: [repeating('rr1', { monthlyRent: 250 })] });
       await inDetail(user, 'Beto Luna (se repite)', 'Pagos Beto Luna (se repite) Marzo de 2099');
 
-      const dialog = screen.getByRole('dialog', { name: 'Pagos Beto Luna (se repite) Marzo de 2099' });
+      const dialog = screen.getByRole('dialog', { name: 'Pagos Beto Luna' });
       await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
 
       expect(services.rentalsAdmin.addRentPayment).toHaveBeenCalledWith(
@@ -316,6 +314,192 @@ describe('Lista (/admin/rentals/list)', () => {
       expect(inState).toHaveClass('button--secondary');
       await user.click(inState);
       expect(screen.getByRole('dialog', { name: 'Nuevo alquiler' })).toBeInTheDocument();
+    });
+  });
+});
+
+// The payments panel, as the mockups draw it: title and subtitle, "Cuánto falta", the payments,
+// the form, and the bar. Phone by default (the matchMedia stub says narrow), desktop on request.
+describe('the payments panel', () => {
+  const wide = () => {
+    window.matchMedia = vi.fn((query) => ({
+      matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {},
+    }));
+  };
+  const paymentsOf = async (user, row, button) => {
+    await user.click(await screen.findByRole('button', { name: `Ver ${row}` }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: button }));
+  };
+  const tile = (dialog, label) => within(dialog).getByText(label, { selector: 'dt' }).closest('div');
+  const single = async (payments, user = userEvent.setup()) => {
+    const services = setup({ payments });
+    await paymentsOf(user, 'Ana Ruiz', 'Pagos Ana Ruiz');
+    return { user, services, dialog: screen.getByRole('dialog', { name: 'Pagos Ana Ruiz' }) };
+  };
+
+  beforeEach(() => { vi.spyOn(window, 'confirm').mockReturnValue(true); });
+  afterEach(() => { window.confirm.mockRestore(); delete window.matchMedia; });
+
+  it('titles a single rental with its renter and says when and what it costs', async () => {
+    const { dialog } = await single([]);
+    expect(within(dialog).getByRole('heading', { level: 2, name: 'Pagos Ana Ruiz' })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('3 de febrero de 2099, 10:00 - 12:00 · S/ 80.00');
+    expect(within(dialog).queryByRole('group', { name: 'Mes de los pagos' })).not.toBeInTheDocument();
+  });
+
+  it('shows "Cuánto falta": the pill, the tiles with Falta highlighted, and the bar', async () => {
+    const { dialog } = await single([payment('p1', 30)]);
+    expect(within(dialog).getByRole('heading', { level: 3, name: 'Cuánto falta' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Pendiente')).toBeInTheDocument();
+    expect(tile(dialog, 'Alquiler')).toHaveTextContent('S/ 80.00');
+    expect(tile(dialog, 'Pagado')).toHaveTextContent('S/ 30.00');
+    expect(tile(dialog, 'Falta')).toHaveTextContent('S/ 50.00');
+    expect(tile(dialog, 'Falta')).toHaveClass('rent-payments__tile--missing');
+    const bar = within(dialog).getByRole('img', { name: 'Pagado S/ 30.00 de S/ 80.00' });
+    expect(bar.firstChild).toHaveStyle({ width: '37.5%' });
+  });
+
+  it.each([
+    [[], 'todavía no pagaste'],
+    [[payment('p1', 40)], 'pagaste la mitad'],
+    [[payment('p1', 30)], 'pagaste el 37 %'],
+    [[payment('p1', 80)], 'pagaste todo'],
+    [[payment('p1', 130)], 'pagaste todo'],
+  ])('says in the caption how much was paid (%j)', async (payments, caption) => {
+    const { dialog } = await single(payments);
+    expect(within(dialog).getByText(caption)).toBeInTheDocument();
+  });
+
+  it('says "Pagado" and no Falta when paid, and the extra when overpaid, with the bar capped', async () => {
+    const { dialog } = await single([payment('p1', 130)]);
+    expect(within(dialog).getByText('Pagado de más: S/ 50.00')).toBeInTheDocument();
+    expect(tile(dialog, 'Falta')).not.toHaveClass('rent-payments__tile--missing');
+    expect(within(dialog).getByRole('img', { name: 'Pagado S/ 130.00 de S/ 80.00' }).firstChild)
+      .toHaveStyle({ width: '100%' });
+  });
+
+  it('draws the payments as a list on a phone, with the total after the rows', async () => {
+    const { user, services, dialog } = await single([payment('p1', 30, { note: 'Adelanto', method: 'transfer' }), payment('p2', 20)]);
+    expect(within(dialog).getByRole('heading', { level: 3, name: 'Pagos registrados' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('table')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('S/ 30.00', { selector: 'li strong' })).toBeInTheDocument();
+    expect(within(dialog).getByText('1 ene 2099 · Transferencia · Adelanto')).toBeInTheDocument();
+    expect(within(dialog).getByText('1 ene 2099 · Efectivo · Sin nota')).toBeInTheDocument();
+    expect(within(dialog).getByText('Total pagado').parentElement).toHaveTextContent('S/ 50.00');
+
+    await user.click(within(dialog).getAllByRole('button', { name: 'Eliminar pago del 1 ene 2099' })[0]);
+    expect(window.confirm).toHaveBeenCalledWith('¿Eliminar este pago?');
+    expect(services.rentalsAdmin.removeRentPayment).toHaveBeenCalledWith('p1');
+  });
+
+  it('draws the payments as a table on a desktop, with the note under the date and a total row', async () => {
+    wide();
+    const { dialog } = await single([payment('p1', 30, { note: 'Adelanto' }), payment('p2', 20)]);
+    const table = within(dialog).getByRole('table', { name: 'Pagos registrados' });
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent))
+      .toEqual(['Fecha', 'Monto', 'Medio', 'Acciones']);
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('1 ene 2099Adelanto');
+    expect(within(table).getAllByRole('row')[2]).toHaveTextContent('1 ene 2099Sin nota');
+    expect(within(table).getAllByRole('button', { name: 'Eliminar pago del 1 ene 2099' })).toHaveLength(2);
+    expect(within(table).getByText('Total pagado').closest('tr')).toHaveTextContent('S/ 50.00');
+  });
+
+  it('keeps "Todavía no hay pagos." and no total when there are none', async () => {
+    const { dialog } = await single([]);
+    expect(within(dialog).getByText('Todavía no hay pagos.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Total pagado')).not.toBeInTheDocument();
+  });
+
+  it('explains the amount only while it is what is missing', async () => {
+    const { dialog } = await single([payment('p1', 30)]);
+    expect(within(dialog).getByRole('heading', { level: 3, name: 'Registrar un pago' })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Monto')).toHaveValue('50.00');
+    expect(within(dialog).getByText('Es lo que falta. Puedes pagar menos.')).toBeInTheDocument();
+    set(dialog, 'Monto', '10');
+    expect(within(dialog).queryByText('Es lo que falta. Puedes pagar menos.')).not.toBeInTheDocument();
+  });
+
+  it('says what will be paid once the amount is recorded, while the amount is a number above zero', async () => {
+    const { dialog } = await single([payment('p1', 30)]);
+    expect(within(dialog).getByText('Quedará pagado: S/ 80.00')).toBeInTheDocument();
+    set(dialog, 'Monto', '10');
+    expect(within(dialog).getByText('Quedará pagado: S/ 40.00')).toBeInTheDocument();
+    set(dialog, 'Monto', '0');
+    expect(within(dialog).queryByText(/Quedará pagado/)).not.toBeInTheDocument();
+    set(dialog, 'Monto', 'abc');
+    expect(within(dialog).queryByText(/Quedará pagado/)).not.toBeInTheDocument();
+  });
+
+  it('records the payment from the bar, and "Cerrar" in the bar closes the panel', async () => {
+    const { user, services, dialog } = await single([payment('p1', 30)]);
+    await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
+    expect(services.rentalsAdmin.addRentPayment).toHaveBeenCalledWith(
+      expect.objectContaining({ rentalId: 'rent-future', amount: 50 }),
+    );
+
+    const [, bar] = within(dialog).getAllByRole('button', { name: 'Cerrar' });
+    await user.click(bar);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Pagos Ana Ruiz' })).not.toBeInTheDocument());
+  });
+
+  describe('of a month of a rental that repeats', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2099-02-04T15:00:00Z'));
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const open = async (extra = {}) => {
+      const user = userEvent.setup();
+      const services = setup({
+        recurring: [repeating('rr1', { weekdays: [4, 5], startsAt: '15:00', endsAt: '17:00' })],
+        payments: [
+          payment('pj', 100, { rentalId: null, recurringRentalId: 'rr1', month: '2099-01-01' }),
+          payment('pf', 320, { rentalId: null, recurringRentalId: 'rr1', month: '2099-02-01' }),
+        ],
+        ...extra,
+      });
+      await paymentsOf(user, 'Beto Luna (se repite)', 'Pagos Beto Luna (se repite) Febrero de 2099');
+      return { user, services, dialog: screen.getByRole('dialog', { name: 'Pagos Beto Luna' }) };
+    };
+
+    it('is titled with the renter only and says the days, the hours and the rent per date', async () => {
+      const { dialog } = await open();
+      expect(dialog).toHaveTextContent('Jueves y viernes, 15:00–17:00 · S/ 80.00 por fecha');
+    });
+
+    it('has one option per month of the detail, in its order, with the month of the button chosen', async () => {
+      const { dialog } = await open();
+      const group = within(dialog).getByRole('group', { name: 'Mes de los pagos' });
+      expect(within(group).getAllByRole('radio').map((r) => r.closest('label').textContent))
+        .toEqual(['Enero 2099', 'Febrero 2099', 'Marzo 2099']);
+      expect(within(group).getByRole('radio', { name: 'Febrero 2099' })).toBeChecked();
+      expect(tile(dialog, 'Alquiler')).toHaveTextContent('S/ 640.00');
+      expect(tile(dialog, 'Pagado')).toHaveTextContent('S/ 320.00');
+      expect(within(dialog).getByText('8 fechas de febrero · pagaste la mitad')).toBeInTheDocument();
+    });
+
+    it('shows another month, with its payments, and records the next payment against it', async () => {
+      const { user, services, dialog } = await open();
+      await user.click(within(dialog).getByRole('radio', { name: 'Enero 2099' }));
+
+      expect(screen.getByRole('dialog', { name: 'Pagos Beto Luna' })).toBe(dialog);
+      expect(tile(dialog, 'Alquiler')).toHaveTextContent('S/ 800.00');
+      expect(tile(dialog, 'Pagado')).toHaveTextContent('S/ 100.00');
+      expect(within(dialog).getByText('10 fechas de enero · pagaste el 12 %')).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Monto')).toHaveValue('700.00');
+
+      await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
+      expect(services.rentalsAdmin.addRentPayment).toHaveBeenCalledWith(
+        expect.objectContaining({ recurringRentalId: 'rr1', month: '2099-01-01', amount: 700 }),
+      );
+    });
+
+    it('says "Sin precio" with no Falta, no bar and only the count of dates when no rate covers it', async () => {
+      const { dialog } = await open({ rates: [] });
+      expect(tile(dialog, 'Alquiler')).toHaveTextContent('Sin precio');
+      expect(within(dialog).queryByText('Falta', { selector: 'dt' })).not.toBeInTheDocument();
+      expect(within(dialog).queryByRole('img')).not.toBeInTheDocument();
     });
   });
 });
