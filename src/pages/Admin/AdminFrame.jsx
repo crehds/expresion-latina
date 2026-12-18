@@ -33,6 +33,7 @@ const ADMIN_GROUPS = [
       { to: '/admin/teachers', label: 'Profesores' },
       { to: '/admin/genres', label: 'Géneros' },
       { to: '/admin/holidays', label: 'Feriados' },
+      { to: '/admin/news', label: 'Novedades' },
     ],
   },
   {
