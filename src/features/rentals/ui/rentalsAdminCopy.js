@@ -66,7 +66,8 @@ export const PAID = 'Pagado';
 export const PENDING = 'Pendiente';
 export const overpaid = (extra) => `Pagado de más: ${extra}`;
 export const pendingStatus = (missing) => `${PENDING} · falta ${missing}`;
-export const timeRange = (startsAt, endsAt) => `${startsAt} - ${endsAt}`;
+// "19:00–20:30", with an en dash, as the mockups write hours.
+export const timeRange = (startsAt, endsAt) => `${startsAt}–${endsAt}`;
 export const confirmDeleteRental = (date) => `¿Eliminar el alquiler del ${date}?`;
 export const CANCELLED = 'Cancelado';
 export const cancelledStatus = (reason) => (reason ? `${CANCELLED} · ${reason}` : CANCELLED);

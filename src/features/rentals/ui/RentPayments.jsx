@@ -138,6 +138,8 @@ export default function RentPayments({
     dateCount !== undefined && copy.monthDates(dateCount, month),
     rentCents !== null && copy.paidWords(paidCents, rentCents),
   ].filter(Boolean).join(' · ');
+  // Alone, the paid words start the sentence: "Todavía no pagaste".
+  const sentence = caption.charAt(0).toUpperCase() + caption.slice(1);
 
   const remove = async (payment) => {
     // eslint-disable-next-line no-alert -- one irreversible delete, one native confirmation
@@ -256,7 +258,7 @@ export default function RentPayments({
             <div className="rent-payments__fill" style={{ width: `${rentCents ? Math.min(100, (paidCents * 100) / rentCents) : 100}%` }} />
           </div>
         )}
-        {caption && <p className="rent-payments__muted">{caption}</p>}
+        {caption && <p className="rent-payments__muted">{sentence}</p>}
       </section>
       <section className="rent-payments__section">
         <h3 className="rent-payments__title">{copy.PAYMENTS_CAPTION}</h3>

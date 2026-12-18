@@ -375,9 +375,9 @@ describe('Calendario, the room agenda', () => {
 
     const inAgenda = await tuesday();
     const items = inAgenda.getAllByRole('listitem').map((li) => li.textContent);
-    expect(items[0]).toMatch(/08:00 - 10:00.*Libre/);
-    expect(items[1]).toMatch(/10:00 - 12:00.*Ana Ruiz/);
-    expect(items.some((text) => /19:00 - 21:00.*Salsa/.test(text))).toBe(true);
+    expect(items[0]).toMatch(/08:00–10:00.*Libre/);
+    expect(items[1]).toMatch(/10:00–12:00.*Ana Ruiz/);
+    expect(items.some((text) => /19:00–21:00.*Salsa/.test(text))).toBe(true);
     expect(screen.getByRole('region', { name: 'Calendario' }))
       .toContainElement(screen.getByRole('region', { name: 'Agenda de la sala' }));
   });
@@ -421,7 +421,7 @@ describe('Calendario, the room agenda', () => {
     const inAgenda = await agenda();
 
     await user.click(inAgenda.getByRole('button', { name: /^Jue 5/ }));
-    expect(inAgenda.getAllByRole('listitem').map((li) => li.textContent).some((text) => /18:00 - 20:00.*Alquiler · Beto Luna/.test(text))).toBe(true);
+    expect(inAgenda.getAllByRole('listitem').map((li) => li.textContent).some((text) => /18:00–20:00.*Alquiler · Beto Luna/.test(text))).toBe(true);
 
     // The cancelled rental of Tuesday 3 frees its hours.
     await user.click(inAgenda.getByRole('button', { name: /^Mar 3/ }));

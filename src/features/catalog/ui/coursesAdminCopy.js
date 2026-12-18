@@ -153,7 +153,8 @@ export function monthLabel(month) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export const formatPrice = (price) => (price === null || price === undefined ? 'Sin precio' : `S/ ${Number(price).toFixed(2)}`);
+// A no-break space, so a line never ends between "S/" and its amount.
+export const formatPrice = (price) => (price === null || price === undefined ? 'Sin precio' : `S/\u00a0${Number(price).toFixed(2)}`);
 
 const joinNames = (names) => (names.length < 2
   ? names.join('')

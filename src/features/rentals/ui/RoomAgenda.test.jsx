@@ -142,16 +142,16 @@ describe('RoomAgenda', () => {
     await pickDay(user, /^Mar 3/);
 
     const items = within(chosenDay()).getAllByRole('listitem').map((li) => li.textContent);
-    expect(items[0]).toMatch(/08:00 - 10:00.*Libre/);
-    expect(items[1]).toMatch(/10:00 - 12:00.*Ana Ruiz/);
-    expect(items[2]).toMatch(/12:00 - 14:00.*Libre/);
-    expect(items[3]).toMatch(/14:00 - 16:00.*Tango/);
-    expect(items[4]).toMatch(/16:00 - 19:00.*Libre/);
-    expect(items[5]).toMatch(/19:00 - 21:00.*Salsa.*Marta Díaz/);
-    expect(items[6]).toMatch(/21:00 - 22:30.*Libre/);
+    expect(items[0]).toMatch(/08:00–10:00.*Libre/);
+    expect(items[1]).toMatch(/10:00–12:00.*Ana Ruiz/);
+    expect(items[2]).toMatch(/12:00–14:00.*Libre/);
+    expect(items[3]).toMatch(/14:00–16:00.*Tango/);
+    expect(items[4]).toMatch(/16:00–19:00.*Libre/);
+    expect(items[5]).toMatch(/19:00–21:00.*Salsa.*Marta Díaz/);
+    expect(items[6]).toMatch(/21:00–22:30.*Libre/);
     // A day with nothing is free all the opening hours.
     await pickDay(user, /^Lun 2/);
-    expect(within(chosenDay()).getByText(/08:00 - 22:30/)).toBeInTheDocument();
+    expect(within(chosenDay()).getByText(/08:00–22:30/)).toBeInTheDocument();
   });
 
   it('shows a cancelled class as Anulada and counts its time as free', async () => {
@@ -164,8 +164,8 @@ describe('RoomAgenda', () => {
     await pickDay(user, /^Mar 3/);
 
     const items = within(chosenDay()).getAllByRole('listitem').map((li) => li.textContent);
-    expect(items.find((text) => text.includes('Tango'))).toMatch(/14:00 - 16:00.*Anulada/);
-    expect(items.some((text) => /12:00 - 19:00.*Libre/.test(text))).toBe(true);
+    expect(items.find((text) => text.includes('Tango'))).toMatch(/14:00–16:00.*Anulada/);
+    expect(items.some((text) => /12:00–19:00.*Libre/.test(text))).toBe(true);
   });
 
   it('asks to rent a free gap with its date and hours', async () => {
@@ -199,7 +199,7 @@ describe('RoomAgenda', () => {
     expect(within(chosenDay()).getByText(/Ana Ruiz/)).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Salón'), 'sala-2');
     expect(within(chosenDay()).queryByText(/Ana Ruiz/)).not.toBeInTheDocument();
-    expect(within(chosenDay()).getByText(/08:00 - 22:30/)).toBeInTheDocument();
+    expect(within(chosenDay()).getByText(/08:00–22:30/)).toBeInTheDocument();
   });
 
   it('makes a rental open its detail when asked to, and a class not', async () => {
