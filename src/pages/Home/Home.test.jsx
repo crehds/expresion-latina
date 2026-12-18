@@ -3,10 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
 import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
+import BackendContext from '../../shared/backend/BackendContext';
 import Home from './Home';
-import getPosters from './services/posters';
-
-vi.mock('./services/posters', () => ({ default: vi.fn() }));
 
 // A Tuesday, so the today strip has classes on it.
 const TUESDAY = new Date('2025-10-07T12:00:00');
@@ -15,8 +13,6 @@ beforeEach(() => {
   // Only the clock is faked. Faking timers as well would hang userEvent.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(TUESDAY);
-  getPosters.mockReset();
-  getPosters.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -30,14 +26,30 @@ function LocationProbe() {
   return <output data-testid="location">{`${pathname}${search}`}</output>;
 }
 
-const renderAt = (entry) => render(
-  <MemoryRouter initialEntries={[entry]}>
-    <ContentTestProvider>
-      <Home />
-      <LocationProbe />
-    </ContentTestProvider>
-  </MemoryRouter>,
-);
+const POSTERS = [
+  {
+    id: 'b', url: 'https://cdn.test/news/b.png', description: 'Afiche de la inscripción de enero.',
+  },
+  {
+    id: 'a', url: 'https://cdn.test/news/a.jpg', description: 'Afiche de la fiesta de fin de año.',
+  },
+];
+
+// The home page reads the visible posters through the news service (a stand-in here).
+const renderAt = (entry, listVisible = async () => ({ ok: true, data: POSTERS })) => {
+  const services = { news: { listVisible: vi.fn(listVisible) } };
+  render(
+    <BackendContext.Provider value={{ enabled: true, services }}>
+      <MemoryRouter initialEntries={[entry]}>
+        <ContentTestProvider>
+          <Home />
+          <LocationProbe />
+        </ContentTestProvider>
+      </MemoryRouter>
+    </BackendContext.Provider>,
+  );
+  return services;
+};
 
 const currentAddress = () => screen.getByTestId('location').textContent;
 
@@ -60,10 +72,53 @@ describe('Home linking a teacher to the teacher page', () => {
     expect(currentAddress()).toBe('/teachers/mishel-fernandez');
   });
 
-  it('shows Home for an id nobody has', () => {
+  it('shows Home for an id nobody has', async () => {
     renderAt('/?teacher=nobody-by-that-name');
 
-    expect(screen.getByRole('heading', { name: 'Novedades' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Novedades' })).toBeInTheDocument();
     expect(currentAddress()).toBe('/?teacher=nobody-by-that-name');
+  });
+});
+
+describe('Home showing the posters of Novedades', () => {
+  const novedades = () => screen.queryByRole('region', { name: 'Novedades' });
+
+  it('shows the visible posters in the order they come, each described by its description', async () => {
+    const services = renderAt('/');
+
+    const section = await screen.findByRole('region', { name: 'Novedades' });
+    const images = within(section).getAllByRole('img');
+    expect(images.map((image) => [image.getAttribute('src'), image.getAttribute('alt')])).toEqual([
+      ['https://cdn.test/news/b.png', 'Afiche de la inscripción de enero.'],
+      ['https://cdn.test/news/a.jpg', 'Afiche de la fiesta de fin de año.'],
+    ]);
+    expect(services.news.listVisible).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the section out when no poster is visible', async () => {
+    const services = renderAt('/', async () => ({ ok: true, data: [] }));
+
+    await vi.waitFor(() => expect(services.news.listVisible).toHaveBeenCalled());
+    await screen.findByRole('region', { name: 'Hoy, martes' });
+    expect(novedades()).not.toBeInTheDocument();
+  });
+
+  it('leaves the section out when the posters cannot be read', async () => {
+    const services = renderAt('/', async () => ({ ok: false, code: 'NETWORK' }));
+
+    await vi.waitFor(() => expect(services.news.listVisible).toHaveBeenCalled());
+    expect(novedades()).not.toBeInTheDocument();
+  });
+
+  it('leaves the section out where the app has no backend', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ContentTestProvider>
+          <Home />
+        </ContentTestProvider>
+      </MemoryRouter>,
+    );
+
+    expect(novedades()).not.toBeInTheDocument();
   });
 });

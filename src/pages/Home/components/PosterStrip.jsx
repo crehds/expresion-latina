@@ -284,7 +284,7 @@ class PosterStrip extends Component {
           {posters.map((poster, index) => (
             <li className="poster-strip__item" key={poster.id}>
               <Poster
-                filename={poster.filename}
+                description={poster.description}
                 url={poster.url}
                 priority={index === 0}
               />
@@ -349,7 +349,7 @@ class PosterStrip extends Component {
 PosterStrip.propTypes = {
   posters: PropTypes.arrayOf(PropTypes.shape({
     id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
-    filename: PropTypes.string.isRequired,
+    description: PropTypes.string.isRequired,
     url: PropTypes.string.isRequired,
   })).isRequired,
 };
