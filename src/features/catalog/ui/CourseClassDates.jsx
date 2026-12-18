@@ -211,6 +211,7 @@ export default function CourseClassDates({
             rowKey={(row) => keyOf(row.date, row.startsAt)}
             emptyMessage={NO_CLASSES}
             columns={columns}
+            stacked
           />
         )}
       </Card>
