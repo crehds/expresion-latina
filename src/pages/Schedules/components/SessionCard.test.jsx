@@ -31,6 +31,21 @@ const renderCard = ({ teacherLink = undefined, ...props } = {}) => render(
 );
 
 describe('a class card', () => {
+  it('keeps the titular and adds who gives a replaced class, linked to their page', () => {
+    renderCard({ replacement: { id: 'luis-soto', name: 'Luis Soto' } });
+
+    const note = screen.getByText(/en reemplazo\.$/);
+    expect(note).toHaveTextContent('Esta clase la dicta Luis Soto en reemplazo.');
+    expect(within(note).getByRole('link', { name: 'Luis Soto' })).toHaveAttribute('href', '/teachers/luis-soto');
+    expect(screen.getByRole('link', { name: 'Mishel Fernández' })).toBeInTheDocument();
+  });
+
+  it('adds no replacement note to a class given by its titular', () => {
+    renderCard();
+
+    expect(screen.queryByText(/en reemplazo/)).not.toBeInTheDocument();
+  });
+
   it('carries no guest-teacher mark: a rented space is its own card now', () => {
     renderCard({ isRented: true });
 

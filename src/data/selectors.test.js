@@ -289,6 +289,32 @@ describe('schedule selectors', () => {
  * regenerates — a month where every linked teacher happened to be scheduled
  * would have turned them red with no code change.
  */
+describe('a replaced class (odd/tasks/teacher-replacements S4)', () => {
+  it('carries the replacement teacher next to the titular', () => {
+    const [first] = fixture.sessions;
+    const other = fixture.teachers.find((teacher) => teacher.id !== first.teacherId);
+    const data = {
+      ...fixture,
+      sessions: [{ ...first, replacementTeacherId: other.id }, ...fixture.sessions.slice(1)],
+    };
+    const day = fixture.days.find((entry) => entry.id === first.dayId);
+    const session = selectorsForFixture(data).getSessionsForWeekday(day.weekday)
+      .find((entry) => entry.id === first.id);
+
+    expect(session.teacher?.id ?? null).toBe(first.teacherId ?? null);
+    expect(session.replacement).toEqual(other);
+  });
+
+  it('has no replacement for a class given by its titular', () => {
+    const [first] = fixture.sessions;
+    const day = fixture.days.find((entry) => entry.id === first.dayId);
+    const session = selectorsForFixture().getSessionsForWeekday(day.weekday)
+      .find((entry) => entry.id === first.id);
+
+    expect(session.replacement).toBeNull();
+  });
+});
+
 describe('getActiveTeachersByGenreId', () => {
   const LINKED_AND_SCHEDULED = { id: 'mishel', name: 'Mishel', genreIds: ['salsa'] };
   const LINKED_AND_GONE = { id: 'retirada', name: 'Retirada', genreIds: ['salsa'] };

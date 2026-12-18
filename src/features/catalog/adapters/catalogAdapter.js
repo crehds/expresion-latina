@@ -1,7 +1,8 @@
 /**
  * The door between the public site and the catalog tables in Supabase (S2, S11):
  * genres, teachers, the holidays, the rooms, the courses, their cycles, the
- * weekly slots of each cycle, the cancelled dates, the rental blocks and the single classes.
+ * weekly slots of each cycle, the cancelled dates, the replaced teachers, the rental blocks and
+ * the single classes.
  * Anyone can read them; nothing here writes.
  *
  * `createCatalogAdapter(fetchRows)` takes the reader of one public table
@@ -27,6 +28,9 @@ const TABLES = [
   ['cycleSlots', 'cycle_slots', 'id, cycle_id, weekday, starts_at, ends_at'],
   ['rooms', 'rooms', 'id, name'],
   ['classCancellations', 'class_cancellations', 'course_id, date, starts_at'],
+  // Who gives a class instead of its titular; the internal note is admin only and never read here
+  // (odd/tasks/teacher-replacements S4).
+  ['classReplacements', 'class_replacements', 'course_id, date, starts_at, teacher_id'],
   // The public view of rentals: no renter, rent or note (odd/tasks/business-model-d2-rentals S9).
   ['rentalBlocks', 'rental_blocks', 'room_id, date, starts_at, ends_at, title'],
   // The public view of the academy's single classes that have not ended: no sign-up, only the
