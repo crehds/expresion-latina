@@ -449,7 +449,7 @@ describe('the payments panel', () => {
     });
     afterEach(() => { vi.useRealTimers(); });
 
-    const open = async (extra = {}) => {
+    const open = async (extra = {}, month = 'Febrero') => {
       const user = userEvent.setup();
       const services = setup({
         recurring: [repeating('rr1', { weekdays: [4, 5], startsAt: '15:00', endsAt: '17:00' })],
@@ -459,7 +459,7 @@ describe('the payments panel', () => {
         ],
         ...extra,
       });
-      await paymentsOf(user, 'Beto Luna (se repite)', 'Pagos Beto Luna (se repite) Febrero de 2099');
+      await paymentsOf(user, 'Beto Luna (se repite)', `Pagos Beto Luna (se repite) ${month} de 2099`);
       return { user, services, dialog: screen.getByRole('dialog', { name: 'Pagos Beto Luna' }) };
     };
 
@@ -468,30 +468,44 @@ describe('the payments panel', () => {
       expect(dialog).toHaveTextContent('Jueves y viernes, 15:00–17:00 · S/ 80.00 por fecha');
     });
 
-    it('has one option per month of the detail, in its order, with the month of the button chosen', async () => {
+    const offered = (dialog) => within(within(dialog).getByRole('group', { name: 'Mes de los pagos' }))
+      .getAllByRole('radio').map((r) => r.closest('label').textContent);
+
+    it('offers this month and the next, not every month of the detail, with the month of the button chosen', async () => {
       const { dialog } = await open();
-      const group = within(dialog).getByRole('group', { name: 'Mes de los pagos' });
-      expect(within(group).getAllByRole('radio').map((r) => r.closest('label').textContent))
-        .toEqual(['Enero 2099', 'Febrero 2099', 'Marzo 2099']);
-      expect(within(group).getByRole('radio', { name: 'Febrero 2099' })).toBeChecked();
+      expect(offered(dialog)).toEqual(['Febrero 2099', 'Marzo 2099']);
+      expect(within(dialog).getByRole('radio', { name: 'Febrero 2099' })).toBeChecked();
       expect(tile(dialog, 'Alquiler')).toHaveTextContent('S/ 640.00');
       expect(tile(dialog, 'Pagado')).toHaveTextContent('S/ 320.00');
       expect(within(dialog).getByText('8 fechas de febrero · pagaste la mitad')).toBeInTheDocument();
     });
 
-    it('shows another month, with its payments, and records the next payment against it', async () => {
-      const { user, services, dialog } = await open();
-      await user.click(within(dialog).getByRole('radio', { name: 'Enero 2099' }));
-
-      expect(screen.getByRole('dialog', { name: 'Pagos Beto Luna' })).toBe(dialog);
+    it('also offers an earlier month opened from the detail, and keeps it while another is chosen', async () => {
+      const { user, dialog } = await open({}, 'Enero');
+      expect(offered(dialog)).toEqual(['Enero 2099', 'Febrero 2099', 'Marzo 2099']);
+      expect(within(dialog).getByRole('radio', { name: 'Enero 2099' })).toBeChecked();
       expect(tile(dialog, 'Alquiler')).toHaveTextContent('S/ 800.00');
       expect(tile(dialog, 'Pagado')).toHaveTextContent('S/ 100.00');
       expect(within(dialog).getByText('10 fechas de enero · pagaste el 12 %')).toBeInTheDocument();
-      expect(within(dialog).getByLabelText('Monto')).toHaveValue('700.00');
+
+      await user.click(within(dialog).getByRole('radio', { name: 'Febrero 2099' }));
+      expect(offered(dialog)).toEqual(['Enero 2099', 'Febrero 2099', 'Marzo 2099']);
+      expect(within(dialog).getByRole('radio', { name: 'Febrero 2099' })).toBeChecked();
+    });
+
+    it('shows another month, with its payments, and records the next payment against it', async () => {
+      const { user, services, dialog } = await open({}, 'Enero');
+      await user.click(within(dialog).getByRole('radio', { name: 'Febrero 2099' }));
+
+      expect(screen.getByRole('dialog', { name: 'Pagos Beto Luna' })).toBe(dialog);
+      expect(tile(dialog, 'Alquiler')).toHaveTextContent('S/ 640.00');
+      expect(tile(dialog, 'Pagado')).toHaveTextContent('S/ 320.00');
+      expect(within(dialog).getByText('8 fechas de febrero · pagaste la mitad')).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Monto')).toHaveValue('320.00');
 
       await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
       expect(services.rentalsAdmin.addRentPayment).toHaveBeenCalledWith(
-        expect.objectContaining({ recurringRentalId: 'rr1', month: '2099-01-01', amount: 700 }),
+        expect.objectContaining({ recurringRentalId: 'rr1', month: '2099-02-01', amount: 320 }),
       );
     });
 
