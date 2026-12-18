@@ -439,6 +439,7 @@ describe('AdminPeople on a phone', () => {
     expect(within(list).queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
     expect(within(list).queryByRole('button', { name: 'Nueva persona' })).not.toBeInTheDocument();
 
+    expect(within(bar).getByRole('button', { name: 'Nueva persona' })).toHaveAttribute('data-creates');
     await userEvent.setup().click(within(bar).getByRole('button', { name: 'Nueva persona' }));
     expect(await screen.findByRole('dialog', { name: 'Nueva persona' })).toBeInTheDocument();
   });

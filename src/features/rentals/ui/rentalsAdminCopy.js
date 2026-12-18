@@ -1,5 +1,7 @@
 /** The Spanish copy of the rentals and renters screens. Every message is fixed text. */
 
+import { monthLabel } from '../../catalog/ui/coursesAdminCopy';
+
 export { formatPrice, monthLabel } from '../../catalog/ui/coursesAdminCopy';
 
 // Results: a code maps to a fixed message, never to the text of the error.
@@ -128,7 +130,6 @@ export const paymentsTitle = (name) => `Pagos ${name}`;
 export const SUMMARY_RENT = 'Alquiler';
 export const SUMMARY_PAID = 'Pagado';
 export const SUMMARY_MISSING = 'Falta';
-export const SUMMARY_STATUS = 'Estado';
 export const NO_PRICE = 'Sin precio';
 export const NO_PAYMENTS = 'Todavía no hay pagos.';
 export const PAYMENTS_CAPTION = 'Pagos registrados';
@@ -146,6 +147,33 @@ export const AMOUNT_INVALID = 'El monto debe ser mayor que cero.';
 export const PAID_ON_INVALID = 'Elige una fecha válida para el pago.';
 export const PAYMENT_ERRORS = { INVALID: 'No pudimos registrar ese pago. Revisa el monto y la fecha.' };
 export const removePayment = (date) => `Eliminar pago del ${date}`;
+export const CLOSE = 'Cerrar';
+export const MONTH_LEGEND = 'Mes de los pagos';
+export const HOW_MUCH_MISSING = 'Cuánto falta';
+export const REGISTER_PAYMENT = 'Registrar un pago';
+export const TOTAL_PAID = 'Total pagado';
+export const NO_NOTE = 'Sin nota';
+export const AMOUNT_HINT = 'Es lo que falta. Puedes pagar menos.';
+export const willBePaid = (amount) => `Quedará pagado: ${amount}`;
+export const paidBar = (paid, rent) => `Pagado ${paid} de ${rent}`;
+export const whenAndCost = (when, cost) => `${when} · ${cost}`;
+export const methodLine = (date, method, note) => `${date} · ${method} · ${note}`;
+// "Diciembre 2026", as the mockup writes a month (monthLabel says "Diciembre de 2026").
+export const monthOption = (month) => monthLabel(month).replace(' de ', ' ');
+export const monthDates = (count, month) => `${count} ${count === 1 ? 'fecha' : 'fechas'} de ${monthLabel(month).split(' ')[0].toLowerCase()}`;
+/** How much of the rent was paid, in words; `paidCents` is a whole number of cents. */
+export function paidWords(paidCents, rentCents) {
+  if (paidCents === 0) return 'todavía no pagaste';
+  if (paidCents >= rentCents) return 'pagaste todo';
+  if (paidCents * 2 === rentCents) return 'pagaste la mitad';
+  return `pagaste el ${Math.floor((paidCents * 100) / rentCents)} %`;
+}
+
+const SHORT_DATE = new Intl.DateTimeFormat('es-PE', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+});
+/** "30 nov 2026" for '2026-11-30'; the date is read in UTC, as `formatDateOnly` does. */
+export const shortDate = (isoDate) => SHORT_DATE.format(new Date(`${isoDate}T00:00:00Z`)).replace('.', '');
 export const CONFIRM_REMOVE_PAYMENT = '¿Eliminar este pago?';
 
 // Rentals that repeat

@@ -2,14 +2,18 @@
  * What the screens that show a repeating rental calculate: its months with their
  * rent and payments, and its coming dates with the cancellation of each.
  */
+import { days } from '../../../data';
 import { formatDateOnly } from '../../../shared/dateOnly';
 import { addDays } from '../../../shared/limaCalendar';
+import { weekOrder } from '../../catalog/ui/coursesAdminCopy';
 import paymentStatus from '../domain/payments';
-import { repeatingName } from './rentalsAdminCopy';
+import { defaultRentCents } from '../domain/rent';
+import * as copy from './rentalsAdminCopy';
 import {
   isProrated, occurrencesOf, recurringMonthRentCents, recurringMonthRows,
 } from '../domain/recurrence';
-import { prorated } from './rentalDetailCopy';
+import * as detail from './rentalDetailCopy';
+import * as listCopy from './rentalsListCopy';
 
 const UPCOMING_DAYS = 56;
 
@@ -63,7 +67,7 @@ export function monthRowsOf({
       ...row,
       rentCents,
       proratedText: isProrated(recurring, row)
-        ? prorated(row.dates.length, row.monthDateCount) : null,
+        ? detail.prorated(row.dates.length, row.monthDateCount) : null,
       ...paymentStatus({ rentCents, payments: monthPayments }),
     };
   });
@@ -79,4 +83,36 @@ export function upcomingDatesOf({ recurring, own, today }) {
 /** How a rental is named on buttons and panel titles. */
 export const nameOf = (rental) => rental.renterName ?? formatDateOnly(rental.date);
 /** How a repeating rental is named on buttons and panel titles. */
-export const recurringName = (recurring) => repeatingName(recurring.renterName ?? '');
+export const recurringName = (recurring) => copy.repeatingName(recurring.renterName ?? '');
+
+const hhmm = (time) => time.slice(0, 5);
+
+/** The names of a repeating rental's weekdays, in week order. */
+export const dayNamesOf = (recurring) => days
+  .filter((day) => recurring.weekdays.includes(day.weekday))
+  .sort((a, b) => weekOrder(a.weekday) - weekOrder(b.weekday))
+  .map((day) => day.name);
+
+/** When a rental happens and what it costs: the subtitle of its payments panel. */
+export function paymentsSubtitle({ rental, recurring, rates }) {
+  if (rental) {
+    const when = `${formatDateOnly(rental.date)}, ${copy.timeRange(hhmm(rental.startsAt), hhmm(rental.endsAt))}`;
+    return copy.whenAndCost(when, copy.formatPrice(rental.rent));
+  }
+  const when = listCopy.repeatingWhen(
+    dayNamesOf(recurring),
+    hhmm(recurring.startsAt),
+    hhmm(recurring.endsAt),
+  );
+  let cost;
+  if (recurring.monthlyRent !== null && recurring.monthlyRent !== undefined) {
+    cost = listCopy.agreedRent(copy.formatPrice(recurring.monthlyRent));
+  } else {
+    const perDate = defaultRentCents(
+      { startsAt: hhmm(recurring.startsAt), endsAt: hhmm(recurring.endsAt) },
+      rates.filter((rate) => rate.roomId === recurring.roomId),
+    );
+    cost = perDate === null ? copy.NO_PRICE : detail.perDate(copy.formatPrice(perDate / 100));
+  }
+  return copy.whenAndCost(when, cost);
+}

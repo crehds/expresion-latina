@@ -63,6 +63,9 @@ export default function MembershipTab({ person, periods, reload }) {
     if (await settle(result)) setDeleting(null);
     return result;
   };
+  // The notice is about the last action: a new one takes it away.
+  const openPanel = (next) => { setNotice(null); setPanel(next); };
+  const askDelete = (id) => { setNotice(null); setDeleting(id); };
 
   return (
     <>
@@ -71,7 +74,7 @@ export default function MembershipTab({ person, periods, reload }) {
           <span className="person-file__chip">{person.isActive ? ACTIVE : INACTIVE}</span>
           <strong>{paymentLine(person)}</strong>
         </p>
-        <Button variant="primary" onClick={() => setPanel({})}>{ADD_PERIOD}</Button>
+        <Button variant="primary" onClick={() => openPanel({})}>{ADD_PERIOD}</Button>
       </div>
       <h3 className="text-md person-file__pass-title">{PERIODS_TITLE}</h3>
       {notice && <p className="text-md" role="status">{notice}</p>}
@@ -108,14 +111,14 @@ export default function MembershipTab({ person, periods, reload }) {
                   <td className="data-table__cell person-file__period-actions">
                     <Button
                       aria-label={editPeriodLabel(range)}
-                      onClick={() => setPanel({ period })}
+                      onClick={() => openPanel({ period })}
                     >
                       {EDIT_PERIOD}
                     </Button>
                     <Button
                       variant="ghost"
                       aria-label={deletePeriodLabel(range)}
-                      onClick={() => setDeleting(period.id)}
+                      onClick={() => askDelete(period.id)}
                     >
                       {DELETE_PERIOD}
                     </Button>

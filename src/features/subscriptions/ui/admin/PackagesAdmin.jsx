@@ -136,7 +136,7 @@ export default function PackagesAdmin() {
     <AdminPage
       title={PACKAGES_TITLE}
       description={packagesSummary(data.packages.length)}
-      actions={<Button variant="primary" onClick={() => open(null)}>{NEW_PACKAGE}</Button>}
+      actions={<Button variant="primary" data-creates onClick={() => open(null)}>{NEW_PACKAGE}</Button>}
     >
       {message && <p className="admin-packages__hint" role="alert">{message}</p>}
       {data.packages.length === 0 ? (

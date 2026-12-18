@@ -114,7 +114,7 @@ describe('AdminRentals, the workspace of the rentals pages', () => {
     await user.click(await screen.findByRole('button', { name: 'Ver Ana Ruiz' }));
     await user.click(within(screen.getByRole('dialog', { name: 'Ana Ruiz' })).getByRole('button', { name: /^Pagos/ }));
     const payments = screen.getByRole('dialog', { name: 'Pagos Ana Ruiz' });
-    expect(within(payments).getByText('Falta: S/ 50.00')).toBeInTheDocument();
+    expect(within(payments).getByText('Falta', { selector: 'dt' }).closest('div')).toHaveTextContent('S/ 50.00');
     await user.click(within(payments).getByRole('button', { name: 'Registrar pago' }));
 
     expect(services.rentalsAdmin.addRentPayment).toHaveBeenCalledWith(

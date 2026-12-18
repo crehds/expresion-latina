@@ -43,8 +43,11 @@ describe('the local seed', () => {
     const seed = readFileSync(SEED, 'utf8');
 
     expect(seed).not.toMatch(/consent_version['"]?\s*[:,]\s*['"]\d{4}-\d{2}-\d{2}/);
-    expect(seed.match(/'consent_version', \(select max\(version\) from public\.privacy_notice_versions\)/g))
-      .toHaveLength(4);
+    // Every account the seed creates reads the newest version, however many accounts there are.
+    const accounts = seed.match(/'consent_version'/g) ?? [];
+    const newest = seed.match(/'consent_version', \(select max\(version\) from public\.privacy_notice_versions\)/g) ?? [];
+    expect(accounts.length).toBeGreaterThan(0);
+    expect(newest).toHaveLength(accounts.length);
   });
 });
 

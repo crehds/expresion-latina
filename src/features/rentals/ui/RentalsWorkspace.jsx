@@ -24,7 +24,7 @@
  *   a rental or the id of a repeating rental; `prefill` (new only) is
  *   `{ date, startsAt, endsAt }`.
  * - `openPayments(target)`: the payments of `{ kind: 'rental', id }`, or of a month
- *   of a repeating rental, `{ kind: 'recurring', recurringId, month: 'YYYY-MM', name, rentCents }`.
+ *   of a repeating rental, `{ kind: 'recurring', recurringId, month: 'YYYY-MM' }`.
  * - `openCancel(target)`: the cancel form for `{ kind: 'rental', id }`,
  *   `{ kind: 'recurring', id }` (from a date, today by default) or `{ kind: 'date', id, date }`
  *   (one date of a repeating rental).
@@ -38,7 +38,7 @@ import { Outlet } from 'react-router-dom';
 
 import { SlideOver } from '../../../components';
 import BackendContext from '../../../shared/backend/BackendContext';
-import { todayInLima } from '../../../shared/limaCalendar';
+import { anniversary, todayInLima } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../../catalog/composition/useCoursesAdmin';
 import useRentalsAdmin from '../composition/useRentalsAdmin';
 import { toCents } from '../domain/rent';
@@ -46,7 +46,9 @@ import CancelForm from './CancelForm';
 import { RecurringDetail, SingleDetail } from './RentalDetail';
 import RentalForm from './RentalForm';
 import RentPayments from './RentPayments';
-import { nameOf, recurringName } from './recurringView';
+import {
+  monthRowsOf, nameOf, paymentsSubtitle, recurringName,
+} from './recurringView';
 import * as copy from './rentalsAdminCopy';
 
 const RentalsWorkspaceContext = createContext(null);
@@ -72,7 +74,7 @@ export default function RentalsWorkspace() {
   const [loadFailed, setLoadFailed] = useState(false);
   // Panels keep their target while they slide out. `target` is 'new' or an id.
   const [rentalPanel, setRentalPanel] = useState({ open: false, target: 'new', initial: undefined });
-  const [payPanel, setPayPanel] = useState({ open: false, target: null });
+  const [payPanel, setPayPanel] = useState({ open: false, target: null, opened: null });
   // What is being cancelled: a rental, a repeating rental (from a date) or one date of it.
   const [cancelPanel, setCancelPanel] = useState({ open: false, target: null });
   const [detailPanel, setDetailPanel] = useState({ open: false, target: null });
@@ -136,9 +138,10 @@ export default function RentalsWorkspace() {
     closeDetail();
     setRentalPanel({ open: true, target, initial });
   }, []);
+  // `opened` is the month the panel opened on: choosing another month keeps it offered.
   const openPayments = useCallback((target) => {
     closeDetail();
-    setPayPanel({ open: true, target });
+    setPayPanel({ open: true, target, opened: target.month });
   }, [closeDetail]);
   const openCancel = useCallback((target) => {
     setMessage(null);
@@ -227,21 +230,43 @@ export default function RentalsWorkspace() {
     if (rental) {
       pay = {
         name: nameOf(rental),
+        subtitle: paymentsSubtitle({ rental, rates }),
         rentCents: toCents(rental.rent),
         payments: payments.filter((payment) => payment.rentalId === rental.id),
         target: { rentalId: rental.id },
       };
     }
   } else if (payTarget?.kind === 'recurring') {
-    pay = {
-      name: payTarget.name,
-      rentCents: payTarget.rentCents,
-      payments: payments.filter(
-        (payment) => payment.recurringRentalId === payTarget.recurringId
-          && payment.month?.slice(0, 7) === payTarget.month,
-      ),
-      target: { recurringRentalId: payTarget.recurringId, month: `${payTarget.month}-01` },
-    };
+    const recurring = recurringRentals.find((candidate) => candidate.id === payTarget.recurringId);
+    const monthRows = recurring && monthRowsOf({
+      recurring,
+      own: cancellations.filter((c) => c.recurringRentalId === recurring.id),
+      rates,
+      payments,
+      today,
+    });
+    const row = monthRows?.find((candidate) => candidate.month === payTarget.month);
+    // This month, the next, and the one opened from the detail; the detail lists them all.
+    const offered = [
+      today.slice(0, 7), anniversary(`${today.slice(0, 7)}-01`, 1).slice(0, 7), payPanel.opened,
+    ];
+    if (row) {
+      pay = {
+        name: recurring.renterName ?? '',
+        subtitle: paymentsSubtitle({ recurring, rates }),
+        rentCents: row.rentCents,
+        months: monthRows.filter((candidate) => offered.includes(candidate.month)).map(
+          (candidate) => ({ value: candidate.month, label: copy.monthOption(candidate.month) }),
+        ),
+        month: row.month,
+        dateCount: row.classCount,
+        payments: payments.filter(
+          (payment) => payment.recurringRentalId === recurring.id
+            && payment.month?.slice(0, 7) === row.month,
+        ),
+        target: { recurringRentalId: recurring.id, month: `${row.month}-01` },
+      };
+    }
   }
   const closePay = () => setPayPanel((previous) => ({ ...previous, open: false }));
 
@@ -295,12 +320,24 @@ export default function RentalsWorkspace() {
           onCancel={closeRental}
         />
       </SlideOver>
-      <SlideOver open={payPanel.open} title={copy.paymentsTitle(pay?.name ?? '')} onClose={closePay}>
+      <SlideOver
+        open={payPanel.open}
+        title={copy.paymentsTitle(pay?.name ?? '')}
+        subtitle={pay?.subtitle}
+        onClose={closePay}
+      >
         {pay && (
           <RentPayments
             rentCents={pay.rentCents}
             payments={pay.payments}
             today={today}
+            months={pay.months}
+            month={pay.month}
+            dateCount={pay.dateCount}
+            onMonth={(month) => setPayPanel((previous) => ({
+              ...previous, target: { ...previous.target, month },
+            }))}
+            onClose={closePay}
             onAdd={(fields) => writeThenLoad(
               () => admin.addRentPayment({ ...pay.target, ...fields }),
             )}

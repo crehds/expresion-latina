@@ -158,7 +158,7 @@ export default function SingleClassesList() {
     <AdminPage
       title={copy.LIST_TITLE}
       description={copy.LIST_DESCRIPTION}
-      actions={<Button variant="primary" onClick={() => setCreating(true)}>{copy.NEW_CLASS}</Button>}
+      actions={<Button variant="primary" data-creates onClick={() => setCreating(true)}>{copy.NEW_CLASS}</Button>}
     >
       <div className="admin-subscriptions__filter">
         <SegmentedControl
