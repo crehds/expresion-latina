@@ -147,5 +147,14 @@ export const COPY = {
     price: 'Precio',
     places: 'Lugares',
   },
-  schedule: { link: 'Ver y inscribirme' },
+  schedule: {
+    link: 'Ver y inscribirme',
+    // The single classes after the week (Publico-Horario, odd/tasks/upcoming-single-classes).
+    upcomingTitle: 'Próximas clases sueltas',
+    upcomingLead: 'Después de esta semana. Si alguna te interesa, inscríbete desde su tarjeta.',
+    noticeTitle: (count) => (count === 1 ? 'Se viene 1 clase suelta' : `Se vienen ${count} clases sueltas`),
+    // "Bachata: musicalidad (sáb 12 de diciembre) y 1 más"
+    noticeNext: (offer, count) => `${offer.name} (${shortDay(offer.date).toLowerCase()})${count > 1 ? ` y ${count - 1} más` : ''}`,
+    noticeLink: 'Ver',
+  },
 };
