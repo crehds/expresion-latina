@@ -106,16 +106,20 @@ describe('Schedules with a single class, wide screen', () => {
     expect(screen.getByRole('link', { name: /Clase llena/ })).toBeInTheDocument();
   });
 
-  it('leaves out a class outside the week shown', () => {
+  it('leaves a class after the week out of the week', () => {
     renderWith([{ ...OFFER, date: '2025-10-25' }]);
 
-    expect(screen.queryByText('Taller de giros')).not.toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /^Clase suelta: Taller de giros/ });
+    expect(screen.getByRole('region', { name: 'Próximas clases sueltas' })).toContainElement(link);
+    expect(screen.getByRole('region', { name: 'Sábado' })).not.toContainElement(link);
   });
 
   it('shows the same schedule as before when there is no single class', () => {
     renderWith([]);
 
     expect(screen.queryByText('Clase suelta')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Próximas clases sueltas' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Se viene/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole('article').length).toBeGreaterThan(0);
   });
 });
@@ -141,5 +145,86 @@ describe('Schedules with a single class, narrow screen', () => {
 
     const items = screen.getAllByRole('listitem').filter((item) => item.closest('.day-agenda'));
     expect(items[0]).toHaveTextContent('Taller de giros');
+  });
+});
+
+// The single classes after the week shown (odd/tasks/upcoming-single-classes S1, S3, S4): listed
+// below the week, and announced above it so nobody misses them for not scrolling.
+describe('Schedules with single classes after the week', () => {
+  const LATER = {
+    ...OFFER, id: 'k2', name: 'Bachata: musicalidad', date: '2025-10-18', start: '16:00', end: '18:00', placesLeft: 8,
+  };
+  const LAST = {
+    ...OFFER, id: 'k3', name: 'Salsa caleña desde cero', date: '2025-10-26', start: '10:00', end: '12:00', placesLeft: 12,
+  };
+  const names = (region) => within(region).getAllByRole('link').map((link) => within(link).getByText(/^(Taller|Bachata|Salsa)/).textContent);
+
+  describe('wide screen', () => {
+    beforeEach(() => mockViewport(true));
+
+    it('lists them below the week, earliest first, each with its card', () => {
+      renderWith([LAST, OFFER, LATER]);
+
+      const section = screen.getByRole('region', { name: 'Próximas clases sueltas' });
+      expect(within(section).getByText('Después de esta semana. Si alguna te interesa, inscríbete desde su tarjeta.')).toBeInTheDocument();
+      expect(names(section)).toEqual(['Bachata: musicalidad', 'Salsa caleña desde cero']);
+      const card = within(section).getByRole('link', {
+        name: 'Clase suelta: Bachata: musicalidad, sábado 18 de octubre, 16:00 a 18:00. Quedan 8 lugares.',
+      });
+      expect(card).toHaveAttribute('href', '/single-classes/k2');
+      expect(within(card).getByText('Sáb 18 de octubre · 16:00 – 18:00')).toBeInTheDocument();
+    });
+
+    it('announces them above the week with a link down to the list', () => {
+      renderWith([LAST, OFFER, LATER]);
+
+      const notice = screen.getByRole('link', { name: /^Se vienen 2 clases sueltas/ });
+      expect(notice).toHaveAttribute('href', '#proximas-clases-sueltas');
+      expect(notice).toHaveTextContent('Bachata: musicalidad (sáb 18 de octubre) y 1 más');
+      expect(within(notice).getByText('Ver')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Próximas clases sueltas' })).toHaveAttribute('id', 'proximas-clases-sueltas');
+      const week = screen.getByRole('region', { name: 'Lunes' });
+      // eslint-disable-next-line no-bitwise
+      expect(notice.compareDocumentPosition(week) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('names a lone one without "y más"', () => {
+      renderWith([LATER]);
+
+      const notice = screen.getByRole('link', { name: /^Se viene 1 clase suelta/ });
+      expect(notice).toHaveTextContent('Bachata: musicalidad (sáb 18 de octubre)');
+      expect(notice).not.toHaveTextContent('más');
+    });
+
+    it('keeps the last day of the week in the week and the next one in the list', () => {
+      renderWith([{ ...OFFER, date: '2025-10-13' }, { ...LATER, date: '2025-10-14' }]);
+
+      const section = screen.getByRole('region', { name: 'Próximas clases sueltas' });
+      expect(names(section)).toEqual(['Bachata: musicalidad']);
+      expect(screen.getByRole('region', { name: 'Lunes' })).toHaveTextContent('Taller de giros');
+    });
+
+    it('shows them under the empty week when the week holds nothing', () => {
+      renderWith([LATER], { ...academy, sessions: [] });
+
+      expect(screen.getByText('Todavía no publicamos el horario de esta semana.')).toBeInTheDocument();
+      const section = screen.getByRole('region', { name: 'Próximas clases sueltas' });
+      expect(names(section)).toEqual(['Bachata: musicalidad']);
+    });
+  });
+
+  describe('narrow screen', () => {
+    beforeEach(() => mockViewport(false));
+
+    it('lists them below the day whichever day is chosen, and announces them above', async () => {
+      const user = userEvent.setup();
+      renderWith([LATER]);
+
+      expect(screen.getByRole('link', { name: /^Se viene 1 clase suelta/ })).toHaveAttribute('href', '#proximas-clases-sueltas');
+      expect(names(screen.getByRole('region', { name: 'Próximas clases sueltas' }))).toEqual(['Bachata: musicalidad']);
+      await user.click(screen.getByRole('button', { name: 'Sábado' }));
+
+      expect(names(screen.getByRole('region', { name: 'Próximas clases sueltas' }))).toEqual(['Bachata: musicalidad']);
+    });
   });
 });

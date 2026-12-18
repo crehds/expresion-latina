@@ -12,6 +12,7 @@ import { teacherProfileLink } from '../Teachers/components/TeacherProfileOverlay
 import DayAgenda from './components/DayAgenda';
 import DayPicker from './components/DayPicker';
 import SignUpNotice from './components/SignUpNotice';
+import UpcomingSingleClasses, { UpcomingNotice } from './components/UpcomingSingleClasses';
 import WeekColumns from './components/WeekColumns';
 
 import './css/schedules.css';
@@ -31,6 +32,13 @@ function blocksForWeekday(rentalBlocks, weekday) {
 /** The academy's single classes of that same date, earliest first. */
 function singleClassesForWeekday(singleClasses, weekday) {
   return blocksForWeekday(singleClasses, weekday).sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** The single classes after the week shown, earliest first (upcoming-single-classes S3). */
+function singleClassesAfterWeek(singleClasses) {
+  const lastDay = addDays(todayInLima(new Date()), 6);
+  return singleClasses.filter((offer) => offer.date > lastDay)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
 }
 
 /** Today when the academy teaches today, otherwise the first day it does. */
@@ -97,6 +105,10 @@ class ScheduleView extends Component {
       teacherName: getTeacherById(single.teacherId)?.name,
       genreName: getGenreById(single.genreId)?.name,
     });
+    const upcoming = singleClassesAfterWeek(singleClasses);
+    const upcomingList = (
+      <UpcomingSingleClasses offers={upcoming} singleClassNames={singleClassNames} />
+    );
 
     // Nothing to show only when no day holds a class, a rented space or a single class (L29).
     if (this.daysWithSomething.length === 0) {
@@ -105,6 +117,7 @@ class ScheduleView extends Component {
           <p className="text-md schedules__empty">
             Todavía no publicamos el horario de esta semana.
           </p>
+          {upcomingList}
         </Page>
       );
     }
@@ -114,6 +127,7 @@ class ScheduleView extends Component {
     if (isWide) {
       return (
         <Page title="Horarios" lead="Las clases de la semana, día por día." className="schedules">
+          <UpcomingNotice offers={upcoming} />
           <SignUpNotice whatsappLink={whatsappLink} />
           <AttendanceReadError />
           <AttendanceLegend />
@@ -127,6 +141,7 @@ class ScheduleView extends Component {
             renderSessionAction={renderSessionAction}
             teacherLink={teacherLink}
           />
+          {upcomingList}
         </Page>
       );
     }
@@ -135,6 +150,7 @@ class ScheduleView extends Component {
 
     return (
       <Page title="Horarios" lead="Elige un día para ver sus clases." className="schedules">
+        <UpcomingNotice offers={upcoming} />
         <SignUpNotice whatsappLink={whatsappLink} />
         <AttendanceReadError />
         <AttendanceLegend />
@@ -158,6 +174,7 @@ class ScheduleView extends Component {
             />
           </>
         )}
+        {upcomingList}
       </Page>
     );
   }
