@@ -381,4 +381,76 @@ describe('createCoursesAdminAdapter', () => {
       expect(await adapter.restoreClassDate('k-2')).toEqual({ ok: false, code: 'OVERLAP' });
     });
   });
+
+  describe('teacher replacements (another teacher gives one class)', () => {
+    it('lists the replacements with their internal note', async () => {
+      const base = { course_id: 'c-1', date: '2026-12-16', starts_at: '19:00:00' };
+      const { adapter, statements } = adapterWith([{
+        data: [
+          {
+            id: 'r-1', ...base, teacher_id: 'camila', class_replacement_notes: { note: 'Congress' },
+          },
+          {
+            id: 'r-2', ...base, teacher_id: 'javier', class_replacement_notes: null,
+          },
+        ],
+        error: null,
+      }]);
+      expect(await adapter.listReplacements()).toEqual({
+        ok: true,
+        data: [
+          {
+            id: 'r-1', courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', teacherId: 'camila', note: 'Congress',
+          },
+          {
+            id: 'r-2', courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', teacherId: 'javier', note: null,
+          },
+        ],
+      });
+      expect(statements[0].table).toBe('class_replacements');
+      expect(callOf(statements[0], 'select')[1]).toContain('class_replacement_notes(note)');
+    });
+
+    const REPLACE = {
+      courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', teacherId: 'camila', note: 'Congress',
+    };
+
+    it('saves a replacement over its class, then its note', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'r-9' }, error: null }]);
+      expect(await adapter.saveReplacement(REPLACE)).toEqual({ ok: true, data: { id: 'r-9' } });
+      expect(statements.map((s) => s.table)).toEqual(['class_replacements', 'class_replacement_notes']);
+      expect(callOf(statements[0], 'upsert').slice(1)).toEqual([
+        {
+          course_id: 'c-1', date: '2026-12-16', starts_at: '19:00', teacher_id: 'camila',
+        },
+        { onConflict: 'course_id,date,starts_at' },
+      ]);
+      expect(callOf(statements[1], 'upsert')[1]).toEqual({ replacement_id: 'r-9', note: 'Congress' });
+    });
+
+    it('deletes the note of a replacement saved without one', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'r-9' }, error: null }]);
+      await adapter.saveReplacement({ ...REPLACE, note: null });
+      expect(statements[1].table).toBe('class_replacement_notes');
+      expect(callOf(statements[1], 'delete')).toBeDefined();
+      expect(callOf(statements[1], 'eq')).toEqual(['eq', 'replacement_id', 'r-9']);
+    });
+
+    it('returns the failure of the note, and INVALID for a cancelled class or no class', async () => {
+      const { adapter, statements } = adapterWith([
+        { data: { id: 'r-9' }, error: null }, FAILED, withCode('23514'),
+      ]);
+      expect(await adapter.saveReplacement(REPLACE)).toEqual({ ok: false, code: 'FORBIDDEN' });
+      expect(await adapter.saveReplacement(REPLACE)).toEqual({ ok: false, code: 'INVALID' });
+      expect(statements).toHaveLength(3);
+    });
+
+    it('removes a replacement; NOT_FOUND when it is gone', async () => {
+      const { adapter, statements } = adapterWith([ROWS, NONE]);
+      expect(await adapter.removeReplacement('r-1')).toEqual({ ok: true, data: null });
+      expect(statements[0].table).toBe('class_replacements');
+      expect(callOf(statements[0], 'eq')).toEqual(['eq', 'id', 'r-1']);
+      expect(await adapter.removeReplacement('gone')).toEqual({ ok: false, code: 'NOT_FOUND' });
+    });
+  });
 });

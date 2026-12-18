@@ -304,6 +304,18 @@ select is(
         ('public', 'news', 'authenticated', 'INSERT'),
         ('public', 'news', 'authenticated', 'UPDATE'),
         ('public', 'news', 'authenticated', 'DELETE'),
+        -- Teacher replacements (20261218130000_class_replacements.sql): public like
+        -- the cancellations, the schedule names the replacement; only the admin
+        -- writes, and only the admin reads or writes the internal notes.
+        ('public', 'class_replacements', 'anon', 'SELECT'),
+        ('public', 'class_replacements', 'authenticated', 'SELECT'),
+        ('public', 'class_replacements', 'authenticated', 'INSERT'),
+        ('public', 'class_replacements', 'authenticated', 'UPDATE'),
+        ('public', 'class_replacements', 'authenticated', 'DELETE'),
+        ('public', 'class_replacement_notes', 'authenticated', 'SELECT'),
+        ('public', 'class_replacement_notes', 'authenticated', 'INSERT'),
+        ('public', 'class_replacement_notes', 'authenticated', 'UPDATE'),
+        ('public', 'class_replacement_notes', 'authenticated', 'DELETE'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'SELECT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),

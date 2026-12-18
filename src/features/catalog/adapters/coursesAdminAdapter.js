@@ -232,6 +232,59 @@ export function createCoursesAdminAdapter(getClient) {
       done,
     ),
 
+    /** Who gives one class instead of the titular, with the internal note when given (S3). */
+    listReplacements: () => run(
+      (client) => client
+        .from('class_replacements')
+        .select('id, course_id, date, starts_at, teacher_id, class_replacement_notes(note)')
+        .order('date'),
+      (rows) => (rows ?? []).map((r) => ({
+        id: r.id,
+        courseId: r.course_id,
+        date: r.date,
+        startsAt: r.starts_at.slice(0, 5),
+        teacherId: r.teacher_id,
+        // A one-to-one embed comes as an object; accept a list too.
+        note: [r.class_replacement_notes].flat()[0]?.note ?? null,
+      })),
+    ),
+
+    /**
+     * Records or changes who gives the class, then stores or clears its note. Saving
+     * again is safe: a failed note leaves the replacement saved, and a retry repeats both.
+     */
+    saveReplacement: async ({
+      courseId, date, startsAt, teacherId, note,
+    }) => {
+      const saved = await run(
+        (client) => client
+          .from('class_replacements')
+          .upsert(
+            {
+              course_id: courseId, date, starts_at: startsAt, teacher_id: teacherId,
+            },
+            { onConflict: 'course_id,date,starts_at' },
+          )
+          .select('id')
+          .single(),
+        (answer) => ({ id: answer.id }),
+      );
+      if (!saved.ok) return saved;
+      const { id } = saved.data;
+      const stored = await run(
+        (client) => (note
+          ? client.from('class_replacement_notes').upsert({ replacement_id: id, note })
+          : client.from('class_replacement_notes').delete().eq('replacement_id', id)),
+        done,
+      );
+      return stored.ok ? saved : stored;
+    },
+
+    removeReplacement: (id) => run(
+      touching((client) => client.from('class_replacements').delete().eq('id', id)),
+      done,
+    ),
+
     removeCycle: (id) => run(touching((client) => client.from('course_cycles').delete().eq('id', id)), done),
   };
 }
