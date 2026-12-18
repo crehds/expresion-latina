@@ -115,8 +115,8 @@ describe('Tarifas (/admin/rentals/rates)', () => {
       const bar = await screen.findByRole('region', { name: 'Horas cubiertas' });
       const items = within(bar).getAllByRole('listitem');
       expect(items.map((item) => item.textContent)).toEqual([
-        '08:00 a 12:00 · S/ 40.00 por hora',
-        '12:00 a 22:30 · S/ 60.00 por hora',
+        '08:00 a 12:00 · S/\u00a040.00 por hora',
+        '12:00 a 22:30 · S/\u00a060.00 por hora',
       ]);
       expect(items[0].style.left).toBe('0%');
       expect(within(bar).getByText('Todo el horario de la academia tiene precio.')).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe('Tarifas (/admin/rentals/rates)', () => {
       setup({ rentals: [RENTAL_BASE] });
       const table = await screen.findByRole('table', { name: 'Así se calcula hoy' });
       const row = within(table).getByRole('row', { name: /Ana Ruiz/ });
-      expect(row).toHaveTextContent('3 de febrero de 2099, 10:00 - 12:00');
+      expect(row).toHaveTextContent('3 de febrero de 2099, 10:00–12:00');
       expect(row).not.toHaveTextContent('2099-02-03');
     });
 

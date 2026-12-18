@@ -30,7 +30,7 @@ describe('Lista (/admin/rentals/list)', () => {
       .toEqual(['Arrendatario', 'Cuándo', 'Alquiler', 'Estado', 'Acciones']);
     const row = within(table).getByText('Ana Ruiz').closest('tr');
     expect(row).toHaveTextContent('3 de febrero de 2099');
-    expect(row).toHaveTextContent('10:00 - 12:00');
+    expect(row).toHaveTextContent('10:00–12:00');
     expect(row).toHaveTextContent('S/ 80.00');
     expect(row).toHaveTextContent('Debe S/ 80.00');
     expect(within(table).queryByText('Beto Luna')).not.toBeInTheDocument();
@@ -343,7 +343,10 @@ describe('the payments panel', () => {
   it('titles a single rental with its renter and says when and what it costs', async () => {
     const { dialog } = await single([]);
     expect(within(dialog).getByRole('heading', { level: 2, name: 'Pagos Ana Ruiz' })).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('3 de febrero de 2099, 10:00 - 12:00 · S/ 80.00');
+    // Raw text: the price keeps "S/" and its amount on one line (a no-break space), as the
+    // mockups write hours with an en dash.
+    expect(within(dialog).getByText(/^3 de febrero de 2099/).textContent)
+      .toBe('3 de febrero de 2099, 10:00–12:00 · S/\u00a080.00');
     expect(within(dialog).queryByRole('group', { name: 'Mes de los pagos' })).not.toBeInTheDocument();
   });
 
@@ -355,17 +358,17 @@ describe('the payments panel', () => {
     expect(tile(dialog, 'Pagado')).toHaveTextContent('S/ 30.00');
     expect(tile(dialog, 'Falta')).toHaveTextContent('S/ 50.00');
     expect(tile(dialog, 'Falta')).toHaveClass('rent-payments__tile--missing');
-    const bar = within(dialog).getByRole('img', { name: 'Pagado S/ 30.00 de S/ 80.00' });
+    const bar = within(dialog).getByRole('img', { name: 'Pagado S/\u00a030.00 de S/\u00a080.00' });
     expect(bar.firstChild).toHaveStyle({ width: '37.5%' });
   });
 
   it.each([
-    [[], 'todavía no pagaste'],
-    [[payment('p1', 40)], 'pagaste la mitad'],
-    [[payment('p1', 30)], 'pagaste el 37 %'],
-    [[payment('p1', 80)], 'pagaste todo'],
-    [[payment('p1', 130)], 'pagaste todo'],
-  ])('says in the caption how much was paid (%j)', async (payments, caption) => {
+    [[], 'Todavía no pagaste'],
+    [[payment('p1', 40)], 'Pagaste la mitad'],
+    [[payment('p1', 30)], 'Pagaste el 37 %'],
+    [[payment('p1', 80)], 'Pagaste todo'],
+    [[payment('p1', 130)], 'Pagaste todo'],
+  ])('says in the caption how much was paid, capitalized when it stands alone (%j)', async (payments, caption) => {
     const { dialog } = await single(payments);
     expect(within(dialog).getByText(caption)).toBeInTheDocument();
   });
@@ -374,7 +377,7 @@ describe('the payments panel', () => {
     const { dialog } = await single([payment('p1', 130)]);
     expect(within(dialog).getByText('Pagado de más: S/ 50.00')).toBeInTheDocument();
     expect(tile(dialog, 'Falta')).not.toHaveClass('rent-payments__tile--missing');
-    expect(within(dialog).getByRole('img', { name: 'Pagado S/ 130.00 de S/ 80.00' }).firstChild)
+    expect(within(dialog).getByRole('img', { name: 'Pagado S/\u00a0130.00 de S/\u00a080.00' }).firstChild)
       .toHaveStyle({ width: '100%' });
   });
 

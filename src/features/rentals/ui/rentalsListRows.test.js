@@ -34,9 +34,9 @@ describe('listRows', () => {
   it('makes one row of a single rental: who, when, rent and what it owes', () => {
     const [row] = rowsOf({ rentals: [rental('a', '2099-02-10')] });
     expect(row).toMatchObject({
-      kind: 'rental', id: 'a', name: 'Ana Ruiz', repeats: false, rentText: 'S/ 80.00', stateText: 'Debe S/ 80.00',
+      kind: 'rental', id: 'a', name: 'Ana Ruiz', repeats: false, rentText: 'S/\u00a080.00', stateText: 'Debe S/\u00a080.00',
     });
-    expect(row.whenText).toContain('10:00 - 12:00');
+    expect(row.whenText).toContain('10:00–12:00');
   });
 
   it('says a covered rental is paid and a cancelled one is cancelled with its reason', () => {
@@ -54,8 +54,8 @@ describe('listRows', () => {
       kind: 'recurring', id: 'rr', name: 'Beto Luna (se repite)', who: 'Beto Luna', repeats: true, whenText: 'Jueves y viernes, 15:00–17:00',
     });
     // February 2099: Thursdays and Fridays are 8 dates of 2 h at S/ 40.
-    expect(rows[0].rentText).toBe('S/ 640.00');
-    expect(rows[0].stateText).toBe('Febrero debe S/ 640.00');
+    expect(rows[0].rentText).toBe('S/\u00a0640.00');
+    expect(rows[0].stateText).toBe('Febrero debe S/\u00a0640.00');
   });
 
   it('says the month is paid, and the agreed monthly rent as agreed', () => {
@@ -63,7 +63,7 @@ describe('listRows', () => {
       recurringRentals: [repeating('rr', { monthlyRent: 250 })],
       payments: [{ recurringRentalId: 'rr', month: '2099-02-01', amount: 250 }],
     });
-    expect(row.rentText).toBe('S/ 250.00 al mes, acordado');
+    expect(row.rentText).toBe('S/\u00a0250.00 al mes, acordado');
     expect(row.stateText).toBe('Febrero pagado');
   });
 
@@ -71,9 +71,9 @@ describe('listRows', () => {
     const recurringRentals = [repeating('rr', { weekdays: [4], startsOn: '2099-02-12', monthlyRent: 300 })];
     const [row] = rowsOf({ recurringRentals });
     // February 2099 has Thursdays 5, 12, 19 and 26; from the 12th it keeps 3 of 4.
-    expect(row.stateText).toBe('Febrero debe S/ 225.00 · proporcional: 3 de 4 fechas');
+    expect(row.stateText).toBe('Febrero debe S/\u00a0225.00 · proporcional: 3 de 4 fechas');
     const [whole] = rowsOf({ recurringRentals: [{ ...recurringRentals[0], startsOn: '2099-01-01' }] });
-    expect(whole.stateText).toBe('Febrero debe S/ 300.00');
+    expect(whole.stateText).toBe('Febrero debe S/\u00a0300.00');
   });
 
   it('says an overpaid rental and an overpaid month, with the extra', () => {
@@ -85,8 +85,8 @@ describe('listRows', () => {
         { recurringRentalId: 'rr', month: '2099-02-01', amount: 300 },
       ],
     });
-    expect(repeatingRow.stateText).toBe('Febrero · Pagado de más: S/ 50.00');
-    expect(single.stateText).toBe('Pagado de más: S/ 20.00');
+    expect(repeatingRow.stateText).toBe('Febrero · Pagado de más: S/\u00a050.00');
+    expect(single.stateText).toBe('Pagado de más: S/\u00a020.00');
   });
 
   it('puts a repeating rental under "Pasados" once it has no dates from today on', () => {
