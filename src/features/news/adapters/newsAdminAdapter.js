@@ -12,7 +12,7 @@
  * left behind is best effort: a stray file costs storage, never a broken poster.
  */
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
-import { RESULT_CODES, toResultCode } from '../../../shared/backend/resultCodes';
+import { isLostAnswer, toResultCode } from '../../../shared/backend/resultCodes';
 import requireRows from '../../catalog/adapters/requireRows';
 import { NEWS_BUCKET, NEWS_COLUMNS, toNews } from './newsAdapter';
 
@@ -20,9 +20,7 @@ import { NEWS_BUCKET, NEWS_COLUMNS, toNews } from './newsAdapter';
 const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 // The database answered and refused: nothing was written.
-const refused = (error) => (
-  ![RESULT_CODES.NETWORK, RESULT_CODES.UNKNOWN].includes(toResultCode(error))
-);
+const refused = (error) => !isLostAnswer(toResultCode(error));
 
 const toRow = ({ description, showFrom, showUntil }) => ({
   description,

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   AdminPage, Button, PageState, RowActions, SegmentedControl, SlideOver, useAdminBar,
 } from '../../../components';
+import { isLostAnswer } from '../../../shared/backend/resultCodes';
 import { todayInLima } from '../../../shared/limaCalendar';
 import useNewsAdmin from '../composition/useNewsAdmin';
 import { isActive, newsDates, newsStatus } from '../domain/newsDates';
@@ -44,6 +45,15 @@ export default function NewsAdmin() {
     if (list) load();
   }, [list, load]);
 
+  // A reload can lose the poster being edited (another admin deleted it): its
+  // panel would turn into a new poster with its values, so it closes and says why.
+  useEffect(() => {
+    if (!panel.open || panel.target === 'new' || !news) return;
+    if (news.some((item) => item.id === panel.target)) return;
+    setPanel((previous) => ({ ...previous, open: false }));
+    setMessage(copy.NOT_FOUND);
+  }, [news, panel]);
+
   if (!admin) return null;
 
   const description = inBar ? copy.PHONE_SUBTITLE : copy.LEAD;
@@ -70,7 +80,7 @@ export default function NewsAdmin() {
     const result = await call();
     setSaving(false);
     // An unconfirmed save may have gone through: the list shows whether it did.
-    if (result.ok || copy.isUnconfirmed(result.code)) await load();
+    if (result.ok || isLostAnswer(result.code)) await load();
     return result;
   };
 
