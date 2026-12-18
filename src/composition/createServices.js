@@ -25,7 +25,9 @@ import { createSubscriptionsAdminAdapter } from '../features/subscriptions/adapt
 import { createMySingleClassesAdapter } from '../features/singleClasses/adapters/mySingleClassesAdapter';
 import { createSingleClassSignUpAdapter } from '../features/singleClasses/adapters/singleClassSignUpAdapter';
 import { createSingleClassesAdminAdapter } from '../features/singleClasses/adapters/singleClassesAdminAdapter';
-import { fetchAuthSettings, fetchPublicRows } from '../shared/backend/client';
+import { createNewsAdapter } from '../features/news/adapters/newsAdapter';
+import { createNewsAdminAdapter } from '../features/news/adapters/newsAdminAdapter';
+import { fetchAuthSettings, fetchPublicRows, publicStorageUrl } from '../shared/backend/client';
 
 export default function createServices(getClient) {
   return {
@@ -46,5 +48,7 @@ export default function createServices(getClient) {
     singleClassesAdmin: createSingleClassesAdminAdapter(getClient),
     singleClassSignUp: createSingleClassSignUpAdapter(getClient),
     mySingleClasses: createMySingleClassesAdapter(getClient),
+    news: createNewsAdapter(fetchPublicRows, publicStorageUrl),
+    newsAdmin: createNewsAdminAdapter(getClient, publicStorageUrl),
   };
 }
