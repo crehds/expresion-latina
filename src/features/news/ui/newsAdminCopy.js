@@ -49,3 +49,10 @@ export const DESCRIPTION_TOO_LONG = 'La descripción admite hasta 500 caracteres
 export const SAVE_ERROR = 'No pudimos guardar el cambio. Inténtalo de nuevo.';
 export const NOT_FOUND = 'No encontramos esa novedad. Puede que otra persona la haya cambiado o que tu sesión haya vencido. Recarga la página.';
 export const saveErrorMessage = (code) => (code === 'NOT_FOUND' ? NOT_FOUND : SAVE_ERROR);
+// A lost answer (no connection, or a server error) may come after the poster was
+// saved: a plain retry could publish it twice.
+export const SAVE_UNCONFIRMED = 'No pudimos confirmar si se guardó. Revisa la lista antes de intentarlo de nuevo.';
+export const isUnconfirmed = (code) => code === 'NETWORK' || code === 'UNKNOWN';
+export const formErrorMessage = (code) => (
+  isUnconfirmed(code) ? SAVE_UNCONFIRMED : saveErrorMessage(code)
+);

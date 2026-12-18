@@ -69,7 +69,8 @@ export default function NewsAdmin() {
     setSaving(true);
     const result = await call();
     setSaving(false);
-    if (result.ok) await load();
+    // An unconfirmed save may have gone through: the list shows whether it did.
+    if (result.ok || copy.isUnconfirmed(result.code)) await load();
     return result;
   };
 

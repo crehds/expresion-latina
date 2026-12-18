@@ -64,7 +64,7 @@ export default function NewsAdminForm({
       file, description: description.trim(), showFrom, showUntil,
     });
     setSaving(false);
-    if (!result.ok) setMessage(copy.saveErrorMessage(result.code));
+    if (!result.ok) setMessage(copy.formErrorMessage(result.code));
   };
 
   return (

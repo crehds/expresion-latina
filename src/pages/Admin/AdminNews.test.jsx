@@ -231,6 +231,22 @@ describe('AdminNews', () => {
     expect(screen.getByRole('dialog', { name: 'Editar novedad' })).toBeInTheDocument();
   });
 
+  it.each(['NETWORK', 'UNKNOWN'])('reloads the list and warns before a retry when a %s failure leaves the save unconfirmed', async (code) => {
+    const user = userEvent.setup();
+    const services = renderPage({ admin: { create: vi.fn(async () => ({ ok: false, code })) } });
+    await screen.findByText(SUMMER.description);
+
+    await user.click(screen.getByRole('button', { name: 'Nueva novedad' }));
+    await user.upload(screen.getByLabelText('Afiche'), PNG());
+    await user.type(screen.getByLabelText('Descripción del afiche'), 'Verano');
+    setDate('Mostrar desde', '2026-12-01');
+    await user.click(screen.getByRole('button', { name: 'Crear novedad' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos confirmar si se guardó. Revisa la lista antes de intentarlo de nuevo.');
+    expect(services.newsAdmin.list).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('dialog', { name: 'Nueva novedad' })).toBeInTheDocument();
+  });
+
   it('asks before deleting a poster, and deletes it when the admin says yes', async () => {
     const user = userEvent.setup();
     const services = renderPage();
