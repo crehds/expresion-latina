@@ -2,6 +2,8 @@
  * The Spanish copy of the Novedades screen (odd/tasks/news-admin S2 S3): the
  * mockups' words, and the form's refusals. Every message is fixed text.
  */
+import { newsDates } from '../domain/newsDates';
+
 export const TITLE = 'Novedades';
 export const LEAD = 'La página de inicio muestra las novedades visibles. Si no hay ninguna, la sección Novedades no aparece.';
 // The phone's top bar has room for a short line; the lead goes under it.
@@ -24,15 +26,18 @@ export const STATUS = { visible: 'Visible', scheduled: 'Programada', expired: 'V
 
 export const EDIT = 'Editar';
 export const DELETE = 'Eliminar';
-export const editLabel = (news) => `Editar la novedad: ${news.description}`;
-export const deleteLabel = (news) => `Eliminar la novedad: ${news.description}`;
-export const confirmDelete = (news) => `¿Eliminar la novedad "${news.description}"? También se borra su afiche.`;
+export const NO_DESCRIPTION = 'Sin descripción';
+// A poster without a description goes by its dates.
+const nameOf = (news) => news.description ?? newsDates(news);
+export const editLabel = (news) => `Editar la novedad: ${nameOf(news)}`;
+export const deleteLabel = (news) => `Eliminar la novedad: ${nameOf(news)}`;
+export const confirmDelete = (news) => `¿Eliminar la novedad "${nameOf(news)}"? También se borra su afiche.`;
 
 export const EDIT_TITLE = 'Editar novedad';
 export const POSTER_LABEL = 'Afiche';
 export const CURRENT_POSTER = 'Afiche actual. Sube otro si quieres cambiarlo.';
 export const DROP = 'Arrastra el afiche aquí o elige un archivo';
-export const DESCRIPTION_LABEL = 'Descripción del afiche';
+export const DESCRIPTION_LABEL = 'Descripción del afiche (opcional)';
 export const DESCRIPTION_HINT = 'Para las personas que no pueden ver la imagen: cuenta qué dice el afiche.';
 export const FROM_LABEL = 'Mostrar desde';
 export const UNTIL_LABEL = 'Mostrar hasta (opcional)';
@@ -43,7 +48,6 @@ export const CANCEL = 'Cancelar';
 export const POSTER_REQUIRED = 'Elige el afiche.';
 export const POSTER_TYPE = 'El afiche tiene que ser una imagen JPG, PNG o WebP.';
 export const POSTER_TOO_BIG = 'El afiche pesa más de 5 MB. Elige uno más liviano.';
-export const DESCRIPTION_REQUIRED = 'Cuenta qué dice el afiche.';
 export const DESCRIPTION_TOO_LONG = 'La descripción admite hasta 500 caracteres.';
 
 export const SAVE_ERROR = 'No pudimos guardar el cambio. Inténtalo de nuevo.';

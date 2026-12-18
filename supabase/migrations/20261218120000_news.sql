@@ -16,7 +16,8 @@ create table public.news (
   -- The image's path inside the `news` bucket.
   image_path text not null check (char_length(image_path) between 1 and 300),
   -- What the poster says, for people who cannot see the image (its alt text).
-  description text not null check (char_length(btrim(description)) between 1 and 500),
+  -- Optional: without one the home page describes it as a poster of the academy.
+  description text check (char_length(btrim(description)) between 1 and 500),
   show_from date not null,
   -- No end: it shows until the admin deletes it.
   show_until date,

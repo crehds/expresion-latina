@@ -131,10 +131,13 @@ describe('AdminNews', () => {
     await user.click(screen.getByRole('button', { name: 'Nueva novedad' }));
     const panel = screen.getByRole('dialog', { name: 'Nueva novedad' });
     expect(within(panel).getByText('Arrastra el afiche aquí o elige un archivo')).toBeInTheDocument();
-    expect(line()).toHaveTextContent('Elige desde qué día se mostrará la novedad.');
+    expect(screen.getByLabelText('Mostrar desde')).toHaveValue('2026-12-01');
+    expect(line()).toHaveTextContent(
+      'Se mostrará en la página de inicio desde el 1 de diciembre de 2026 y seguirá hasta que la elimines. Hoy ya se ve.',
+    );
     const file = PNG();
     await user.upload(screen.getByLabelText('Afiche'), file);
-    await user.type(screen.getByLabelText('Descripción del afiche'), ' Afiche del verano. ');
+    await user.type(screen.getByLabelText('Descripción del afiche (opcional)'), ' Afiche del verano. ');
     setDate('Mostrar desde', '2026-12-14');
     expect(line()).toHaveTextContent('Se mostrará en la página de inicio desde el 14 de diciembre de 2026 y seguirá hasta que la elimines. Todavía no se ve.');
     await user.click(screen.getByRole('button', { name: 'Crear novedad' }));
@@ -153,7 +156,7 @@ describe('AdminNews', () => {
     await user.click(screen.getByRole('button', { name: 'Nueva novedad' }));
     const file = PNG();
     fireEvent.drop(screen.getByText('Arrastra el afiche aquí o elige un archivo'), { dataTransfer: { files: [file] } });
-    await user.type(screen.getByLabelText('Descripción del afiche'), 'Verano');
+    await user.type(screen.getByLabelText('Descripción del afiche (opcional)'), 'Verano');
     setDate('Mostrar desde', '2026-12-01');
     await user.click(screen.getByRole('button', { name: 'Crear novedad' }));
 
@@ -164,7 +167,6 @@ describe('AdminNews', () => {
     ['no poster', null, 'Verano', '2026-12-01', '', 'Elige el afiche.'],
     ['a PDF', new File(['x'], 'a.pdf', { type: 'application/pdf' }), 'Verano', '2026-12-01', '', 'El afiche tiene que ser una imagen JPG, PNG o WebP.'],
     ['a poster over 5 MB', new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' }), 'Verano', '2026-12-01', '', 'El afiche pesa más de 5 MB. Elige uno más liviano.'],
-    ['no description', PNG(), '  ', '2026-12-01', '', 'Cuenta qué dice el afiche.'],
     ['a description over 500 characters', PNG(), 'x'.repeat(501), '2026-12-01', '', 'La descripción admite hasta 500 caracteres.'],
     ['no start date', PNG(), 'Verano', '', '', 'Elige desde qué día se mostrará la novedad.'],
     ['an end before the start', PNG(), 'Verano', '2026-12-10', '2026-12-09', 'La fecha final no puede ser antes de la inicial.'],
@@ -176,13 +178,46 @@ describe('AdminNews', () => {
 
     await user.click(screen.getByRole('button', { name: 'Nueva novedad' }));
     if (file) await user.upload(screen.getByLabelText('Afiche'), file);
-    fireEvent.change(screen.getByLabelText('Descripción del afiche'), { target: { value: description } });
+    fireEvent.change(screen.getByLabelText('Descripción del afiche (opcional)'), { target: { value: description } });
     setDate('Mostrar desde', from);
     setDate('Mostrar hasta (opcional)', to);
     await user.click(screen.getByRole('button', { name: 'Crear novedad' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent(message);
     expect(services.newsAdmin.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a poster without a description, from today', async () => {
+    const user = userEvent.setup();
+    const services = renderPage();
+    await screen.findByText(SUMMER.description);
+
+    await user.click(screen.getByRole('button', { name: 'Nueva novedad' }));
+    const file = PNG();
+    await user.upload(screen.getByLabelText('Afiche'), file);
+    await user.type(screen.getByLabelText('Descripción del afiche (opcional)'), '   ');
+    await user.click(screen.getByRole('button', { name: 'Crear novedad' }));
+
+    expect(services.newsAdmin.create).toHaveBeenCalledWith({
+      file, description: null, showFrom: '2026-12-01', showUntil: '',
+    });
+  });
+
+  it('names a poster without a description by its dates', async () => {
+    const user = userEvent.setup();
+    const unnamed = poster('n5', null, '2026-11-20', null);
+    const onlyUnnamed = vi.fn(async () => ({ ok: true, data: [unnamed] }));
+    const services = renderPage({ admin: { list: onlyUnnamed } });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    expect(await screen.findByText('Sin descripción')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Eliminar la novedad: Desde el 20 de noviembre de 2026, sin fecha final' }));
+    expect(confirm).toHaveBeenCalledWith('¿Eliminar la novedad "Desde el 20 de noviembre de 2026, sin fecha final"? También se borra su afiche.');
+    expect(services.newsAdmin.remove).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Editar la novedad: Desde el 20 de noviembre de 2026, sin fecha final' }));
+    expect(screen.getByLabelText('Descripción del afiche (opcional)')).toHaveValue('');
+    expect(screen.getByLabelText('Mostrar desde')).toHaveValue('2026-11-20');
   });
 
   it('warns about an end before the start under the dates', async () => {
@@ -206,7 +241,7 @@ describe('AdminNews', () => {
     await user.click(screen.getByRole('button', { name: `Editar la novedad: ${PARTY.description}` }));
     const panel = screen.getByRole('dialog', { name: 'Editar novedad' });
     expect(within(panel).getByText('Afiche actual. Sube otro si quieres cambiarlo.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Descripción del afiche')).toHaveValue(PARTY.description);
+    expect(screen.getByLabelText('Descripción del afiche (opcional)')).toHaveValue(PARTY.description);
     expect(screen.getByLabelText('Mostrar desde')).toHaveValue('2026-11-25');
     expect(screen.getByLabelText('Mostrar hasta (opcional)')).toHaveValue('2026-12-19');
     expect(line()).toHaveTextContent('Se mostrará en la página de inicio desde el 25 de noviembre de 2026 hasta el 19 de diciembre de 2026. Hoy ya se ve.');
@@ -238,7 +273,7 @@ describe('AdminNews', () => {
 
     await user.click(screen.getByRole('button', { name: 'Nueva novedad' }));
     await user.upload(screen.getByLabelText('Afiche'), PNG());
-    await user.type(screen.getByLabelText('Descripción del afiche'), 'Verano');
+    await user.type(screen.getByLabelText('Descripción del afiche (opcional)'), 'Verano');
     setDate('Mostrar desde', '2026-12-01');
     await user.click(screen.getByRole('button', { name: 'Crear novedad' }));
 

@@ -95,6 +95,15 @@ describe('Home showing the posters of Novedades', () => {
     expect(services.news.listVisible).toHaveBeenCalledTimes(1);
   });
 
+  it('describes a poster without a description as a poster of the academy', async () => {
+    renderAt('/', async () => ({
+      ok: true, data: [{ id: 'c', url: 'https://cdn.test/news/c.jpg', description: null }],
+    }));
+
+    const section = await screen.findByRole('region', { name: 'Novedades' });
+    expect(within(section).getByRole('img')).toHaveAttribute('alt', 'Afiche de la academia');
+  });
+
   it('leaves the section out when no poster is visible', async () => {
     const services = renderAt('/', async () => ({ ok: true, data: [] }));
 

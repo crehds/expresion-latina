@@ -1,7 +1,8 @@
 /**
  * The form of one poster (odd/tasks/news-admin S3): its image, what it says and
  * the days the home page shows it. A new poster needs an image; an edited one
- * keeps its own unless another is chosen. The line under the dates says what the
+ * keeps its own unless another is chosen. A new one starts today; its description
+ * is optional (S6). The line under the dates says what the
  * home page will do with them. Checks the fields before `onSave`, which resolves
  * to a result; a refusal shows the fixed message of its code.
  */
@@ -22,7 +23,7 @@ export default function NewsAdminForm({
 }) {
   const [file, setFile] = useState(null);
   const [description, setDescription] = useState(news?.description ?? '');
-  const [showFrom, setShowFrom] = useState(news?.showFrom ?? '');
+  const [showFrom, setShowFrom] = useState(news?.showFrom ?? today);
   const [showUntil, setShowUntil] = useState(news?.showUntil ?? '');
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -47,7 +48,6 @@ export default function NewsAdminForm({
     if (!news && !file) return copy.POSTER_REQUIRED;
     if (file && !TYPES.includes(file.type)) return copy.POSTER_TYPE;
     if (file && file.size > MAX_BYTES) return copy.POSTER_TOO_BIG;
-    if (!description.trim()) return copy.DESCRIPTION_REQUIRED;
     if (description.trim().length > MAX_DESCRIPTION) return copy.DESCRIPTION_TOO_LONG;
     // No start date, or an end before it: the line under the dates says which.
     if (!showFrom || line.warning) return line.text;
@@ -61,7 +61,7 @@ export default function NewsAdminForm({
     if (problem) return;
     setSaving(true);
     const result = await onSave({
-      file, description: description.trim(), showFrom, showUntil,
+      file, description: description.trim() || null, showFrom, showUntil,
     });
     setSaving(false);
     if (!result.ok) setMessage(copy.formErrorMessage(result.code));
@@ -129,7 +129,7 @@ export default function NewsAdminForm({
 NewsAdminForm.propTypes = {
   news: PropTypes.shape({
     url: PropTypes.string,
-    description: PropTypes.string.isRequired,
+    description: PropTypes.string,
     showFrom: PropTypes.string.isRequired,
     showUntil: PropTypes.string,
   }),

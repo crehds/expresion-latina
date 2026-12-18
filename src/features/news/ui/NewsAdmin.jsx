@@ -114,7 +114,7 @@ export default function NewsAdmin() {
             <li key={item.id} className={`news-admin__row news-admin__row--${status}`}>
               <img className="news-poster news-admin__poster" src={item.url} alt="" />
               <div className="news-admin__text">
-                <span className="news-admin__description">{item.description}</span>
+                <span className="news-admin__description">{item.description ?? copy.NO_DESCRIPTION}</span>
                 <span className="news-admin__dates">{newsDates(item)}</span>
               </div>
               <span className={`news-admin__status news-admin__status--${status}`}>{copy.STATUS[status]}</span>

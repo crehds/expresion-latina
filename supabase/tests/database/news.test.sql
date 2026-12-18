@@ -6,7 +6,7 @@
 -- this file's rows (ids ee1...), so posters already in the database do not count.
 begin;
 
-select plan(27);
+select plan(28);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -56,7 +56,11 @@ select lives_ok(
 );
 select throws_ok(
   $$ insert into public.news (image_path, description, show_from) values ('a.jpg', '   ', '2031-03-10') $$,
-  '23514', null, 'a blank description is refused'
+  '23514', null, 'a blank description is refused: no description is null'
+);
+select lives_ok(
+  $$ insert into public.news (image_path, show_from) values ('same.jpg', '2031-03-11') $$,
+  'a poster may have no description'
 );
 select throws_ok(
   $$ insert into public.news (image_path, description, show_from) values ('a.jpg', repeat('x', 501), '2031-03-10') $$,

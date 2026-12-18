@@ -63,8 +63,9 @@ it Playwright looks in the user cache and reports the browser as missing.
 ## Home page posters
 
 The "Novedades" carousel on the home page shows the posters the admin publishes
-on the Novedades screen (`/admin/news`): each one an image, a description that
-is its alternative text, and the days it shows ("Mostrar desde", and an optional
+on the Novedades screen (`/admin/news`): each one an image, an optional
+description that is its alternative text ("Afiche de la academia" without one),
+and the days it shows ("Mostrar desde", and an optional
 "Mostrar hasta"). The rows live in the `news` table and the images in the public
 `news` Storage bucket (JPG, PNG or WebP up to 5 MB); only the admin writes either.
 Visitors read only the posters visible today in Lima, so a scheduled poster stays
