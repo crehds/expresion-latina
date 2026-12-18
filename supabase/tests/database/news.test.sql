@@ -2,10 +2,11 @@
 -- the home page shows between two dates. Anyone reads only those visible today
 -- in Lima; only the admin reads the rest and writes. Their images live in the
 -- public `news` bucket, where only the admin writes. Roles are switched with
--- `set local role`; the outer rollback undoes everything.
+-- `set local role`; the outer rollback undoes everything. The reads look only at
+-- this file's rows (ids ee1...), so posters already in the database do not count.
 begin;
 
-select plan(26);
+select plan(27);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -70,7 +71,7 @@ delete from public.news where image_path = 'same.jpg';
 -- ---- a visitor (anon) ----
 set local role anon;
 select results_eq(
-  $$ select description from public.news order by description $$,
+  $$ select description from public.news where id::text like 'ee1%' order by description $$,
   $$ values ('Open'), ('Visible') $$,
   'a visitor reads only the posters visible today'
 );
@@ -84,7 +85,7 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"ee000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select results_eq(
-  $$ select description from public.news order by description $$,
+  $$ select description from public.news where id::text like 'ee1%' order by description $$,
   $$ values ('Open'), ('Visible') $$,
   'a member reads only the posters visible today'
 );
@@ -104,13 +105,17 @@ select throws_ok(
   $$ insert into storage.objects (bucket_id, name) values ('news', 'member.jpg') $$,
   '42501', null, 'a member cannot upload an image to the news bucket'
 );
+select is_empty(
+  $$ select name from storage.objects where bucket_id = 'news' $$,
+  'a member cannot list the images of the news bucket'
+);
 reset role;
 
 -- ---- the admin ----
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"ee000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select results_eq(
-  $$ select description from public.news where image_path <> 'same.jpg' order by description $$,
+  $$ select description from public.news where id::text like 'ee1%' order by description $$,
   $$ values ('Expired'), ('Open'), ('Scheduled'), ('Visible') $$,
   'the admin reads every poster, scheduled and expired too'
 );
