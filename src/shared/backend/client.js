@@ -152,6 +152,21 @@ export async function fetchAuthSettings() {
 }
 
 /**
+ * The public URL of a file in a public Storage bucket, or `null` when the
+ * backend is not configured. Building it needs no request and no supabase-js,
+ * so the public pages can show an uploaded image without downloading it.
+ *
+ * @param {string} bucket a public bucket, such as `news`
+ * @param {string} path the file's path inside the bucket
+ */
+export function publicStorageUrl(bucket, path) {
+  const config = readConfig();
+  if (!config) return null;
+  const encoded = path.split('/').map(encodeURIComponent).join('/');
+  return `${config.url.replace(/\/+$/, '')}/storage/v1/object/public/${bucket}/${encoded}`;
+}
+
+/**
  * The rows of one table anyone may read (`GET /rest/v1/<table>?select=...`),
  * for the public catalog. A plain request, so a visitor of the public pages
  * never downloads supabase-js; the rows come back as PostgREST sends them (see

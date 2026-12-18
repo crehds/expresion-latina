@@ -506,3 +506,20 @@ describe('fetchPublicRows', () => {
     },
   );
 });
+
+describe('publicStorageUrl', () => {
+  it('builds the public URL of a file in a public bucket', async () => {
+    configure('https://abcd1234.supabase.co/');
+    const { publicStorageUrl } = await loadClient();
+
+    expect(publicStorageUrl('news', 'a b/c.jpg'))
+      .toBe('https://abcd1234.supabase.co/storage/v1/object/public/news/a%20b/c.jpg');
+  });
+
+  it('is null when the backend is not configured', async () => {
+    configure('', '');
+    const { publicStorageUrl } = await loadClient();
+
+    expect(publicStorageUrl('news', 'c.jpg')).toBeNull();
+  });
+});

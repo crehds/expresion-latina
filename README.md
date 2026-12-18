@@ -62,41 +62,22 @@ it Playwright looks in the user cache and reports the browser as missing.
 
 ## Home page posters
 
-The carousel on the home page renders the images bundled in
-`src/assets/images/posters/`. That is the default and needs no backend.
+The "Novedades" carousel on the home page shows the posters the admin publishes
+on the Novedades screen (`/admin/news`): each one an image, an optional
+description that is its alternative text ("Afiche de la academia" without one),
+and the days it shows ("Mostrar desde", and an optional
+"Mostrar hasta"). The rows live in the `news` table and the images in the public
+`news` Storage bucket (JPG, PNG or WebP up to 5 MB); only the admin writes either.
+Visitors read only the posters visible today in Lima, so a scheduled poster stays
+hidden until its first day. With none visible, the section is left out.
 
-It previously fetched them from an upload API backed by MongoDB Atlas. That
-service no longer exists — its host returns `Application not found` — so the
-carousel rendered nothing, silently, because the fetch had no error handling.
-
-To point the carousel at a replacement API, create `.env.local` (gitignored)
-with:
-
-```
-VITE_POSTERS_API_URL=https://your-api.example.com
-```
-
-The app then requests `GET {VITE_POSTERS_API_URL}/posters` and expects
-`{ "data": [ { "_id": ..., "originalname": ..., "publicUrl": ... } ] }`, where
-`publicUrl` is either a URL string or a `{ "value": "<url>" }` wrapper. If the
-request fails, times out, or returns no usable records, the bundled posters
-stay on screen.
-
-Leave the variable empty and no request is made at all.
-
-> Production builds ship a Content-Security-Policy that allows only `'self'`
-> (plus the Supabase origin) for requests and `'self' data:` for images. A
-> cross-origin posters API, and the host of its poster images, must be added to
-> `connect-src` and `img-src` in `src/shared/security/csp.js`. Otherwise the
-> browser blocks them and the carousel silently keeps the bundled posters.
+> Production builds ship a Content-Security-Policy whose `img-src` allows
+> `'self'`, `data:` and the Supabase origin, where the poster images live. An
+> image from any other host is blocked: see `src/shared/security/csp.js`.
 
 > Vite only exposes variables prefixed with `VITE_`, and it
 > inlines them into the bundle at build time. They are public once deployed,
 > so never put a secret there.
-
-To change the bundled posters, replace the files in
-`src/assets/images/posters/` and update the list in
-`src/pages/Home/api/fallbackPosters.js`.
 
 ## Deploying
 

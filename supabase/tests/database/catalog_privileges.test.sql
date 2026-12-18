@@ -297,6 +297,13 @@ select is(
         -- this view only, with no row of an ended class and nothing about sign-ups.
         ('public', 'single_class_offers', 'anon', 'SELECT'),
         ('public', 'single_class_offers', 'authenticated', 'SELECT'),
+        -- Novedades (20261218120000_news.sql): RLS shows visitors only the posters
+        -- visible today; only the admin writes.
+        ('public', 'news', 'anon', 'SELECT'),
+        ('public', 'news', 'authenticated', 'SELECT'),
+        ('public', 'news', 'authenticated', 'INSERT'),
+        ('public', 'news', 'authenticated', 'UPDATE'),
+        ('public', 'news', 'authenticated', 'DELETE'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'SELECT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),

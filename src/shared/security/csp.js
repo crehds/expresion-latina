@@ -8,7 +8,8 @@
  *
  * The origins listed are the ones the site uses today: Google Fonts (the
  * stylesheet import in `src/styles/typography.css`, the font files from
- * fonts.gstatic.com) and the Google Maps embed on the Contact page. Google
+ * fonts.gstatic.com), the Google Maps embed on the Contact page and the
+ * Supabase origin, for its API and the posters in its Storage. Google
  * OAuth is a top-level navigation, so it needs no entry. `script-src` stays
  * `'self'` plus the Turnstile script and never gains `'unsafe-inline'`.
  *
@@ -55,6 +56,8 @@ function connectOrigin(supabaseUrl) {
 export function buildCsp({ supabaseUrl } = {}) {
   const origin = connectOrigin(supabaseUrl);
   const connectSrc = origin ? `connect-src 'self' ${origin}` : "connect-src 'self'";
+  // The posters of Novedades are images of the public Supabase Storage bucket `news`.
+  const imgSrc = origin ? `img-src 'self' data: ${origin}` : "img-src 'self' data:";
 
   return [
     "default-src 'self'",
@@ -63,7 +66,7 @@ export function buildCsp({ supabaseUrl } = {}) {
     "style-src 'self' https://fonts.googleapis.com",
     // data: because the build inlines the small icon fonts of index.css.
     "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data:",
+    imgSrc,
     'frame-src https://www.google.com https://challenges.cloudflare.com',
     connectSrc,
     "object-src 'none'",

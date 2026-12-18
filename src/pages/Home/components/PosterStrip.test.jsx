@@ -6,9 +6,9 @@ import userEvent from '@testing-library/user-event';
 import PosterStrip from './PosterStrip';
 
 const posters = [
-  { id: 'a', filename: 'Afiche A', url: 'https://example.test/a.jpg' },
-  { id: 'b', filename: 'Afiche B', url: 'https://example.test/b.jpg' },
-  { id: 'c', filename: 'Afiche C', url: 'https://example.test/c.jpg' },
+  { id: 'a', description: 'Afiche A', url: 'https://example.test/a.jpg' },
+  { id: 'b', description: 'Afiche B', url: 'https://example.test/b.jpg' },
+  { id: 'c', description: 'Afiche C', url: 'https://example.test/c.jpg' },
 ];
 
 const track = () => screen.getByRole('list');
@@ -127,7 +127,7 @@ it('moves the current dot when the track itself scrolls', () => {
 it('marks the right dot at the far end, where a width-only step would drift', () => {
   const many = Array.from({ length: 12 }, (unused, index) => ({
     id: `p${index}`,
-    filename: `Afiche ${index}`,
+    description: `Afiche ${index}`,
     url: `https://example.test/${index}.jpg`,
   }));
 
