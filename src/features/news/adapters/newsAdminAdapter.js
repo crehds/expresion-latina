@@ -6,16 +6,23 @@
  *
  * A poster is two writes, the image and the row, and neither undoes the other
  * by itself: the image goes first under a new name, and it is deleted again
- * when the row cannot be written, so a failure never leaves the row pointing at
- * a missing image. Deleting an image left behind is best effort: a stray file
- * costs storage, never a broken poster.
+ * when the database refused the row, so a failure never leaves the row pointing
+ * at a missing image. When the answer was lost (a network failure or a server
+ * error), the row may have been written: both images stay. Deleting an image
+ * left behind is best effort: a stray file costs storage, never a broken poster.
  */
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
+import { RESULT_CODES, toResultCode } from '../../../shared/backend/resultCodes';
 import requireRows from '../../catalog/adapters/requireRows';
 import { NEWS_BUCKET, NEWS_COLUMNS, toNews } from './newsAdapter';
 
 // The bucket takes these types only (20261218120000_news.sql).
 const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+// The database answered and refused: nothing was written.
+const refused = (error) => (
+  ![RESULT_CODES.NETWORK, RESULT_CODES.UNKNOWN].includes(toResultCode(error))
+);
 
 const toRow = ({ description, showFrom, showUntil }) => ({
   description,
@@ -55,7 +62,7 @@ export function createNewsAdminAdapter(getClient, imageUrl) {
       const answer = await client.from('news')
         .insert({ image_path: uploaded.path, ...toRow(fields) })
         .select('id');
-      if (answer.error) await discard(client, uploaded.path);
+      if (answer.error && refused(answer.error)) await discard(client, uploaded.path);
       return answer;
     }, done),
 
@@ -69,7 +76,8 @@ export function createNewsAdminAdapter(getClient, imageUrl) {
       }
       const values = newPath ? { ...toRow(fields), image_path: newPath } : toRow(fields);
       const answer = requireRows(await client.from('news').update(values).eq('id', news.id).select('id'));
-      if (newPath) await discard(client, answer.error ? newPath : news.imagePath);
+      if (newPath && !answer.error) await discard(client, news.imagePath);
+      if (newPath && answer.error && refused(answer.error)) await discard(client, newPath);
       return answer;
     }, done),
 

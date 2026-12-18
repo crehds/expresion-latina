@@ -106,6 +106,26 @@ describe('createNewsAdminAdapter', () => {
     expect(calls.at(-1)).toEqual({ storage: 'remove', bucket: 'news', paths: ['uuid-1.png'] });
   });
 
+  // A request whose answer was lost may have saved the row: its image must stay.
+  const LOST_ANSWER = { message: 'TypeError: Failed to fetch', code: '' };
+
+  it('keeps the uploaded image when the answer to the insert was lost', async () => {
+    const { calls, client } = fakeClient({ tableError: LOST_ANSWER });
+    const adapter = createNewsAdminAdapter(async () => client, imageUrl);
+
+    expect(await adapter.create({ file: FILE, ...FIELDS })).toEqual({ ok: false, code: 'NETWORK' });
+    expect(calls.filter((call) => call.storage === 'remove')).toEqual([]);
+  });
+
+  it('keeps both images when the answer to the update was lost', async () => {
+    const { calls, client } = fakeClient({ tableError: LOST_ANSWER });
+    const adapter = createNewsAdminAdapter(async () => client, imageUrl);
+
+    expect(await adapter.update({ id: 'n1', imagePath: 'old.jpg' }, { file: FILE, ...FIELDS }))
+      .toEqual({ ok: false, code: 'NETWORK' });
+    expect(calls.filter((call) => call.storage === 'remove')).toEqual([]);
+  });
+
   it('updates the words and dates of a poster and keeps its image when no file is given', async () => {
     const { calls, client } = fakeClient();
     const adapter = createNewsAdminAdapter(async () => client, imageUrl);
