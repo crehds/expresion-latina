@@ -5,6 +5,8 @@
  * cancels that one date; "Restaurar" brings it back while no rental holds the
  * time. After either, the page reads its data again (`onChanged`): the public
  * schedule and the attendance list take cancelled dates from the catalog.
+ * "Reemplazo" records another teacher for one date (odd/tasks/teacher-replacements S3): the
+ * state says who gives it, and cancelling the date drops its replacement.
  */
 import PropTypes from 'prop-types';
 import {
@@ -16,10 +18,12 @@ import {
 } from '../../../components';
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { upcomingClassDates } from './CoursesAdminData';
+import ClassReplacementPanel from './ClassReplacementPanel';
 import {
   CANCEL, CANCEL_CLASS, CANCEL_CLASS_FORM, CANCELLED_CLASS, CLASSES_LOAD_ERROR, CLASSES_TITLE,
-  COLUMN_DATE, COLUMN_STATE, COLUMN_TIME, ERRORS, FIELD_REASON, NO_CLASSES, RESTORE_CLASS,
-  RESTORE_OVERLAP, classLabel, errorMessage,
+  COLUMN_DATE, COLUMN_STATE, COLUMN_TIME, ERRORS, FIELD_REASON, NO_CLASSES, REPLACED_CLASS,
+  REPLACEMENTS_LOAD_ERROR, REPLACE_CLASS, RESTORE_CLASS, RESTORE_OVERLAP, classLabel, errorMessage,
+  dropsReplacement, givenBy,
 } from './coursesAdminCopy';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
 
@@ -28,7 +32,9 @@ import './css/course-detail.css';
 const MAX_REASON = 500;
 const keyOf = (date, startsAt) => `${date}|${startsAt}`;
 
-function CancelForm({ target, onSubmit, onCancel }) {
+function CancelForm({
+  target, replacedBy = null, onSubmit, onCancel,
+}) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -56,6 +62,7 @@ function CancelForm({ target, onSubmit, onCancel }) {
   return (
     <form className="courses-admin__form" noValidate aria-label={CANCEL_CLASS_FORM} onSubmit={submit}>
       <p className="text-md">{classLabel(target.date, target.startsAt)}</p>
+      {replacedBy && <p className="text-md class-replacement__muted">{dropsReplacement(replacedBy)}</p>}
       {error && <p className="courses-admin__alert text-md" role="alert">{error}</p>}
       <Field label={FIELD_REASON}>
         {({ id }) => (
@@ -78,22 +85,31 @@ function CancelForm({ target, onSubmit, onCancel }) {
 
 CancelForm.propTypes = {
   target: PropTypes.shape({ date: PropTypes.string, startsAt: PropTypes.string }).isRequired,
+  /** Who replaces the titular that day: cancelling drops that record. */
+  replacedBy: PropTypes.string,
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };
 
 export default function CourseClassDates({
-  course, today, coursesAdmin, onChanged,
+  course, teachers, today, coursesAdmin, onChanged,
 }) {
   const [cancellations, setCancellations] = useState(null);
+  const [replacements, setReplacements] = useState([]);
   const [failed, setFailed] = useState(false);
+  const [replacementsFailed, setReplacementsFailed] = useState(false);
   const [target, setTarget] = useState(null);
+  const [replacing, setReplacing] = useState(null);
   const [code, setCode] = useState(null);
 
   const reload = useCallback(async () => {
-    const result = await coursesAdmin.listCancellations();
+    const [result, replaced] = await Promise.all([
+      coursesAdmin.listCancellations(), coursesAdmin.listReplacements(),
+    ]);
     setFailed(!result.ok);
     if (result.ok) setCancellations(result.data.filter((c) => c.courseId === course.id));
+    setReplacementsFailed(!replaced.ok);
+    if (replaced.ok) setReplacements(replaced.data.filter((r) => r.courseId === course.id));
   }, [coursesAdmin, course.id]);
 
   useEffect(() => { reload(); }, [reload]);
@@ -125,9 +141,14 @@ export default function CourseClassDates({
   };
 
   const byClass = new Map((cancellations ?? []).map((c) => [keyOf(c.date, c.startsAt), c]));
+  const replacedBy = new Map(replacements.map((r) => [keyOf(r.date, r.startsAt), r]));
+  const teacherName = (id) => teachers.find((t) => t.id === id)?.name ?? id;
   const rows = cancellations
-    ? upcomingClassDates(course, today)
-      .map((row) => ({ ...row, cancellation: byClass.get(keyOf(row.date, row.startsAt)) }))
+    ? upcomingClassDates(course, today).map((row) => ({
+      ...row,
+      cancellation: byClass.get(keyOf(row.date, row.startsAt)),
+      replacement: replacedBy.get(keyOf(row.date, row.startsAt)),
+    }))
     : [];
 
   const columns = [
@@ -136,9 +157,18 @@ export default function CourseClassDates({
     {
       key: 'state',
       header: COLUMN_STATE,
-      render: (row) => (row.cancellation
-        ? [CANCELLED_CLASS, row.cancellation.reason].filter(Boolean).join(' · ')
-        : ''),
+      render: (row) => {
+        if (row.cancellation) {
+          return [CANCELLED_CLASS, row.cancellation.reason].filter(Boolean).join(' · ');
+        }
+        if (!row.replacement) return '';
+        return (
+          <span className="class-replacement__state">
+            <span className="class-replacement__chip">{REPLACED_CLASS}</span>
+            <span className="class-replacement__muted">{givenBy(teacherName(row.replacement.teacherId))}</span>
+          </span>
+        );
+      },
     },
     {
       key: 'actions',
@@ -150,9 +180,14 @@ export default function CourseClassDates({
               {RESTORE_CLASS}
             </Button>
           ) : (
-            <Button size="sm" variant="danger" aria-label={`${CANCEL_CLASS} ${classLabel(row.date, row.startsAt)}`} onClick={() => setTarget(row)}>
-              {CANCEL_CLASS}
-            </Button>
+            <>
+              <Button size="sm" aria-label={`${REPLACE_CLASS} ${classLabel(row.date, row.startsAt)}`} onClick={() => setReplacing(row)}>
+                {REPLACE_CLASS}
+              </Button>
+              <Button size="sm" variant="danger" aria-label={`${CANCEL_CLASS} ${classLabel(row.date, row.startsAt)}`} onClick={() => setTarget(row)}>
+                {CANCEL_CLASS}
+              </Button>
+            </>
           )}
         </RowActions>
       ),
@@ -163,6 +198,7 @@ export default function CourseClassDates({
     <div className="course-classes">
       <Card title={CLASSES_TITLE}>
         {failed && <p className="courses-admin__alert text-md" role="alert">{CLASSES_LOAD_ERROR}</p>}
+        {replacementsFailed && <p className="courses-admin__alert text-md" role="alert">{REPLACEMENTS_LOAD_ERROR}</p>}
         {code && (
           <p className="courses-admin__alert text-md" role="alert">
             {code === RESULT_CODES.OVERLAP ? RESTORE_OVERLAP : errorMessage(code)}
@@ -183,11 +219,21 @@ export default function CourseClassDates({
           <CancelForm
             key={keyOf(target.date, target.startsAt)}
             target={target}
+            replacedBy={target.replacement ? teacherName(target.replacement.teacherId) : null}
             onSubmit={cancel}
             onCancel={() => setTarget(null)}
           />
         )}
       </SlideOver>
+      <ClassReplacementPanel
+        target={replacing}
+        course={course}
+        teachers={teachers}
+        replacement={replacing?.replacement ?? null}
+        coursesAdmin={coursesAdmin}
+        onClose={() => setReplacing(null)}
+        onChanged={refresh}
+      />
     </div>
   );
 }
@@ -195,14 +241,23 @@ export default function CourseClassDates({
 CourseClassDates.propTypes = {
   /** The course with its `cycles`, each with its `slots` (`namedCourses`). */
   course: PropTypes.shape({
-    id: PropTypes.string, cycles: PropTypes.arrayOf(PropTypes.shape({})),
+    id: PropTypes.string,
+    teacherId: PropTypes.string,
+    cycles: PropTypes.arrayOf(PropTypes.shape({})),
   }).isRequired,
+  /** Every teacher, for the replacement and to name it. */
+  teachers: PropTypes.arrayOf(PropTypes.shape({
+    id: PropTypes.string, name: PropTypes.string,
+  })).isRequired,
   /** Today's Lima date (ISO). */
   today: PropTypes.string.isRequired,
   coursesAdmin: PropTypes.shape({
     listCancellations: PropTypes.func,
     cancelClassDate: PropTypes.func,
     restoreClassDate: PropTypes.func,
+    listReplacements: PropTypes.func,
+    saveReplacement: PropTypes.func,
+    removeReplacement: PropTypes.func,
   }).isRequired,
   onChanged: PropTypes.func.isRequired,
 };

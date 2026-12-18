@@ -217,3 +217,24 @@ export const FIELD_REASON = 'Motivo (opcional)';
 export const RESTORE_OVERLAP = 'Un alquiler ocupa ese horario: no se puede restaurar la clase.';
 export const classLabel = (date, time) => `${formatDateOnlyOrNull(date)}, ${time}`;
 export const CLASSES_LOAD_ERROR = 'No pudimos cargar las clases anuladas. Inténtalo de nuevo.';
+
+// Teacher replacements (odd/tasks/teacher-replacements S3 S4).
+export const REPLACE_CLASS = 'Reemplazo';
+export const REPLACE_TITLE = 'Reemplazo de profesor';
+export const REPLACED_CLASS = 'Reemplazo';
+export const FIELD_REPLACEMENT = 'La dicta';
+export const FIELD_REPLACEMENT_NOTE = 'Nota interna (opcional)';
+export const REPLACEMENT_NOTE_HINT = 'Solo la ve la administración.';
+export const REPLACEMENT_REQUIRED = 'Elige quién dicta la clase.';
+export const REPLACEMENT_NOTE_TOO_LONG = 'La nota puede tener hasta 500 caracteres.';
+export const SAVE_REPLACEMENT = 'Guardar reemplazo';
+export const REMOVE_REPLACEMENT = 'Quitar reemplazo';
+export const REPLACEMENTS_LOAD_ERROR = 'No pudimos cargar los reemplazos. Inténtalo de nuevo.';
+export const titularLine = (name) => `Titular: ${name}`;
+export const givenBy = (name) => `La dicta ${name}`;
+export const dropsReplacement = (name) => `La dicta ${name} en reemplazo: al anularla se quita el reemplazo.`;
+/** What the public schedule adds to a replaced class. */
+export const replacementNote = (name) => `Esta clase la dicta ${name} en reemplazo.`;
+export const scheduleLine = (titular, name) => (titular
+  ? `En el horario sigue ${titular}, con la nota «${replacementNote(name)}»`
+  : `En el horario, la clase lleva la nota «${replacementNote(name)}»`);

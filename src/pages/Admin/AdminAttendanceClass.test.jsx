@@ -66,17 +66,20 @@ const ok2 = (data) => ({ ok: true, data });
 const withTeacher = () => {
   const services = catalogServices();
   services.catalog.loadCatalog = vi.fn(async () => ok2({
-    ...CATALOG, teachers: [{ id: 't-1', name: 'Valeria Montoya Ríos' }], rooms: [{ id: 'r-1', name: 'Sala 1' }],
+    ...CATALOG, teachers: [{ id: 't-1', name: 'Valeria Montoya Ríos' }, { id: 't-2', name: 'Lucía Ferrer Ayala' }], rooms: [{ id: 'r-1', name: 'Sala 1' }],
   }));
   services.coursesAdmin.listCourses = vi.fn(async () => ok2(
     COURSES.map((c) => ({ ...c, teacherId: 't-1', roomId: 'r-1' })),
   ));
+  services.coursesAdmin.listReplacements = vi.fn(async () => ok2([]));
+  services.coursesAdmin.saveReplacement = vi.fn(async () => ok2({ id: 'r-9' }));
+  services.coursesAdmin.removeReplacement = vi.fn(async () => ok2(null));
   return services;
 };
 
 function setup({
   roster = ROSTER, now = AFTER_END, overrides = {}, plans = PLANS, plansRead = undefined,
-  entry = PATH, bar = null,
+  entry = PATH, bar = null, replacements = ok([]),
 } = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(now));
@@ -90,12 +93,14 @@ function setup({
   const subscriptionsAdmin = {
     listDetails: vi.fn(plansRead ?? (async () => ok2([{ id: 's-1', status: 'confirmed', plans }]))),
   };
+  const services = withTeacher();
+  services.coursesAdmin.listReplacements = vi.fn(async () => replacements);
   render(
     <BackendContext.Provider
       value={{
         enabled: true,
         services: {
-          ...withTeacher(), courseAttendance, attendance, subscriptionsAdmin,
+          ...services, courseAttendance, attendance, subscriptionsAdmin,
         },
       }}
     >
@@ -109,7 +114,9 @@ function setup({
       </MemoryRouter>
     </BackendContext.Provider>,
   );
-  return { courseAttendance, attendance, user: userEvent.setup() };
+  return {
+    courseAttendance, attendance, coursesAdmin: services.coursesAdmin, user: userEvent.setup(),
+  };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -262,6 +269,53 @@ describe('AdminAttendanceClass', () => {
 });
 
 // The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
+describe('AdminAttendanceClass teacher replacement (odd/tasks/teacher-replacements S3)', () => {
+  const REPLACED = {
+    id: 'r-1', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', teacherId: 't-2', note: 'Congress',
+  };
+  const teacherLine = async () => (await screen.findByText('Valeria Montoya Ríos')).closest('p');
+
+  it('names who replaced the titular in a class that already happened, not another date', async () => {
+    setup({ replacements: ok([{ ...REPLACED, id: 'r-2', date: '2026-12-14' }, REPLACED]) });
+    const line = await teacherLine();
+    await waitFor(() => expect(line).toHaveTextContent('Reemplazo'));
+    expect(line).toHaveTextContent('La dicta Lucía Ferrer Ayala');
+    expect(within(line).getByRole('button', { name: 'Reemplazo de profesor' })).toBeInTheDocument();
+  });
+
+  it('records a replacement for this class from the other teachers, then reads it again', async () => {
+    const { user, coursesAdmin } = setup();
+    await user.click(await screen.findByRole('button', { name: 'Reemplazo de profesor' }));
+    const form = screen.getByRole('form', { name: 'Reemplazo de profesor' });
+    expect(form).toHaveTextContent('Titular: Valeria Montoya Ríos');
+    expect(within(form).queryByRole('option', { name: 'Valeria Montoya Ríos' })).not.toBeInTheDocument();
+    expect(within(form).queryByRole('button', { name: 'Quitar reemplazo' })).not.toBeInTheDocument();
+    await user.selectOptions(within(form).getByLabelText(/La dicta/), 'Lucía Ferrer Ayala');
+    await user.click(within(form).getByRole('button', { name: 'Guardar reemplazo' }));
+    await waitFor(() => expect(coursesAdmin.saveReplacement).toHaveBeenCalledWith({
+      courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', teacherId: 't-2', note: null,
+    }));
+    await waitFor(() => expect(coursesAdmin.listReplacements).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('form', { name: 'Reemplazo de profesor' })).not.toBeInTheDocument();
+  });
+
+  it('removes the replacement of this class', async () => {
+    const { user, coursesAdmin } = setup({ replacements: ok([REPLACED]) });
+    await waitFor(async () => expect(await teacherLine()).toHaveTextContent('La dicta'));
+    await user.click(screen.getByRole('button', { name: 'Reemplazo de profesor' }));
+    await user.click(screen.getByRole('button', { name: 'Quitar reemplazo' }));
+    await waitFor(() => expect(coursesAdmin.removeReplacement).toHaveBeenCalledWith('r-1'));
+  });
+
+  it('shows no replacement state or button while the replacements cannot be read', async () => {
+    const { coursesAdmin } = setup({ replacements: fail('NETWORK') });
+    const line = await teacherLine();
+    await waitFor(() => expect(coursesAdmin.listReplacements).toHaveBeenCalled());
+    expect(line).toHaveTextContent(/^Valeria Montoya Ríos$/);
+    expect(screen.queryByRole('button', { name: 'Reemplazo de profesor' })).not.toBeInTheDocument();
+  });
+});
+
 describe('AdminAttendanceClass on a phone', () => {
   it('puts the way back to the week and the name of the class in the top bar', async () => {
     const bar = document.body.appendChild(document.createElement('div'));

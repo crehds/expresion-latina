@@ -237,7 +237,9 @@ export function createCoursesAdminAdapter(getClient) {
       (client) => client
         .from('class_replacements')
         .select('id, course_id, date, starts_at, teacher_id, class_replacement_notes(note)')
-        .order('date'),
+        .order('date')
+        .order('starts_at')
+        .order('id'),
       (rows) => (rows ?? []).map((r) => ({
         id: r.id,
         courseId: r.course_id,

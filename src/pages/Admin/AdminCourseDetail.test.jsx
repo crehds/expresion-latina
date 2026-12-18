@@ -62,6 +62,9 @@ function setup({
     listCancellations: vi.fn(async () => ok([])),
     cancelClassDate: vi.fn(async () => ok({ id: 'x-9' })),
     restoreClassDate: vi.fn(async () => ok()),
+    listReplacements: vi.fn(async () => ok([])),
+    saveReplacement: vi.fn(async () => ok({ id: 'r-9' })),
+    removeReplacement: vi.fn(async () => ok()),
     ...admin,
   };
   const services = {
@@ -671,6 +674,103 @@ describe('AdminCourseDetail class dates (S7, A6)', () => {
     restore.mockResolvedValueOnce(ok());
     await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Restaurar/ }));
     await waitFor(() => expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(3));
+  });
+});
+
+describe('AdminCourseDetail teacher replacements (odd/tasks/teacher-replacements S3)', () => {
+  const REPLACED = {
+    id: 'r-1', courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', teacherId: 't-2', note: 'Congress',
+  };
+  const classes = () => section('Próximas clases');
+  const rowOf = (name) => within(classes()).getByRole('row', { name });
+  const open = async (user, date) => {
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: date });
+    await user.click(within(rowOf(date)).getByRole('button', { name: /^Reemplazo/ }));
+    return screen.getByRole('form', { name: 'Reemplazo de profesor' });
+  };
+
+  it('marks a replaced class with who gives it', async () => {
+    setup({ cycles: [DECEMBER], admin: { listReplacements: vi.fn(async () => ok([REPLACED])) } });
+    const row = await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await waitFor(() => expect(row).toHaveTextContent('Reemplazo'));
+    expect(row).toHaveTextContent('La dicta Luis Soto');
+    expect(rowOf(/\b4 de diciembre de 2026/)).not.toHaveTextContent('La dicta');
+  });
+
+  it('records another teacher than the titular, with an internal note, then reloads the page data', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
+    const form = await open(user, /2 de diciembre de 2026/);
+    expect(form).toHaveTextContent('Titular: Ana Pérez');
+    const select = within(form).getByLabelText(/La dicta/);
+    expect(within(select).queryByRole('option', { name: 'Ana Pérez' })).not.toBeInTheDocument();
+    await user.click(within(form).getByRole('button', { name: 'Guardar reemplazo' }));
+    expect(within(form).getByText('Elige quién dicta la clase.')).toBeInTheDocument();
+    expect(coursesAdmin.saveReplacement).not.toHaveBeenCalled();
+
+    await user.selectOptions(select, 'Luis Soto');
+    expect(form).toHaveTextContent('En el horario sigue Ana Pérez, con la nota «Esta clase la dicta Luis Soto en reemplazo.»');
+    await user.type(within(form).getByLabelText('Nota interna (opcional)'), '  Congress ');
+    await user.click(within(form).getByRole('button', { name: 'Guardar reemplazo' }));
+    await waitFor(() => expect(coursesAdmin.saveReplacement).toHaveBeenCalledWith({
+      courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', teacherId: 't-2', note: 'Congress',
+    }));
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Reemplazo de profesor' })).not.toBeInTheDocument());
+    expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(2);
+    expect(coursesAdmin.listReplacements).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends no note when it is empty, refuses one over 500 characters, and keeps the panel open on a failure', async () => {
+    const save = vi.fn(async () => fail('INVALID'));
+    const { user } = setup({ cycles: [DECEMBER], admin: { saveReplacement: save } });
+    const form = await open(user, /2 de diciembre de 2026/);
+    await user.selectOptions(within(form).getByLabelText(/La dicta/), 'Luis Soto');
+    fireEvent.change(within(form).getByLabelText('Nota interna (opcional)'), { target: { value: 'x'.repeat(501) } });
+    await user.click(within(form).getByRole('button', { name: 'Guardar reemplazo' }));
+    expect(within(form).getByText('La nota puede tener hasta 500 caracteres.')).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(within(form).getByLabelText('Nota interna (opcional)'), { target: { value: '' } });
+    await user.click(within(form).getByRole('button', { name: 'Guardar reemplazo' }));
+    expect(await within(form).findByText('Revisa los datos: alguno no es válido.')).toBeInTheDocument();
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ note: null }));
+  });
+
+  it('opens a replaced class with its teacher and note, and removes the replacement', async () => {
+    const { user, coursesAdmin } = setup({
+      cycles: [DECEMBER], admin: { listReplacements: vi.fn(async () => ok([REPLACED])) },
+    });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await waitFor(() => expect(rowOf(/2 de diciembre de 2026/)).toHaveTextContent('La dicta'));
+    const form = await open(user, /2 de diciembre de 2026/);
+    expect(within(form).getByLabelText(/La dicta/)).toHaveValue('t-2');
+    expect(within(form).getByLabelText('Nota interna (opcional)')).toHaveValue('Congress');
+    await user.click(within(form).getByRole('button', { name: 'Quitar reemplazo' }));
+    await waitFor(() => expect(coursesAdmin.removeReplacement).toHaveBeenCalledWith('r-1'));
+    await waitFor(() => expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(2));
+  });
+
+  it('says that cancelling a replaced class drops its replacement', async () => {
+    const { user } = setup({
+      cycles: [DECEMBER], admin: { listReplacements: vi.fn(async () => ok([REPLACED])) },
+    });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await waitFor(() => expect(rowOf(/2 de diciembre de 2026/)).toHaveTextContent('La dicta'));
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    expect(screen.getByRole('form', { name: 'Anular clase' }))
+      .toHaveTextContent('La dicta Luis Soto en reemplazo: al anularla se quita el reemplazo.');
+  });
+
+  it('offers no replacement on a cancelled class, nor a removal on a class without one', async () => {
+    const { user } = setup({
+      cycles: [DECEMBER],
+      admin: {
+        listCancellations: vi.fn(async () => ok([{
+          id: 'x-1', courseId: 'c-1', date: '2026-12-04', startsAt: '19:00', reason: null,
+        }])),
+      },
+    });
+    const form = await open(user, /2 de diciembre de 2026/);
+    expect(within(form).queryByRole('button', { name: 'Quitar reemplazo' })).not.toBeInTheDocument();
+    expect(within(rowOf(/\b4 de diciembre de 2026/)).queryByRole('button', { name: /^Reemplazo/ })).not.toBeInTheDocument();
   });
 });
 
