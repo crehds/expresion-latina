@@ -282,6 +282,22 @@ describe('AdminNews', () => {
     expect(screen.getByRole('dialog', { name: 'Nueva novedad' })).toBeInTheDocument();
   });
 
+  it('closes the panel and says so when an unconfirmed edit reloads a list without the poster', async () => {
+    const user = userEvent.setup();
+    const lists = vi.fn()
+      .mockResolvedValueOnce({ ok: true, data: NEWS })
+      .mockResolvedValueOnce({ ok: true, data: NEWS.filter((item) => item !== PARTY) });
+    const services = renderPage({ admin: { list: lists, update: vi.fn(async () => ({ ok: false, code: 'NETWORK' })) } });
+    await screen.findByText(SUMMER.description);
+
+    await user.click(screen.getByRole('button', { name: `Editar la novedad: ${PARTY.description}` }));
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos esa novedad.');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(services.newsAdmin.create).not.toHaveBeenCalled();
+  });
+
   it('asks before deleting a poster, and deletes it when the admin says yes', async () => {
     const user = userEvent.setup();
     const services = renderPage();

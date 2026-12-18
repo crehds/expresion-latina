@@ -84,6 +84,11 @@ function isNetworkFailure(error) {
  * `TypeError`, an auth-js error or a PostgREST error object) to one result
  * code.
  */
+// No answer, or one the client cannot read: the write may have happened anyway.
+export const isLostAnswer = (code) => (
+  code === RESULT_CODES.NETWORK || code === RESULT_CODES.UNKNOWN
+);
+
 export function toResultCode(error) {
   if (!error || typeof error !== 'object') {
     return RESULT_CODES.UNKNOWN;
