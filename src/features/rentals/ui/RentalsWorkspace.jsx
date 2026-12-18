@@ -38,7 +38,7 @@ import { Outlet } from 'react-router-dom';
 
 import { SlideOver } from '../../../components';
 import BackendContext from '../../../shared/backend/BackendContext';
-import { todayInLima } from '../../../shared/limaCalendar';
+import { anniversary, todayInLima } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../../catalog/composition/useCoursesAdmin';
 import useRentalsAdmin from '../composition/useRentalsAdmin';
 import { toCents } from '../domain/rent';
@@ -74,7 +74,7 @@ export default function RentalsWorkspace() {
   const [loadFailed, setLoadFailed] = useState(false);
   // Panels keep their target while they slide out. `target` is 'new' or an id.
   const [rentalPanel, setRentalPanel] = useState({ open: false, target: 'new', initial: undefined });
-  const [payPanel, setPayPanel] = useState({ open: false, target: null });
+  const [payPanel, setPayPanel] = useState({ open: false, target: null, opened: null });
   // What is being cancelled: a rental, a repeating rental (from a date) or one date of it.
   const [cancelPanel, setCancelPanel] = useState({ open: false, target: null });
   const [detailPanel, setDetailPanel] = useState({ open: false, target: null });
@@ -138,9 +138,10 @@ export default function RentalsWorkspace() {
     closeDetail();
     setRentalPanel({ open: true, target, initial });
   }, []);
+  // `opened` is the month the panel opened on: choosing another month keeps it offered.
   const openPayments = useCallback((target) => {
     closeDetail();
-    setPayPanel({ open: true, target });
+    setPayPanel({ open: true, target, opened: target.month });
   }, [closeDetail]);
   const openCancel = useCallback((target) => {
     setMessage(null);
@@ -245,14 +246,18 @@ export default function RentalsWorkspace() {
       today,
     });
     const row = monthRows?.find((candidate) => candidate.month === payTarget.month);
+    // This month, the next, and the one opened from the detail; the detail lists them all.
+    const offered = [
+      today.slice(0, 7), anniversary(`${today.slice(0, 7)}-01`, 1).slice(0, 7), payPanel.opened,
+    ];
     if (row) {
       pay = {
         name: recurring.renterName ?? '',
         subtitle: paymentsSubtitle({ recurring, rates }),
         rentCents: row.rentCents,
-        months: monthRows.map((candidate) => ({
-          value: candidate.month, label: copy.monthOption(candidate.month),
-        })),
+        months: monthRows.filter((candidate) => offered.includes(candidate.month)).map(
+          (candidate) => ({ value: candidate.month, label: copy.monthOption(candidate.month) }),
+        ),
         month: row.month,
         dateCount: row.classCount,
         payments: payments.filter(
