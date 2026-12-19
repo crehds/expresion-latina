@@ -433,6 +433,22 @@ missing email and a marketing grant never withdrawn (an account's email is its
 sign-in, and its owner sets marketing in Mi cuenta). The dropped person is
 deleted.
 
+## Teacher replacements
+
+`20261218130000_class_replacements.sql` adds `public.class_replacements`:
+another teacher gives one class of a course (course, date, start time and
+the replacement teacher, once per class). The course keeps its titular
+teacher everywhere; the schedule adds the note "Esta clase la dicta
+<replacement> en reemplazo.", so the table is public like
+`class_cancellations`. Its optional internal note (up to 500 characters)
+lives in `class_replacement_notes`, admin only. Only the admin writes
+either. A replacement must name a real class of the course, past ones
+included; a cancelled class cannot have one, and cancelling a class
+deletes its replacement and note. A teacher who replaced a class cannot be
+deleted while the record exists, because delivery 7 counts those classes
+for the teachers' pay. Deploy order: apply this migration before the code
+that reads it (the public pages request `class_replacements`).
+
 ## Retention of people and subscriptions
 
 `20261206120000_retention.sql` (S12) adds the fifth purge and widens one:

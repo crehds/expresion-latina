@@ -11,6 +11,9 @@ const TABLES = {
   cycle_slots: [{ id: 's1' }],
   rooms: [{ id: 'sala-1', name: 'Sala 1' }],
   class_cancellations: [{ course_id: 'c1', date: '2026-12-07', starts_at: '19:00:00' }],
+  class_replacements: [{
+    course_id: 'c1', date: '2026-12-14', starts_at: '19:00:00', teacher_id: 'ana',
+  }],
   rental_blocks: [{
     room_id: 'sala-1', date: '2026-12-08', starts_at: '10:00:00', ends_at: '12:00:00', title: null,
   }],
@@ -30,7 +33,7 @@ function fakeFetchRows({ failOn = null, error = Object.assign(new Error('private
 }
 
 describe('createCatalogAdapter', () => {
-  it('loads the eleven catalog sources and nothing else', async () => {
+  it('loads the twelve catalog sources and nothing else', async () => {
     const { fetchRows, requests } = fakeFetchRows();
 
     const result = await createCatalogAdapter(fetchRows).loadCatalog();
@@ -47,11 +50,21 @@ describe('createCatalogAdapter', () => {
         cycleSlots: TABLES.cycle_slots,
         rooms: TABLES.rooms,
         classCancellations: TABLES.class_cancellations,
+        classReplacements: TABLES.class_replacements,
         rentalBlocks: TABLES.rental_blocks,
         singleClassOffers: TABLES.single_class_offers,
       },
     });
     expect(requests.map(({ table }) => table).sort()).toEqual(Object.keys(TABLES).sort());
+  });
+
+  it('reads who replaces the teacher of a class, never the internal note anon cannot read', async () => {
+    const { fetchRows, requests } = fakeFetchRows();
+
+    await createCatalogAdapter(fetchRows).loadCatalog();
+
+    const { columns } = requests.find((request) => request.table === 'class_replacements');
+    expect(columns).toBe('course_id, date, starts_at, teacher_id');
   });
 
   it('reads the public rental_blocks view and no longer courses.is_rented', async () => {

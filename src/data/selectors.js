@@ -47,6 +47,10 @@ export function createSelectors(data, getToday = () => todayInLima(new Date())) 
       slot,
       genre,
       teacher: session.teacherId ? getTeacherById(session.teacherId) ?? null : null,
+      // Who gives this class instead of the titular, who stays named (teacher-replacements S4).
+      replacement: session.replacementTeacherId
+        ? getTeacherById(session.replacementTeacherId) ?? null
+        : null,
     };
   }
 
