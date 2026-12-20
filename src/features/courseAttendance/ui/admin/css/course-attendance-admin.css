@@ -328,6 +328,11 @@
   font-size: 1.5rem;
 }
 
+.class-roster__note a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .class-roster__note--alert {
   border-color: #f2ad0f;
   background: transparent;
