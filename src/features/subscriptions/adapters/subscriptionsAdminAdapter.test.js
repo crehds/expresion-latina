@@ -136,6 +136,19 @@ describe('createSubscriptionsAdminAdapter', () => {
       });
     });
 
+    it('sends no payment arguments (null) when there is no payment, with an amount of 0', async () => {
+      const { adapter, statements } = adapterWith([]);
+      await adapter.confirm({ id: 's-1', amount: 0 });
+      expect(statements[0].args).toEqual({
+        p_id: 's-1',
+        p_payment_amount: null,
+        p_payment_method: null,
+        p_paid_on: null,
+        p_amount: 0,
+        p_plans: null,
+      });
+    });
+
     it('adjusts the plans and the amount agreed', async () => {
       const { adapter, statements } = adapterWith([]);
       await adapter.confirm({

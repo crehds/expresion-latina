@@ -41,6 +41,7 @@ export const CONFIRM_TITLE = 'Confirmar inscripción';
 export const REJECT_TITLE = 'Rechazar inscripción';
 export const PAYMENT_TITLE = 'Pago';
 export const PLAN_HINT = 'Pidió el ciclo completo. Puedes ajustar el plan antes de confirmar.';
+export const FREE_NOTICE = 'El descuento cubre todo el precio: no hay pago que registrar.';
 export const AMOUNT_HINT = 'Si ajustas el plan, escribe el monto que acordaste.';
 export const REASON_LABEL = 'Motivo';
 export const REASON_HINT = 'Opcional. La persona verá el motivo en Mi cuenta.';

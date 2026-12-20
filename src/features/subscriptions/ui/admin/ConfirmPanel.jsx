@@ -15,7 +15,7 @@ import { todayInLima } from '../../../../shared/limaCalendar';
 import PaymentFields from '../PaymentFields';
 import PlanEditor from '../PlanEditor';
 import {
-  AMOUNT_HINT, CANCEL, CONFIRM_TITLE,
+  AMOUNT_HINT, CANCEL, CONFIRM_TITLE, FREE_NOTICE,
   PAYMENT_TITLE, PLAN_ERROR, PLAN_HINT, errorMessage,
   paymentErrors, pendingSubtitle, planInvalid,
 } from './adminCopy';
@@ -58,6 +58,8 @@ function ConfirmForm({
   const [saving, setSaving] = useState(false);
 
   const adjusted = plans.some((value, index) => changed(value, originals[index]));
+  // The discount covers the whole price: the agreed amount is 0 and no payment is asked.
+  const free = !adjusted && discount !== null && proposed === 0;
 
   const retry = async () => {
     setSaving(true);
@@ -69,7 +71,7 @@ function ConfirmForm({
     event.preventDefault();
     if (saving) return;
     setFailure(null);
-    const found = paymentErrors(payment);
+    const found = free ? {} : paymentErrors(payment);
     const badPlans = Object.fromEntries(plans
       .map((value, index) => [index, planInvalid(value)])
       .filter(([, bad]) => bad)
@@ -77,10 +79,12 @@ function ConfirmForm({
     setErrors(found);
     setPlanErrors(badPlans);
     if (Object.keys(found).length > 0 || Object.keys(badPlans).length > 0) return;
-    const request = {
-      id: row.id,
-      payment: { amount: Number(payment.amount), method: payment.method, paidOn: payment.paidOn },
-    };
+    const request = { id: row.id };
+    if (!free) {
+      request.payment = {
+        amount: Number(payment.amount), method: payment.method, paidOn: payment.paidOn,
+      };
+    }
     // The agreed amount is never the first payment: a discount lowers the price (the field starts
     // at that figure), and an adjusted plan's agreed amount is the one typed.
     if (adjusted) request.amount = request.payment.amount;
@@ -124,7 +128,9 @@ function ConfirmForm({
           </p>
         )}
         {adjusted && <p className="field__hint">{AMOUNT_HINT}</p>}
-        <PaymentFields value={payment} onChange={setPayment} errors={errors} />
+        {free
+          ? <p className="field__hint">{FREE_NOTICE}</p>
+          : <PaymentFields value={payment} onChange={setPayment} errors={errors} />}
       </section>
       {failure && <p className="admin-subscriptions__alert" role="alert">{failure}</p>}
       <SlideOverActions>
