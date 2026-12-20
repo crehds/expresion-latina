@@ -62,7 +62,7 @@ export default function CancellationAgreementsPanel({
   const button = (row) => {
     const open = (agreement) => setEditing({ row, agreement });
     if (row.state === 'pending') {
-      return <Button size="sm" aria-label={`${REGISTER_AGREEMENT} con ${row.personName}`} onClick={() => open(null)}>{REGISTER_AGREEMENT}</Button>;
+      return <Button size="sm" variant="primary" aria-label={`${REGISTER_AGREEMENT} con ${row.personName}`} onClick={() => open(null)}>{REGISTER_AGREEMENT}</Button>;
     }
     if (row.state === 'shifted') {
       return <Button size="sm" aria-label={`${row.personName} recupera en otro horario`} onClick={() => open(null)}>{MAKEUP_BUTTON}</Button>;
@@ -87,7 +87,7 @@ export default function CancellationAgreementsPanel({
     >
       {cancellation && editing && (
         <>
-          <p className="text-md class-replacement__muted">{`Por la clase anulada del ${longClassLabel(cancellation.date, cancellation.startsAt).toLowerCase()}.`}</p>
+          <p className="text-md agreements__for">{`Por la clase anulada del ${longClassLabel(cancellation.date, cancellation.startsAt).toLowerCase()}.`}</p>
           <AgreementForm
             key={editing.row.planId}
             cancellation={cancellation}

@@ -279,9 +279,9 @@ export default function CourseClassDates({
           const text = [CANCELLED_CLASS, row.cancellation.reason].filter(Boolean).join(' · ');
           if (!pending) return text;
           return (
-            <span className="class-replacement__state">
+            <span>
               <span>{text}</span>
-              <span className="class-replacement__chip">{pendingCountLabel(pending)}</span>
+              <span className="agreements__owed">{pendingCountLabel(pending)}</span>
             </span>
           );
         }
