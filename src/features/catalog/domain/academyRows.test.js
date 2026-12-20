@@ -414,3 +414,48 @@ describe('sessionsOnDates (any date, for the rentals form)', () => {
     expect(timeSlots).toEqual(academy.timeSlots);
   });
 });
+
+describe('sessionsOnDates with a postponed class', () => {
+  // Monday 7 Dec 19:00 moves to Wednesday 9 Dec 13:00-14:30.
+  const move = {
+    id: 'p1', course_id: 'c1', date: '2026-12-07', starts_at: '19:00:00', new_date: '2026-12-09', new_starts_at: '13:00:00', new_ends_at: '14:30:00',
+  };
+  const withMove = (extra = {}) => ({ ...baseRows(), classPostponements: [move], ...extra });
+  const dates = ['2026-12-07', '2026-12-09'];
+
+  it('frees the original date and puts the class on its new date, time and room', () => {
+    const { sessions, timeSlots } = sessionsOnDates(withMove(), { dates, days: DAYS });
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({
+      id: 's1:2026-12-07:moved', date: '2026-12-09', dayId: 'miercoles', slotId: 't1300-1430', room: 'Sala 1', postponedFrom: { date: '2026-12-07', startsAt: '19:00' },
+    });
+    expect(timeSlots.map((slot) => slot.id)).toEqual(['t1300-1430']);
+  });
+
+  it('keeps the original, marked movedTo, when asked (the public schedule)', () => {
+    const { sessions } = sessionsOnDates(withMove(), { dates, days: DAYS, keepMoved: true });
+    expect(sessions.find((s) => s.date === '2026-12-07').movedTo)
+      .toEqual({ date: '2026-12-09', startsAt: '13:00', endsAt: '14:30' });
+    expect(sessions.find((s) => s.date === '2026-12-09').postponedFrom.date).toBe('2026-12-07');
+  });
+
+  it('shows the moved class on its new date even when the original is out of the window', () => {
+    const { sessions } = sessionsOnDates(withMove(), { dates: ['2026-12-09'], days: DAYS });
+    expect(sessions.map((s) => s.id)).toEqual(['s1:2026-12-07:moved']);
+  });
+
+  it('a replacement of the original class follows the moved class', () => {
+    const rows = withMove({
+      classReplacements: [{
+        course_id: 'c1', date: '2026-12-07', starts_at: '19:00:00', teacher_id: 'b',
+      }],
+    });
+    const { sessions } = sessionsOnDates(rows, { dates, days: DAYS });
+    expect(sessions[0].replacementTeacherId).toBe('b');
+  });
+
+  it('a cancellation still leaves the schedule and drops the moved class', () => {
+    const rows = withMove({ classCancellations: [{ course_id: 'c1', date: '2026-12-07', starts_at: '19:00:00' }] });
+    expect(sessionsOnDates(rows, { dates, days: DAYS }).sessions).toEqual([]);
+  });
+});

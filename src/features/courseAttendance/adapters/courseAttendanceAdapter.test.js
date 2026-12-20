@@ -23,8 +23,23 @@ describe('createCourseAttendanceAdapter', () => {
       expect(result).toEqual({
         ok: true,
         data: [{
-          courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', endsAt: '20:30', enrolled: 5, absences: 1, makeups: 1,
+          courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', endsAt: '20:30', enrolled: 5, absences: 1, makeups: 1, newDate: null, newStartsAt: null, newEndsAt: null,
         }],
+      });
+    });
+
+    it('reads where a postponed class happens, keeping its original key', async () => {
+      const { adapter } = adapterWith([{
+        data: [{
+          course_id: 'c-1', class_date: '2026-12-16', starts_at: '19:00:00', ends_at: '20:30:00', enrolled: 4, absences: 0, makeups: 0, new_date: '2026-12-19', new_starts_at: '13:00:00', new_ends_at: '14:30:00',
+        }],
+        error: null,
+      }]);
+
+      const { data } = await adapter.summaries({ from: '2026-12-14', to: '2026-12-20' });
+
+      expect(data[0]).toMatchObject({
+        date: '2026-12-16', startsAt: '19:00', endsAt: '20:30', newDate: '2026-12-19', newStartsAt: '13:00', newEndsAt: '14:30',
       });
     });
 
@@ -57,10 +72,10 @@ describe('createCourseAttendanceAdapter', () => {
       });
       expect(result.data).toEqual([
         {
-          kind: 'enrolled', planId: 'l-1', personId: 'p-1', name: 'Ana Quispe Mamani', planKind: 'full', planClassCount: null, absent: false, missed: null,
+          kind: 'enrolled', planId: 'l-1', personId: 'p-1', name: 'Ana Quispe Mamani', planKind: 'full', planClassCount: null, absent: false, postponementMiss: false, missed: null,
         },
         {
-          kind: 'makeup', planId: 'l-2', personId: 'p-2', name: 'Rosa Huamán Torres', planKind: 'partial', planClassCount: 4, absent: false, missed: { date: '2026-12-07', startsAt: '19:00' },
+          kind: 'makeup', planId: 'l-2', personId: 'p-2', name: 'Rosa Huamán Torres', planKind: 'partial', planClassCount: 4, absent: false, postponementMiss: false, missed: { date: '2026-12-07', startsAt: '19:00' },
         },
       ]);
     });
@@ -76,7 +91,7 @@ describe('createCourseAttendanceAdapter', () => {
       const { data } = await adapter.roster({ courseId: 'c-1', date: '2026-12-07', startsAt: '19:00' });
 
       expect(data[0]).toEqual({
-        kind: 'enrolled', planId: null, personId: null, name: null, planKind: null, planClassCount: null, absent: true, missed: null,
+        kind: 'enrolled', planId: null, personId: null, name: null, planKind: null, planClassCount: null, absent: true, postponementMiss: false, missed: null,
       });
     });
   });
@@ -95,6 +110,55 @@ describe('createCourseAttendanceAdapter', () => {
         { rpc: 'admin_mark_absence', args },
         { rpc: 'admin_clear_absence', args },
       ]);
+    });
+
+    it('marks and clears "Por la postergación" with the same arguments as an absence', async () => {
+      const { adapter, statements } = adapterWith([]);
+      const request = { planId: 'l-1', date: '2026-12-16', startsAt: '19:00' };
+
+      expect(await adapter.markPostponementMiss(request)).toEqual({ ok: true, data: null });
+      expect(await adapter.clearPostponementMiss(request)).toEqual({ ok: true, data: null });
+
+      const args = { p_plan_id: 'l-1', p_class_date: '2026-12-16', p_starts_at: '19:00' };
+      expect(statements).toEqual([
+        { rpc: 'admin_mark_postponement_miss', args },
+        { rpc: 'admin_clear_postponement_miss', args },
+      ]);
+    });
+
+    it('maps the refusals of the mark: not ended or not postponed INVALID, with an agreement IN_USE', async () => {
+      const { adapter } = adapterWith([withCode('23514'), withCode('22023'), withCode('23503'), withCode('42501')]);
+      const request = { planId: 'l-1', date: '2026-12-16', startsAt: '19:00' };
+
+      expect((await adapter.markPostponementMiss(request)).code).toBe(RESULT_CODES.INVALID);
+      expect((await adapter.markPostponementMiss(request)).code).toBe(RESULT_CODES.INVALID);
+      expect((await adapter.clearPostponementMiss(request)).code).toBe(RESULT_CODES.IN_USE);
+      expect((await adapter.markPostponementMiss(request)).code).toBe(RESULT_CODES.FORBIDDEN);
+    });
+
+    it('reads where one class was moved, filtered on its original key, or null', async () => {
+      const { adapter, statements } = adapterWith([
+        {
+          data: [{
+            id: 'q-1', new_date: '2026-12-19', new_starts_at: '13:00:00', new_ends_at: '14:30:00',
+          }],
+          error: null,
+        },
+        { data: [], error: null },
+      ]);
+      const key = { courseId: 'c-1', date: '2026-12-16', startsAt: '19:00' };
+
+      expect(await adapter.postponementOf(key)).toEqual({
+        ok: true,
+        data: {
+          id: 'q-1', newDate: '2026-12-19', newStartsAt: '13:00', newEndsAt: '14:30',
+        },
+      });
+      expect(await adapter.postponementOf(key)).toEqual({ ok: true, data: null });
+      expect(statements[0].table).toBe('class_postponements');
+      expect(statements[0].calls).toEqual(expect.arrayContaining([
+        ['eq', 'course_id', 'c-1'], ['eq', 'date', '2026-12-16'], ['eq', 'starts_at', '19:00'],
+      ]));
     });
 
     it('refuses to clear an absence that has a make-up with IN_USE', async () => {
@@ -166,11 +230,12 @@ describe('createCourseAttendanceAdapter', () => {
           ],
           error: null,
         },
+        { data: [{ plan_id: 'l-2', postponement_id: 'q-1' }], error: null },
       ]);
 
       const result = await adapter.forPlans(['l-2']);
 
-      expect(statements.map((s) => s.table)).toEqual(['class_absences', 'makeups', 'cancellation_agreements']);
+      expect(statements.map((s) => s.table)).toEqual(['class_absences', 'makeups', 'cancellation_agreements', 'postponement_misses']);
       statements.forEach((s) => expect(s.calls).toContainEqual(['in', 'plan_id', ['l-2']]));
       expect(result).toEqual({
         ok: true,
@@ -181,23 +246,28 @@ describe('createCourseAttendanceAdapter', () => {
           }],
           agreements: [
             {
-              planId: 'l-2', cancellationId: 'k-1', kind: 'refund', amount: 45, method: 'cash', refundedOn: '2026-12-20',
+              planId: 'l-2', cancellationId: 'k-1', postponementId: null, kind: 'refund', amount: 45, method: 'cash', refundedOn: '2026-12-20',
             },
             {
-              planId: 'l-2', cancellationId: 'k-2', kind: 'makeup', amount: null, method: null, refundedOn: null,
+              planId: 'l-2', cancellationId: 'k-2', postponementId: null, kind: 'makeup', amount: null, method: null, refundedOn: null,
             },
           ],
+          misses: [{ planId: 'l-2', postponementId: 'q-1' }],
         },
       });
-      expect(statements[2].calls).toContainEqual(['select', 'plan_id, cancellation_id, kind, amount, method, refunded_on']);
+      expect(statements[2].calls).toContainEqual(['select', 'plan_id, cancellation_id, postponement_id, kind, amount, method, refunded_on']);
+      expect(statements[3].calls).toContainEqual(['in', 'plan_id', ['l-2']]);
     });
 
     it('answers no agreements when the plans have none', async () => {
       const none = { data: [], error: null };
-      const { adapter } = adapterWith([none, none, none]);
+      const { adapter } = adapterWith([none, none, none, none]);
 
       expect(await adapter.forPlans(['l-2'])).toEqual({
-        ok: true, data: { absences: [], makeups: [], agreements: [] },
+        ok: true,
+        data: {
+          absences: [], makeups: [], agreements: [], misses: [],
+        },
       });
     });
 
@@ -205,7 +275,10 @@ describe('createCourseAttendanceAdapter', () => {
       const { adapter, statements } = adapterWith([]);
 
       expect(await adapter.forPlans([])).toEqual({
-        ok: true, data: { absences: [], makeups: [], agreements: [] },
+        ok: true,
+        data: {
+          absences: [], makeups: [], agreements: [], misses: [],
+        },
       });
       expect(statements).toEqual([]);
     });

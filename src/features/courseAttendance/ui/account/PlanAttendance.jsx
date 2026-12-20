@@ -2,10 +2,12 @@
  * The member's classes of one confirmed plan in Mi cuenta (S7; mockup Publico-Cuenta, prop `plan`):
  * each with its state, where an absence was recovered, and for a partial plan how many of its
  * make-ups were used. Read-only. The computation is `planAttendance`, shared with the admin.
+ * A postponed class (odd/tasks/class-postponements S3, S7, S8) reads "Postergada al sábado 19 de
+ * diciembre, 13:00" on its original row, and the moved class has its own row.
  */
 import PropTypes from 'prop-types';
 import planAttendance from '../../domain/planAttendance';
-import { CLASS_STATE_LABEL, makeupUsageLine } from '../courseAttendanceCopy';
+import { CLASS_STATE_LABEL, classDay, makeupUsageLine } from '../courseAttendanceCopy';
 import { dayAndMonth, shortDay, slotsText } from './attendanceWords';
 
 const ONLY_ACADEMY = 'Solo la academia registra la asistencia.';
@@ -25,8 +27,15 @@ function cycleOf(plan, catalog) {
   };
 }
 
+/** The words of a row's chip. */
+function stateText(c) {
+  if (c.state === 'postponed') return `${CLASS_STATE_LABEL.postponed} al ${classDay(c.movedTo.date)}, ${c.movedTo.startsAt}`;
+  if (c.recoveredOn) return `${CLASS_STATE_LABEL.absent} · recuperada el ${dayAndMonth(c.recoveredOn.date)}`;
+  return CLASS_STATE_LABEL[c.state];
+}
+
 export default function PlanAttendance({
-  plan, title, catalog, absences, makeups, now, agreements = [],
+  plan, title, catalog, absences, makeups, now, agreements = [], misses = [],
 }) {
   const course = catalog.courses.find((c) => c.id === plan.courseId);
   const cycle = cycleOf(plan, catalog);
@@ -39,6 +48,17 @@ export default function PlanAttendance({
       .filter((c) => c.course_id === plan.courseId)
       .map((c) => ({ id: c.id, date: c.date, startsAt: hhmm(c.starts_at) })),
     agreements,
+    postponements: (catalog.classPostponements ?? [])
+      .filter((p) => p.course_id === plan.courseId)
+      .map((p) => ({
+        id: p.id,
+        date: p.date,
+        startsAt: hhmm(p.starts_at),
+        newDate: p.new_date,
+        newStartsAt: hhmm(p.new_starts_at),
+        newEndsAt: hhmm(p.new_ends_at),
+      })),
+    misses: misses.filter((m) => m.planId === plan.id),
     absences: absences.filter((a) => a.planId === plan.id),
     makeups: makeups.filter((m) => m.planId === plan.id),
     now,
@@ -56,12 +76,10 @@ export default function PlanAttendance({
       <ul className="account__attendance-list">
         {result.classes.map((c) => (
           <li key={`${c.date} ${c.startsAt}`} className="account__attendance-row">
-            <span>{shortDay(c.date)}</span>
+            <span>{c.postponedFrom ? `${shortDay(c.date)}, ${c.startsAt}` : shortDay(c.date)}</span>
             <span className="account__attendance-state">
               <span className={`account__chip account__chip--${c.recoveredOn ? 'attended' : c.state}`}>
-                {c.recoveredOn
-                  ? `${CLASS_STATE_LABEL.absent} · recuperada el ${dayAndMonth(c.recoveredOn.date)}`
-                  : CLASS_STATE_LABEL[c.state]}
+                {stateText(c)}
               </span>
             </span>
           </li>
@@ -87,10 +105,13 @@ PlanAttendance.propTypes = {
     cycleSlots: PropTypes.arrayOf(PropTypes.shape({})),
     holidays: PropTypes.arrayOf(PropTypes.shape({})),
     classCancellations: PropTypes.arrayOf(PropTypes.shape({})),
+    classPostponements: PropTypes.arrayOf(PropTypes.shape({})),
   }).isRequired,
   absences: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   makeups: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   // The plan's agreements (`forPlans`): a cancelled class with none shifts the plan (S6 D1).
   agreements: PropTypes.arrayOf(PropTypes.shape({})),
+  // The member's "Por la postergación" marks (`forPlans`): `{ planId, postponementId }`.
+  misses: PropTypes.arrayOf(PropTypes.shape({})),
   now: PropTypes.instanceOf(Date).isRequired,
 };

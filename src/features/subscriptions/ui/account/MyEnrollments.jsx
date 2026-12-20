@@ -66,6 +66,7 @@ function Request({
             absences={attendance.absences}
             makeups={attendance.makeups}
             agreements={attendance.agreements ?? []}
+            misses={attendance.misses ?? []}
             now={now}
           />
         ))}
@@ -118,6 +119,8 @@ Request.propTypes = {
   attendance: PropTypes.shape({
     absences: PropTypes.arrayOf(PropTypes.shape({})),
     makeups: PropTypes.arrayOf(PropTypes.shape({})),
+    agreements: PropTypes.arrayOf(PropTypes.shape({})),
+    misses: PropTypes.arrayOf(PropTypes.shape({})),
   }),
   now: PropTypes.instanceOf(Date).isRequired,
   onCancelled: PropTypes.func.isRequired,

@@ -484,10 +484,10 @@ describe('createCoursesAdminAdapter', () => {
         ok: true,
         data: [
           {
-            id: 'a-1', cancellationId: 'k-1', planId: 'l-1', kind: 'makeup', compensationId: null, amount: null, method: null, refundedOn: null, discountUsedBy: null, note: null,
+            id: 'a-1', cancellationId: 'k-1', postponementId: null, planId: 'l-1', kind: 'makeup', compensationId: null, amount: null, method: null, refundedOn: null, discountUsedBy: null, note: null,
           },
           {
-            id: 'a-2', cancellationId: 'k-1', planId: 'l-1', kind: 'refund', compensationId: null, amount: 45.5, method: 'qr', refundedOn: '2026-12-20', discountUsedBy: null, note: 'Pidió el dinero',
+            id: 'a-2', cancellationId: 'k-1', postponementId: null, planId: 'l-1', kind: 'refund', compensationId: null, amount: 45.5, method: 'qr', refundedOn: '2026-12-20', discountUsedBy: null, note: 'Pidió el dinero',
           },
         ],
       });
@@ -561,6 +561,170 @@ describe('createCoursesAdminAdapter', () => {
       const { adapter, statements } = adapterWith([]);
       expect(await adapter.removeAgreement('a-1')).toEqual({ ok: true, data: null });
       expect(statements[0]).toMatchObject({ rpc: 'admin_remove_agreement', args: { p_agreement_id: 'a-1' } });
+    });
+  });
+
+  describe('class postponements (moving one date of a course)', () => {
+    const MOVE = {
+      courseId: 'c-1',
+      date: '2026-12-16',
+      startsAt: '19:00',
+      newDate: '2026-12-19',
+      newStartsAt: '13:00',
+      newEndsAt: '14:30',
+    };
+    const MOVE_ROW = {
+      course_id: 'c-1',
+      date: '2026-12-16',
+      starts_at: '19:00',
+      new_date: '2026-12-19',
+      new_starts_at: '13:00',
+      new_ends_at: '14:30',
+    };
+
+    it('lists the moves with the private reason embedded', async () => {
+      const { adapter, statements } = adapterWith([{
+        data: [{
+          id: 'm-1',
+          ...MOVE_ROW,
+          starts_at: '19:00:00',
+          new_starts_at: '13:00:00',
+          new_ends_at: '14:30:00',
+          class_postponement_reasons: { reason: 'Ensayo' },
+        }, {
+          id: 'm-2', ...MOVE_ROW, class_postponement_reasons: null,
+        }],
+        error: null,
+      }]);
+      const result = await adapter.listPostponements();
+      expect(result.data).toEqual([
+        {
+          id: 'm-1', courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', newDate: '2026-12-19', newStartsAt: '13:00', newEndsAt: '14:30', reason: 'Ensayo',
+        },
+        {
+          id: 'm-2', courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', newDate: '2026-12-19', newStartsAt: '13:00', newEndsAt: '14:30', reason: null,
+        },
+      ]);
+      expect(statements[0].table).toBe('class_postponements');
+      expect(callOf(statements[0], 'select')[1]).toContain('class_postponement_reasons(reason)');
+    });
+
+    it('postpones a class, then stores the reason when given', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'm-9' }, error: null }]);
+      expect(await adapter.postponeClass({ ...MOVE, reason: 'Ensayo' })).toEqual({ ok: true, data: { id: 'm-9' } });
+      expect(statements[0].calls).toEqual([['insert', MOVE_ROW], ['select', 'id'], ['single']]);
+      expect(statements[1]).toEqual({ table: 'class_postponement_reasons', calls: [['insert', { postponement_id: 'm-9', reason: 'Ensayo' }]] });
+    });
+
+    it('stores no reason row without a reason, and removes the move when its reason fails', async () => {
+      const bare = adapterWith([{ data: { id: 'm-9' }, error: null }]);
+      await bare.adapter.postponeClass({ ...MOVE, reason: null });
+      expect(bare.statements).toHaveLength(1);
+      const failing = adapterWith([{ data: { id: 'm-9' }, error: null }, FAILED]);
+      expect(await failing.adapter.postponeClass({ ...MOVE, reason: 'x' })).toEqual({ ok: false, code: 'FORBIDDEN' });
+      expect(failing.statements[2]).toEqual({ table: 'class_postponements', calls: [['delete'], ['eq', 'id', 'm-9']] });
+    });
+
+    it('maps a room clash to OVERLAP and a bad value to INVALID', async () => {
+      const { adapter } = adapterWith([withCode('23P01'), withCode('22023')]);
+      expect((await adapter.postponeClass({ ...MOVE })).code).toBe('OVERLAP');
+      expect((await adapter.postponeClass({ ...MOVE })).code).toBe('INVALID');
+    });
+
+    it('postpones again by updating the new slot, then upserts or clears the reason', async () => {
+      const again = { newDate: '2026-12-20', newStartsAt: '10:00', newEndsAt: '11:30' };
+      const row = { new_date: '2026-12-20', new_starts_at: '10:00', new_ends_at: '11:30' };
+      const withReason = adapterWith([ROWS]);
+      expect((await withReason.adapter.repostponeClass('m-1', { ...again, reason: 'Otro' })).ok).toBe(true);
+      expect(withReason.statements[0].calls).toEqual([['update', row], ['eq', 'id', 'm-1'], ['select', 'id']]);
+      expect(withReason.statements[1]).toEqual({ table: 'class_postponement_reasons', calls: [['upsert', { postponement_id: 'm-1', reason: 'Otro' }]] });
+      const cleared = adapterWith([ROWS]);
+      await cleared.adapter.repostponeClass('m-1', { ...again, reason: null });
+      expect(cleared.statements[1]).toEqual({ table: 'class_postponement_reasons', calls: [['delete'], ['eq', 'postponement_id', 'm-1']] });
+    });
+
+    it('refuses to postpone again a class with marks (IN_USE) and one that is gone (NOT_FOUND)', async () => {
+      const again = {
+        newDate: '2026-12-20', newStartsAt: '10:00', newEndsAt: '11:30', reason: null,
+      };
+      expect((await adapterWith([withCode('23503')]).adapter.repostponeClass('m-1', again)).code).toBe('IN_USE');
+      expect((await adapterWith([NONE]).adapter.repostponeClass('m-1', again)).code).toBe('NOT_FOUND');
+    });
+
+    it('undoes a postponement by deleting it; marks make it IN_USE, a taken slot OVERLAP', async () => {
+      const { adapter, statements } = adapterWith([ROWS, withCode('23503'), withCode('23P01')]);
+      expect((await adapter.undoPostponement('m-1')).ok).toBe(true);
+      expect(statements[0].calls).toEqual([['delete'], ['eq', 'id', 'm-1'], ['select', 'id']]);
+      expect((await adapter.undoPostponement('m-1')).code).toBe('IN_USE');
+      expect((await adapter.undoPostponement('m-1')).code).toBe('OVERLAP');
+    });
+
+    it('asks what would clash through the rpc, leaving out the move being changed', async () => {
+      const { adapter, statements } = adapterWith([{
+        data: [{
+          kind: 'rental', label: 'Alquiler', starts_at: '16:00:00', ends_at: '19:00:00',
+        }],
+        error: null,
+      }]);
+      expect(await adapter.postponementClashes({
+        date: '2026-12-19', startsAt: '13:00', endsAt: '14:30', excludeId: 'm-1',
+      })).toEqual({
+        ok: true,
+        data: [{
+          kind: 'rental', label: 'Alquiler', startsAt: '16:00', endsAt: '19:00',
+        }],
+      });
+      expect(statements[0]).toMatchObject({
+        rpc: 'admin_single_class_clashes',
+        args: {
+          p_day: '2026-12-19', p_starts_at: '13:00', p_ends_at: '14:30', p_exclude: 'm-1',
+        },
+      });
+    });
+
+    it('lists the plans marked for a postponement', async () => {
+      const { adapter, statements } = adapterWith([{ data: [{ plan_id: 'p-1' }, { plan_id: 'p-2' }], error: null }]);
+      expect(await adapter.listPostponementMisses('m-1')).toEqual({ ok: true, data: ['p-1', 'p-2'] });
+      expect(statements[0].table).toBe('postponement_misses');
+      expect(statements[0].calls).toContainEqual(['eq', 'postponement_id', 'm-1']);
+    });
+
+    it('records the agreement of a postponement through its rpc, like a cancellation\'s', async () => {
+      const { adapter, statements } = adapterWith([{ data: 'a-9', error: null }, withCode('23514')]);
+      const result = await adapter.recordPostponementAgreement({
+        postponementId: 'm-1', planId: 'l-1', kind: 'refund', amount: 20, method: 'qr', refundedOn: '2026-12-20', note: 'Ana',
+      });
+      expect(result).toEqual({ ok: true, data: { id: 'a-9' } });
+      expect(statements[0]).toMatchObject({
+        rpc: 'admin_record_postponement_agreement',
+        args: {
+          p_postponement_id: 'm-1',
+          p_plan_id: 'l-1',
+          p_kind: 'refund',
+          p_compensation: null,
+          p_amount: 20,
+          p_method: 'qr',
+          p_refunded_on: '2026-12-20',
+          p_note: 'Ana',
+        },
+      });
+      expect((await adapter.recordPostponementAgreement({
+        postponementId: 'm-1', planId: 'l-1', kind: 'discount', amount: 5,
+      })).code).toBe('INVALID');
+    });
+
+    it('lists an agreement of a postponement with its postponementId and no cancellation', async () => {
+      const { adapter } = adapterWith([
+        {
+          data: [{
+            id: 'a-1', cancellation_id: null, postponement_id: 'm-1', plan_id: 'p-1', kind: 'discount', amount: '5.00',
+          }],
+          error: null,
+        },
+        { data: [], error: null },
+      ]);
+      const { data } = await adapter.listAgreements();
+      expect(data[0]).toMatchObject({ cancellationId: null, postponementId: 'm-1', planId: 'p-1' });
     });
   });
 });

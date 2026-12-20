@@ -55,7 +55,7 @@ const CLASS_WEEKS = 8;
 
 /**
  * The class dates of a course (from `namedCourses`) from `today` for eight weeks:
- * `[{ date, startsAt }]`, cancelled ones included, as the schedule would give them
+ * `[{ date, startsAt, endsAt }]`, cancelled ones included, as the schedule would give them
  * if nothing were cancelled.
  */
 export function upcomingClassDates(course, today) {
@@ -72,8 +72,10 @@ export function upcomingClassDates(course, today) {
   };
   const dates = Array.from({ length: CLASS_WEEKS * 7 }, (_, offset) => addDays(today, offset));
   const { sessions, timeSlots } = sessionsOnDates(rows, { dates, days });
-  const starts = new Map(timeSlots.map((t) => [t.id, t.start]));
+  const slotOf = new Map(timeSlots.map((t) => [t.id, t]));
   return sessions
-    .map((s) => ({ date: s.date, startsAt: starts.get(s.slotId) }))
+    .map((s) => ({
+      date: s.date, startsAt: slotOf.get(s.slotId).start, endsAt: slotOf.get(s.slotId).end,
+    }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt));
 }

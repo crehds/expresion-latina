@@ -151,3 +151,50 @@ describe('validateMakeup', () => {
     expect(validateMakeup({ ...ok, makeup: cls(28) })).toEqual(['date-not-offered']);
   });
 });
+
+describe('planClassStates with a postponed class', () => {
+  // 16 December 19:00 moves to Saturday 19 at 13:00-14:30 (S3: the same plan class).
+  const moved = [{
+    id: 'q-1', date: '2026-12-16', startsAt: '19:00', newDate: '2026-12-19', newStartsAt: '13:00', newEndsAt: '14:30',
+  }];
+  const run = (extra, now = '2026-12-20T12:00:00Z') => planClassStates({
+    classes: rosaPlan, absences: [], makeups: [], postponements: moved, now: at(now), ...extra,
+  });
+
+  it('keeps the plan\'s class and adds the moved one at its new date, after it happened', () => {
+    const states = run({});
+
+    expect(states.map((s) => [s.date, s.startsAt, s.state])).toEqual([
+      ['2026-12-02', '19:00', 'attended'],
+      ['2026-12-07', '19:00', 'attended'],
+      ['2026-12-14', '19:00', 'attended'],
+      ['2026-12-16', '19:00', 'postponed'],
+      ['2026-12-19', '13:00', 'attended'],
+    ]);
+    expect(states[3].movedTo).toEqual({ date: '2026-12-19', startsAt: '13:00', endsAt: '14:30' });
+    expect(states[4].postponedFrom).toEqual({ date: '2026-12-16', startsAt: '19:00' });
+  });
+
+  it('reads the moved class by its new end: enrolled until then', () => {
+    expect(run({}, '2026-12-17T12:00:00Z')[4].state).toBe('enrolled');
+  });
+
+  it('reads the mark "Por la postergación" as its own state, never as an absence', () => {
+    const states = run({ misses: [{ postponementId: 'q-1' }] });
+
+    expect(states[4].state).toBe('postponement-miss');
+    expect(states.some((s) => s.state === 'absent')).toBe(false);
+  });
+
+  it('keeps an absence on the original key on the moved row, with its make-up', () => {
+    const states = run({
+      absences: [{ classDate: '2026-12-16', startsAt: '19:00' }],
+      makeups: [{
+        missedDate: '2026-12-16', missedStartsAt: '19:00', makeupDate: '2026-12-21', makeupStartsAt: '19:00',
+      }],
+    });
+
+    expect(states[4]).toMatchObject({ state: 'absent', recoveredOn: { date: '2026-12-21', startsAt: '19:00' } });
+    expect(unrecoveredAbsences({ classStates: states })).toEqual([]);
+  });
+});

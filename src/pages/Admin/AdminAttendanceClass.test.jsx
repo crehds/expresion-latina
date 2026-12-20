@@ -87,6 +87,12 @@ function setup({
     roster: vi.fn(async () => ok(roster)),
     markAbsence: vi.fn(async () => ok()),
     clearAbsence: vi.fn(async () => ok()),
+    markPostponementMiss: vi.fn(async () => ok()),
+    clearPostponementMiss: vi.fn(async () => ok()),
+    postponementOf: vi.fn(async () => ok(null)),
+    forPlans: vi.fn(async () => ok({
+      absences: [], makeups: [], agreements: [], misses: [],
+    })),
     ...overrides,
   };
   const attendance = { listUpcomingConfirmations: vi.fn(async () => ok2([])) };
@@ -326,5 +332,112 @@ describe('AdminAttendanceClass on a phone', () => {
     const page = screen.getByRole('region', { name: 'Salsa · Principiantes' });
     expect(within(page).queryByRole('link', { name: 'Asistencia de la semana' })).not.toBeInTheDocument();
     expect(within(page).queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+  });
+});
+
+describe('AdminAttendanceClass: a postponed class (odd/tasks/class-postponements S2-S4, S7)', () => {
+  // Wednesday 16 December 19:00 moved to Saturday 19 at 13:00-14:30 (Lima: ends 19:30Z).
+  const MOVED_PATH = '/admin/attendance/class/c-1/2026-12-16/19:00';
+  const MOVED = {
+    id: 'q-1', newDate: '2026-12-19', newStartsAt: '13:00', newEndsAt: '14:30',
+  };
+  const AFTER_MOVED = '2026-12-19T20:00:00Z';
+  const BEFORE_MOVED = '2026-12-18T20:00:00Z';
+  const moved = (overrides = {}) => ({
+    postponementOf: vi.fn(async () => ok(MOVED)), ...overrides,
+  });
+  const roster = [
+    enrolled('l-1', 'Ana Quispe Mamani', { postponementMiss: true }),
+    enrolled('l-3', 'Luis Gómez Ríos', { postponementMiss: false }),
+  ];
+  const missButton = (name) => screen.getByRole('button', { name: `Marcar que ${name} no vino por la postergación` });
+
+  it('opens at the new date and time, with its chips, the note and the link to the agreements', async () => {
+    setup({
+      entry: MOVED_PATH, roster, now: AFTER_MOVED, overrides: moved(),
+    });
+
+    expect(await screen.findByText('sábado, 19 de diciembre de 2026 · 13:00 a 14:30')).toBeInTheDocument();
+    expect(screen.getByText('Ya ocurrió')).toBeInTheDocument();
+    expect(screen.getByText('Postergada del miércoles 16')).toBeInTheDocument();
+    expect(screen.getByText('1 no vino por la postergación')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('Es la clase del miércoles 16 de diciembre, postergada: para todos cuenta como una clase de su plan.');
+    expect(screen.getByRole('link', { name: 'Registrar acuerdos' }))
+      .toHaveAttribute('href', '/admin/courses/c-1?acuerdos=2026-12-16T19:00');
+    expect(screen.getByText('Quien no tiene «Faltó» ni «Por la postergación» cuenta como asistió.')).toBeInTheDocument();
+  });
+
+  it('shows the mark of who did not come, "Por registrar acuerdo" until they have one', async () => {
+    const { courseAttendance } = setup({
+      entry: MOVED_PATH, roster, now: AFTER_MOVED, overrides: moved(),
+    });
+
+    const list = await screen.findByRole('region', { name: 'Inscritos' });
+    expect(within(list).getByText('No vino por la postergación')).toBeInTheDocument();
+    expect(within(list).getByText('Por registrar acuerdo')).toBeInTheDocument();
+    expect(missButton('Ana Quispe Mamani')).toHaveAttribute('aria-pressed', 'true');
+    expect(missButton('Luis Gómez Ríos')).toHaveAttribute('aria-pressed', 'false');
+    expect(courseAttendance.forPlans).toHaveBeenCalledWith(['l-1']);
+  });
+
+  it('hides "Por registrar acuerdo" once the postponement has an agreement for that plan', async () => {
+    setup({
+      entry: MOVED_PATH,
+      roster,
+      now: AFTER_MOVED,
+      overrides: moved({
+        forPlans: vi.fn(async () => ok({
+          absences: [], makeups: [], misses: [], agreements: [{ planId: 'l-1', postponementId: 'q-1' }],
+        })),
+      }),
+    });
+
+    await screen.findByText('No vino por la postergación');
+    expect(screen.queryByText('Por registrar acuerdo')).toBeNull();
+  });
+
+  it('marks and clears "Por la postergación" for the original key, and reads the list again', async () => {
+    const { courseAttendance, user } = setup({
+      entry: MOVED_PATH, roster, now: AFTER_MOVED, overrides: moved(),
+    });
+    await screen.findByRole('region', { name: 'Inscritos' });
+
+    await user.click(missButton('Luis Gómez Ríos'));
+    expect(courseAttendance.markPostponementMiss).toHaveBeenCalledWith({ planId: 'l-3', date: '2026-12-16', startsAt: '19:00' });
+    await waitFor(() => expect(courseAttendance.roster).toHaveBeenCalledTimes(2));
+    await user.click(missButton('Ana Quispe Mamani'));
+    expect(courseAttendance.clearPostponementMiss).toHaveBeenCalledWith({ planId: 'l-1', date: '2026-12-16', startsAt: '19:00' });
+  });
+
+  it('marks only after the moved class ended, not after the original one', async () => {
+    const { courseAttendance, user } = setup({
+      entry: MOVED_PATH, roster, now: BEFORE_MOVED, overrides: moved(),
+    });
+    await screen.findByRole('region', { name: 'Inscritos' });
+
+    expect(missButton('Luis Gómez Ríos')).toHaveAttribute('aria-disabled', 'true');
+    await user.click(missButton('Luis Gómez Ríos'));
+    expect(courseAttendance.markPostponementMiss).not.toHaveBeenCalled();
+  });
+
+  it('says in words why a mark was refused', async () => {
+    const { user } = setup({
+      entry: MOVED_PATH,
+      roster,
+      now: AFTER_MOVED,
+      overrides: moved({ markPostponementMiss: vi.fn(async () => fail('INVALID')) }),
+    });
+    await screen.findByRole('region', { name: 'Inscritos' });
+
+    await user.click(missButton('Luis Gómez Ríos'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se puede marcar: la clase postergada no terminó');
+  });
+
+  it('offers no postponement mark on a class that was not moved', async () => {
+    setup();
+    await screen.findByRole('heading', { name: 'Salsa · Principiantes' });
+
+    expect(screen.queryByRole('button', { name: /no vino por la postergación/ })).toBeNull();
+    expect(screen.queryByText(/postergada/i)).toBeNull();
   });
 });

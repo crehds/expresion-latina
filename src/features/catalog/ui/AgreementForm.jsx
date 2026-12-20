@@ -40,8 +40,8 @@ const cyclesOf = (course, today) => (course?.cycles ?? [])
   .filter((y) => y.endsOn && y.endsOn >= today);
 
 export default function AgreementForm({
-  cancellation, plan, agreement = null, courses, holidays, today, skipClasses, coursesAdmin,
-  onSaved, onCancel,
+  cancellation, postponed = false, plan, agreement = null, courses, holidays, today, skipClasses,
+  coursesAdmin, onSaved, onCancel,
 }) {
   const own = courses.find((c) => c.id === cancellation.courseId);
   const [kind, setKind] = useState(agreement?.kind ?? 'makeup');
@@ -71,7 +71,10 @@ export default function AgreementForm({
     const found = {};
     const text = note.trim();
     const args = {
-      cancellationId: cancellation.id, planId: plan.planId, kind, note: text || null,
+      [postponed ? 'postponementId' : 'cancellationId']: cancellation.id,
+      planId: plan.planId,
+      kind,
+      note: text || null,
     };
     if (text.length > MAX_NOTE) found.note = AGREEMENT_ERRORS.note;
     if (kind === 'makeup') {
@@ -110,7 +113,9 @@ export default function AgreementForm({
     if (Object.keys(found).length) return;
     setSaving(true);
     try {
-      const result = await coursesAdmin.recordAgreement(args);
+      const result = await (postponed
+        ? coursesAdmin.recordPostponementAgreement(args)
+        : coursesAdmin.recordAgreement(args));
       if (result.ok) await onSaved();
       else {
         const inUse = result.code === RESULT_CODES.IN_USE;
@@ -247,8 +252,10 @@ export default function AgreementForm({
 }
 
 AgreementForm.propTypes = {
-  /** The cancelled class: `{ id, courseId, date, startsAt }`. */
+  /** The cancelled class, or the postponement if `postponed`: `{ id, courseId, date }`. */
   cancellation: PropTypes.shape({ id: PropTypes.string, courseId: PropTypes.string }).isRequired,
+  /** The agreement is for a postponed class: it is saved through `recordPostponementAgreement`. */
+  postponed: PropTypes.bool,
   plan: PropTypes.shape({ planId: PropTypes.string }).isRequired,
   /** The recorded agreement being changed; null to record a new one. */
   agreement: PropTypes.shape({
@@ -264,7 +271,9 @@ AgreementForm.propTypes = {
   today: PropTypes.string.isRequired,
   /** Classes a make-up cannot take (`courseId|date|startsAt`), such as cancelled ones. */
   skipClasses: PropTypes.instanceOf(Set).isRequired,
-  coursesAdmin: PropTypes.shape({ recordAgreement: PropTypes.func }).isRequired,
+  coursesAdmin: PropTypes.shape({
+    recordAgreement: PropTypes.func, recordPostponementAgreement: PropTypes.func,
+  }).isRequired,
   onSaved: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };

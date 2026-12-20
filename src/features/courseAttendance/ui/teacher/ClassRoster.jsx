@@ -5,10 +5,11 @@
 import PropTypes from 'prop-types';
 import { useEffect, useState } from 'react';
 import useCourseAttendance from '../../composition/useCourseAttendance';
-import { longDay } from '../account/attendanceWords';
+import { longDay, weekdayAndNumber } from '../account/attendanceWords';
 import {
   ABSENT, ATTENDED, ENROLLED, HIDDEN_NAME_NOTE, MAKEUP_HERE, MAKEUP_NOTE, PARTICIPANT,
-  ROSTER_FAILED, ROSTER_LABEL, afterSummary, beforeSummary, momentLine,
+  POSTPONEMENT_MISS, ROSTER_FAILED, ROSTER_LABEL, afterSummary, beforeSummary, momentLine,
+  postponedFrom,
 } from './teacherCopy';
 
 const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2)
@@ -20,8 +21,14 @@ export default function ClassRoster({
 }) {
   const service = useCourseAttendance();
   const {
-    courseId, date, startsAt, endsAt,
+    courseId, date, startsAt,
   } = summary;
+  // A moved class is read by its original key but happens at its new date and time.
+  const shown = {
+    date: summary.newDate ?? date,
+    startsAt: summary.newStartsAt ?? startsAt,
+    endsAt: summary.newEndsAt ?? summary.endsAt,
+  };
   const [roster, setRoster] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -41,13 +48,15 @@ export default function ClassRoster({
   // The text and the chip's modifier: attended is violet, absent amber, enrolled plain.
   const stateOf = (row) => {
     if (row.absent) return [ABSENT, ' my-classes__chip--absent'];
+    if (row.postponementMiss) return [POSTPONEMENT_MISS, ' my-classes__chip--absent'];
     return ended ? [ATTENDED, ' my-classes__chip--attended'] : [ENROLLED, ''];
   };
   const summaryLine = () => {
     if (!roster) return '';
     if (ended) {
       const absent = roster.filter((r) => r.absent).length;
-      return afterSummary({ attended: roster.length - absent, absent });
+      const missed = roster.filter((r) => r.postponementMiss).length;
+      return afterSummary({ attended: roster.length - absent - missed, absent, missed });
     }
     const makeups = roster.filter((r) => r.kind === 'makeup').length;
     return beforeSummary({ enrolled: roster.length - makeups, makeups });
@@ -56,14 +65,15 @@ export default function ClassRoster({
   return (
     <section className="my-classes__card" aria-labelledby="my-classes-class">
       <h2 className="heading-sm" id="my-classes-class">{title}</h2>
-      <p className="text-md">{`${longDay(date)} · ${startsAt} a ${endsAt}`}</p>
+      <p className="text-md">{`${longDay(shown.date)} · ${shown.startsAt} a ${shown.endsAt}`}</p>
+      {summary.newDate && <p className="my-classes__note">{`${postponedFrom(weekdayAndNumber(date))}.`}</p>}
       {failed && <p className="text-md my-classes__message" role="alert">{ROSTER_FAILED}</p>}
       {roster && (
         <>
           <p className="my-classes__summary">
             <span className="my-classes__chip">
               {momentLine({
-                ended, today: date === today, startsAt, date,
+                ended, today: shown.date === today, startsAt: shown.startsAt, date: shown.date,
               })}
             </span>
             <strong>{summaryLine()}</strong>
@@ -98,6 +108,9 @@ ClassRoster.propTypes = {
     date: PropTypes.string.isRequired,
     startsAt: PropTypes.string.isRequired,
     endsAt: PropTypes.string.isRequired,
+    newDate: PropTypes.string,
+    newStartsAt: PropTypes.string,
+    newEndsAt: PropTypes.string,
   }).isRequired,
   title: PropTypes.string.isRequired,
   today: PropTypes.string.isRequired,

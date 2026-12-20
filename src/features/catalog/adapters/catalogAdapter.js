@@ -30,6 +30,8 @@ const TABLES = [
   // The id lets a member's agreement name its cancelled class
   // (odd/tasks/cancellation-agreements S6 D4).
   ['classCancellations', 'class_cancellations', 'id, course_id, date, starts_at'],
+  // A class moved to another date and time; the reason is admin only and never read here.
+  ['classPostponements', 'class_postponements', 'id, course_id, date, starts_at, new_date, new_starts_at, new_ends_at'],
   // Who gives a class instead of its titular; the internal note is admin only and never read here
   // (odd/tasks/teacher-replacements S4).
   ['classReplacements', 'class_replacements', 'course_id, date, starts_at, teacher_id'],

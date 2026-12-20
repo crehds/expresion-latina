@@ -68,6 +68,13 @@ function setup({
     listAgreements: vi.fn(async () => ok([])),
     recordAgreement: vi.fn(async () => ok('g-9')),
     removeAgreement: vi.fn(async () => ok()),
+    listPostponements: vi.fn(async () => ok([])),
+    listPostponementMisses: vi.fn(async () => ok([])),
+    postponementClashes: vi.fn(async () => ok([])),
+    postponeClass: vi.fn(async () => ok({ id: 'm-9' })),
+    repostponeClass: vi.fn(async () => ok()),
+    undoPostponement: vi.fn(async () => ok()),
+    recordPostponementAgreement: vi.fn(async () => ok({ id: 'g-9' })),
     ...admin,
   };
   const services = {
@@ -231,6 +238,17 @@ const CANCELLED_NEXT = {
   id: 'x-9', courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', reason: null,
 };
 
+const MOVED_NEXT = {
+  id: 'p-9',
+  courseId: 'c-1',
+  date: '2026-12-02',
+  startsAt: '19:00',
+  newDate: '2026-12-05',
+  newStartsAt: '13:00',
+  newEndsAt: '14:30',
+  reason: null,
+};
+
 describe('AdminCourseDetail summary', () => {
   it('counts the classes of the current month and says the next class', async () => {
     vi.setSystemTime(new Date('2026-12-02T15:00:00Z')); // Wed 2 Dec 10:00 in Lima
@@ -251,6 +269,31 @@ describe('AdminCourseDetail summary', () => {
     const summary = await screen.findByRole('region', { name: 'Resumen' });
     await waitFor(() => expect(summary).toHaveTextContent('4 de diciembre de 2026, 19:00'));
     expect(summary).not.toHaveTextContent('2 de diciembre de 2026, 19:00');
+  });
+
+  it('says a postponed next class at its new date and time', async () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00Z')); // Wed 2 Dec 07:00 in Lima, before the 19:00 class
+    setup({
+      cycles: [NOVEMBER, DECEMBER],
+      admin: {
+        listPostponements: vi.fn(async () => ok([{ ...MOVED_NEXT, newDate: '2026-12-05' }])),
+      },
+    });
+    const summary = await screen.findByRole('region', { name: 'Resumen' });
+    await waitFor(() => expect(summary).toHaveTextContent('4 de diciembre de 2026, 19:00'));
+    expect(summary).not.toHaveTextContent('2 de diciembre de 2026, 19:00');
+  });
+
+  it('says the moved class when it comes before the next regular one', async () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+    setup({
+      cycles: [NOVEMBER, DECEMBER],
+      admin: {
+        listPostponements: vi.fn(async () => ok([{ ...MOVED_NEXT, newDate: '2026-12-03' }])),
+      },
+    });
+    const summary = await screen.findByRole('region', { name: 'Resumen' });
+    await waitFor(() => expect(summary).toHaveTextContent('3 de diciembre de 2026, 13:00'));
   });
 
   it('subtracts a holiday from the count and lists it', async () => {
@@ -1199,5 +1242,267 @@ describe('AdminCourseDetail cancellation agreements (odd/tasks/cancellation-agre
     await user.click(within(rowOf(/7 de diciembre de 2026/)).getByRole('button', { name: /^Restaurar/ }));
     expect(await within(classes()).findByRole('alert'))
       .toHaveTextContent('Esta clase tiene acuerdos registrados: quítalos antes de restaurarla.');
+  });
+});
+
+describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)', () => {
+  // December 2026, Mon, Wed and Fri at 19:00 to 20:30.
+  const plan = (id, extra = {}) => ({
+    id, courseId: 'c-1', cycleId: 'y-2', firstClass: null, classCount: null, ...extra,
+  });
+  const STUDENTS = [
+    { id: 's-1', name: 'Luis Gómez Ríos', plans: [plan('p-1')] },
+    { id: 's-2', name: 'Ana Pérez Salas', plans: [plan('p-2', { firstClass: '2026-12-02', classCount: 6 })] },
+    { id: 's-3', name: 'Jorge Quispe Mamani', plans: [plan('p-3')] },
+  ];
+  const MOVE = {
+    id: 'm-1',
+    courseId: 'c-1',
+    date: '2026-12-16',
+    startsAt: '19:00',
+    newDate: '2026-12-19',
+    newStartsAt: '13:00',
+    newEndsAt: '14:30',
+    reason: 'Ensayo de la compañía',
+  };
+  const classes = () => section('Próximas clases');
+  const rowOf = (name) => within(classes()).getByRole('row', { name });
+  const ready = async (name = /2 de diciembre de 2026/) => within(
+    await screen.findByRole('region', { name: 'Próximas clases' }),
+  ).findByRole('row', { name });
+  const withMove = (extra = {}, options = {}) => setup({
+    cycles: [DECEMBER],
+    students: STUDENTS,
+    ...options,
+    admin: { listPostponements: vi.fn(async () => ok([MOVE])), ...extra },
+  });
+  const postponeForm = () => screen.getByRole('form', { name: 'Postergar clase' });
+
+  it('postpones a class with an optional reason, after asking the room what clashes', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [DECEMBER], students: STUDENTS });
+    await ready();
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Postergar/ }));
+    const form = postponeForm();
+    expect(within(form).getByText('Miércoles 2 de diciembre de 2026, 19:00')).toBeInTheDocument();
+    expect(within(form).getByLabelText('Desde')).toHaveValue('19:00');
+    expect(within(form).getByLabelText('Hasta')).toHaveValue('20:30');
+    const affects = within(form).getByRole('region', { name: 'A quiénes afecta' });
+    expect(affects).toHaveTextContent('A los 3 inscritos. Para todos sigue siendo una clase de su plan: solo cambian el día y la hora.');
+    fireEvent.change(within(form).getByLabelText('Nueva fecha'), { target: { value: '2026-12-05' } });
+    expect(affects).toHaveTextContent('Si alguien no puede ir el sábado, no tiene falta: en la asistencia márcalo «Por la postergación»');
+    fireEvent.change(within(form).getByLabelText('Desde'), { target: { value: '13:00' } });
+    fireEvent.change(within(form).getByLabelText('Hasta'), { target: { value: '14:30' } });
+    await user.type(within(form).getByLabelText('Motivo (opcional)'), ' Ensayo ');
+    await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
+    await waitFor(() => expect(coursesAdmin.postponeClass).toHaveBeenCalledWith({
+      courseId: 'c-1',
+      date: '2026-12-02',
+      startsAt: '19:00',
+      newDate: '2026-12-05',
+      newStartsAt: '13:00',
+      newEndsAt: '14:30',
+      reason: 'Ensayo',
+    }));
+    expect(coursesAdmin.postponementClashes).toHaveBeenCalledWith({
+      date: '2026-12-05', startsAt: '13:00', endsAt: '14:30', excludeId: undefined,
+    });
+    await waitFor(() => expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('form', { name: 'Postergar clase' })).not.toBeInTheDocument();
+  });
+
+  it('asks for a date, sends no reason when empty and refuses hours that end before they start', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
+    await ready();
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Postergar/ }));
+    const form = postponeForm();
+    await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
+    expect(within(form).getByText('Indica la nueva fecha.')).toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText('Nueva fecha'), { target: { value: '2026-12-05' } });
+    fireEvent.change(within(form).getByLabelText('Hasta'), { target: { value: '18:00' } });
+    await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
+    expect(within(form).getByText('La hora de fin va después de la de inicio.')).toBeInTheDocument();
+    expect(coursesAdmin.postponeClass).not.toHaveBeenCalled();
+    fireEvent.change(within(form).getByLabelText('Hasta'), { target: { value: '20:30' } });
+    await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
+    await waitFor(() => expect(coursesAdmin.postponeClass)
+      .toHaveBeenCalledWith(expect.objectContaining({ reason: null })));
+  });
+
+  it('refuses a clash with the line the room gives, and ignores the class\'s own slot', async () => {
+    const clashes = vi.fn(async () => ok([{
+      kind: 'rental', label: 'Alquiler', startsAt: '16:00', endsAt: '19:00',
+    }]));
+    const { user, coursesAdmin } = setup({
+      cycles: [DECEMBER], admin: { postponementClashes: clashes },
+    });
+    await ready();
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Postergar/ }));
+    const form = postponeForm();
+    fireEvent.change(within(form).getByLabelText('Nueva fecha'), { target: { value: '2026-12-05' } });
+    await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
+    const alert = await within(form).findByRole('alert');
+    expect(alert).toHaveTextContent('Choca con un alquiler, de 16:00 a 19:00.');
+    expect(alert).toHaveTextContent('Hay un solo salón: la clase no puede coincidir con otra clase, un alquiler o una clase suelta. Cambia la fecha o la hora.');
+    expect(coursesAdmin.postponeClass).not.toHaveBeenCalled();
+    // The same day, a later hour: the slot it leaves is not a clash.
+    clashes.mockResolvedValue(ok([{
+      kind: 'course', label: 'Salsa · Básico', startsAt: '19:00', endsAt: '20:30',
+    }]));
+    fireEvent.change(within(form).getByLabelText('Nueva fecha'), { target: { value: '2026-12-02' } });
+    fireEvent.change(within(form).getByLabelText('Desde'), { target: { value: '20:00' } });
+    fireEvent.change(within(form).getByLabelText('Hasta'), { target: { value: '21:30' } });
+    await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
+    await waitFor(() => expect(coursesAdmin.postponeClass).toHaveBeenCalledTimes(1));
+  });
+
+  it('says the room is taken when the database refuses, and that marks keep a class from moving', async () => {
+    const post = vi.fn(async () => fail('OVERLAP'));
+    const { user } = setup({ cycles: [DECEMBER], admin: { postponeClass: post } });
+    await ready();
+    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Postergar/ }));
+    const form = postponeForm();
+    fireEvent.change(within(form).getByLabelText('Nueva fecha'), { target: { value: '2026-12-05' } });
+    await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Ese día y hora chocan con otra clase');
+    post.mockResolvedValueOnce(fail('IN_USE'));
+    await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
+    await waitFor(() => expect(within(form).getByRole('alert')).toHaveTextContent('ya tiene marcas o acuerdos'));
+  });
+
+  it('lists the original row struck through and the moved class at its new date', async () => {
+    withMove();
+    const original = await ready(/16 de diciembre de 2026/);
+    expect(original).toHaveTextContent('Postergada');
+    expect(original).toHaveTextContent('Ensayo de la compañía');
+    expect(original).toHaveTextContent('Pasa al sábado 19 de diciembre, 13:00–14:30');
+    expect(within(original).getByText('19:00')).toHaveClass('course-classes__struck');
+    expect(within(original).getAllByRole('button').map((b) => b.textContent)).toEqual(['Deshacer']);
+    const moved = rowOf(/19 de diciembre de 2026/);
+    expect(moved).toHaveTextContent('13:00');
+    expect(moved).toHaveTextContent('Postergada');
+    expect(moved).toHaveTextContent('del miércoles 16');
+    expect(within(moved).getAllByRole('button').map((b) => b.textContent))
+      .toEqual(['Reemplazo', 'Postergar', 'Anular']);
+    const dates = within(classes()).getAllByRole('row').map((r) => r.textContent);
+    const at = (text) => dates.findIndex((d) => d.startsWith(text));
+    expect(at('16 de diciembre')).toBeLessThan(at('18 de diciembre'));
+    expect(at('18 de diciembre')).toBeLessThan(at('19 de diciembre'));
+    expect(at('19 de diciembre')).toBeLessThan(at('21 de diciembre'));
+  });
+
+  it('undoes a postponement, and explains a refusal', async () => {
+    const undo = vi.fn(async () => fail('IN_USE'));
+    const { user, coursesAdmin } = withMove({ undoPostponement: undo });
+    await ready(/16 de diciembre de 2026/);
+    await user.click(within(rowOf(/16 de diciembre de 2026/)).getByRole('button', { name: /^Deshacer/ }));
+    expect(await within(classes()).findByRole('alert')).toHaveTextContent('ya tiene marcas o acuerdos');
+    expect(undo).toHaveBeenCalledWith('m-1');
+    undo.mockResolvedValueOnce(fail('OVERLAP'));
+    await user.click(within(rowOf(/16 de diciembre de 2026/)).getByRole('button', { name: /^Deshacer/ }));
+    await waitFor(() => expect(within(classes()).getByRole('alert')).toHaveTextContent('ocupa el horario original'));
+    undo.mockResolvedValueOnce(ok());
+    await user.click(within(rowOf(/16 de diciembre de 2026/)).getByRole('button', { name: /^Deshacer/ }));
+    await waitFor(() => expect(within(classes()).queryByRole('alert')).not.toBeInTheDocument());
+    expect(coursesAdmin.listCourses.mock.calls.length).toBeGreaterThan(2);
+  });
+
+  it('hides Deshacer once the moved class has happened', async () => {
+    vi.setSystemTime(new Date('2026-12-03T15:00:00Z'));
+    withMove({
+      listPostponements: vi.fn(async () => ok([{
+        ...MOVE, date: '2026-12-07', newDate: '2026-12-02', newStartsAt: '10:00', newEndsAt: '11:30',
+      }])),
+    });
+    const original = await ready(/7 de diciembre de 2026/);
+    expect(original).toHaveTextContent('Postergada');
+    expect(within(original).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('postpones the moved class again directly, from its own row', async () => {
+    const { user, coursesAdmin } = withMove();
+    await ready(/19 de diciembre de 2026/);
+    await user.click(within(rowOf(/19 de diciembre de 2026/)).getByRole('button', { name: /^Postergar/ }));
+    const form = postponeForm();
+    expect(within(form).getByLabelText('Nueva fecha')).toHaveValue('2026-12-19');
+    expect(within(form).getByLabelText('Desde')).toHaveValue('13:00');
+    expect(within(form).getByLabelText('Motivo (opcional)')).toHaveValue('Ensayo de la compañía');
+    fireEvent.change(within(form).getByLabelText('Nueva fecha'), { target: { value: '2026-12-20' } });
+    fireEvent.change(within(form).getByLabelText('Motivo (opcional)'), { target: { value: '' } });
+    await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
+    await waitFor(() => expect(coursesAdmin.repostponeClass).toHaveBeenCalledWith('m-1', {
+      newDate: '2026-12-20', newStartsAt: '13:00', newEndsAt: '14:30', reason: null,
+    }));
+    expect(coursesAdmin.postponementClashes).toHaveBeenCalledWith(expect.objectContaining({ excludeId: 'm-1' }));
+    expect(coursesAdmin.postponeClass).not.toHaveBeenCalled();
+  });
+
+  it('cancels and replaces a moved class under its original date and start', async () => {
+    const { user, coursesAdmin } = withMove();
+    await ready(/19 de diciembre de 2026/);
+    await user.click(within(rowOf(/19 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    await user.click(within(screen.getByRole('form', { name: 'Anular clase' })).getByRole('button', { name: 'Anular clase' }));
+    await waitFor(() => expect(coursesAdmin.cancelClassDate).toHaveBeenCalledWith({
+      courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', reason: null,
+    }));
+    await user.click(within(rowOf(/19 de diciembre de 2026/)).getByRole('button', { name: /^Reemplazo/ }));
+    await user.selectOptions(screen.getByLabelText(/La dicta/), 'Luis Soto');
+    await user.click(screen.getByRole('button', { name: 'Guardar reemplazo' }));
+    await waitFor(() => expect(coursesAdmin.saveReplacement).toHaveBeenCalledWith(
+      expect.objectContaining({ date: '2026-12-16', startsAt: '19:00', teacherId: 't-2' }),
+    ));
+  });
+
+  describe('once the moved class happened and Luis was marked', () => {
+    const marked = (extra = {}, options = {}) => withMove({
+      listPostponementMisses: vi.fn(async () => ok(['p-1'])),
+      ...extra,
+    }, options);
+    beforeEach(() => vi.setSystemTime(new Date('2026-12-20T15:00:00Z')));
+
+    it('shows what is owed and only Acuerdos, and keeps the banner for cancellations', async () => {
+      marked();
+      const moved = await ready(/19 de diciembre de 2026/);
+      expect(moved).toHaveTextContent('1 acuerdo por registrar');
+      expect(within(moved).getAllByRole('button').map((b) => b.textContent)).toEqual(['Acuerdos']);
+      expect(within(classes()).queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('opens the agreements of the postponed class with who was marked', async () => {
+      const { user } = marked();
+      await ready(/19 de diciembre de 2026/);
+      await user.click(screen.getByRole('button', { name: /^Acuerdos 19 de diciembre/ }));
+      const panel = screen.getByRole('dialog', { name: 'Acuerdos' });
+      expect(panel).toHaveTextContent('Sábado 19 de diciembre de 2026, 13:00 · Postergada del miércoles 16 · Ensayo de la compañía');
+      expect(panel).toHaveTextContent('1 persona no vino por la postergación. 1 acuerdo por registrar.');
+      expect(panel).toHaveTextContent('Luis Gómez Ríos');
+      expect(panel).toHaveTextContent('Mes completo · No vino por la postergación');
+      expect(panel).toHaveTextContent('Por registrar');
+      expect(panel).not.toHaveTextContent('Ana Pérez Salas');
+      expect(panel).toHaveTextContent('Aquí aparece quien marcaste «Por la postergación» en la asistencia de la clase postergada.');
+    });
+
+    it('records the agreement through the postponement and reads the page again', async () => {
+      const { user, coursesAdmin } = marked();
+      await ready(/19 de diciembre de 2026/);
+      await user.click(screen.getByRole('button', { name: /^Acuerdos 19 de diciembre/ }));
+      await user.click(screen.getByRole('button', { name: 'Registrar acuerdo con Luis Gómez Ríos' }));
+      const form = screen.getByRole('form', { name: 'Registrar acuerdo' });
+      expect(screen.getByText('Por la clase postergada del miércoles 16 al sábado 19 de diciembre de 2026, 13:00, a la que no vino.')).toBeInTheDocument();
+      await user.click(within(form).getByRole('button', { name: /Descuento/ }));
+      await user.type(within(form).getByLabelText('Monto del descuento'), '5');
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      await waitFor(() => expect(coursesAdmin.recordPostponementAgreement).toHaveBeenCalledWith({
+        postponementId: 'm-1', planId: 'p-1', kind: 'discount', note: null, amount: 5,
+      }));
+      expect(coursesAdmin.recordAgreement).not.toHaveBeenCalled();
+      await waitFor(() => expect(coursesAdmin.listAgreements.mock.calls.length).toBeGreaterThan(1));
+    });
+
+    it('opens that panel from ?acuerdos=<original date>T<start>, even outside the list', async () => {
+      marked({}, { path: '/admin/courses/c-1?acuerdos=2026-12-16T19:00' });
+      const panel = await screen.findByRole('dialog', { name: 'Acuerdos' });
+      expect(panel).toHaveTextContent('Postergada del miércoles 16');
+      expect(within(classes()).queryByText(/16 de diciembre de 2026/)).not.toBeInTheDocument();
+    });
   });
 });

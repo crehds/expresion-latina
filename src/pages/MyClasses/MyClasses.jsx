@@ -7,10 +7,11 @@ import startSession from '../../features/accounts/ui/startSession';
 import { endOfMonth } from '../../features/catalog/domain/cycles';
 import useCourseAttendance from '../../features/courseAttendance/composition/useCourseAttendance';
 import { classEnded } from '../../features/courseAttendance/domain/courseAttendance';
-import { shortDay, slotsText } from '../../features/courseAttendance/ui/account/attendanceWords';
+import { shortDay, slotsText, weekdayAndNumber } from '../../features/courseAttendance/ui/account/attendanceWords';
 import ClassRoster from '../../features/courseAttendance/ui/teacher/ClassRoster';
 import {
   INTRO, LOADING, LOAD_FAILED, NO_CLASSES_TITLE, RETRY, TITLE, WHEN, holidaysLine, noClassesText,
+  postponedFrom, postponedTo,
 } from '../../features/courseAttendance/ui/teacher/teacherCopy';
 import useIsTeacher from '../../features/courseAttendance/ui/teacher/useIsTeacher';
 import useMySingleClasses from '../../features/singleClasses/composition/useMySingleClasses';
@@ -25,6 +26,11 @@ import './css/my-classes.css';
 
 const sameClass = (a, b) => a && b
   && a.courseId === b.courseId && a.date === b.date && a.startsAt === b.startsAt;
+
+// Where and when a class happens: a moved one (odd/tasks/class-postponements) at its new place.
+const shownOf = (c) => ({
+  date: c.newDate ?? c.date, startsAt: c.newStartsAt ?? c.startsAt, endsAt: c.newEndsAt ?? c.endsAt,
+});
 
 const whenOf = (date, today) => {
   if (date === today) return WHEN.today;
@@ -87,7 +93,8 @@ export default function MyClasses() {
   const singleClasses = singles.classes;
   const singleSelected = singleClasses.find((c) => c.id === pickedSingle)
     ?? singleClasses.find((c) => c.day >= today) ?? singleClasses[singleClasses.length - 1] ?? null;
-  const upcoming = classes.find((c) => c.date >= today) ?? classes[classes.length - 1] ?? null;
+  const upcoming = classes.find((c) => shownOf(c).date >= today)
+    ?? classes[classes.length - 1] ?? null;
   const selected = classes.find((c) => sameClass(c, picked)) ?? upcoming;
   const courseName = (c) => names?.courses.get(c.courseId) ?? 'Clase';
   const catalog = names?.catalog;
@@ -127,6 +134,12 @@ export default function MyClasses() {
             <h2 className="heading-sm" id="my-classes-list">{cycleMonthText(today.slice(0, 7))}</h2>
             {courses.map((courseId) => {
               const group = classes.filter((c) => c.courseId === courseId);
+              // A moved class also leaves its original day in the list, struck, in this month.
+              const items = group.flatMap((c) => [
+                ...(c.newDate && c.date.startsWith(today.slice(0, 7))
+                  ? [{ c, was: true, ...c }] : []),
+                { c, was: false, ...shownOf(c) },
+              ]).sort((a, b) => `${a.date} ${a.startsAt}`.localeCompare(`${b.date} ${b.startsAt}`));
               const slots = slotsOf(group[0]);
               return (
                 <div key={courseId} className="my-classes__group">
@@ -137,7 +150,16 @@ export default function MyClasses() {
                     )}
                   </p>
                   <ul className="my-classes__list">
-                    {group.map((c) => (
+                    {items.map(({
+                      c, was, date, startsAt, endsAt,
+                    }) => (was ? (
+                      <li key={`was ${c.date} ${c.startsAt}`}>
+                        <span className="my-classes__class my-classes__class--was">
+                          <span className="my-classes__moved">{shortDay(date)}</span>
+                          <span className="my-classes__when">{postponedTo(weekdayAndNumber(c.newDate))}</span>
+                        </span>
+                      </li>
+                    ) : (
                       <li key={`${c.date} ${c.startsAt}`}>
                         <button
                           type="button"
@@ -145,14 +167,21 @@ export default function MyClasses() {
                           aria-current={sameClass(c, selected) ? 'true' : undefined}
                           onClick={() => setPicked(c)}
                         >
-                          <span>
-                            {group.filter((o) => o.date === c.date).length > 1
-                              ? `${shortDay(c.date)} · ${c.startsAt}` : shortDay(c.date)}
+                          <span className="my-classes__label">
+                            <span>
+                              {c.newDate && `${shortDay(date)} · ${startsAt} a ${endsAt}`}
+                              {!c.newDate && (items.filter((o) => !o.was && o.date === date)
+                                .length > 1
+                                ? `${shortDay(date)} · ${startsAt}` : shortDay(date))}
+                            </span>
+                            {c.newDate && (
+                              <span className="my-classes__from">{postponedFrom(weekdayAndNumber(c.date))}</span>
+                            )}
                           </span>
-                          <span className="my-classes__when">{whenOf(c.date, today)}</span>
+                          <span className="my-classes__when">{whenOf(date, today)}</span>
                         </button>
                       </li>
-                    ))}
+                    )))}
                   </ul>
                 </div>
               );
@@ -164,7 +193,9 @@ export default function MyClasses() {
             summary={selected}
             title={courseName(selected)}
             today={today}
-            ended={classEnded({ date: selected.date, endsAt: selected.endsAt, now })}
+            ended={classEnded({
+              date: shownOf(selected).date, endsAt: shownOf(selected).endsAt, now,
+            })}
           />
         </div>
       )}

@@ -82,3 +82,14 @@
 .session-card--rented .session-card__genre {
   color: var(--neutral-200);
 }
+
+/* A class that moved to another day: its hours stay readable but struck through. */
+.session-card__time--moved {
+  color: var(--neutral-400, #9a9aa6);
+  text-decoration: line-through;
+}
+
+.session-card__moved {
+  margin: 0.2rem 0 0;
+  color: var(--neutral-200);
+}
