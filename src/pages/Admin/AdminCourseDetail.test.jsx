@@ -238,6 +238,17 @@ const CANCELLED_NEXT = {
   id: 'x-9', courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', reason: null,
 };
 
+const MOVED_NEXT = {
+  id: 'p-9',
+  courseId: 'c-1',
+  date: '2026-12-02',
+  startsAt: '19:00',
+  newDate: '2026-12-05',
+  newStartsAt: '13:00',
+  newEndsAt: '14:30',
+  reason: null,
+};
+
 describe('AdminCourseDetail summary', () => {
   it('counts the classes of the current month and says the next class', async () => {
     vi.setSystemTime(new Date('2026-12-02T15:00:00Z')); // Wed 2 Dec 10:00 in Lima
@@ -258,6 +269,31 @@ describe('AdminCourseDetail summary', () => {
     const summary = await screen.findByRole('region', { name: 'Resumen' });
     await waitFor(() => expect(summary).toHaveTextContent('4 de diciembre de 2026, 19:00'));
     expect(summary).not.toHaveTextContent('2 de diciembre de 2026, 19:00');
+  });
+
+  it('says a postponed next class at its new date and time', async () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00Z')); // Wed 2 Dec 07:00 in Lima, before the 19:00 class
+    setup({
+      cycles: [NOVEMBER, DECEMBER],
+      admin: {
+        listPostponements: vi.fn(async () => ok([{ ...MOVED_NEXT, newDate: '2026-12-05' }])),
+      },
+    });
+    const summary = await screen.findByRole('region', { name: 'Resumen' });
+    await waitFor(() => expect(summary).toHaveTextContent('4 de diciembre de 2026, 19:00'));
+    expect(summary).not.toHaveTextContent('2 de diciembre de 2026, 19:00');
+  });
+
+  it('says the moved class when it comes before the next regular one', async () => {
+    vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+    setup({
+      cycles: [NOVEMBER, DECEMBER],
+      admin: {
+        listPostponements: vi.fn(async () => ok([{ ...MOVED_NEXT, newDate: '2026-12-03' }])),
+      },
+    });
+    const summary = await screen.findByRole('region', { name: 'Resumen' });
+    await waitFor(() => expect(summary).toHaveTextContent('3 de diciembre de 2026, 13:00'));
   });
 
   it('subtracts a holiday from the count and lists it', async () => {

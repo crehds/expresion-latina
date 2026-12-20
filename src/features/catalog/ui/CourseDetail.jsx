@@ -48,6 +48,8 @@ export default function CourseDetail({ courseId }) {
   const [data, setData] = useState(null);
   // The course's cancelled class dates, for the summary's next class; empty when unread.
   const [cancellations, setCancellations] = useState([]);
+  // Its postponed classes, so the next class is said where it now happens.
+  const [postponements, setPostponements] = useState([]);
   const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleteFailure, setDeleteFailure] = useState(null);
@@ -55,11 +57,13 @@ export default function CourseDetail({ courseId }) {
   const [lock, setLock] = useState(null);
 
   const load = useCallback(async () => {
-    const [result, cancelled] = await Promise.all([
+    const [result, cancelled, postponed] = await Promise.all([
       loadCoursesData(catalog, coursesAdmin),
       coursesAdmin.listCancellations(),
+      coursesAdmin.listPostponements(),
     ]);
     setCancellations(cancelled.ok ? cancelled.data.filter((c) => c.courseId === courseId) : []);
+    setPostponements(postponed.ok ? postponed.data.filter((p) => p.courseId === courseId) : []);
     setFailed(!result.ok);
     if (result.ok) setData(result.data);
   }, [catalog, coursesAdmin, courseId]);
@@ -128,6 +132,7 @@ export default function CourseDetail({ courseId }) {
           holidays={holidays}
           now={now}
           cancellations={cancellations}
+          postponements={postponements}
         />
         <CourseClassDates
           course={course}
