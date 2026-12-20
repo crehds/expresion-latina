@@ -458,8 +458,15 @@ select throws_ok(
 reset role;
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"e8000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-select is((select count(*)::integer from public.cancellation_agreements), 2, 'the admin reads every agreement');
-select is((select count(*)::integer from public.cancellation_agreement_notes), 1, 'the admin reads the notes');
+select is(
+  (select count(*)::integer from public.cancellation_agreements where cancellation_id::text like 'e8400000-%'),
+  2, 'the admin reads every agreement'
+);
+select is(
+  (select count(*)::integer from public.cancellation_agreement_notes n
+   join public.cancellation_agreements a on a.id = n.agreement_id where a.cancellation_id::text like 'e8400000-%'),
+  1, 'the admin reads the notes'
+);
 select throws_ok(
   $$delete from public.cancellation_agreements$$, '42501', null, 'not even the admin writes the table directly'
 );

@@ -456,6 +456,16 @@ describe('AdminSubscriptions confirm with a discount (D5)', () => {
     await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
   });
 
+  it('keeps the balance: the agreed amount is the discounted price, whatever the first payment', async () => {
+    const { user, subscriptionsAdmin } = withEarlier([discount()]);
+    const dialog = await openConfirm(user);
+    pay(dialog, { amount: '50' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar inscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.confirm).toHaveBeenCalledWith({
+      id: 's2', amount: 140, payment: { amount: 50, method: 'transfer', paidOn: '2026-12-01' },
+    }));
+  });
+
   it('says the discount stayed pending when marking it fails, with no way to confirm twice', async () => {
     const { user, subscriptionsAdmin } = withEarlier([discount()], vi.fn(async () => ({ ok: false, code: 'INVALID' })));
     const dialog = await openConfirm(user);

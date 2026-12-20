@@ -75,7 +75,10 @@ function ConfirmForm({
       id: row.id,
       payment: { amount: Number(payment.amount), method: payment.method, paidOn: payment.paidOn },
     };
-    if (adjusted || discount) request.amount = request.payment.amount;
+    // The agreed amount is never the first payment: a discount lowers the price (the field starts
+    // at that figure), and an adjusted plan's agreed amount is the one typed.
+    if (adjusted) request.amount = request.payment.amount;
+    else if (discount) request.amount = proposed;
     if (adjusted) request.plans = plans.map(toPlan);
     setSaving(true);
     const result = await onConfirm(request, discount);

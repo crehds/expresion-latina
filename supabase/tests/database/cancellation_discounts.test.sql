@@ -3,7 +3,7 @@
 -- subscription to the same course. Fixtures as postgres; roles via `set local role`.
 begin;
 
-select plan(13);
+select plan(16);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -44,6 +44,10 @@ insert into public.subscriptions (id, person_id, origin, source, status, amount,
   ('e9200000-0000-0000-0000-000000000003', 'e9000000-0000-0000-0000-0000000000c2', 'course', 'admin', 'confirmed', 100, now()),
   ('e9200000-0000-0000-0000-000000000004', 'e9000000-0000-0000-0000-0000000000c1', 'course', 'admin', 'confirmed', 100, now()),
   ('e9200000-0000-0000-0000-000000000005', 'e9000000-0000-0000-0000-0000000000c1', 'course', 'admin', 'confirmed', 100, now());
+-- 6: a rejected subscription of Ana; 7: a subscription whose person was deleted (person_id null).
+insert into public.subscriptions (id, person_id, origin, source, status, amount, decided_at) values
+  ('e9200000-0000-0000-0000-000000000006', 'e9000000-0000-0000-0000-0000000000c1', 'course', 'web', 'rejected', 80, now()),
+  ('e9200000-0000-0000-0000-000000000007', null, 'course', 'admin', 'confirmed', 80, now());
 insert into public.subscription_plans (id, subscription_id, course_id, cycle_id, first_class, class_count) values
   ('e9300000-0000-0000-0000-000000000001', 'e9200000-0000-0000-0000-000000000001',
    'e9100000-0000-0000-0000-0000000000a1', 'e9110000-0000-0000-0000-0000000000a1', null, null),
@@ -55,6 +59,11 @@ insert into public.subscription_plans (id, subscription_id, course_id, cycle_id,
    'e9100000-0000-0000-0000-0000000000b1', 'e9110000-0000-0000-0000-0000000000b1', null, null),
   ('e9300000-0000-0000-0000-000000000005', 'e9200000-0000-0000-0000-000000000005',
    'e9100000-0000-0000-0000-0000000000a1', 'e9110000-0000-0000-0000-0000000000a1', null, null);
+insert into public.subscription_plans (id, subscription_id, course_id, cycle_id, first_class, class_count) values
+  ('e9300000-0000-0000-0000-000000000006', 'e9200000-0000-0000-0000-000000000006',
+   'e9100000-0000-0000-0000-0000000000a1', 'e9110000-0000-0000-0000-0000000000a2', null, null),
+  ('e9300000-0000-0000-0000-000000000007', 'e9200000-0000-0000-0000-000000000007',
+   'e9100000-0000-0000-0000-0000000000a1', 'e9110000-0000-0000-0000-0000000000a2', null, null);
 insert into public.class_cancellations (id, course_id, date, starts_at) values
   ('e9400000-0000-0000-0000-000000000010', 'e9100000-0000-0000-0000-0000000000a1', '2031-03-10', '19:00'),
   ('e9400000-0000-0000-0000-000000000017', 'e9100000-0000-0000-0000-0000000000a1', '2031-03-17', '19:00');
@@ -103,6 +112,18 @@ select throws_ok(
 select throws_ok(
   $$select public.admin_use_discount('e9500000-0000-0000-0000-000000000001', 'e9200000-0000-0000-0000-000000000004')$$,
   '23503', null, 'a subscription with no plan of the course is refused'
+);
+select throws_ok(
+  $$select public.admin_use_discount('e9500000-0000-0000-0000-000000000001', 'e9200000-0000-0000-0000-000000000007')$$,
+  '23514', null, 'a subscription with no person is refused'
+);
+select throws_ok(
+  $$select public.admin_use_discount('e9500000-0000-0000-0000-000000000001', 'e9200000-0000-0000-0000-000000000006')$$,
+  '22023', null, 'a rejected subscription is refused (only a confirmed one takes a discount)'
+);
+select throws_ok(
+  $$select public.admin_use_discount('e9500000-0000-0000-0000-000000000001', 'e9200000-0000-0000-0000-000000000001')$$,
+  '22023', null, 'the subscription the discount came from is refused'
 );
 select is(
   (select discount_used_by from public.cancellation_agreements where id = 'e9500000-0000-0000-0000-000000000001'),
