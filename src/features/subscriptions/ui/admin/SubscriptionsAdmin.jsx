@@ -16,6 +16,8 @@ import {
 import { formatDateOnlyOrNull } from '../../../../shared/dateOnly';
 import { todayInLima } from '../../../../shared/limaCalendar';
 import PossibleDuplicate from '../../../people/ui/PossibleDuplicate';
+import useCoursesAdmin from '../../../catalog/composition/useCoursesAdmin';
+import openDiscounts from '../../domain/openDiscounts';
 import useSubscriptionsAdmin from '../../composition/useSubscriptionsAdmin';
 import { METHOD_LABEL, STATE_LABEL, formatSoles } from '../subscriptionsCopy';
 import ConfirmPanel from './ConfirmPanel';
@@ -55,6 +57,8 @@ function decision(row) {
 export default function SubscriptionsAdmin() {
   const admin = useSubscriptionsAdmin();
   const catalog = useCoursesCatalog();
+  const coursesAdmin = useCoursesAdmin();
+  const [owed, setOwed] = useState({ agreements: [], cancellations: [] });
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const fileState = {
@@ -78,6 +82,18 @@ export default function SubscriptionsAdmin() {
   useEffect(() => {
     if (admin) load();
   }, [admin, load]);
+
+  // The discounts for cancelled classes; if they cannot be read the screen works without them.
+  const loadOwed = useCallback(async () => {
+    if (!coursesAdmin?.listAgreements || !coursesAdmin.listCancellations) return;
+    const [agreements, cancellations] = await Promise.all([
+      coursesAdmin.listAgreements(), coursesAdmin.listCancellations(),
+    ]);
+    setOwed(agreements.ok && cancellations.ok
+      ? { agreements: agreements.data, cancellations: cancellations.data }
+      : { agreements: [], cancellations: [] });
+  }, [coursesAdmin]);
+  useEffect(() => { loadOwed(); }, [loadOwed]);
 
   const asked = useMemo(() => (row) => (row.origin === 'single'
     ? { title: row.singleClassName, plan: singleClassWhen(row) }
@@ -103,12 +119,28 @@ export default function SubscriptionsAdmin() {
     setParams(next, { replace: true });
   };
 
-  const onConfirm = async (request) => {
+  const onConfirm = async (request, discount) => {
     const result = await admin.confirm(request);
     // A request that expired meanwhile is no longer pending: show the list as it is.
     if (result.ok || result.code === 'EXPIRED') await reload();
-    if (result.ok) setConfirming(null);
+    if (!result.ok) return result;
+    // Two calls, not one transaction: if the second fails the discount stays open.
+    const used = discount
+      ? await coursesAdmin.useDiscount({ agreementId: discount.id, subscriptionId: request.id })
+      : null;
+    loadOwed();
+    if (used && !used.ok) return { ok: true, discountPending: true };
+    setConfirming(null);
     return result;
+  };
+  // Retrying the discount of a request that was confirmed: a success is a normal success.
+  const onUseDiscount = async (ids) => {
+    const used = await coursesAdmin.useDiscount(ids);
+    if (used.ok) {
+      loadOwed();
+      setConfirming(null);
+    }
+    return used;
   };
   const onReject = async (row, reason) => {
     const result = await admin.reject(row.id, reason);
@@ -243,7 +275,12 @@ export default function SubscriptionsAdmin() {
       <ConfirmPanel
         row={confirming}
         asked={confirming ? asked(confirming) : undefined}
+        discounts={confirming ? openDiscounts(
+          rows.filter((r) => r.personId && r.personId === confirming.personId),
+          owed,
+        ) : []}
         onConfirm={onConfirm}
+        onUseDiscount={onUseDiscount}
         onClose={() => setConfirming(null)}
       />
       <RejectPanel

@@ -103,3 +103,200 @@
   border-radius: var(--radius-md);
   color: var(--text-secondary);
 }
+
+/* Cancellation agreements (odd/tasks/cancellation-agreements S5): the banner over the classes. */
+.agreements-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+  margin-block-end: var(--space-xs);
+  padding: var(--space-2xs) var(--space-xs);
+  border: 1px solid #f2ad0f;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: #d6d6dd;
+}
+
+/* "A quiénes afecta" in the cancel panel. */
+.cancel-affects,
+.cancel-affects__group,
+.agreements,
+.agreements__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.cancel-affects__group p,
+.cancel-affects h3,
+.cancel-affects p {
+  margin: 0;
+}
+
+.cancel-affects__list,
+.agreements__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cancel-affects__list li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.cancel-affects__list li > span:first-child,
+.agreements__who > span:first-child {
+  font-weight: 600;
+}
+
+.cancel-affects__list .class-replacement__muted,
+.agreements__who .class-replacement__muted {
+  font-size: 1.3rem;
+}
+
+.cancel-affects__group > p {
+  color: #d6d6dd;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.cancel-affects > [role="note"] {
+  font-size: 1.4rem;
+  padding: var(--space-2xs) var(--space-xs);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: #d6d6dd;
+}
+
+/* The "Acuerdos" panel: one row per student with its state, a line and its action. */
+.agreements {
+  font-size: 1.6rem;
+  line-height: 2.4rem;
+}
+
+/* Like a form, it fills the body so "Cerrar" sits at the panel's bottom edge. */
+.slide-over__body > .agreements {
+  flex: 1 0 auto;
+}
+
+.agreements > p {
+  margin: 0;
+}
+
+.agreements__row {
+  padding: var(--space-xs);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.agreements__row:has(.agreements__state--pending) {
+  border-color: #f2ad0f;
+}
+
+.agreements__row > .class-replacement__muted {
+  color: #d6d6dd;
+}
+
+.agreements__state {
+  align-self: flex-start;
+  background: #2a2a31;
+  color: #d6d6dd;
+}
+
+.agreements__state--pending {
+  color: #f2ad0f;
+}
+
+.agreements__state--agreed {
+  background: #302241;
+  color: #e3d3f7;
+}
+
+.agreements__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+}
+
+.agreements__who {
+  display: flex;
+  flex-direction: column;
+}
+
+.agreements__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+/* "Registrar acuerdo": the four kinds, each a pressed-or-not button with a line of help. */
+.agreement-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.agreement-kinds h3 {
+  margin: 0;
+}
+
+.agreement-kinds__group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2xs);
+}
+
+.agreement-kind {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-2xs) var(--space-xs);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agreement-kind[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #302241;
+}
+
+.agreement-kind__label {
+  font-weight: 700;
+  line-height: 2rem;
+}
+
+.agreement-kind__hint {
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+  line-height: 1.8rem;
+}
+
+/* "1 acuerdo por registrar" under the state of a cancelled class. */
+.agreements__owed {
+  display: block;
+  margin-top: var(--space-3xs);
+  color: #f2ad0f;
+  font-size: 1.3rem;
+}
+
+.agreements__for {
+  margin: 0 0 var(--space-xs);
+}

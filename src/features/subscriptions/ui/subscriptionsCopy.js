@@ -22,6 +22,7 @@ export const ORIGIN_LABEL = {
   course: 'Curso',
   package: 'Paquete',
   custom: 'Paquete personalizado',
+  compensation: 'Compensación',
 };
 
 export const PLAN_LABEL = {

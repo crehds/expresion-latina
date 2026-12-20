@@ -48,6 +48,7 @@ export function holdingsOf(list, details, courses, now) {
       course: course?.name ?? ORIGIN_LABEL.course,
       package: row.packageName ?? ORIGIN_LABEL.package,
       custom: ORIGIN_LABEL.custom,
+      compensation: ORIGIN_LABEL.compensation,
     };
     const name = names[row.origin] ?? ORIGIN_LABEL.course;
     const label = row.origin === 'single' && row.singleClassDay

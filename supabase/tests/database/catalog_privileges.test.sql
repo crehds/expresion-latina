@@ -316,6 +316,11 @@ select is(
         ('public', 'class_replacement_notes', 'authenticated', 'INSERT'),
         ('public', 'class_replacement_notes', 'authenticated', 'UPDATE'),
         ('public', 'class_replacement_notes', 'authenticated', 'DELETE'),
+        -- Cancellation agreements (20261219120000_cancellation_agreements.sql): read
+        -- only (admin, or a member for their own plans; notes admin only); writes go
+        -- through admin_record_agreement and admin_remove_agreement.
+        ('public', 'cancellation_agreements', 'authenticated', 'SELECT'),
+        ('public', 'cancellation_agreement_notes', 'authenticated', 'SELECT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'SELECT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),
@@ -456,7 +461,11 @@ select is(
         ('public', 'admin_record_makeup', 'authenticated'),
         ('public', 'admin_remove_makeup', 'authenticated'),
         ('public', 'class_roster', 'authenticated'),
-        ('public', 'class_summaries', 'authenticated')
+        ('public', 'class_summaries', 'authenticated'),
+        -- Cancellation agreements: all check private.is_admin ().
+        ('public', 'admin_record_agreement', 'authenticated'),
+        ('public', 'admin_remove_agreement', 'authenticated'),
+        ('public', 'admin_use_discount', 'authenticated')
     )
     select count(*)::int
     from pg_temp.__catalog_function_grants() g

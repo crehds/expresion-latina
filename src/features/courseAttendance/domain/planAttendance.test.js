@@ -56,11 +56,15 @@ describe('planAttendance', () => {
     expect(result.usage.applies).toBe(false);
   });
 
-  it('reads a cancelled class of the plan as cancelled and never offers it', () => {
+  it('reads a cancelled class the plan has an agreement for as cancelled and never offers it', () => {
     const result = planAttendance({
       ...base,
-      cancelled: [{ date: '2026-12-14', startsAt: '19:00' }, { date: '2026-12-23', startsAt: '19:00' }],
-      plan: rosa,
+      cancelled: [
+        { id: 'k-14', date: '2026-12-14', startsAt: '19:00' },
+        { id: 'k-23', date: '2026-12-23', startsAt: '19:00' },
+      ],
+      plan: { ...rosa, id: 'l-1' },
+      agreements: [{ planId: 'l-1', cancellationId: 'k-14', kind: 'refund' }],
       absences: missed7,
       makeups: [],
     });
@@ -68,6 +72,18 @@ describe('planAttendance', () => {
     expect(result.classes.find((c) => c.date === '2026-12-14').state).toBe('cancelled');
     expect(result.unrecovered.map((c) => c.date)).toEqual(['2026-12-07']);
     expect(result.options.map((c) => c.date)).toEqual(['2026-12-21', '2026-12-28', '2026-12-30']);
+  });
+
+  it('shifts a partial plan past a cancelled class it has no agreement for (S6 D1)', () => {
+    const result = planAttendance({
+      ...base,
+      cancelled: [{ id: 'k-14', date: '2026-12-14', startsAt: '19:00' }],
+      plan: { ...rosa, id: 'l-1' },
+      absences: [],
+      makeups: [],
+    });
+
+    expect(result.classes.map((c) => c.date)).toEqual(['2026-12-02', '2026-12-07', '2026-12-16', '2026-12-21']);
   });
 
   it('answers null when the plan\'s cycle is not known (a deleted cycle)', () => {

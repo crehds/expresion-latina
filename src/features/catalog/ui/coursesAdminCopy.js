@@ -238,3 +238,93 @@ export const replacementNote = (name) => `Esta clase la dicta ${name} en reempla
 export const scheduleLine = (titular, name) => (titular
   ? `En el horario sigue ${titular}, con la nota «${replacementNote(name)}»`
   : `En el horario, la clase lleva la nota «${replacementNote(name)}»`);
+
+// Cancellation agreements (odd/tasks/cancellation-agreements S5 S6).
+export const RESTORE_IN_USE = 'Esta clase tiene acuerdos registrados: quítalos antes de restaurarla.';
+export const AGREEMENTS = 'Acuerdos';
+export const AGREEMENT_CHOOSE = 'Elige…';
+export const REGISTER_AGREEMENT = 'Registrar acuerdo';
+export const SAVE_AGREEMENT = 'Guardar acuerdo';
+export const CHANGE_AGREEMENT = 'Cambiar';
+export const REMOVE_AGREEMENT = 'Quitar acuerdo';
+export const CONFIRM_REMOVE_AGREEMENT = 'Quitar';
+export const SEE_AGREEMENTS = 'Ver acuerdos';
+export const AFFECTS_TITLE = 'A quiénes afecta';
+export const AFFECTS_SHIFTED = 'Se les corre una clase, sin que hagas nada';
+export const AFFECTS_PENDING = 'Necesitan un acuerdo';
+export const AFFECTS_NOTE = 'Después de anularla, registra en «Acuerdos» lo que converses con cada uno.';
+export const FULL_MONTH = 'Mes completo';
+export const MAKEUP_BUTTON = 'Recupera en otro horario';
+export const AGREEMENT_STATES = { pending: 'Por registrar', agreed: 'Acordado', shifted: 'Se corrió' };
+export const AGREEMENT_KINDS = [
+  {
+    kind: 'makeup', label: MAKEUP_BUTTON, hint: 'Sin costo. No cuenta para el límite de 2 recuperaciones.',
+  },
+  { kind: 'compensation', label: 'Clases sin costo', hint: 'Una clase, una semana, un mes o un curso.' },
+  { kind: 'discount', label: 'Descuento en el próximo pago', hint: 'Solo si renueva.' },
+  { kind: 'refund', label: 'Devolución', hint: 'Le devuelves el monto equivalente.' },
+];
+export const AGREEMENT_KIND_TITLE = 'Qué acordaron';
+export const AGREEMENT_HINTS = {
+  makeup: 'Clases de este u otro curso en las próximas semanas.',
+  compensation: 'Se crea una suscripción de compensación por S/ 0.00 en su ficha.',
+  discount: 'Se descuenta cuando registres su próxima suscripción a este curso. Si no renueva, no se aplica.',
+  refund: 'Aparece en sus pagos como devolución.',
+};
+export const AGREEMENT_FIELDS = {
+  class: 'Clase',
+  course: 'Curso',
+  cycle: 'Ciclo',
+  count: 'Clases',
+  from: 'Desde',
+  discount: 'Monto del descuento',
+  refund: 'Monto devuelto',
+  method: 'Medio',
+  date: 'Fecha',
+  note: 'Nota interna (opcional)',
+};
+export const AGREEMENT_ERRORS = {
+  class: 'Elige una clase.',
+  cycle: 'Elige un ciclo.',
+  from: 'Elige desde qué clase.',
+  amount: 'Indica un monto mayor que cero, con hasta 2 decimales.',
+  date: 'Indica una fecha válida.',
+  note: 'La nota puede tener hasta 500 caracteres.',
+};
+export const WHOLE_CYCLE = 'Todo el ciclo';
+export const AGREEMENTS_LOAD_ERROR = 'No pudimos cargar los acuerdos. Inténtalo de nuevo.';
+export const REMOVE_AGREEMENT_QUESTION = (name) => `¿Quitar el acuerdo con ${name}?`;
+
+const MONTH_DAY = / de \d{4}$/;
+const WEEKDAY = new Intl.DateTimeFormat('es-PE', { weekday: 'long', timeZone: 'UTC' });
+const upperFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+/** "15 de diciembre". */
+export const dayMonth = (date) => formatDateOnlyOrNull(date)?.replace(MONTH_DAY, '') ?? '';
+/** "jueves 17 de diciembre". */
+export const weekdayDay = (date) => `${WEEKDAY.format(new Date(`${date}T00:00:00Z`))} ${dayMonth(date)}`;
+/** "Lunes 14 de diciembre de 2026, 19:00". */
+export const longClassLabel = (date, time) => `${upperFirst(WEEKDAY.format(new Date(`${date}T00:00:00Z`)))} ${classLabel(date, time)}`;
+export const planLine = (plan) => (plan.classCount ? `Plan de ${classCount(plan.classCount)}` : FULL_MONTH);
+export const shiftedLine = (plan, lastDate) => `${planLine(plan)}: ahora termina el ${dayMonth(lastDate)}.`;
+export const noRoomLine = (plan, lastDate) => (plan.classCount
+  ? `${planLine(plan)}: ya termina el ${dayMonth(lastDate)}, el último día del ciclo.`
+  : `${FULL_MONTH}.`);
+export const affectedSummary = ({ shifted, agreed, pending }) => {
+  const registered = [
+    agreed && `${agreed} ${agreed === 1 ? 'acuerdo registrado' : 'acuerdos registrados'}`,
+    pending && `${pending} por registrar`,
+  ].filter(Boolean).join(' y ');
+  return [
+    shifted && `A ${shifted} se les corrió una clase.`,
+    registered && `${registered[0].toUpperCase()}${registered.slice(1)}.`,
+  ].filter(Boolean).join(' ');
+};
+export const pendingCountLabel = (n) => `${n} ${n === 1 ? 'acuerdo por registrar' : 'acuerdos por registrar'}`;
+export const bannerText = (pending, dates) => {
+  const where = dates.length === 1
+    ? `de la clase anulada del ${dayMonth(dates[0])}`
+    : `de ${dates.length} clases anuladas`;
+  return pending === 1
+    ? `Falta registrar 1 acuerdo ${where}.`
+    : `Faltan por registrar ${pending} acuerdos ${where}.`;
+};
