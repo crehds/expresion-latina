@@ -14,7 +14,7 @@ import AgreementForm from './AgreementForm';
 import {
   AGREEMENTS, AGREEMENT_STATES, CHANGE_AGREEMENT, CONFIRM_REMOVE_AGREEMENT, MAKEUP_BUTTON,
   REGISTER_AGREEMENT, REMOVE_AGREEMENT, REMOVE_AGREEMENT_QUESTION, CANCEL, affectedSummary,
-  dayMonth, errorMessage, longClassLabel,
+  COMPENSATION_IN_USE, dayMonth, errorMessage, longClassLabel,
 } from './coursesAdminCopy';
 
 const money = (n) => `S/ ${n.toFixed(2)}`;
@@ -54,7 +54,10 @@ export default function CancellationAgreementsPanel({
     if (result.ok || result.code === RESULT_CODES.NOT_FOUND) {
       setRemoving(null);
       await onChanged();
-    } else setMessage(errorMessage(result.code || RESULT_CODES.UNKNOWN));
+    } else {
+      const inUse = result.code === RESULT_CODES.IN_USE;
+      setMessage(inUse ? COMPENSATION_IN_USE : errorMessage(result.code || RESULT_CODES.UNKNOWN));
+    }
   };
 
   const close = () => { setEditing(null); setRemoving(null); setMessage(null); onClose(); };

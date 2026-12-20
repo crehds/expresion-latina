@@ -1171,6 +1171,26 @@ describe('AdminCourseDetail cancellation agreements (odd/tasks/cancellation-agre
       await user.click(within(panel).getByRole('button', { name: 'Quitar' }));
       expect(await within(panel).findByText('No hay conexión. Revisa tu internet e inténtalo de nuevo.')).toBeInTheDocument();
     });
+
+    const IN_USE_TEXT = 'Esta compensación ya tiene faltas, recuperaciones o acuerdos registrados: quítalos antes de cambiar o quitar este acuerdo.';
+
+    it('explains a removal refused because the compensation has history, and keeps the row', async () => {
+      const { user } = agreed({ removeAgreement: vi.fn(async () => fail('IN_USE')) });
+      const panel = await openList(user);
+      await user.click(within(panel).getByRole('button', { name: 'Quitar el acuerdo con Luis Gómez Ríos' }));
+      await user.click(within(panel).getByRole('button', { name: 'Quitar' }));
+      expect(await within(panel).findByText(IN_USE_TEXT)).toBeInTheDocument();
+      expect(within(panel).getByRole('button', { name: 'Cambiar el acuerdo con Luis Gómez Ríos' })).toBeInTheDocument();
+    });
+
+    it('explains a change refused because the compensation has history, and keeps the form open', async () => {
+      const { user } = agreed({ recordAgreement: vi.fn(async () => fail('IN_USE')) });
+      const form = await openForm(user, 'Cambiar el acuerdo con Luis Gómez Ríos');
+      fireEvent.change(within(form).getByLabelText('Monto devuelto'), { target: { value: '25' } });
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      expect(await within(form).findByText(IN_USE_TEXT)).toBeInTheDocument();
+      expect(screen.getByRole('form', { name: 'Registrar acuerdo' })).toBeInTheDocument();
+    });
   });
 
   it('says a class with agreements must have them removed before it is restored', async () => {

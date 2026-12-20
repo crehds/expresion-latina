@@ -498,6 +498,17 @@ describe('AdminSubscriptions confirm with a discount (D5)', () => {
     }));
   });
 
+  it('asks no payment when the discount covers the whole price: confirms with 0 and marks it used', async () => {
+    const { user, subscriptionsAdmin, services } = withEarlier([discount({ amount: 160 })]);
+    const dialog = await openConfirm(user);
+    expect(within(dialog).getByText('El descuento cubre todo el precio: no hay pago que registrar.')).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Monto')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar inscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.confirm).toHaveBeenCalledWith({ id: 's2', amount: 0 }));
+    await waitFor(() => expect(services.coursesAdmin.useDiscount)
+      .toHaveBeenCalledWith({ agreementId: 'g-1', subscriptionId: 's2' }));
+  });
+
   it.each([
     ['no agreements', []],
     ['a used discount', [discount({ discountUsedBy: 's-9' })]],

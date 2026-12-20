@@ -14,7 +14,7 @@ import { upcomingClassDates } from './CoursesAdminData';
 import {
   AGREEMENT_ERRORS, AGREEMENT_FIELDS, AGREEMENT_HINTS, AGREEMENT_KINDS, AGREEMENT_KIND_TITLE,
   AGREEMENT_CHOOSE, CANCEL, REGISTER_AGREEMENT, SAVE_AGREEMENT, WHOLE_CYCLE, classCount,
-  errorMessage, weekdayDay,
+  COMPENSATION_IN_USE, errorMessage, weekdayDay,
 } from './coursesAdminCopy';
 
 const MAX_NOTE = 500;
@@ -112,7 +112,10 @@ export default function AgreementForm({
     try {
       const result = await coursesAdmin.recordAgreement(args);
       if (result.ok) await onSaved();
-      else setMessage(errorMessage(result.code || RESULT_CODES.UNKNOWN));
+      else {
+        const inUse = result.code === RESULT_CODES.IN_USE;
+        setMessage(inUse ? COMPENSATION_IN_USE : errorMessage(result.code || RESULT_CODES.UNKNOWN));
+      }
     } catch {
       setMessage(errorMessage(RESULT_CODES.UNKNOWN));
     } finally {

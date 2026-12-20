@@ -241,6 +241,7 @@ export const scheduleLine = (titular, name) => (titular
 
 // Cancellation agreements (odd/tasks/cancellation-agreements S5 S6).
 export const RESTORE_IN_USE = 'Esta clase tiene acuerdos registrados: quítalos antes de restaurarla.';
+export const COMPENSATION_IN_USE = 'Esta compensación ya tiene faltas, recuperaciones o acuerdos registrados: quítalos antes de cambiar o quitar este acuerdo.';
 export const AGREEMENTS = 'Acuerdos';
 export const AGREEMENT_CHOOSE = 'Elige…';
 export const REGISTER_AGREEMENT = 'Registrar acuerdo';
