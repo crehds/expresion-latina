@@ -6,8 +6,11 @@
  *
  * `plan` `{ firstClass, classCount }` (both null for a full plan); `cycle` `{ startsOn, endsOn,
  * slots }` of the plan's course, or null when unknown; `cancelled` `[{ date, startsAt }]` of that
- * course; `absences` and `makeups` of this plan only (as the adapter returns them).
+ * course, with their `id` when the agreements are given; `absences` and `makeups` of this plan only
+ * (as the adapter returns them). `agreements` `[{ planId, cancellationId }]` (needs `plan.id`): a
+ * cancelled class the plan has no agreement for is passed over while the cycle has room (S6 D1).
  */
+import { skipFor } from '../../catalog/domain/cancellationAgreements';
 import { cycleSessions } from '../../catalog/domain/cycles';
 import { planClasses } from '../../subscriptions/domain/subscriptions';
 import {
@@ -15,7 +18,7 @@ import {
 } from './courseAttendance';
 
 export default function planAttendance({
-  plan, cycle, courseEndsOn = null, holidays, cancelled, absences, makeups, now,
+  plan, cycle, courseEndsOn = null, holidays, cancelled, absences, makeups, now, agreements = [],
 }) {
   if (!cycle) return null;
   const cycleClasses = cycleSessions({
@@ -23,7 +26,11 @@ export default function planAttendance({
   });
   const partial = plan.firstClass !== null && plan.firstClass !== undefined;
   const shape = partial ? { kind: 'partial', from: plan.firstClass, count: plan.classCount } : { kind: 'full' };
-  const own = planClasses({ classes: cycleClasses, plan: shape });
+  const own = planClasses({
+    classes: cycleClasses,
+    plan: shape,
+    skip: skipFor({ cancellations: cancelled, agreements, planId: plan.id }),
+  });
   const ownClasses = own.ok ? own.classes : [];
   const classes = planClassStates({
     classes: ownClasses, absences, makeups, cancelled, now,

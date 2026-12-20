@@ -29,4 +29,17 @@ describe('endingPlans', () => {
     expect(run({ firstClass: null, classCount: null }, '2026-12-14')).toHaveLength(1);
     expect(run({ firstClass: null, classCount: null }, '2026-12-28')[0].isLast).toBe(true);
   });
+
+  it('moves the last class past a cancelled one the plan has no agreement for (S6 D1)', () => {
+    const cancellations = [{ id: 'k-14', date: '2026-12-14', startsAt: '19:00' }];
+    const plan = {
+      id: 'a', cycleId: 'y-1', firstClass: '2026-12-07', classCount: 2,
+    };
+    const ask = (agreements) => endingPlans({
+      rows: [{ planId: 'a' }], plans: [plan], course, holidays: [], date: '2026-12-21', startsAt: '19:00', cancellations, agreements,
+    });
+    // 7, 14, 21, 28: with room for one, 14 is passed over and the plan ends on the 21st.
+    expect(ask([])).toEqual([{ row: { planId: 'a' }, lastDate: '2026-12-21', isLast: true }]);
+    expect(ask([{ planId: 'a', cancellationId: 'k-14' }])).toEqual([]);
+  });
 });

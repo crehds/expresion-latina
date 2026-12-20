@@ -242,7 +242,8 @@ export default function PersonAttendance({
           holidays: data.holidays,
           cancelled: (data.classCancellations ?? [])
             .filter((c) => c.course_id === plan.courseId)
-            .map((c) => ({ date: c.date, startsAt: hhmm(c.starts_at) })),
+            .map((c) => ({ id: c.id, date: c.date, startsAt: hhmm(c.starts_at) })),
+          agreements: state.agreements ?? [],
           absences: state.absences.filter((a) => a.planId === plan.id),
           makeups: state.makeups.filter((m) => m.planId === plan.id),
           now,

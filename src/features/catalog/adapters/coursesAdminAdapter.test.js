@@ -21,6 +21,10 @@ function fakeClient(answers = []) {
       });
       return builder;
     },
+    rpc(name, args) {
+      statements.push({ rpc: name, args, calls: [] });
+      return Promise.resolve(queue.length ? queue.shift() : { data: null, error: null });
+    },
   };
   return { client, statements };
 }
@@ -451,6 +455,112 @@ describe('createCoursesAdminAdapter', () => {
       expect(statements[0].table).toBe('class_replacements');
       expect(callOf(statements[0], 'eq')).toEqual(['eq', 'id', 'r-1']);
       expect(await adapter.removeReplacement('gone')).toEqual({ ok: false, code: 'NOT_FOUND' });
+    });
+  });
+
+  describe('cancellation agreements (S6 D3, D4)', () => {
+    it('refuses to restore a class that has agreements: IN_USE', async () => {
+      const { adapter } = adapterWith([withCode('23503')]);
+      expect(await adapter.restoreClassDate('k-1')).toEqual({ ok: false, code: 'IN_USE' });
+    });
+
+    it('lists the agreements with their amount as a number and their internal note', async () => {
+      const base = {
+        cancellation_id: 'k-1', plan_id: 'l-1', compensation_id: null, amount: null, method: null, refunded_on: null, discount_used_by: null,
+      };
+      const { adapter, statements } = adapterWith([
+        {
+          data: [
+            { id: 'a-1', kind: 'makeup', ...base },
+            {
+              id: 'a-2', kind: 'refund', ...base, amount: '45.50', method: 'qr', refunded_on: '2026-12-20',
+            },
+          ],
+          error: null,
+        },
+        { data: [{ agreement_id: 'a-2', note: 'Pidió el dinero' }], error: null },
+      ]);
+      expect(await adapter.listAgreements()).toEqual({
+        ok: true,
+        data: [
+          {
+            id: 'a-1', cancellationId: 'k-1', planId: 'l-1', kind: 'makeup', compensationId: null, amount: null, method: null, refundedOn: null, discountUsedBy: null, note: null,
+          },
+          {
+            id: 'a-2', cancellationId: 'k-1', planId: 'l-1', kind: 'refund', compensationId: null, amount: 45.5, method: 'qr', refundedOn: '2026-12-20', discountUsedBy: null, note: 'Pidió el dinero',
+          },
+        ],
+      });
+      expect(statements.map((s) => s.table)).toEqual(['cancellation_agreements', 'cancellation_agreement_notes']);
+    });
+
+    it('lists nothing without reading the notes when there are no agreements', async () => {
+      const { adapter, statements } = adapterWith([{ data: [], error: null }]);
+      expect(await adapter.listAgreements()).toEqual({ ok: true, data: [] });
+      expect(statements).toHaveLength(1);
+    });
+
+    it('records an agreement through the rpc, with the compensation plan as the database reads it', async () => {
+      const { adapter, statements } = adapterWith([{ data: 'a-9', error: null }]);
+      const result = await adapter.recordAgreement({
+        cancellationId: 'k-1',
+        planId: 'l-1',
+        kind: 'compensation',
+        compensation: { cycleId: 'y-2', firstClass: '2027-01-04', classCount: 4 },
+        note: 'Marta',
+      });
+      expect(result).toEqual({ ok: true, data: { id: 'a-9' } });
+      expect(statements[0]).toMatchObject({
+        rpc: 'admin_record_agreement',
+        args: {
+          p_cancellation_id: 'k-1',
+          p_plan_id: 'l-1',
+          p_kind: 'compensation',
+          p_compensation: { cycle_id: 'y-2', first_class: '2027-01-04', class_count: 4 },
+          p_amount: null,
+          p_method: null,
+          p_refunded_on: null,
+          p_note: 'Marta',
+        },
+      });
+    });
+
+    it('records a refund with its amount, method and date, and no compensation', async () => {
+      const { adapter, statements } = adapterWith([{ data: 'a-9', error: null }]);
+      await adapter.recordAgreement({
+        cancellationId: 'k-1', planId: 'l-1', kind: 'refund', amount: 45, method: 'cash', refundedOn: '2026-12-20',
+      });
+      expect(statements[0].args).toMatchObject({
+        p_kind: 'refund', p_compensation: null, p_amount: 45, p_method: 'cash', p_refunded_on: '2026-12-20', p_note: null,
+      });
+    });
+
+    it('maps the refusals of recording: INVALID, NOT_FOUND, FORBIDDEN', async () => {
+      const { adapter } = adapterWith([withCode('23514'), withCode('P0002'), withCode('42501')]);
+      const record = () => adapter.recordAgreement({
+        cancellationId: 'k', planId: 'l', kind: 'discount', amount: 5,
+      });
+      expect((await record()).code).toBe('INVALID');
+      expect((await record()).code).toBe('NOT_FOUND');
+      expect((await record()).code).toBe('FORBIDDEN');
+    });
+
+    it('uses a discount on a subscription through the rpc and maps its refusals', async () => {
+      const { adapter, statements } = adapterWith([{ data: null, error: null }, withCode('23505'), withCode('23514'), withCode('23503')]);
+      expect(await adapter.useDiscount({ agreementId: 'a-1', subscriptionId: 's-2' })).toEqual({ ok: true, data: null });
+      expect(statements[0]).toMatchObject({
+        rpc: 'admin_use_discount', args: { p_agreement_id: 'a-1', p_subscription_id: 's-2' },
+      });
+      const use = () => adapter.useDiscount({ agreementId: 'a-1', subscriptionId: 's-2' });
+      expect((await use()).code).toBe('DUPLICATE');
+      expect((await use()).code).toBe('INVALID');
+      expect((await use()).code).toBe('IN_USE');
+    });
+
+    it('removes an agreement through the rpc', async () => {
+      const { adapter, statements } = adapterWith([]);
+      expect(await adapter.removeAgreement('a-1')).toEqual({ ok: true, data: null });
+      expect(statements[0]).toMatchObject({ rpc: 'admin_remove_agreement', args: { p_agreement_id: 'a-1' } });
     });
   });
 });

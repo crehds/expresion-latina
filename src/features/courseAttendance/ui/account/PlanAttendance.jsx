@@ -26,7 +26,7 @@ function cycleOf(plan, catalog) {
 }
 
 export default function PlanAttendance({
-  plan, title, catalog, absences, makeups, now,
+  plan, title, catalog, absences, makeups, now, agreements = [],
 }) {
   const course = catalog.courses.find((c) => c.id === plan.courseId);
   const cycle = cycleOf(plan, catalog);
@@ -37,7 +37,8 @@ export default function PlanAttendance({
     holidays: catalog.holidays,
     cancelled: catalog.classCancellations
       .filter((c) => c.course_id === plan.courseId)
-      .map((c) => ({ date: c.date, startsAt: hhmm(c.starts_at) })),
+      .map((c) => ({ id: c.id, date: c.date, startsAt: hhmm(c.starts_at) })),
+    agreements,
     absences: absences.filter((a) => a.planId === plan.id),
     makeups: makeups.filter((m) => m.planId === plan.id),
     now,
@@ -89,5 +90,7 @@ PlanAttendance.propTypes = {
   }).isRequired,
   absences: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   makeups: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+  // The plan's agreements (`forPlans`): a cancelled class with none shifts the plan (S6 D1).
+  agreements: PropTypes.arrayOf(PropTypes.shape({})),
   now: PropTypes.instanceOf(Date).isRequired,
 };

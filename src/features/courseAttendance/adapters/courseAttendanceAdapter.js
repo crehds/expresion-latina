@@ -90,9 +90,9 @@ export function createCourseAttendanceAdapter(getClient) {
     /** Removes a make-up, so it no longer counts and its absence can be cleared. */
     removeMakeup: (id) => run((client) => client.rpc('admin_remove_makeup', { p_makeup_id: id }), done),
 
-    /** The absences and make-ups of these plans (the admin's, or the member's own). */
+    /** Absences, make-ups and cancellation agreements of these plans (admin's or member's own). */
     forPlans: async (planIds) => {
-      if (!planIds.length) return ok({ absences: [], makeups: [] });
+      if (!planIds.length) return ok({ absences: [], makeups: [], agreements: [] });
       const absences = await run(
         (client) => client.from('class_absences').select('plan_id, class_date, starts_at').in('plan_id', planIds),
         (rows) => (rows ?? []).map(toAbsence),
@@ -106,7 +106,22 @@ export function createCourseAttendanceAdapter(getClient) {
         (rows) => (rows ?? []).map(toMakeup),
       );
       if (!makeups.ok) return makeups;
-      return ok({ absences: absences.data, makeups: makeups.data });
+      const agreements = await run(
+        (client) => client
+          .from('cancellation_agreements')
+          .select('plan_id, cancellation_id, kind, amount, method, refunded_on')
+          .in('plan_id', planIds),
+        (rows) => (rows ?? []).map((r) => ({
+          planId: r.plan_id,
+          cancellationId: r.cancellation_id,
+          kind: r.kind,
+          amount: r.amount == null ? null : Number(r.amount),
+          method: r.method ?? null,
+          refundedOn: r.refunded_on ?? null,
+        })),
+      );
+      if (!agreements.ok) return agreements;
+      return ok({ absences: absences.data, makeups: makeups.data, agreements: agreements.data });
     },
 
     /** `{ teacherId }` of the teacher linked to this account, or null. */

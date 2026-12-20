@@ -107,7 +107,7 @@ function Where() {
 
 function setup({
   path = '/admin/people/p-1', person = ROSA, subscriptions = SUBSCRIPTIONS, overrides = {}, courseAttendance = null, cancelledAll = false, periods = PERIODS,
-  bar = null,
+  bar = null, agreements = [], cancellations = null,
 } = {}) {
   const subscriptionsAdmin = {
     listDetails: vi.fn(async () => ok(subscriptions)),
@@ -130,6 +130,13 @@ function setup({
     membership,
     ...(courseAttendance && { courseAttendance }),
   };
+  services.coursesAdmin.listAgreements = vi.fn(async () => ok(agreements));
+  services.coursesAdmin.useDiscount = vi.fn(async () => ok());
+  if (cancellations) {
+    services.catalog.loadCatalog = vi.fn(async () => ok({
+      ...CATALOG, classCancellations: cancellations,
+    }));
+  }
   if (cancelledAll) {
     // Every class a make-up could take is cancelled.
     const cancelled = ['2026-12-21', '2026-12-23', '2026-12-28', '2026-12-30']
@@ -153,7 +160,7 @@ function setup({
     </BackendContext.Provider>,
   );
   return {
-    subscriptionsAdmin, peopleAdmin, membership, user: userEvent.setup(),
+    subscriptionsAdmin, peopleAdmin, membership, services, user: userEvent.setup(),
   };
 }
 
@@ -533,6 +540,131 @@ describe('AdminPersonDetail: recording a payment', () => {
     await screen.findByRole('tab', { name: 'Pagos' });
     expect(within(rowOf('Pendiente web')).queryByRole('button', { name: 'Registrar pago' })).toBeNull();
     expect(within(rowOf('Vencida web')).queryByRole('button', { name: 'Registrar pago' })).toBeNull();
+  });
+});
+
+// odd/tasks/cancellation-agreements T5, D5: Rosa has an open discount of S/ 20 for the class of
+// Salsa the academy cancelled on 14 December (her plan l-1 is a partial of course c-1).
+const CANCELLED_14 = [{
+  id: 'k-1', course_id: 'c-1', date: '2026-12-14', starts_at: '19:00:00',
+}];
+const agreement = (extra) => ({
+  id: 'g-1',
+  cancellationId: 'k-1',
+  planId: 'l-1',
+  kind: 'discount',
+  compensationId: null,
+  amount: 20,
+  method: null,
+  refundedOn: null,
+  discountUsedBy: null,
+  note: null,
+  ...extra,
+});
+
+describe('AdminPersonDetail: a discount for a cancelled class (D5)', () => {
+  const NOTICE = 'Tiene un descuento de S/ 20.00 por la clase anulada del 14 de diciembre.';
+  const pickCourse = async (user) => {
+    await screen.findByRole('tab', { name: 'Pagos' });
+    await user.click(screen.getByRole('button', { name: 'Nueva suscripción' }));
+    const dialog = screen.getByRole('dialog', { name: 'Nueva suscripción' });
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Curso' }), 'c-1');
+    await user.selectOptions(await within(dialog).findByLabelText('Ciclo'), 'y-1');
+    return dialog;
+  };
+
+  it('tells the admin and lowers the amount, then marks the discount as used', async () => {
+    const { user, subscriptionsAdmin, services } = setup({
+      agreements: [agreement()], cancellations: CANCELLED_14,
+    });
+    const dialog = await pickCourse(user);
+    expect(within(dialog).getByText(NOTICE)).toBeInTheDocument();
+    expect(within(dialog).getByText('El ciclo completo cuesta S/ 160.00. Con el descuento, S/ 140.00.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Registrar el primer pago ahora' }));
+    expect(within(dialog).getByLabelText('Monto')).toHaveValue(140);
+    await user.selectOptions(within(dialog).getByLabelText('Medio'), 'cash');
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.create).toHaveBeenCalledWith({
+      personId: 'p-1',
+      origin: 'course',
+      plans: [{ cycleId: 'y-1' }],
+      amount: 140,
+      payment: { amount: 140, method: 'cash', paidOn: '2026-12-02' },
+    }));
+    await waitFor(() => expect(services.coursesAdmin.useDiscount).toHaveBeenCalledWith({ agreementId: 'g-1', subscriptionId: 'new' }));
+  });
+
+  it('lowers an agreed amount the admin types, never below zero', async () => {
+    const { user, subscriptionsAdmin } = setup({
+      agreements: [agreement({ amount: 90 })], cancellations: CANCELLED_14,
+    });
+    const dialog = await pickCourse(user);
+    await user.click(within(dialog).getByRole('radio', { name: 'Parcial' }));
+    await user.selectOptions(within(dialog).getByLabelText('Primera clase'), '2026-12-02');
+    await user.type(within(dialog).getByLabelText('Número de clases'), '4');
+    await user.type(within(dialog).getByLabelText('Monto acordado'), '80');
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.create)
+      .toHaveBeenCalledWith(expect.objectContaining({ amount: 0 })));
+  });
+
+  it('uses the oldest of several open discounts of that course', async () => {
+    const { user, services } = setup({
+      agreements: [agreement({ id: 'g-1' }), agreement({ id: 'g-2', amount: 50 })], cancellations: CANCELLED_14,
+    });
+    const dialog = await pickCourse(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    await waitFor(() => expect(services.coursesAdmin.useDiscount).toHaveBeenCalledTimes(1));
+    expect(services.coursesAdmin.useDiscount).toHaveBeenCalledWith({ agreementId: 'g-1', subscriptionId: 'new' });
+  });
+
+  it('says the subscription has the discount but it was not marked as used, and retries', async () => {
+    const { user, services } = setup({ agreements: [agreement()], cancellations: CANCELLED_14 });
+    services.coursesAdmin.useDiscount.mockResolvedValueOnce(fail('INVALID'));
+    const dialog = await pickCourse(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'La suscripción quedó registrada con el descuento, pero no se pudo marcar como usado. Reintenta para que no se aplique otra vez.',
+    );
+    expect(within(dialog).queryByRole('button', { name: 'Crear suscripción' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Entendido' })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(services.coursesAdmin.useDiscount).toHaveBeenCalledTimes(2));
+    expect(services.coursesAdmin.useDiscount).toHaveBeenLastCalledWith({ agreementId: 'g-1', subscriptionId: 'new' });
+    await waitFor(() => expect(where()).toBe('/admin/people/p-1'));
+  });
+
+  it.each([
+    ['a used discount', { discountUsedBy: 's-9' }, CANCELLED_14],
+    ['a refund', {
+      kind: 'refund', amount: 20, method: 'cash', refundedOn: '2026-12-15',
+    }, CANCELLED_14],
+    ['a discount of another person\'s plan', { planId: 'other' }, CANCELLED_14],
+  ])('changes nothing for %s', async (_name, extra, cancellations) => {
+    const { user, subscriptionsAdmin, services } = setup({
+      agreements: [agreement(extra)], cancellations,
+    });
+    const dialog = await pickCourse(user);
+    expect(within(dialog).queryByText(/Tiene un descuento/)).toBeNull();
+    expect(within(dialog).getByText('El ciclo completo cuesta S/ 160.00.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.create).toHaveBeenCalledWith({
+      personId: 'p-1', origin: 'course', plans: [{ cycleId: 'y-1' }],
+    }));
+    expect(services.coursesAdmin.useDiscount).not.toHaveBeenCalled();
+  });
+
+  it('shows a refund in the payments tab as "Devolución", leaving the subscription as paid', async () => {
+    const refund = agreement({
+      id: 'g-9', kind: 'refund', amount: 20, method: 'qr', refundedOn: '2026-12-01',
+    });
+    const { user } = setup({ agreements: [refund], cancellations: CANCELLED_14 });
+    await user.click(await screen.findByRole('tab', { name: 'Pagos' }));
+    const line = screen.getAllByRole('row').find((r) => within(r).queryByText(/^Devolución/));
+    expect(line).toHaveTextContent('S/ 20.00');
+    expect(line).toHaveTextContent('QR');
+    expect(line).toHaveTextContent('1 de diciembre de 2026');
+    expect(line).toHaveTextContent('Devolución · Salsa · Principiantes, diciembre, parcial de 4 clases');
   });
 });
 

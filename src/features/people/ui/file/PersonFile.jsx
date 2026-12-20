@@ -28,7 +28,9 @@ import PersonAttendance from '../../../courseAttendance/ui/admin/PersonAttendanc
 import NewSubscriptionPanel from '../../../subscriptions/ui/person/NewSubscriptionPanel';
 import PossibleDuplicate from '../PossibleDuplicate';
 import MembershipTab from './MembershipTab';
-import { describeSubscription, paymentRows, sellableCourses } from './personFileModel';
+import {
+  describeSubscription, openDiscounts, paymentRows, sellableCourses,
+} from './personFileModel';
 import { PaymentsTable, SubscriptionsTable } from './PersonTables';
 import RecordPaymentPanel from './RecordPaymentPanel';
 
@@ -59,16 +61,17 @@ export default function PersonFile({ personId }) {
   const [payTarget, setPayTarget] = useState(null);
 
   const read = useCallback(async () => {
-    const [person, subs, catalogData] = await Promise.all([
+    const [person, subs, catalogData, agreements] = await Promise.all([
       people.get(personId),
       subscriptionsAdmin.listDetails({ personId }),
       loadCoursesData(catalog, coursesAdmin),
+      coursesAdmin.listAgreements(),
     ]);
     if (!person.ok && person.code === RESULT_CODES.NOT_FOUND) {
       setState({ phase: 'missing' });
       return;
     }
-    if (!person.ok || !subs.ok || !catalogData.ok) {
+    if (!person.ok || !subs.ok || !catalogData.ok || !agreements.ok) {
       setState({ phase: 'failed' });
       return;
     }
@@ -80,6 +83,7 @@ export default function PersonFile({ personId }) {
         person: person.data,
         subscriptions: subs.data,
         data: catalogData.data,
+        agreements: agreements.data,
         periods: periods.data,
       }
       : { phase: 'failed' });
@@ -89,19 +93,25 @@ export default function PersonFile({ personId }) {
     if (people && subscriptionsAdmin && catalog && coursesAdmin) read();
   }, [people, subscriptionsAdmin, catalog, coursesAdmin, read]);
 
-  const { data, subscriptions } = state;
+  const { data, subscriptions, agreements } = state;
   const named = useMemo(() => (data ? namedCourses(data) : []), [data]);
   const ctx = useMemo(() => ({
     courses: new Map(named.map((c) => [c.id, c.name])),
     cycles: new Map(named.flatMap((c) => c.cycles.map((cy) => [cy.id, cy]))),
     holidays: data?.holidays ?? [],
+    // A partial plan's classes shift past a cancelled class it has no agreement for (S6 D1).
+    cancellations: (data?.classCancellations ?? []).map((c) => ({
+      id: c.id, courseId: c.course_id, date: c.date, startsAt: c.starts_at.slice(0, 5),
+    })),
+    agreements: agreements ?? [],
     now: new Date(),
-  }), [named, data]);
+  }), [named, data, agreements]);
   const rows = useMemo(
     () => (subscriptions ?? []).map((s) => describeSubscription(s, ctx)),
     [subscriptions, ctx],
   );
   const payments = useMemo(() => paymentRows(subscriptions ?? [], ctx), [subscriptions, ctx]);
+  const discounts = useMemo(() => openDiscounts(subscriptions ?? [], ctx), [subscriptions, ctx]);
 
   if (!people || !subscriptionsAdmin || !catalog || !coursesAdmin) return null;
 
@@ -249,6 +259,8 @@ export default function PersonFile({ personId }) {
         personName={person.fullName}
         courses={sellableCourses(named, todayInLima(new Date()))}
         cycles={data.cycles}
+        discounts={discounts}
+        onUseDiscount={coursesAdmin.useDiscount}
         onClose={closePanel}
         onCreated={() => { closePanel(); read(); }}
       />

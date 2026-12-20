@@ -65,6 +65,7 @@ function Request({
             catalog={names.catalog}
             absences={attendance.absences}
             makeups={attendance.makeups}
+            agreements={attendance.agreements ?? []}
             now={now}
           />
         ))}
@@ -171,6 +172,14 @@ export default function MyEnrollments({ person = null, loading = false }) {
       ? signupPaymentSubject(signupNames.get(s.id))
       : paymentSubject(s, names),
   })));
+  // A refund agreement is one more line of the member's own plans; the subscription stays paid.
+  const refunds = (attendance?.agreements ?? []).filter((a) => a.kind === 'refund').flatMap((a) => {
+    const s = all.find((x) => x.plans.some((p) => p.id === a.planId));
+    return s ? [{
+      id: a.cancellationId + a.planId, amount: a.amount, method: a.method, paidOn: a.refundedOn, name: `Devolución · ${paymentSubject(s, names)}`,
+    }] : [];
+  });
+  const lines = [...payments, ...refunds].sort((a, b) => b.paidOn.localeCompare(a.paidOn));
   const waiting = loading || (personId && (list.status === 'loading'
     || (singleService && singles.status === 'loading')));
   const loadFailed = personId && (list.status === 'error' || singles.status === 'error');
@@ -213,9 +222,9 @@ export default function MyEnrollments({ person = null, loading = false }) {
 
       <section className="account__card account__section" aria-labelledby="account-payments-title">
         <h2 className="heading-sm account__heading" id="account-payments-title">Mis pagos</h2>
-        {payments.length > 0 ? (
+        {lines.length > 0 ? (
           <ul className="account__list">
-            {payments.map((p) => (
+            {lines.map((p) => (
               <li key={p.id} className="account__row-item">
                 <span className="account__amount">{formatSoles(p.amount)}</span>
                 <span className="account__what">

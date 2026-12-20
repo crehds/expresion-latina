@@ -523,14 +523,14 @@ describe('Account: the new sections', () => {
     // Mondays of March 2025: 3, 10, 17, 24, 31. A partial plan of four takes the first.
     const PARTIAL = { cycleId: 'cy-past', firstClass: '2025-03-03', classCount: 4 };
     const FULL = { cycleId: 'cy-past', firstClass: null, classCount: null };
-    const renderWith = ({ subscriptions, data }) => {
+    const renderWith = ({ subscriptions, data, catalog = CATALOG }) => {
       const forPlans = vi.fn(async () => ok(data));
       const services = {
         auth: {},
         myPerson: { get: vi.fn(async () => ok(PERSON)) },
         mySubscriptions: { list: vi.fn(async () => ok(subscriptions)), cancel: vi.fn() },
         membership: { listPeriods: vi.fn(async () => ok([])) },
-        catalog: { loadCatalog: vi.fn(async () => ok(CATALOG)) },
+        catalog: { loadCatalog: vi.fn(async () => ok(catalog)) },
         courseAttendance: { forPlans },
       };
       render(
@@ -544,6 +544,40 @@ describe('Account: the new sections', () => {
       );
       return services;
     };
+
+    // odd/tasks/cancellation-agreements T5, D5: a refund agreement is a line of Mis pagos; the
+    // member reads it with their own plans' agreements.
+    it('adds a "Devolución" line to Mis pagos for a refund agreement of the member\'s plans', async () => {
+      renderWith({
+        subscriptions: [{
+          ...confirmed('a', FULL),
+          payments: [{
+            id: 'p-1', amount: 100, method: 'cash', paidOn: '2025-03-01',
+          }],
+        }],
+        data: {
+          absences: [],
+          makeups: [],
+          agreements: [
+            {
+              planId: 'pl-a', cancellationId: 'k-1', kind: 'refund', amount: 20, method: 'qr', refundedOn: '2025-03-12',
+            },
+            {
+              planId: 'pl-a', cancellationId: 'k-2', kind: 'discount', amount: 10, method: null, refundedOn: null,
+            },
+          ],
+        },
+      });
+
+      const pays = await section('Mis pagos');
+      await waitFor(() => expect(within(pays).getAllByRole('listitem')).toHaveLength(2));
+      const [refund, paid] = within(pays).getAllByRole('listitem');
+      expect(refund).toHaveTextContent('Devolución');
+      expect(refund).toHaveTextContent('S/ 20.00');
+      expect(refund).toHaveTextContent('QR · 12 de marzo de 2025');
+      expect(paid).toHaveTextContent('S/ 100.00');
+      expect(paid).not.toHaveTextContent('Devolución');
+    });
 
     it('shows each class with its state, where an absence was recovered and the make-ups used', async () => {
       const services = renderWith({
@@ -572,6 +606,45 @@ describe('Account: the new sections', () => {
       expect(within(future).getAllByText('Inscrito').length).toBeGreaterThan(0);
       expect(services.courseAttendance.forPlans).toHaveBeenCalledWith(['pl-a', 'pl-b']);
       expect(services.catalog.loadCatalog).toHaveBeenCalledTimes(1);
+    });
+
+    // odd/tasks/cancellation-agreements S4, S6 D1: the academy cancels Mon 10 March; the plan of
+    // four has one class of room in the cycle (five Mondays), so it ends on the 31st instead.
+    describe('a class the academy cancelled', () => {
+      const cancelled = {
+        ...CATALOG,
+        classCancellations: [{
+          id: 'cx-10', course_id: 'c-1', date: '2025-03-10', starts_at: '19:00:00',
+        }],
+      };
+      const rowsOf = async () => {
+        const group = await screen.findByRole('group', { name: 'Mis clases · Salsa · Principiantes · lunes, 19:00' });
+        return within(group).getAllByRole('listitem').map((r) => r.textContent);
+      };
+
+      it('moves a partial plan one class later when there is no agreement', async () => {
+        renderWith({
+          subscriptions: [confirmed('a', PARTIAL)],
+          data: { absences: [], makeups: [], agreements: [] },
+          catalog: cancelled,
+        });
+
+        expect(await rowsOf()).toEqual([
+          'Lun 3 de marzoAsistió', 'Lun 17 de marzoAsistió', 'Lun 24 de marzoAsistió', 'Lun 31 de marzoAsistió',
+        ]);
+      });
+
+      it('keeps the cancelled class in the plan when the plan has an agreement for it', async () => {
+        renderWith({
+          subscriptions: [confirmed('a', PARTIAL)],
+          data: { absences: [], makeups: [], agreements: [{ planId: 'pl-a', cancellationId: 'cx-10', kind: 'refund' }] },
+          catalog: cancelled,
+        });
+
+        expect(await rowsOf()).toEqual([
+          'Lun 3 de marzoAsistió', 'Lun 10 de marzoCancelada', 'Lun 17 de marzoAsistió', 'Lun 24 de marzoAsistió',
+        ]);
+      });
     });
 
     it('shows no make-up usage for a full plan', async () => {
