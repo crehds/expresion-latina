@@ -72,6 +72,19 @@ const toSlotRow = (slot) => ({
   weekday: slot.weekday, starts_at: slot.startsAt, ends_at: slot.endsAt,
 });
 
+// The arguments every agreement rpc shares after the id of the class.
+const agreementArgs = ({
+  planId, kind, compensation, amount, method, refundedOn, note,
+}) => ({
+  p_plan_id: planId,
+  p_kind: kind,
+  p_compensation: compensation ? toPlans([compensation])[0] : null,
+  p_amount: amount ?? null,
+  p_method: method ?? null,
+  p_refunded_on: refundedOn ?? null,
+  p_note: note || null,
+});
+
 const hasRepeat = (slots) => new Set(slots.map((s) => `${s.weekday}|${s.startsAt}`)).size !== slots.length;
 
 export function createCoursesAdminAdapter(getClient) {
@@ -238,7 +251,7 @@ export function createCoursesAdminAdapter(getClient) {
       const agreements = await run(
         (client) => client
           .from('cancellation_agreements')
-          .select('id, cancellation_id, plan_id, kind, compensation_id, amount, method, refunded_on, discount_used_by')
+          .select('id, cancellation_id, postponement_id, plan_id, kind, compensation_id, amount, method, refunded_on, discount_used_by')
           .order('created_at'),
         (rows) => rows ?? [],
       );
@@ -251,6 +264,7 @@ export function createCoursesAdminAdapter(getClient) {
       return ok(agreements.data.map((r) => ({
         id: r.id,
         cancellationId: r.cancellation_id,
+        postponementId: r.postponement_id ?? null,
         planId: r.plan_id,
         kind: r.kind,
         compensationId: r.compensation_id,
@@ -270,17 +284,18 @@ export function createCoursesAdminAdapter(getClient) {
      * `refundedOn`. Returns `{ id }`; INVALID for a refused value, NOT_FOUND for an unknown id.
      */
     recordAgreement: ({
-      cancellationId, planId, kind, compensation, amount, method, refundedOn, note,
+      cancellationId, ...rest
     }) => run(
-      (client) => client.rpc('admin_record_agreement', {
-        p_cancellation_id: cancellationId,
-        p_plan_id: planId,
-        p_kind: kind,
-        p_compensation: compensation ? toPlans([compensation])[0] : null,
-        p_amount: amount ?? null,
-        p_method: method ?? null,
-        p_refunded_on: refundedOn ?? null,
-        p_note: note || null,
+      (client) => client.rpc('admin_record_agreement', { p_cancellation_id: cancellationId, ...agreementArgs(rest) }),
+      (id) => ({ id }),
+    ),
+
+    /** The same for a postponed class, only for a plan marked "Por la postergación" (D6). */
+    recordPostponementAgreement: ({
+      postponementId, ...rest
+    }) => run(
+      (client) => client.rpc('admin_record_postponement_agreement', {
+        p_postponement_id: postponementId, ...agreementArgs(rest),
       }),
       (id) => ({ id }),
     ),
@@ -350,6 +365,100 @@ export function createCoursesAdminAdapter(getClient) {
     removeReplacement: (id) => run(
       touching((client) => client.from('class_replacements').delete().eq('id', id)),
       done,
+    ),
+
+    /** The classes moved to another date or hours, with the private reason when given (S5). */
+    listPostponements: () => run(
+      (client) => client
+        .from('class_postponements')
+        .select('id, course_id, date, starts_at, new_date, new_starts_at, new_ends_at, class_postponement_reasons(reason)')
+        .order('date')
+        .order('starts_at'),
+      (rows) => (rows ?? []).map((r) => ({
+        id: r.id,
+        courseId: r.course_id,
+        date: r.date,
+        startsAt: r.starts_at.slice(0, 5),
+        newDate: r.new_date,
+        newStartsAt: r.new_starts_at.slice(0, 5),
+        newEndsAt: r.new_ends_at.slice(0, 5),
+        reason: [r.class_postponement_reasons].flat()[0]?.reason ?? null,
+      })),
+    ),
+
+    /** The move, then the reason when given; a failed reason removes it. OVERLAP: room taken. */
+    postponeClass: async ({
+      courseId, date, startsAt, newDate, newStartsAt, newEndsAt, reason,
+    }) => {
+      const created = await run(
+        (client) => client
+          .from('class_postponements')
+          .insert({
+            course_id: courseId,
+            date,
+            starts_at: startsAt,
+            new_date: newDate,
+            new_starts_at: newStartsAt,
+            new_ends_at: newEndsAt,
+          })
+          .select('id')
+          .single(),
+        (answer) => ({ id: answer.id }),
+      );
+      if (!created.ok || !reason) return created;
+      const stored = await run(
+        (client) => client.from('class_postponement_reasons').insert({ postponement_id: created.data.id, reason }),
+        done,
+      );
+      if (stored.ok) return created;
+      await run((client) => client.from('class_postponements').delete().eq('id', created.data.id), done);
+      return stored;
+    },
+
+    /** Moves a moved class again (S6), then stores or clears its reason. IN_USE: it has marks. */
+    repostponeClass: async (id, {
+      newDate, newStartsAt, newEndsAt, reason,
+    }) => {
+      const moved = await run(
+        touching((client) => client.from('class_postponements').update({
+          new_date: newDate, new_starts_at: newStartsAt, new_ends_at: newEndsAt,
+        }).eq('id', id)),
+        done,
+      );
+      if (!moved.ok) return moved;
+      return run(
+        (client) => (reason
+          ? client.from('class_postponement_reasons').upsert({ postponement_id: id, reason })
+          : client.from('class_postponement_reasons').delete().eq('postponement_id', id)),
+        done,
+      );
+    },
+
+    /** IN_USE when the class has marks; OVERLAP when something took the original slot. */
+    undoPostponement: (id) => run(
+      touching((client) => client.from('class_postponements').delete().eq('id', id)),
+      done,
+    ),
+
+    /** What occupies the room in the new hours: `{ kind, label, startsAt, endsAt }`. */
+    postponementClashes: ({
+      date, startsAt, endsAt, excludeId,
+    }) => run(
+      (client) => client.rpc('admin_single_class_clashes', {
+        p_day: date, p_starts_at: startsAt, p_ends_at: endsAt, p_exclude: excludeId ?? null,
+      }),
+      (rows) => (rows ?? []).map((r) => ({
+        kind: r.kind,
+        label: r.label,
+        startsAt: r.starts_at.slice(0, 5),
+        endsAt: r.ends_at.slice(0, 5),
+      })),
+    ),
+
+    /** The ids of the plans marked "Por la postergación" for one postponement. */
+    listPostponementMisses: (postponementId) => run(
+      (client) => client.from('postponement_misses').select('plan_id').eq('postponement_id', postponementId),
+      (rows) => (rows ?? []).map((r) => r.plan_id),
     ),
 
     removeCycle: (id) => run(touching((client) => client.from('course_cycles').delete().eq('id', id)), done),

@@ -329,3 +329,42 @@ export const bannerText = (pending, dates) => {
     ? `Falta registrar 1 acuerdo ${where}.`
     : `Faltan por registrar ${pending} acuerdos ${where}.`;
 };
+
+// Postponing a class (odd/tasks/class-postponements T3, S5 S6 S8).
+export const POSTPONE_CLASS = 'Postergar';
+export const POSTPONE_CLASS_FORM = 'Postergar clase';
+export const POSTPONED_CLASS = 'Postergada';
+export const UNDO_POSTPONEMENT = 'Deshacer';
+export const FIELD_NEW_DATE = 'Nueva fecha';
+export const POSTPONE_DATE_REQUIRED = 'Indica la nueva fecha.';
+export const POSTPONE_HOURS = 'La hora de fin va después de la de inicio.';
+export const POSTPONE_CLASH_HELP = 'Hay un solo salón: la clase no puede coincidir con otra clase, un alquiler o una clase suelta. Cambia la fecha o la hora.';
+export const POSTPONE_OVERLAP = 'Ese día y hora chocan con otra clase, un alquiler o una clase suelta. Cambia la fecha o la hora.';
+export const POSTPONE_MARKED = 'Esta clase ya tiene marcas o acuerdos de la postergación: quítalos antes de cambiarla, deshacerla o anularla.';
+export const UNDO_OVERLAP = 'Otra clase o un alquiler ocupa el horario original: no se puede deshacer la postergación.';
+export const POSTPONEMENTS_LOAD_ERROR = 'No pudimos cargar las clases postergadas. Inténtalo de nuevo.';
+export const MISS_PLAN_SUFFIX = ' · No vino por la postergación';
+export const MISS_NOTE = 'Aquí aparece quien marcaste «Por la postergación» en la asistencia de la clase postergada.';
+export const stillInRoom = (room) => `Sigue en el ${room}.`;
+export const enrolledLine = (n) => (n === 1
+  ? 'Al único inscrito. Para él sigue siendo una clase de su plan: solo cambian el día y la hora.'
+  : `A los ${n} inscritos. Para todos sigue siendo una clase de su plan: solo cambian el día y la hora.`);
+export const postponeNote = (date) => `Si alguien no puede ir el ${WEEKDAY.format(new Date(`${date}T00:00:00Z`))}, no tiene falta: en la asistencia márcalo «Por la postergación» y registra en «Acuerdos» lo que converses. Si recupera en otro horario, no cuenta para sus 2 recuperaciones.`;
+/** "miércoles 16". */
+const weekdayNumber = (date) => `${WEEKDAY.format(new Date(`${date}T00:00:00Z`))} ${Number(date.slice(8))}`;
+/** "del miércoles 16": where a moved class comes from. */
+export const postponedFrom = (date) => `del ${weekdayNumber(date)}`;
+/** "Pasa al sábado 19 de diciembre, 13:00–14:30". */
+export const passesTo = (p) => `Pasa al ${weekdayDay(p.newDate)}, ${p.newStartsAt}–${p.newEndsAt}`;
+export const postponedSubtitle = (p) => [
+  longClassLabel(p.newDate, p.newStartsAt), `Postergada ${postponedFrom(p.date)}`, p.reason,
+].filter(Boolean).join(' · ');
+export const postponedAgreementFor = (p) => `Por la clase postergada ${postponedFrom(p.date)} al ${longClassLabel(p.newDate, p.newStartsAt).toLowerCase()}, a la que no vino.`;
+export const postponedSummary = ({ total, agreed, pending }) => {
+  const registered = [
+    agreed && `${agreed} ${agreed === 1 ? 'acuerdo registrado' : 'acuerdos registrados'}`,
+    pending && pendingCountLabel(pending),
+  ].filter(Boolean).join(' y ');
+  const who = total === 1 ? '1 persona no vino por la postergación.' : `${total} personas no vinieron por la postergación.`;
+  return registered ? `${who} ${registered[0].toUpperCase()}${registered.slice(1)}.` : who;
+};

@@ -14,7 +14,8 @@ import AgreementForm from './AgreementForm';
 import {
   AGREEMENTS, AGREEMENT_STATES, CHANGE_AGREEMENT, CONFIRM_REMOVE_AGREEMENT, MAKEUP_BUTTON,
   REGISTER_AGREEMENT, REMOVE_AGREEMENT, REMOVE_AGREEMENT_QUESTION, CANCEL, affectedSummary,
-  COMPENSATION_IN_USE, dayMonth, errorMessage, longClassLabel,
+  COMPENSATION_IN_USE, MISS_NOTE, dayMonth, errorMessage, longClassLabel, postponedAgreementFor,
+  postponedSubtitle, postponedSummary,
 } from './coursesAdminCopy';
 
 const money = (n) => `S/ ${n.toFixed(2)}`;
@@ -29,8 +30,8 @@ function agreementLine(a) {
 }
 
 export default function CancellationAgreementsPanel({
-  cancellation = null, rows, courses, holidays, today, skipClasses, coursesAdmin, onClose,
-  onChanged,
+  cancellation = null, postponed = false, rows, courses, holidays, today, skipClasses,
+  coursesAdmin, onClose, onChanged,
 }) {
   // `{ row, agreement }` while the form is open.
   const [editing, setEditing] = useState(null);
@@ -84,16 +85,22 @@ export default function CancellationAgreementsPanel({
       title={editing ? REGISTER_AGREEMENT : AGREEMENTS}
       subtitle={cancellation && (editing
         ? `${editing.row.personName} · ${editing.row.planText}`
-        : [longClassLabel(cancellation.date, cancellation.startsAt), cancellation.reason]
-          .filter(Boolean).join(' · '))}
+        : (postponed && postponedSubtitle(cancellation))
+          || [longClassLabel(cancellation.date, cancellation.startsAt), cancellation.reason]
+            .filter(Boolean).join(' · '))}
       onClose={close}
     >
       {cancellation && editing && (
         <>
-          <p className="text-md agreements__for">{`Por la clase anulada del ${longClassLabel(cancellation.date, cancellation.startsAt).toLowerCase()}.`}</p>
+          <p className="text-md agreements__for">
+            {postponed
+              ? postponedAgreementFor(cancellation)
+              : `Por la clase anulada del ${longClassLabel(cancellation.date, cancellation.startsAt).toLowerCase()}.`}
+          </p>
           <AgreementForm
             key={editing.row.planId}
             cancellation={cancellation}
+            postponed={postponed}
             plan={editing.row}
             agreement={editing.agreement}
             coursesAdmin={coursesAdmin}
@@ -108,7 +115,7 @@ export default function CancellationAgreementsPanel({
       )}
       {cancellation && !editing && (
         <div className="agreements">
-          <p className="text-md">{affectedSummary(counts)}</p>
+          <p className="text-md">{postponed ? postponedSummary({ total: rows.length, ...counts }) : affectedSummary(counts)}</p>
           {message && <p className="courses-admin__alert text-md" role="alert">{message}</p>}
           {removing && (
             <div role="group" aria-label="Confirmar acuerdo" className="course-detail__confirm">
@@ -134,6 +141,7 @@ export default function CancellationAgreementsPanel({
               </li>
             ))}
           </ul>
+          {postponed && <p className="class-replacement__muted text-md" role="note">{MISS_NOTE}</p>}
           <SlideOverActions><Button onClick={close}>Cerrar</Button></SlideOverActions>
         </div>
       )}
@@ -142,13 +150,15 @@ export default function CancellationAgreementsPanel({
 }
 
 CancellationAgreementsPanel.propTypes = {
-  /** The cancelled class (with its `id`); null keeps the panel closed. */
+  /** The cancelled class (with `id`), or the postponement when `postponed`; null: closed. */
   cancellation: PropTypes.shape({
     id: PropTypes.string,
     date: PropTypes.string,
     startsAt: PropTypes.string,
     reason: PropTypes.string,
   }),
+  /** The class is a postponed one: its students are the marked ones, with their own wording. */
+  postponed: PropTypes.bool,
   /** Each affected plan: `affectedPlans` rows plus `planText` and `detail` lines. */
   rows: PropTypes.arrayOf(PropTypes.shape({
     planId: PropTypes.string, personName: PropTypes.string, state: PropTypes.string,

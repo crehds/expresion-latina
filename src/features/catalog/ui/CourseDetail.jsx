@@ -134,6 +134,7 @@ export default function CourseDetail({ courseId }) {
           courses={courses}
           holidays={holidays}
           teachers={data.teachers}
+          rooms={data.rooms}
           today={todayInLima(now)}
           coursesAdmin={coursesAdmin}
           onChanged={load}
