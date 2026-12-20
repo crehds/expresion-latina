@@ -13,7 +13,7 @@
 -- role`. The outer rollback undoes everything.
 begin;
 
-select plan(84);
+select plan(87);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -370,6 +370,33 @@ select throws_ok(
   '23503', 'the postponed class has marks: clear them first',
   'a postponed class with marks cannot be cancelled'
 );
+
+-- An absence alone also keeps the postponement (inserted directly: the class is in 2031).
+reset role;
+insert into public.class_postponements (id, course_id, date, starts_at, new_date, new_starts_at, new_ends_at)
+values ('f1400000-0000-0000-0000-0000000000f4', 'f1100000-0000-0000-0000-0000000000b1', '2031-03-31', '19:00',
+  '2031-04-05', '13:00', '14:30');
+insert into public.class_absences (plan_id, class_date, starts_at)
+values ('f1300000-0000-0000-0000-000000000005', '2031-03-31', '19:00');
+select throws_ok(
+  $$update public.class_postponements set new_starts_at = '15:00', new_ends_at = '16:30'
+    where id = 'f1400000-0000-0000-0000-0000000000f4'$$,
+  '23503', 'the postponed class has marks: clear them first',
+  'a postponed class with only an absence cannot be postponed again'
+);
+select throws_ok(
+  $$delete from public.class_postponements where id = 'f1400000-0000-0000-0000-0000000000f4'$$,
+  '23503', 'the postponed class has marks: clear them first',
+  'a postponed class with only an absence cannot be undone'
+);
+select throws_ok(
+  $$insert into public.class_cancellations (course_id, date, starts_at)
+    values ('f1100000-0000-0000-0000-0000000000b1', '2031-03-31', '19:00')$$,
+  '23503', 'the postponed class has marks: clear them first',
+  'a postponed class with only an absence cannot be cancelled'
+);
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"f1000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
 -- ---- D7: where a moved class shows ----
 select results_eq(

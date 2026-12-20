@@ -555,6 +555,11 @@ begin
   if private.class_cancelled (v_course, p_class_date, p_starts_at) then
     raise exception 'the class was cancelled' using errcode = '22023';
   end if;
+  -- Lock the class's postponement: moving or undoing it waits for this absence, and an
+  -- earlier move commits before the end below is read.
+  perform 1 from public.class_postponements m
+  where m.course_id = v_course and m.date = p_class_date and m.starts_at = p_starts_at
+  for share;
   if not private.class_ended (v_course, p_class_date, p_starts_at, v_ends, now()) then
     raise exception 'the class has not ended' using errcode = '23514';
   end if;
@@ -612,9 +617,11 @@ begin
   if v_cycle is null or not found then
     raise exception 'this is not a class of the plan' using errcode = '22023';
   end if;
+  -- For share, as admin_mark_absence: moving or undoing it waits for this mark.
   select m.id into v_postponement
   from public.class_postponements m
-  where m.course_id = v_course and m.date = p_class_date and m.starts_at = p_starts_at;
+  where m.course_id = v_course and m.date = p_class_date and m.starts_at = p_starts_at
+  for share;
   if not found then
     raise exception 'the class was not postponed' using errcode = '22023';
   end if;
