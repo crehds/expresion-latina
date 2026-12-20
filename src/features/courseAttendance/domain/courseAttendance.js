@@ -19,25 +19,50 @@ export function classEnded({ date, endsAt, now }) {
 }
 
 /**
- * Each class with `state` ('cancelled' when the course cancelled it, 'enrolled' before it ends,
- * 'absent' when marked, 'attended' after it ends unmarked: attendance is assumed) and
- * `recoveredOn` (`{ date, startsAt }` or null). `cancelled` is `[{ date, startsAt }]`.
+ * Each class with `state` ('cancelled' when the course cancelled it, 'postponed' when it moved,
+ * 'enrolled' before it ends, 'absent' when marked, 'attended' after it ends unmarked: attendance is
+ * assumed) and `recoveredOn` (`{ date, startsAt }` or null). `cancelled` is `[{ date, startsAt }]`.
+ *
+ * A postponed class (`postponements` `[{ id, date, startsAt, newDate, newStartsAt, newEndsAt }]`,
+ * the original key) stays the plan's class (S3): its row reads 'postponed' with `movedTo`, and the
+ * moved class follows as its own row at the new date and time, with `postponedFrom`. That row reads
+ * 'postponement-miss' when the plan has a mark in `misses` `[{ postponementId }]` (not an absence,
+ * S7), else 'absent' (absences keep the original key), 'attended' or 'enrolled' by the new end.
  */
 export function planClassStates({
-  classes, absences, makeups, cancelled = [], now,
+  classes, absences, makeups, cancelled = [], postponements = [], misses = [], now,
 }) {
   const absent = new Set(absences.map((a) => key(a.classDate, a.startsAt)));
   const off = new Set(cancelled.map((c) => key(c.date, c.startsAt)));
+  const moved = new Map(postponements.map((p) => [key(p.date, p.startsAt), p]));
+  const missed = new Set(misses.map((m) => m.postponementId));
   const recovered = new Map(makeups.map((m) => [key(m.missedDate, m.missedStartsAt),
     { date: m.makeupDate, startsAt: m.makeupStartsAt }]));
-  return classes.map((c) => {
+  const stateOf = (k, c, miss) => {
+    if (miss) return 'postponement-miss';
+    if (absent.has(k)) return 'absent';
+    return classEnded({ date: c.date, endsAt: c.endsAt, now }) ? 'attended' : 'enrolled';
+  };
+  const rows = classes.flatMap((c) => {
     const k = key(c.date, c.startsAt);
-    let state = 'enrolled';
-    if (off.has(k)) state = 'cancelled';
-    else if (absent.has(k)) state = 'absent';
-    else if (classEnded({ date: c.date, endsAt: c.endsAt, now })) state = 'attended';
-    return { ...c, state, recoveredOn: state === 'absent' ? recovered.get(k) ?? null : null };
+    const p = moved.get(k);
+    if (off.has(k)) return [{ ...c, state: 'cancelled', recoveredOn: null }];
+    if (!p) {
+      const state = stateOf(k, c, false);
+      return [{ ...c, state, recoveredOn: state === 'absent' ? recovered.get(k) ?? null : null }];
+    }
+    const to = { date: p.newDate, startsAt: p.newStartsAt, endsAt: p.newEndsAt };
+    const state = stateOf(k, to, missed.has(p.id));
+    return [
+      {
+        ...c, state: 'postponed', recoveredOn: null, movedTo: to,
+      },
+      {
+        ...to, state, recoveredOn: state === 'absent' ? recovered.get(k) ?? null : null, postponedFrom: { date: c.date, startsAt: c.startsAt },
+      },
+    ];
   });
+  return rows.sort((a, b) => key(a.date, a.startsAt).localeCompare(key(b.date, b.startsAt)));
 }
 
 /** `applies` only for a partial plan (S5); the others read `used`, `remaining` and `limit`. */

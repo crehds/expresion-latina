@@ -202,6 +202,30 @@ describe('AdminAttendance', () => {
     });
   });
 
+  describe('a postponed class of the week (odd/tasks/class-postponements S8)', () => {
+    // Monday 19 October 19:00 moved to Thursday 22 at 13:00-14:30; its link keeps the original key.
+    const MOVED = {
+      courseId: 'c-1', date: '2026-10-19', startsAt: '19:00', endsAt: '20:30', enrolled: 5, absences: 0, makeups: 0, newDate: THURSDAY, newStartsAt: '13:00', newEndsAt: '14:30',
+    };
+
+    it('lists it on its new day and time, says where it came from and opens it by its original key', async () => {
+      renderPage(answer([]), {
+        url: `${PAGE}?dias=${THURSDAY}`,
+        extra: {
+          ...catalogWith(),
+          courseAttendance: { summaries: vi.fn(async () => ok([MOVED])) },
+        },
+      });
+
+      const list = await screen.findByRole('list', { name: /Clases de jueves, 22 de octubre/ });
+      expect(within(list).getByText('13:00 a 14:30 · Salsa · Principiantes')).toBeInTheDocument();
+      expect(within(list).getByText('Postergada del lunes 19.')).toBeInTheDocument();
+      expect(within(list).getByRole('link', { name: 'Abrir la lista de Salsa · Principiantes, 13:00 a 14:30' }))
+        .toHaveAttribute('href', '/admin/attendance/class/c-1/2026-10-19/19:00');
+      expect(screen.queryByRole('button', { name: /lunes, 19 de octubre/ })).toBeNull();
+    });
+  });
+
   describe('the days of the week, one folded row each', () => {
     const SUMMARIES = [
       {

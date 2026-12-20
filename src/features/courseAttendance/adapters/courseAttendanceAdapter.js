@@ -1,7 +1,8 @@
 /**
  * The door to attendance by course (odd/tasks/business-model-d4-attendance S2-S8): the classes of
  * a range with their counts, one class's list, the admin's absences and make-ups, the absences and
- * make-ups of some plans (and removing a make-up), and the teacher linked to the signed-in account.
+ * make-ups of some plans, with their "Por la postergación" marks (and removing a make-up), and the
+ * teacher linked to the signed-in account.
  *
  * The database is the authority. Codes: 42501 FORBIDDEN (not the admin, or not the course's linked
  * teacher); P0002 NOT_FOUND (an unknown plan or absence); 22023 and 23514 INVALID (not a class of
@@ -22,6 +23,10 @@ const toSummary = (r) => ({
   enrolled: r.enrolled,
   absences: r.absences,
   makeups: r.makeups,
+  // Where a postponed class happens; null when not moved (the date and times above stay its key).
+  newDate: r.new_date ?? null,
+  newStartsAt: hhmm(r.new_starts_at),
+  newEndsAt: hhmm(r.new_ends_at),
 });
 
 const toRosterRow = (r) => ({
@@ -32,6 +37,7 @@ const toRosterRow = (r) => ({
   planKind: r.plan_kind,
   planClassCount: r.plan_class_count,
   absent: r.absent,
+  postponementMiss: r.postponement_miss ?? false,
   missed: r.missed_date ? { date: r.missed_date, startsAt: hhmm(r.missed_starts_at) } : null,
 });
 
@@ -75,6 +81,35 @@ export function createCourseAttendanceAdapter(getClient) {
 
     clearAbsence: (request) => run((client) => client.rpc('admin_clear_absence', classArgs(request)), done),
 
+    /** "Por la postergación", a mark that is not an absence (INVALID: not ended or not moved). */
+    markPostponementMiss: (request) => run(
+      (client) => client.rpc('admin_mark_postponement_miss', classArgs(request)),
+      done,
+    ),
+
+    clearPostponementMiss: (request) => run(
+      (client) => client.rpc('admin_clear_postponement_miss', classArgs(request)),
+      done,
+    ),
+
+    /** The move of the class keyed (date, startsAt): `{ id, newDate, ... }` or null. */
+    postponementOf: ({ courseId, date, startsAt }) => run(
+      (client) => client
+        .from('class_postponements')
+        .select('id, new_date, new_starts_at, new_ends_at')
+        .eq('course_id', courseId)
+        .eq('date', date)
+        .eq('starts_at', startsAt),
+      (rows) => (rows?.[0]
+        ? {
+          id: rows[0].id,
+          newDate: rows[0].new_date,
+          newStartsAt: hhmm(rows[0].new_starts_at),
+          newEndsAt: hhmm(rows[0].new_ends_at),
+        }
+        : null),
+    ),
+
     /** `missed` and `makeup` are `{ date, startsAt }`; returns `{ id }`. */
     recordMakeup: ({ planId, missed, makeup }) => run(
       (client) => client.rpc('admin_record_makeup', {
@@ -92,7 +127,11 @@ export function createCourseAttendanceAdapter(getClient) {
 
     /** Absences, make-ups and cancellation agreements of these plans (admin's or member's own). */
     forPlans: async (planIds) => {
-      if (!planIds.length) return ok({ absences: [], makeups: [], agreements: [] });
+      if (!planIds.length) {
+        return ok({
+          absences: [], makeups: [], agreements: [], misses: [],
+        });
+      }
       const absences = await run(
         (client) => client.from('class_absences').select('plan_id, class_date, starts_at').in('plan_id', planIds),
         (rows) => (rows ?? []).map(toAbsence),
@@ -109,11 +148,12 @@ export function createCourseAttendanceAdapter(getClient) {
       const agreements = await run(
         (client) => client
           .from('cancellation_agreements')
-          .select('plan_id, cancellation_id, kind, amount, method, refunded_on')
+          .select('plan_id, cancellation_id, postponement_id, kind, amount, method, refunded_on')
           .in('plan_id', planIds),
         (rows) => (rows ?? []).map((r) => ({
           planId: r.plan_id,
           cancellationId: r.cancellation_id,
+          postponementId: r.postponement_id ?? null,
           kind: r.kind,
           amount: r.amount == null ? null : Number(r.amount),
           method: r.method ?? null,
@@ -121,7 +161,20 @@ export function createCourseAttendanceAdapter(getClient) {
         })),
       );
       if (!agreements.ok) return agreements;
-      return ok({ absences: absences.data, makeups: makeups.data, agreements: agreements.data });
+      // The "Por la postergación" marks: `postponementId` is the catalog's class_postponements id.
+      const misses = await run(
+        (client) => client.from('postponement_misses').select('plan_id, postponement_id').in('plan_id', planIds),
+        (rows) => (rows ?? []).map((r) => ({
+          planId: r.plan_id, postponementId: r.postponement_id,
+        })),
+      );
+      if (!misses.ok) return misses;
+      return ok({
+        absences: absences.data,
+        makeups: makeups.data,
+        agreements: agreements.data,
+        misses: misses.data,
+      });
     },
 
     /** `{ teacherId }` of the teacher linked to this account, or null. */

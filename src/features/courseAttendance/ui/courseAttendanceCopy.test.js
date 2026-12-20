@@ -6,7 +6,7 @@ import {
 describe('courseAttendanceCopy', () => {
   it('names each class state as the mockups do', () => {
     expect(CLASS_STATE_LABEL).toEqual({
-      enrolled: 'Inscrito', attended: 'Asistió', absent: 'Falta', cancelled: 'Cancelada',
+      enrolled: 'Inscrito', attended: 'Asistió', absent: 'Falta', cancelled: 'Cancelada', postponed: 'Postergada', 'postponement-miss': 'No vino por la postergación',
     });
   });
 

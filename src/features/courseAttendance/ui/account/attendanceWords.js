@@ -15,6 +15,9 @@ export const shortDay = (isoDate) => (
   `${SHORT[weekdayOf(isoDate)]} ${dayNumber(isoDate)} de ${month(isoDate)}`
 );
 
+/** "miércoles 16": the weekday and the day of the month, as the postponement notes write it. */
+export const weekdayAndNumber = (isoDate) => `${LONG[weekdayOf(isoDate)]} ${dayNumber(isoDate)}`;
+
 /** "10 de diciembre". */
 export const dayAndMonth = (isoDate) => `${dayNumber(isoDate)} de ${month(isoDate)}`;
 

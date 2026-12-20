@@ -7,7 +7,7 @@ import { dayLabel } from '../../attendance/ui/attendanceCopy';
 
 /** A class's state (`planClassStates`) as a word. */
 export const CLASS_STATE_LABEL = {
-  enrolled: 'Inscrito', attended: 'Asistió', absent: 'Falta', cancelled: 'Cancelada',
+  enrolled: 'Inscrito', attended: 'Asistió', absent: 'Falta', cancelled: 'Cancelada', postponed: 'Postergada', 'postponement-miss': 'No vino por la postergación',
 };
 
 export const NO_MAKEUPS = 'Recuperaciones: no aplican';
