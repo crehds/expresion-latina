@@ -12,7 +12,7 @@
 -- role`. The outer rollback undoes everything.
 begin;
 
-select plan(58);
+select plan(66);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -136,6 +136,16 @@ select is(
 insert into public.class_cancellations (id, course_id, date, starts_at)
 values ('e8400000-0000-0000-0000-000000000024', 'e8100000-0000-0000-0000-0000000000a1', '2031-03-24', '19:00');
 
+-- a third cancellation: the room (2) is spent on the two earlier dates, so it stays
+insert into public.class_cancellations (id, course_id, date, starts_at)
+values ('e8400000-0000-0000-0000-000000000017', 'e8100000-0000-0000-0000-0000000000a1', '2031-03-17', '19:00');
+select is(
+  (select array_agg(c.class_date order by c.class_date) from private.plan_classes_of ('e8300000-0000-0000-0000-000000000001') c),
+  array['2031-03-03', '2031-03-24', '2031-03-31']::date[],
+  'when the room runs out, the third cancelled class stays in the plan'
+);
+delete from public.class_cancellations where id = 'e8400000-0000-0000-0000-000000000017';
+
 -- ---- the RPCs, as a member ----
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"e8000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
@@ -148,6 +158,15 @@ select throws_ok(
   $$select public.admin_remove_agreement(gen_random_uuid())$$,
   '42501', null, 'a member cannot remove an agreement'
 );
+select throws_ok(
+  $$insert into public.subscriptions (person_id, origin, source, status, amount)
+    select pe.id, 'compensation', 'admin', 'confirmed', 0 from public.people pe limit 1$$,
+  '42501', null, 'a member cannot insert a compensation subscription directly'
+);
+select throws_ok(
+  $$select private.plan_classes_of ('e8300000-0000-0000-0000-000000000001')$$,
+  '42501', null, 'a member cannot execute private.plan_classes_of'
+);
 
 -- ---- the RPCs, as the admin ----
 reset role;
@@ -155,6 +174,11 @@ set local role authenticated;
 set local request.jwt.claims to '{"sub":"e8000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
 -- and the shift seen through admin_mark_absence (the public interface)
+select is(
+  (select count(*)::integer from public.class_roster ('e8100000-0000-0000-0000-0000000000a1', '2031-03-31', '19:00') r
+   where r.plan_id = 'e8300000-0000-0000-0000-000000000001'),
+  1, 'class_roster lists the shifted plan on the date it shifted into'
+);
 select throws_ok(
   $$select public.admin_mark_absence('e8300000-0000-0000-0000-000000000001', '2031-03-10', '19:00')$$,
   '22023', 'this is not a class of the plan', 'a shifted class is no longer a class of the plan'
@@ -224,6 +248,12 @@ select throws_ok(
       'e8300000-0000-0000-0000-000000000007', 'makeup',
       '{"cycle_id":"e8110000-0000-0000-0000-0000000000b1","first_class":"2031-04-07","class_count":2}')$$,
   '22023', null, 'a make-up is exactly one class'
+);
+select throws_ok(
+  $$select public.admin_record_agreement('e8400000-0000-0000-0000-000000000010',
+      'e8300000-0000-0000-0000-000000000007', 'makeup',
+      '{"cycle_id":"e8110000-0000-0000-0000-0000000000b1","first_class":"2031-04-08","class_count":1}')$$,
+  '23514', null, 'a make-up must start on a class of the cycle'
 );
 select throws_ok(
   $$select public.admin_record_agreement('e8400000-0000-0000-0000-000000000010',
@@ -329,6 +359,26 @@ select is(
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"e8000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
+-- replacing a compensation with a refund deletes the compensation subscription
+select set_config('t.ag5', public.admin_record_agreement('e8400000-0000-0000-0000-000000000010',
+  'e8300000-0000-0000-0000-000000000003', 'compensation',
+  '{"cycle_id":"e8110000-0000-0000-0000-0000000000b1"}')::text, true);
+select set_config('t.sub5', (select a.compensation_id::text from public.cancellation_agreements a
+  where a.id = current_setting('t.ag5')::uuid), true);
+select is(
+  (select s.origin || ' ' || s.amount || ' ' || s.status || ' ' || s.source from public.subscriptions s
+   where s.id = current_setting('t.sub5')::uuid),
+  'compensation 0.00 confirmed admin', 'a compensation subscription is confirmed, S/ 0, origin compensation, by the admin'
+);
+select public.admin_record_agreement('e8400000-0000-0000-0000-000000000010',
+  'e8300000-0000-0000-0000-000000000003', 'refund', null, 5, 'qr', '2031-03-12');
+select is(
+  (select count(*)::integer from public.subscriptions s where s.id = current_setting('t.sub5')::uuid),
+  0, 'replacing a compensation with a refund deletes its subscription'
+);
+select public.admin_remove_agreement(a.id) from public.cancellation_agreements a
+where a.cancellation_id = 'e8400000-0000-0000-0000-000000000010' and a.plan_id = 'e8300000-0000-0000-0000-000000000003';
+
 -- remove: the agreement and its compensation subscription go; the class shifts again
 select throws_ok(
   $$select public.admin_remove_agreement(gen_random_uuid())$$,
@@ -375,6 +425,9 @@ select throws_ok(
 );
 select throws_ok(
   $$select count(*) from public.cancellation_agreement_notes$$, '42501', null, 'anon cannot read notes'
+);
+select throws_ok(
+  $$select public.admin_remove_agreement(gen_random_uuid())$$, '42501', null, 'anon cannot execute the RPCs'
 );
 
 reset role;
