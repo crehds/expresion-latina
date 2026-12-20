@@ -15,6 +15,9 @@ import '../css/session-card.css';
  * step larger, heavier and in the primary colour; the stylesheet does the last two),
  * because it is what a visitor scans the schedule for.
  *
+ * A replaced class keeps its titular and adds who gives it instead, linked the same way
+ * (odd/tasks/teacher-replacements S4).
+ *
  * `action` is whatever a page wants under the class (the attendance controls of a
  * signed-in member). It is rendered as the last child of the card, with no wrapper
  * of its own, so a card without one is the same markup as before.
@@ -26,9 +29,11 @@ import '../css/session-card.css';
  */
 function SessionCard({ session, action = undefined, teacherLink = undefined }) {
   const {
-    genre, slot, teacher, level, note,
+    genre, slot, teacher, level, note, replacement,
   } = session;
-  const link = teacher && (teacherLink?.(teacher) ?? { to: `/teachers/${teacher.id}` });
+  const linkOf = (person) => teacherLink?.(person) ?? { to: `/teachers/${person.id}` };
+  const link = teacher && linkOf(teacher);
+  const replacementLink = replacement && linkOf(replacement);
 
   return (
     <article className="session-card">
@@ -54,6 +59,16 @@ function SessionCard({ session, action = undefined, teacherLink = undefined }) {
 
       {note && <p className="text-sm session-card__note">{note}</p>}
 
+      {replacement && (
+        <p className="text-sm session-card__replacement">
+          {'Esta clase la dicta '}
+          <Link className="session-card__teacher" to={replacementLink.to} state={replacementLink.state}>
+            {replacement.name}
+          </Link>
+          {' en reemplazo.'}
+        </p>
+      )}
+
       {action}
     </article>
   );
@@ -72,6 +87,10 @@ SessionCard.propTypes = {
     }),
     level: PropTypes.string,
     note: PropTypes.string,
+    replacement: PropTypes.shape({
+      id: PropTypes.string.isRequired,
+      name: PropTypes.string,
+    }),
   }).isRequired,
   action: PropTypes.node,
   teacherLink: PropTypes.func,

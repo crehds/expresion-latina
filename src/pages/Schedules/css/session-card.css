@@ -54,6 +54,17 @@
   font-size: 1.3rem;
 }
 
+/* A replaced class (odd/tasks/teacher-replacements S4): a violet line under the titular. */
+.session-card__replacement {
+  margin: 0.6rem 0 0;
+  color: #e3d3f7;
+  font-size: 1.3rem;
+}
+
+.session-card__replacement .session-card__teacher {
+  color: inherit;
+}
+
 /* A rented course's class: plain text under the title, as the mockup draws it. */
 .session-card__guest {
   margin: 0;

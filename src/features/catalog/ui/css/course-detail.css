@@ -73,3 +73,33 @@
 .course-cycles__actions--locked {
   display: none;
 }
+
+/* A replaced class (odd/tasks/teacher-replacements S3): a violet chip and who gives it. */
+.class-replacement__state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3xs) var(--space-2xs);
+}
+
+.class-replacement__chip {
+  padding: 0.2rem 1rem;
+  border-radius: var(--radius-pill);
+  background: #302241;
+  color: #e3d3f7;
+  font-size: 1.3rem;
+  white-space: nowrap;
+}
+
+.class-replacement__muted {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.class-replacement__preview {
+  margin: 0;
+  padding: var(--space-2xs) var(--space-xs);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+}

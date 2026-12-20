@@ -1,5 +1,5 @@
 import {
-  RESULT_CODES, fail, ok, toResultCode,
+  RESULT_CODES, fail, isLostAnswer, ok, toResultCode,
 } from './resultCodes';
 
 describe('RESULT_CODES', () => {
@@ -217,5 +217,12 @@ describe('toResultCode', () => {
     ['a string', 'boom'],
   ])('maps %s to UNKNOWN', (_label, error) => {
     expect(toResultCode(error)).toBe('UNKNOWN');
+  });
+});
+
+describe('isLostAnswer', () => {
+  it('is true only for the failures after which a write may have happened', () => {
+    expect(Object.values(RESULT_CODES).filter(isLostAnswer))
+      .toEqual([RESULT_CODES.NETWORK, RESULT_CODES.UNKNOWN]);
   });
 });

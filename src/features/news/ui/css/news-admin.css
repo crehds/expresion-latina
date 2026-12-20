@@ -1,0 +1,270 @@
+/* Novedades, as the mockups Novedades and Movil-Novedades draw it. */
+.news-admin__lead {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+/* The two views are one joined control, with no visible legend. */
+.news-admin__views .chip-group__legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.news-admin__views .chip-group__chips {
+  align-self: flex-start;
+  flex-wrap: nowrap;
+  gap: var(--space-3xs);
+  padding: var(--space-3xs);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.news-admin__views .chip-group__label {
+  min-height: 4rem;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: 0.8rem;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.news-admin__views .chip-group__input:checked + .chip-group__label {
+  background: var(--neutral-700);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.news-admin__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.news-admin__row {
+  display: flex;
+  font-size: 1.5rem;
+  line-height: 1.45;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 2rem;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.news-admin__row:last-child {
+  border-bottom: 0;
+}
+
+.news-poster {
+  flex: none;
+  width: 5.6rem;
+  height: 7.2rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-overlay);
+  object-fit: cover;
+}
+
+.news-admin__text {
+  display: flex;
+  flex: 1 1 32rem;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.news-admin__description {
+  font-weight: 600;
+}
+
+.news-admin__row--expired .news-admin__description {
+  color: var(--neutral-200);
+}
+
+.news-admin__dates {
+  color: var(--text-secondary);
+  font-size: 1.4rem;
+}
+
+.news-admin__status {
+  box-sizing: border-box;
+  min-width: 9.6rem;
+  padding: 0.2rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  color: #e3d3f7;
+  font-size: 1.3rem;
+  text-align: center;
+}
+
+.news-admin__status--visible {
+  background: #302241;
+}
+
+.news-admin__status--scheduled {
+  border-color: var(--accent);
+}
+
+.news-admin__status--expired {
+  background: var(--neutral-700);
+  color: var(--neutral-200);
+}
+
+.news-admin__empty {
+  padding: var(--space-xl) var(--space-md);
+  font-weight: 600;
+  text-align: center;
+}
+
+/* A phone: each poster is a card, its state under its dates and its buttons below. */
+@media (max-width: 899.98px) {
+  .news-admin__views .chip-group__chips {
+    align-self: stretch;
+  }
+
+  .news-admin__views .chip-group__chip {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .news-admin__views .chip-group__label {
+    justify-content: center;
+    width: 100%;
+    min-height: 4.4rem;
+    padding: 0 var(--space-3xs);
+    font-size: 1.4rem;
+    white-space: nowrap;
+  }
+
+  .news-admin__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs);
+    border: 0;
+    background: transparent;
+  }
+
+  .news-admin__row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "poster text"
+      "poster status"
+      "actions actions";
+    gap: var(--space-3xs) var(--space-xs);
+    padding: 1.4rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--neutral-700);
+  }
+
+  .news-admin__poster {
+    grid-area: poster;
+    align-self: start;
+    background: var(--neutral-950);
+  }
+
+  .news-admin__text {
+    grid-area: text;
+  }
+
+  .news-admin__dates {
+    color: var(--neutral-200);
+    font-size: 1.3rem;
+  }
+
+  .news-admin__status {
+    grid-area: status;
+    align-self: start;
+    justify-self: start;
+    min-width: 0;
+  }
+
+  .news-admin__row .row-actions {
+    grid-area: actions;
+    margin-top: var(--space-2xs);
+  }
+}
+
+.news-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.news-form__poster {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.news-form__current {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+.news-form__drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2xs);
+  box-sizing: border-box;
+  min-height: 12rem;
+  padding: var(--space-sm);
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-md);
+  background: rgba(149, 83, 214, 0.12);
+  color: #e3d3f7;
+  font-size: 1.5rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.news-form__drop-title {
+  font-weight: 600;
+}
+
+.news-form__file {
+  max-width: 100%;
+  color: var(--neutral-200);
+  font: inherit;
+  font-size: 1.3rem;
+}
+
+.news-form__dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.news-form__dates > .field {
+  flex: 1 1 18rem;
+}
+
+.news-form__line {
+  margin: 0;
+  font-size: 1.5rem;
+  padding: var(--space-xs) 1.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--neutral-200);
+}
+
+.news-form__line--warning {
+  color: var(--mustard-100);
+}

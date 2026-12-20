@@ -298,8 +298,16 @@
 }
 
 .class-roster__teacher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
   color: #9a9aa6;
   font-size: 1.5rem;
+}
+
+.class-roster__replaced {
+  color: var(--att-soft, #d6d6dd);
 }
 
 .class-roster__chips {

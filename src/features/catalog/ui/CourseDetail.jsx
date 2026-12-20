@@ -131,6 +131,7 @@ export default function CourseDetail({ courseId }) {
         />
         <CourseClassDates
           course={course}
+          teachers={data.teachers}
           today={todayInLima(now)}
           coursesAdmin={coursesAdmin}
           onChanged={load}

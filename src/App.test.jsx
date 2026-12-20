@@ -48,10 +48,8 @@ describe('App mounted the way it is deployed', () => {
       </BrowserRouter>,
     );
 
-    // findAll, not find: the carousel wraps around, so it clones its slides.
-    const posters = await screen.findAllByRole('img', { name: 'Casting de la academia' });
-
-    expect(posters.length).toBeGreaterThan(0);
+    // The home page's own heading: it renders with or without a backend.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Expresión Latina' })).toBeInTheDocument();
   });
 });
 

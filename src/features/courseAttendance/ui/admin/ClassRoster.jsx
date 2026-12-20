@@ -2,7 +2,8 @@
  * One class's list for the admin (odd/tasks/business-model-d4-attendance S2, S3, S5): who is
  * enrolled, who makes the class up here, and the absence of each enrolled person. An absence can
  * be marked only once the class has ended, in Lima time; a make-up row has no "Faltó". The list is
- * read again after every change, so the screen shows what is stored.
+ * read again after every change, so the screen shows what is stored. "Reemplazo" records who gives
+ * this class instead of the titular, also once it happened (odd/tasks/teacher-replacements S3).
  */
 import PropTypes from 'prop-types';
 import {
@@ -20,6 +21,11 @@ import { weekdayOf } from '../../../../shared/limaCalendar';
 import { COPY_NAMES } from '../../../attendance/ui/attendanceCopy';
 import { shortDate } from '../../../subscriptions/ui/person/personCopy';
 import useCoursesCatalog from '../../../subscriptions/ui/admin/useCoursesCatalog';
+import useCoursesAdmin from '../../../catalog/composition/useCoursesAdmin';
+import ClassReplacementPanel from '../../../catalog/ui/ClassReplacementPanel';
+import {
+  REPLACED_CLASS, REPLACE_CLASS, REPLACE_TITLE, givenBy,
+} from '../../../catalog/ui/coursesAdminCopy';
 import useCourseAttendance from '../../composition/useCourseAttendance';
 import { classEnded } from '../../domain/courseAttendance';
 import { classDay } from '../courseAttendanceCopy';
@@ -133,6 +139,10 @@ export default function ClassRoster({ courseId, date, startsAt }) {
   const inBar = useAdminBar();
   const subscriptions = useSubscriptionsAdmin();
   const [plans, setPlans] = useState(null);
+  const coursesAdmin = useCoursesAdmin();
+  // Undefined while read (or when it failed): no state and no button until it is known.
+  const [replacement, setReplacement] = useState(undefined);
+  const [replacing, setReplacing] = useState(false);
   const mounted = useRef(true);
 
   const load = useCallback(async () => {
@@ -140,9 +150,18 @@ export default function ClassRoster({ courseId, date, startsAt }) {
     if (mounted.current) setState(result.ok ? { phase: 'ready', rows: result.data } : { phase: 'failed' });
   }, [service, courseId, date, startsAt]);
 
+  // shortcut: reads every replacement to find this class's; a filtered read when there are many.
+  const loadReplacement = useCallback(async () => {
+    const result = await coursesAdmin.listReplacements();
+    if (!mounted.current || !result.ok) return;
+    setReplacement(result.data.find((r) => r.courseId === courseId
+      && r.date === date && r.startsAt === startsAt) ?? null);
+  }, [coursesAdmin, courseId, date, startsAt]);
+
   useEffect(() => {
     mounted.current = true;
     if (service) load();
+    if (coursesAdmin) loadReplacement();
     if (subscriptions) {
       subscriptions.listDetails({})
         .then((result) => {
@@ -150,7 +169,7 @@ export default function ClassRoster({ courseId, date, startsAt }) {
         });
     }
     return () => { mounted.current = false; };
-  }, [service, load, subscriptions]);
+  }, [service, load, subscriptions, coursesAdmin, loadReplacement]);
 
   if (!service) return null;
 
@@ -204,7 +223,20 @@ export default function ClassRoster({ courseId, date, startsAt }) {
       <div className="class-roster__head">
         {!inBar && <h2 className="heading-sm" id="class-roster-title">{course.name}</h2>}
         <p className="class-roster__when">{dateLine(date, `${startsAt} a ${endsAt}`)}</p>
-        {teacher && <p className="class-roster__teacher">{teacher}</p>}
+        {(teacher || replacement !== undefined) && (
+          <p className="class-roster__teacher">
+            {teacher}
+            {replacement && (
+              <>
+                <span className="att-chip att-chip--violet">{REPLACED_CLASS}</span>
+                <span className="class-roster__replaced">{givenBy(catalog.teachers.find((t) => t.id === replacement.teacherId)?.name ?? replacement.teacherId)}</span>
+              </>
+            )}
+            {replacement !== undefined && (
+              <Button size="sm" aria-label={REPLACE_TITLE} onClick={() => setReplacing(true)}>{REPLACE_CLASS}</Button>
+            )}
+          </p>
+        )}
         <p className="class-roster__chips">
           <span className={`att-chip${ended ? '' : ' att-chip--violet'}`}>
             {ended ? HAPPENED : NOT_YET_HAPPENED}
@@ -278,6 +310,17 @@ export default function ClassRoster({ courseId, date, startsAt }) {
           {plans !== null && <EndingSection ending={ending} />}
         </div>
       </div>
+      {coursesAdmin && (
+        <ClassReplacementPanel
+          target={replacing ? { date, startsAt } : null}
+          course={course}
+          teachers={catalog.teachers}
+          replacement={replacement ?? null}
+          coursesAdmin={coursesAdmin}
+          onClose={() => setReplacing(false)}
+          onChanged={loadReplacement}
+        />
+      )}
     </section>
   );
 }

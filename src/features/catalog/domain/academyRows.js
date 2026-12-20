@@ -43,6 +43,10 @@ export function sessionsOnDates(rows, { dates, days }) {
   // A cancelled date leaves the schedule: same course, date and start (S7).
   const cancelled = new Set((rows.classCancellations ?? [])
     .map((c) => `${c.course_id}|${c.date}|${toMinute(c.starts_at)}`));
+  // A replaced class keeps its titular and also names who gives it
+  // (odd/tasks/teacher-replacements S4).
+  const replacedBy = new Map((rows.classReplacements ?? [])
+    .map((r) => [`${r.course_id}|${r.date}|${toMinute(r.starts_at)}`, r.teacher_id]));
 
   const dated = dates
     .flatMap((date) => rows.courses.flatMap((course) => {
@@ -54,17 +58,21 @@ export function sessionsOnDates(rows, { dates, days }) {
         .map((slot) => ({ slot, course, date }));
     }));
 
-  const sessions = dated.map(({ slot, course, date }) => ({
-    id: `${slot.id}:${date}`,
-    date,
-    dayId: dayIds.get(slot.weekday),
-    slotId: slotIdOf(toMinute(slot.starts_at), toMinute(slot.ends_at)),
-    genreId: course.genre_id,
-    teacherId: course.teacher_id,
-    level: course.level,
-    room: roomNames.get(course.room_id) ?? null,
-    note: course.note,
-  }));
+  const sessions = dated.map(({ slot, course, date }) => {
+    const replacementTeacherId = replacedBy.get(`${course.id}|${date}|${toMinute(slot.starts_at)}`);
+    return {
+      id: `${slot.id}:${date}`,
+      date,
+      dayId: dayIds.get(slot.weekday),
+      slotId: slotIdOf(toMinute(slot.starts_at), toMinute(slot.ends_at)),
+      genreId: course.genre_id,
+      teacherId: course.teacher_id,
+      level: course.level,
+      room: roomNames.get(course.room_id) ?? null,
+      note: course.note,
+      ...(replacementTeacherId ? { replacementTeacherId } : {}),
+    };
+  });
 
   const slots = new Map();
   dated.forEach(({ slot }) => {

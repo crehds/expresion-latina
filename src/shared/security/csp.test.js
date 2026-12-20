@@ -5,16 +5,22 @@ const BASE = [
   "script-src 'self' https://challenges.cloudflare.com",
   "style-src 'self' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data:",
-  'frame-src https://www.google.com https://challenges.cloudflare.com',
 ];
+const FRAME_SRC = 'frame-src https://www.google.com https://challenges.cloudflare.com';
 const TAIL = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
 ];
 
-const expected = (connectSrc) => [...BASE, connectSrc, ...TAIL].join('; ');
+// The Supabase origin, when there is one, serves the posters (img-src) and the API (connect-src).
+const expected = (origin) => [
+  ...BASE,
+  origin ? `img-src 'self' data: ${origin}` : "img-src 'self' data:",
+  FRAME_SRC,
+  origin ? `connect-src 'self' ${origin}` : "connect-src 'self'",
+  ...TAIL,
+].join('; ');
 
 const directive = (csp, name) => csp
   .split('; ')
@@ -37,14 +43,15 @@ describe('buildCsp', () => {
       "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; "
       + "style-src 'self' https://fonts.googleapis.com; "
       + "font-src 'self' https://fonts.gstatic.com data:; "
-      + "img-src 'self' data:; frame-src https://www.google.com https://challenges.cloudflare.com; "
+      + "img-src 'self' data: https://abc.supabase.co; "
+      + 'frame-src https://www.google.com https://challenges.cloudflare.com; '
       + "connect-src 'self' https://abc.supabase.co; object-src 'none'; "
       + "base-uri 'self'; form-action 'self'",
     );
   });
 
   it('works with no argument at all', () => {
-    expect(buildCsp()).toBe(expected("connect-src 'self'"));
+    expect(buildCsp()).toBe(expected(null));
   });
 
   it.each([undefined, null, '', '   ', '\t\n'])(
@@ -55,9 +62,15 @@ describe('buildCsp', () => {
     },
   );
 
+  it('lets the posters of the Supabase Storage load, and no other image origin', () => {
+    expect(directive(buildCsp({ supabaseUrl: 'http://127.0.0.1:54321/' }), 'img-src'))
+      .toBe("img-src 'self' data: http://127.0.0.1:54321");
+    expect(directive(buildCsp({ supabaseUrl: '' }), 'img-src')).toBe("img-src 'self' data:");
+  });
+
   it('keeps only the origin of a URL with a path', () => {
     expect(buildCsp({ supabaseUrl: 'https://abc.supabase.co/rest/v1/' }))
-      .toBe(expected("connect-src 'self' https://abc.supabase.co"));
+      .toBe(expected('https://abc.supabase.co'));
   });
 
   it('drops the query, the hash and any credentials', () => {

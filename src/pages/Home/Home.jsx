@@ -1,49 +1,46 @@
 import { Component } from 'react';
 
+import BackendContext from '../../shared/backend/BackendContext';
 import TeacherProfileOverlay from '../Teachers/components/TeacherProfileOverlay';
-import createAdaptedPoster from './adapters/posters';
-import FALLBACK_POSTERS from './api/fallbackPosters';
 import Hero from './components/Hero';
 import PosterStrip from './components/PosterStrip';
 import ReviewsStrip from './components/ReviewsStrip';
 import TodayStrip from './components/TodayStrip';
-import getPosters from './services/posters';
 
 import './css/home.css';
 
+/**
+ * The home page. Its "Novedades" are the posters the admin shows today
+ * (odd/tasks/news-admin S4): with none, or none that could be read, or no
+ * backend at all, the section is left out.
+ */
 export default class Home extends Component {
+  // eslint-disable-next-line react/static-property-placement -- a class reads one context this way
+  static contextType = BackendContext;
+
   constructor(props) {
     super(props);
     this.state = {
-      posters: FALLBACK_POSTERS,
+      posters: [],
     };
   }
 
   componentDidMount() {
-    this.abortController = new AbortController();
+    this.mounted = true;
     this.handlePosters();
   }
 
   componentWillUnmount() {
-    // handlePosters resolves after an await, so leaving the page mid-request
-    // would otherwise set state on an unmounted component.
-    this.abortController.abort();
+    // handlePosters resolves after an await: no state is set once the page is left.
+    this.mounted = false;
   }
 
   handlePosters = async () => {
-    try {
-      const posters = await getPosters({ signal: this.abortController.signal });
-      const adaptedPosters = posters.map(createAdaptedPoster).filter(Boolean);
-
-      // A successful but empty response is not a legitimate state for this
-      // site, so keep the bundled posters rather than emptying the carousel.
-      if (!adaptedPosters.length) return;
-
-      this.setState({ posters: adaptedPosters });
-    } catch (error) {
-      // The bundled posters are already on screen, so there is nothing to undo.
-      if (import.meta.env.DEV) console.warn(error.message);
-    }
+    const { services } = this.context;
+    const news = services?.news;
+    if (!news) return;
+    const result = await news.listVisible();
+    if (this.mounted && result.ok) this.setState({ posters: result.data });
   };
 
   render() {
@@ -58,12 +55,14 @@ export default class Home extends Component {
         <main className="home">
           <Hero />
 
-          <section className="home__posters" aria-labelledby="home-posters-heading">
-            <h2 className="heading-md home__posters-heading" id="home-posters-heading">
-              Novedades
-            </h2>
-            <PosterStrip posters={posters} />
-          </section>
+          {posters.length > 0 && (
+            <section className="home__posters" aria-labelledby="home-posters-heading">
+              <h2 className="heading-md home__posters-heading" id="home-posters-heading">
+                Novedades
+              </h2>
+              <PosterStrip posters={posters} />
+            </section>
+          )}
 
           <div className="home__band">
             <TodayStrip />

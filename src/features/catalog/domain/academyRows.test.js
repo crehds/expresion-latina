@@ -315,6 +315,34 @@ describe('rowsToAcademy, cancelled dates (S7) and rented courses (A1)', () => {
   });
 });
 
+describe('rowsToAcademy, teacher replacements (odd/tasks/teacher-replacements S4)', () => {
+  const replaced = (replacements) => map({ ...baseRows(), classReplacements: replacements });
+
+  it('names the replacement of the class with the same course, date and start, keeping the titular', () => {
+    const out = replaced([{
+      course_id: 'c1', date: '2026-12-07', starts_at: '19:00:00', teacher_id: 'b',
+    }]);
+    expect(out.sessions).toHaveLength(1);
+    expect(out.sessions[0]).toMatchObject({ teacherId: 'a', replacementTeacherId: 'b' });
+  });
+
+  it('leaves a class of another course, date or start as it was', () => {
+    const before = map(baseRows()).sessions;
+    const out = replaced([
+      {
+        course_id: 'other', date: '2026-12-07', starts_at: '19:00:00', teacher_id: 'b',
+      },
+      {
+        course_id: 'c1', date: '2026-12-14', starts_at: '19:00:00', teacher_id: 'b',
+      },
+      {
+        course_id: 'c1', date: '2026-12-07', starts_at: '18:00:00', teacher_id: 'b',
+      },
+    ]);
+    expect(out.sessions).toEqual(before);
+  });
+});
+
 describe('rowsToAcademy, single classes (delivery 5)', () => {
   const OFFER = {
     id: 'k1',
