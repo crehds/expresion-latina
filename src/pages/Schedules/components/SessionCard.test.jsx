@@ -206,4 +206,16 @@ describe('a class card with an action', () => {
 
     expect(withAction.container.innerHTML).toBe(bareHtml);
   });
+
+  it('shows a moved class struck through with where it goes, and the new day with where it came from', () => {
+    const { container, unmount } = renderCard({
+      movedTo: { date: '2026-12-19', startsAt: '13:00', endsAt: '14:30' },
+    });
+    expect(container.querySelector('.session-card__time--moved')).toBeInTheDocument();
+    expect(screen.getByText('Esta semana pasa al sábado 19 de diciembre, de 13:00 a 14:30.')).toBeInTheDocument();
+    unmount();
+
+    renderCard({ postponedFrom: { date: '2026-12-16', startsAt: '19:00' } });
+    expect(screen.getByText('Postergada del miércoles 16.')).toBeInTheDocument();
+  });
 });

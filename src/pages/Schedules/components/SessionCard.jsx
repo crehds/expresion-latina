@@ -3,6 +3,13 @@ import { Link } from 'react-router-dom';
 
 import '../css/session-card.css';
 
+// 'sábado 19 de diciembre' / 'miércoles 16' for an ISO date (odd/tasks/class-postponements S8).
+const LONG = new Intl.DateTimeFormat('es-PE', {
+  weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+});
+const SHORT = new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', timeZone: 'UTC' });
+const inWords = (format, date) => format.format(new Date(`${date}T00:00:00Z`)).replace(',', '');
+
 /**
  * One class. Used both in the day agenda and in the week columns, so it
  * carries no layout of its own beyond its internal stacking.
@@ -18,6 +25,9 @@ import '../css/session-card.css';
  * A replaced class keeps its titular and adds who gives it instead, linked the same way
  * (odd/tasks/teacher-replacements S4).
  *
+ * A postponed class shows its time struck through and where it goes on its original day,
+ * and "Postergada del …" on its new day (odd/tasks/class-postponements S8).
+ *
  * `action` is whatever a page wants under the class (the attendance controls of a
  * signed-in member). It is rendered as the last child of the card, with no wrapper
  * of its own, so a card without one is the same markup as before.
@@ -29,7 +39,7 @@ import '../css/session-card.css';
  */
 function SessionCard({ session, action = undefined, teacherLink = undefined }) {
   const {
-    genre, slot, teacher, level, note, replacement,
+    genre, slot, teacher, level, note, replacement, movedTo, postponedFrom,
   } = session;
   const linkOf = (person) => teacherLink?.(person) ?? { to: `/teachers/${person.id}` };
   const link = teacher && linkOf(teacher);
@@ -37,7 +47,7 @@ function SessionCard({ session, action = undefined, teacherLink = undefined }) {
 
   return (
     <article className="session-card">
-      <p className="text-md session-card__time">
+      <p className={`text-md session-card__time${movedTo ? ' session-card__time--moved' : ''}`}>
         <time dateTime={slot.start}>{slot.start}</time>
         {' – '}
         <time dateTime={slot.end}>{slot.end}</time>
@@ -54,6 +64,17 @@ function SessionCard({ session, action = undefined, teacherLink = undefined }) {
           )}
           {teacher && level ? ' · ' : ''}
           {level}
+        </p>
+      )}
+
+      {movedTo && (
+        <p className="text-sm session-card__moved">
+          {`Esta semana pasa al ${inWords(LONG, movedTo.date)}, de ${movedTo.startsAt} a ${movedTo.endsAt}.`}
+        </p>
+      )}
+      {postponedFrom && (
+        <p className="text-sm session-card__moved">
+          {`Postergada del ${inWords(SHORT, postponedFrom.date)}.`}
         </p>
       )}
 
@@ -87,6 +108,10 @@ SessionCard.propTypes = {
     }),
     level: PropTypes.string,
     note: PropTypes.string,
+    movedTo: PropTypes.shape({
+      date: PropTypes.string, startsAt: PropTypes.string, endsAt: PropTypes.string,
+    }),
+    postponedFrom: PropTypes.shape({ date: PropTypes.string }),
     replacement: PropTypes.shape({
       id: PropTypes.string.isRequired,
       name: PropTypes.string,

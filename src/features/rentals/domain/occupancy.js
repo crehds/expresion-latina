@@ -26,7 +26,7 @@ export function occupancyOf({
 }) {
   const slots = new Map(timeSlots.map((slot) => [slot.id, slot]));
   const classes = sessions
-    .filter((session) => session.date === date && session.room === room.name)
+    .filter((session) => session.date === date && session.room === room.name && !session.movedTo)
     .map((session) => ({
       kind: 'class',
       id: session.id,
