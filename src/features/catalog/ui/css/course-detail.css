@@ -103,3 +103,122 @@
   border-radius: var(--radius-md);
   color: var(--text-secondary);
 }
+
+/* Cancellation agreements (odd/tasks/cancellation-agreements S5): the banner over the classes. */
+.agreements-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+  margin-block-end: var(--space-xs);
+  padding: var(--space-2xs) var(--space-xs);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: #302241;
+}
+
+/* "A quiénes afecta" in the cancel panel. */
+.cancel-affects,
+.cancel-affects__group,
+.agreements,
+.agreements__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.cancel-affects__group p,
+.cancel-affects h3,
+.cancel-affects p {
+  margin: 0;
+}
+
+.cancel-affects__list,
+.agreements__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cancel-affects__list li {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The "Acuerdos" panel: one row per student with its state, a line and its action. */
+.agreements > p {
+  margin: 0;
+}
+
+.agreements__row {
+  padding: var(--space-2xs) var(--space-xs);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+}
+
+.agreements__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+}
+
+.agreements__who {
+  display: flex;
+  flex-direction: column;
+}
+
+.agreements__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+/* "Registrar acuerdo": the four kinds, each a pressed-or-not button with a line of help. */
+.agreement-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.agreement-kinds h3 {
+  margin: 0;
+}
+
+.agreement-kinds__group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-2xs);
+}
+
+.agreement-kind {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-2xs) var(--space-xs);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agreement-kind[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #302241;
+}
+
+.agreement-kind__label {
+  font-weight: 700;
+}
+
+.agreement-kind__hint {
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}

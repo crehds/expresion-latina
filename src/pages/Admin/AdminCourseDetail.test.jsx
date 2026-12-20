@@ -47,7 +47,7 @@ const DECEMBER = {
 
 function setup({
   catalog = CATALOG, courses = [COURSE], cycles = [NOVEMBER], admin = {}, path = '/admin/courses/c-1',
-  bar = null,
+  bar = null, students = null,
 } = {}) {
   const coursesAdmin = {
     listCourses: vi.fn(async () => ok(courses)),
@@ -65,10 +65,25 @@ function setup({
     listReplacements: vi.fn(async () => ok([])),
     saveReplacement: vi.fn(async () => ok({ id: 'r-9' })),
     removeReplacement: vi.fn(async () => ok()),
+    listAgreements: vi.fn(async () => ok([])),
+    recordAgreement: vi.fn(async () => ok('g-9')),
+    removeAgreement: vi.fn(async () => ok()),
     ...admin,
   };
   const services = {
-    catalog: { loadCatalog: vi.fn(async () => ok(catalog)) }, coursesAdmin,
+    catalog: { loadCatalog: vi.fn(async () => ok(catalog)) },
+    coursesAdmin,
+    // The confirmed subscriptions with their plans (`students`), for who a cancel affects.
+    ...(students ? {
+      subscriptionsAdmin: {
+        list: vi.fn(async () => ok(students.map((s) => ({
+          id: s.id, personFullName: s.name, status: s.status ?? 'confirmed',
+        })))),
+        listDetails: vi.fn(async () => ok(students.map((s) => ({
+          id: s.id, status: s.status ?? 'confirmed', plans: s.plans,
+        })))),
+      },
+    } : {}),
   };
   render(
     <BackendContext.Provider value={{ enabled: true, services }}>
@@ -785,5 +800,374 @@ describe('AdminCourseDetail on a phone', () => {
     expect(within(bar).getByRole('link', { name: 'Volver a cursos' })).toHaveClass('admin-bar__back');
     expect(within(bar).getByRole('button', { name: 'Eliminar curso' })).toBeInTheDocument();
     bar.remove();
+  });
+});
+
+describe('AdminCourseDetail cancellation agreements (odd/tasks/cancellation-agreements S5 S6)', () => {
+  // December 2026, Mon, Wed and Fri at 19:00: 2, 4, 7, 9, 11, 14, 16, 18, 21, 23, 25, 28 and 30.
+  const plan = (id, extra = {}) => ({
+    id, courseId: 'c-1', cycleId: 'y-2', firstClass: null, classCount: null, ...extra,
+  });
+  const STUDENTS = [
+    { id: 's-1', name: 'Luis Gómez Ríos', plans: [plan('p-1')] },
+    { id: 's-2', name: 'Ana Pérez Salas', plans: [plan('p-2', { firstClass: '2026-12-02', classCount: 6 })] },
+    { id: 's-3', name: 'Jorge Quispe Mamani', plans: [plan('p-3', { firstClass: '2026-12-02', classCount: 13 })] },
+    {
+      id: 's-4', name: 'Pending Person', status: 'pending', plans: [plan('p-4')],
+    },
+  ];
+  const CANCELLED = {
+    id: 'x-2', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Viaje de la profesora',
+  };
+  const REFUND = {
+    id: 'g-1',
+    cancellationId: 'x-2',
+    planId: 'p-1',
+    kind: 'refund',
+    compensationId: null,
+    amount: 20,
+    method: 'transfer',
+    refundedOn: '2026-12-15',
+    discountUsedBy: null,
+    note: 'Pidió el dinero',
+  };
+  const classes = () => section('Próximas clases');
+  const rowOf = (name) => within(classes()).getByRole('row', { name });
+  const ready = async () => within(await screen.findByRole('region', { name: 'Próximas clases' }))
+    .findByRole('row', { name: /7 de diciembre de 2026/ });
+  const withCancelled = (extra = {}) => setup({
+    cycles: [DECEMBER],
+    students: STUDENTS,
+    admin: { listCancellations: vi.fn(async () => ok([CANCELLED])), ...extra },
+  });
+  const openList = async (user) => {
+    await ready();
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Acuerdos 7 de diciembre/ })).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: /^Acuerdos 7 de diciembre/ }));
+    return screen.getByRole('dialog', { name: 'Acuerdos' });
+  };
+  const openForm = async (user, name) => {
+    const panel = await openList(user);
+    await user.click(within(panel).getByRole('button', { name }));
+    return screen.getByRole('form', { name: 'Registrar acuerdo' });
+  };
+
+  it('previews who shifts and who needs an agreement before the class is cancelled', async () => {
+    const { user } = setup({ cycles: [DECEMBER], students: STUDENTS });
+    await ready();
+    await user.click(within(rowOf(/7 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    const form = screen.getByRole('form', { name: 'Anular clase' });
+    const affects = await within(form).findByRole('region', { name: 'A quiénes afecta' });
+    expect(within(form).getByText('Lunes 7 de diciembre de 2026, 19:00')).toBeInTheDocument();
+    const [shifted, pending] = within(affects).getAllByRole('list');
+    expect(within(affects).getByText('Se les corre una clase, sin que hagas nada')).toBeInTheDocument();
+    expect(shifted).toHaveTextContent('Ana Pérez Salas');
+    expect(shifted).toHaveTextContent('Plan de 6 clases: ahora termina el 16 de diciembre.');
+    expect(within(affects).getByText('Necesitan un acuerdo')).toBeInTheDocument();
+    expect(pending).toHaveTextContent('Luis Gómez Ríos');
+    expect(pending).toHaveTextContent('Mes completo.');
+    expect(pending).toHaveTextContent('Jorge Quispe Mamani');
+    expect(pending).toHaveTextContent('Plan de 13 clases: ya termina el 30 de diciembre, el último día del ciclo.');
+    expect(affects).toHaveTextContent('Después de anularla, registra en «Acuerdos» lo que converses con cada uno.');
+    expect(affects).not.toHaveTextContent('Pending Person');
+  });
+
+  it('says nothing about who is affected when nobody is, and cancels as before', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [DECEMBER], students: [] });
+    await ready();
+    await user.click(within(rowOf(/7 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    const form = screen.getByRole('form', { name: 'Anular clase' });
+    expect(within(form).queryByText('A quiénes afecta')).not.toBeInTheDocument();
+    await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
+    await waitFor(() => expect(coursesAdmin.cancelClassDate).toHaveBeenCalledWith({
+      courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: null,
+    }));
+  });
+
+  it('counts the agreements a cancelled class still needs and offers "Acuerdos"', async () => {
+    withCancelled();
+    const row = await ready();
+    await waitFor(() => expect(row).toHaveTextContent('2 acuerdos por registrar'));
+    expect(row).toHaveTextContent('Anulada');
+    expect(within(row).getByRole('button', { name: 'Acuerdos 7 de diciembre de 2026, 19:00' })).toBeInTheDocument();
+    expect(within(rowOf(/9 de diciembre de 2026/)).queryByRole('button', { name: /^Acuerdos/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps "Acuerdos" but no count once every agreement is recorded', async () => {
+    setup({
+      cycles: [DECEMBER],
+      students: STUDENTS,
+      admin: {
+        listCancellations: vi.fn(async () => ok([CANCELLED])),
+        listAgreements: vi.fn(async () => ok([REFUND, { ...REFUND, id: 'g-3', planId: 'p-3' }])),
+      },
+    });
+    const row = await ready();
+    await waitFor(() => expect(within(row).getByRole('button', { name: /^Acuerdos/ })).toBeInTheDocument());
+    expect(row).not.toHaveTextContent('por registrar');
+    expect(screen.queryByRole('status', { name: '' })).toBeNull();
+  });
+
+  it('shows a banner while an agreement is missing, also for a past class, and opens its panel', async () => {
+    const PAST = {
+      id: 'x-1',
+      courseId: 'c-1',
+      date: '2026-11-16',
+      startsAt: '19:00',
+      reason: null,
+    };
+    const { user } = setup({
+      cycles: [NOVEMBER, DECEMBER],
+      students: [{ id: 's-9', name: 'Rosa Lima', plans: [plan('p-9', { cycleId: 'y-1' })] }],
+      admin: { listCancellations: vi.fn(async () => ok([PAST])) },
+    });
+    const banner = await screen.findByText(
+      'Falta registrar 1 acuerdo de la clase anulada del 16 de noviembre.',
+    );
+    expect(banner.closest('[role="status"]')).toBeInTheDocument();
+    await user.click(within(banner.closest('[role="status"]')).getByRole('button', { name: 'Ver acuerdos' }));
+    const panel = screen.getByRole('dialog', { name: 'Acuerdos' });
+    expect(panel).toHaveTextContent('Rosa Lima');
+    expect(panel).toHaveTextContent('Por registrar');
+  });
+
+  it('shows no banner when nothing is owed', async () => {
+    setup({ cycles: [DECEMBER], students: STUDENTS });
+    await ready();
+    expect(screen.queryByRole('button', { name: 'Ver acuerdos' })).not.toBeInTheDocument();
+  });
+
+  it('lists the affected students with where each stands and what was agreed', async () => {
+    const { user } = setup({
+      cycles: [DECEMBER],
+      students: STUDENTS,
+      admin: {
+        listCancellations: vi.fn(async () => ok([CANCELLED])),
+        listAgreements: vi.fn(async () => ok([REFUND])),
+      },
+    });
+    const panel = await openList(user);
+    const rows = within(panel).getAllByRole('listitem');
+    expect(panel).toHaveTextContent('Lunes 7 de diciembre de 2026, 19:00 · Viaje de la profesora');
+    expect(panel).toHaveTextContent('A 1 se les corrió una clase. 1 acuerdo registrado y 1 por registrar.');
+    expect(rows).toHaveLength(3); // pending, agreed, shifted
+    expect(rows[0]).toHaveTextContent('Jorge Quispe Mamani');
+    expect(rows[0]).toHaveTextContent('Por registrar');
+    expect(within(rows[0]).getByRole('button', { name: 'Registrar acuerdo con Jorge Quispe Mamani' })).toBeInTheDocument();
+    expect(rows[1]).toHaveTextContent('Luis Gómez Ríos');
+    expect(rows[1]).toHaveTextContent('Acordado');
+    expect(rows[1]).toHaveTextContent('Devolución de S/ 20.00 por transferencia, el 15 de diciembre.');
+    expect(within(rows[1]).getByRole('button', { name: 'Cambiar el acuerdo con Luis Gómez Ríos' })).toBeInTheDocument();
+    expect(rows[2]).toHaveTextContent('Ana Pérez Salas');
+    expect(rows[2]).toHaveTextContent('Se corrió');
+    expect(rows[2]).toHaveTextContent('Ahora termina el 16 de diciembre.');
+    expect(within(rows[2]).getByRole('button', { name: 'Ana Pérez Salas recupera en otro horario' })).toBeInTheDocument();
+  });
+
+  describe('"Registrar acuerdo"', () => {
+    const kind = (form, name) => within(form).getByRole('button', { name: new RegExp(`^${name}`) });
+
+    it('has the four kinds as pressed buttons, the make-up first', async () => {
+      const { user } = withCancelled();
+      const form = await openForm(user, 'Registrar acuerdo con Luis Gómez Ríos');
+      expect(kind(form, 'Recupera en otro horario')).toHaveAttribute('aria-pressed', 'true');
+      await user.click(kind(form, 'Devolución'));
+      expect(kind(form, 'Devolución')).toHaveAttribute('aria-pressed', 'true');
+      expect(kind(form, 'Recupera en otro horario')).toHaveAttribute('aria-pressed', 'false');
+      expect(kind(form, 'Clases sin costo')).toBeInTheDocument();
+      expect(kind(form, 'Descuento en el próximo pago')).toBeInTheDocument();
+    });
+
+    it('records a make-up in a class of this course', async () => {
+      const { user, coursesAdmin } = withCancelled();
+      const form = await openForm(user, 'Registrar acuerdo con Luis Gómez Ríos');
+      const choose = within(form).getByLabelText('Clase');
+      expect(within(choose).queryByRole('option', { name: /7 de diciembre/ })).not.toBeInTheDocument(); // cancelled
+      await user.selectOptions(choose, 'Salsa · Básico — miércoles 9 de diciembre, 19:00');
+      await user.type(within(form).getByLabelText('Nota interna (opcional)'), '  Prefiere bachata ');
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      await waitFor(() => expect(coursesAdmin.recordAgreement).toHaveBeenCalledWith({
+        cancellationId: 'x-2',
+        planId: 'p-1',
+        kind: 'makeup',
+        compensation: { cycleId: 'y-2', firstClass: '2026-12-09', classCount: 1 },
+        note: 'Prefiere bachata',
+      }));
+      await waitFor(() => expect(screen.queryByRole('form', { name: 'Registrar acuerdo' })).not.toBeInTheDocument());
+      expect(coursesAdmin.listAgreements.mock.calls.length).toBeGreaterThan(1);
+    });
+
+    it('asks for the class before sending a make-up', async () => {
+      const { user, coursesAdmin } = withCancelled();
+      const form = await openForm(user, 'Registrar acuerdo con Luis Gómez Ríos');
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      expect(within(form).getByText('Elige una clase.')).toBeInTheDocument();
+      expect(coursesAdmin.recordAgreement).not.toHaveBeenCalled();
+    });
+
+    it('records free classes: a number of classes from a date, or the whole cycle', async () => {
+      const { user, coursesAdmin } = withCancelled();
+      const form = await openForm(user, 'Registrar acuerdo con Luis Gómez Ríos');
+      await user.click(kind(form, 'Clases sin costo'));
+      await user.selectOptions(within(form).getByLabelText('Clases'), '2 clases');
+      await user.selectOptions(within(form).getByLabelText('Desde'), 'viernes 4 de diciembre');
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      await waitFor(() => expect(coursesAdmin.recordAgreement).toHaveBeenCalledWith({
+        cancellationId: 'x-2',
+        planId: 'p-1',
+        kind: 'compensation',
+        compensation: { cycleId: 'y-2', firstClass: '2026-12-04', classCount: 2 },
+        note: null,
+      }));
+      await waitFor(() => expect(screen.queryByRole('form', { name: 'Registrar acuerdo' })).not.toBeInTheDocument());
+      const again = await openForm(user, 'Registrar acuerdo con Luis Gómez Ríos');
+      await user.click(kind(again, 'Clases sin costo'));
+      await user.selectOptions(within(again).getByLabelText('Clases'), 'Todo el ciclo');
+      expect(within(again).queryByLabelText('Desde')).not.toBeInTheDocument();
+      await user.click(within(again).getByRole('button', { name: 'Guardar acuerdo' }));
+      await waitFor(() => expect(coursesAdmin.recordAgreement).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kind: 'compensation', compensation: { cycleId: 'y-2', firstClass: null, classCount: null },
+        }),
+      ));
+    });
+
+    it('records a discount', async () => {
+      const { user, coursesAdmin } = withCancelled();
+      const form = await openForm(user, 'Registrar acuerdo con Luis Gómez Ríos');
+      await user.click(kind(form, 'Descuento en el próximo pago'));
+      await user.type(within(form).getByLabelText('Monto del descuento'), '20.5');
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      await waitFor(() => expect(coursesAdmin.recordAgreement).toHaveBeenCalledWith({
+        cancellationId: 'x-2', planId: 'p-1', kind: 'discount', amount: 20.5, note: null,
+      }));
+    });
+
+    it('records a refund with its method and date', async () => {
+      const { user, coursesAdmin } = withCancelled();
+      const form = await openForm(user, 'Registrar acuerdo con Luis Gómez Ríos');
+      await user.click(kind(form, 'Devolución'));
+      await user.type(within(form).getByLabelText('Monto devuelto'), '20');
+      await user.selectOptions(within(form).getByLabelText('Medio'), 'Transferencia');
+      fireEvent.change(within(form).getByLabelText('Fecha'), { target: { value: '2026-12-15' } });
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      await waitFor(() => expect(coursesAdmin.recordAgreement).toHaveBeenCalledWith({
+        cancellationId: 'x-2',
+        planId: 'p-1',
+        kind: 'refund',
+        amount: 20,
+        method: 'transfer',
+        refundedOn: '2026-12-15',
+        note: null,
+      }));
+    });
+
+    it.each(['0', '-5', 'abc', '10.123', ''])('refuses the amount "%s" without calling the adapter', async (amount) => {
+      const { user, coursesAdmin } = withCancelled();
+      const form = await openForm(user, 'Registrar acuerdo con Luis Gómez Ríos');
+      await user.click(kind(form, 'Devolución'));
+      if (amount) await user.type(within(form).getByLabelText('Monto devuelto'), amount);
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      expect(within(form).getByText('Indica un monto mayor que cero, con hasta 2 decimales.')).toBeInTheDocument();
+      expect(coursesAdmin.recordAgreement).not.toHaveBeenCalled();
+    });
+
+    it('refuses a note over 500 characters', async () => {
+      const { user, coursesAdmin } = withCancelled();
+      const form = await openForm(user, 'Registrar acuerdo con Luis Gómez Ríos');
+      await user.click(kind(form, 'Descuento en el próximo pago'));
+      await user.type(within(form).getByLabelText('Monto del descuento'), '10');
+      fireEvent.change(within(form).getByLabelText('Nota interna (opcional)'), { target: { value: 'x'.repeat(501) } });
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      expect(within(form).getByText('La nota puede tener hasta 500 caracteres.')).toBeInTheDocument();
+      expect(coursesAdmin.recordAgreement).not.toHaveBeenCalled();
+    });
+
+    it('shows the fixed message of a refused agreement and keeps the form', async () => {
+      const { user } = withCancelled({ recordAgreement: vi.fn(async () => fail('INVALID')) });
+      const form = await openForm(user, 'Registrar acuerdo con Luis Gómez Ríos');
+      await user.click(kind(form, 'Descuento en el próximo pago'));
+      await user.type(within(form).getByLabelText('Monto del descuento'), '10');
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      expect(await within(form).findByText('Revisa los datos: alguno no es válido.')).toBeInTheDocument();
+    });
+
+    it('turns a shifted plan into a make-up', async () => {
+      const { user, coursesAdmin } = withCancelled();
+      const form = await openForm(user, 'Ana Pérez Salas recupera en otro horario');
+      expect(kind(form, 'Recupera en otro horario')).toHaveAttribute('aria-pressed', 'true');
+      await user.selectOptions(
+        within(form).getByLabelText('Clase'),
+        'Salsa · Básico — viernes 11 de diciembre, 19:00',
+      );
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      await waitFor(() => expect(coursesAdmin.recordAgreement).toHaveBeenCalledWith(
+        expect.objectContaining({
+          planId: 'p-2', kind: 'makeup', compensation: { cycleId: 'y-2', firstClass: '2026-12-11', classCount: 1 },
+        }),
+      ));
+    });
+
+    it('comes back to the list on "Cancelar"', async () => {
+      const { user } = withCancelled();
+      const form = await openForm(user, 'Registrar acuerdo con Luis Gómez Ríos');
+      await user.click(within(form).getByRole('button', { name: 'Cancelar' }));
+      expect(screen.getByRole('dialog', { name: 'Acuerdos' })).toBeInTheDocument();
+    });
+  });
+
+  describe('changing and removing an agreement', () => {
+    const agreed = (extra = {}) => withCancelled({
+      listAgreements: vi.fn(async () => ok([REFUND])),
+      ...extra,
+    });
+
+    it('opens the form filled with what was agreed and records the change', async () => {
+      const { user, coursesAdmin } = agreed();
+      const form = await openForm(user, 'Cambiar el acuerdo con Luis Gómez Ríos');
+      expect(within(form).getByRole('button', { name: /^Devolución/ })).toHaveAttribute('aria-pressed', 'true');
+      expect(within(form).getByLabelText('Monto devuelto')).toHaveValue('20.00');
+      expect(within(form).getByLabelText('Medio')).toHaveValue('transfer');
+      expect(within(form).getByLabelText('Fecha')).toHaveValue('2026-12-15');
+      expect(within(form).getByLabelText('Nota interna (opcional)')).toHaveValue('Pidió el dinero');
+      fireEvent.change(within(form).getByLabelText('Monto devuelto'), { target: { value: '25' } });
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      await waitFor(() => expect(coursesAdmin.recordAgreement).toHaveBeenCalledWith(
+        expect.objectContaining({
+          planId: 'p-1', kind: 'refund', amount: 25, method: 'transfer', refundedOn: '2026-12-15', note: 'Pidió el dinero',
+        }),
+      ));
+    });
+
+    it('asks before removing, and removes after the confirmation', async () => {
+      const { user, coursesAdmin } = agreed();
+      const panel = await openList(user);
+      await user.click(within(panel).getByRole('button', { name: 'Quitar el acuerdo con Luis Gómez Ríos' }));
+      expect(coursesAdmin.removeAgreement).not.toHaveBeenCalled();
+      const confirm = within(panel).getByRole('group', { name: 'Confirmar acuerdo' });
+      expect(confirm).toHaveTextContent('¿Quitar el acuerdo con Luis Gómez Ríos?');
+      await user.click(within(confirm).getByRole('button', { name: 'Cancelar' }));
+      expect(coursesAdmin.removeAgreement).not.toHaveBeenCalled();
+      await user.click(within(panel).getByRole('button', { name: 'Quitar el acuerdo con Luis Gómez Ríos' }));
+      await user.click(within(panel).getByRole('button', { name: 'Quitar' }));
+      await waitFor(() => expect(coursesAdmin.removeAgreement).toHaveBeenCalledWith('g-1'));
+      await waitFor(() => expect(coursesAdmin.listAgreements.mock.calls.length).toBeGreaterThan(1));
+    });
+
+    it('shows the fixed message when the removal fails', async () => {
+      const { user } = agreed({ removeAgreement: vi.fn(async () => fail('NETWORK')) });
+      const panel = await openList(user);
+      await user.click(within(panel).getByRole('button', { name: 'Quitar el acuerdo con Luis Gómez Ríos' }));
+      await user.click(within(panel).getByRole('button', { name: 'Quitar' }));
+      expect(await within(panel).findByText('No hay conexión. Revisa tu internet e inténtalo de nuevo.')).toBeInTheDocument();
+    });
+  });
+
+  it('says a class with agreements must have them removed before it is restored', async () => {
+    const { user } = withCancelled({ restoreClassDate: vi.fn(async () => fail('IN_USE')) });
+    await ready();
+    await user.click(within(rowOf(/7 de diciembre de 2026/)).getByRole('button', { name: /^Restaurar/ }));
+    expect(await within(classes()).findByRole('alert'))
+      .toHaveTextContent('Esta clase tiene acuerdos registrados: quítalos antes de restaurarla.');
   });
 });
