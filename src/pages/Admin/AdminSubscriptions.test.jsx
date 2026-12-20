@@ -142,10 +142,13 @@ function FileStub() {
   return <p data-testid="file-state">{JSON.stringify(state?.back ?? null)}</p>;
 }
 
-function setup({ admin = {}, path = '/admin/subscriptions' } = {}) {
+function setup({
+  admin = {}, path = '/admin/subscriptions', agreements = [], useDiscount = undefined, list = LIST,
+  details = DETAILS,
+} = {}) {
   const subscriptionsAdmin = {
-    list: vi.fn(async () => ok(LIST)),
-    listDetails: vi.fn(async () => ok(DETAILS)),
+    list: vi.fn(async () => ok(list)),
+    listDetails: vi.fn(async () => ok(details)),
     confirm: vi.fn(async () => ok()),
     reject: vi.fn(async () => ok()),
     ...admin,
@@ -155,6 +158,11 @@ function setup({ admin = {}, path = '/admin/subscriptions' } = {}) {
     coursesAdmin: {
       listCourses: vi.fn(async () => ok(COURSES)),
       listCycles: vi.fn(async () => ok(CYCLES)),
+      listAgreements: vi.fn(async () => ok(agreements)),
+      listCancellations: vi.fn(async () => ok([{
+        id: 'k-1', courseId: 'c-1', date: '2026-12-14', startsAt: '19:00',
+      }])),
+      useDiscount: useDiscount ?? vi.fn(async () => ok()),
     },
     subscriptionsAdmin,
   };
@@ -174,7 +182,7 @@ function setup({ admin = {}, path = '/admin/subscriptions' } = {}) {
       </MemoryRouter>
     </BackendContext.Provider>,
   );
-  return { subscriptionsAdmin, user: userEvent.setup() };
+  return { subscriptionsAdmin, services, user: userEvent.setup() };
 }
 
 const names = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('link')[0].textContent);
@@ -252,6 +260,19 @@ describe('AdminSubscriptions filters', () => {
     const ana = screen.getByRole('row', { name: /Ana/ });
     expect(ana).toHaveTextContent('Salsa · Principiantes: Completo · 8 clases, diciembre');
     expect(ana).toHaveTextContent('Bachata · Intermedio: Completo · 9 clases, diciembre');
+  });
+
+  it('titles a compensation subscription "Compensación", not as a course (D5)', async () => {
+    const compensation = row('s9', 'Marta Paz', 'confirmed', { origin: 'compensation', source: 'admin', amount: 0 });
+    const { user } = setup({
+      admin: {
+        list: vi.fn(async () => ok([...LIST, compensation])),
+        listDetails: vi.fn(async () => ok([...DETAILS, detail('s9')])),
+      },
+    });
+    await screen.findByText('Bruno Salas Vidal');
+    await filter(user, 'Confirmadas');
+    expect(screen.getByRole('row', { name: /Marta/ })).toHaveTextContent('Compensación');
   });
 
   it('keeps an expired pending request out of Pendientes', async () => {
@@ -394,6 +415,74 @@ describe('AdminSubscriptions confirm', () => {
     pay(dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar inscripción' }));
     expect(await within(dialog).findByText('No pudimos guardar los cambios. Inténtalo de nuevo.')).toBeInTheDocument();
+  });
+});
+
+// odd/tasks/cancellation-agreements T5, D5: Carla (person-s2) has an open discount of S/ 20 for a
+// class of Salsa the academy cancelled; her earlier plan is on another row.
+describe('AdminSubscriptions confirm with a discount (D5)', () => {
+  const earlier = row('s8', 'Carla Mendoza Ruiz', 'confirmed', {
+    personId: 'person-s2', source: 'admin', amount: 100,
+  });
+  const discount = (extra = {}) => ({
+    id: 'g-1',
+    cancellationId: 'k-1',
+    planId: 'pl-8',
+    kind: 'discount',
+    amount: 20,
+    discountUsedBy: null,
+    ...extra,
+  });
+  const withEarlier = (agreements, useDiscount) => setup({
+    agreements,
+    useDiscount,
+    list: [...LIST, earlier],
+    details: [...DETAILS, detail('s8', { plans: [{ ...plan('c-1', 'y-1'), id: 'pl-8' }] })],
+  });
+  const NOTICE = 'Tiene un descuento de S/ 20.00 por la clase anulada del 14 de diciembre.';
+
+  it('tells the admin, lowers the amount, confirms and marks the discount as used', async () => {
+    const { user, subscriptionsAdmin, services } = withEarlier([discount()]);
+    const dialog = await openConfirm(user);
+    expect(within(dialog).getByText(NOTICE)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Monto')).toHaveValue('140');
+    pay(dialog, { amount: '140' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar inscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.confirm).toHaveBeenCalledWith({
+      id: 's2', amount: 140, payment: { amount: 140, method: 'transfer', paidOn: '2026-12-01' },
+    }));
+    await waitFor(() => expect(services.coursesAdmin.useDiscount)
+      .toHaveBeenCalledWith({ agreementId: 'g-1', subscriptionId: 's2' }));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+  });
+
+  it('says the discount stayed pending when marking it fails, with no way to confirm twice', async () => {
+    const { user, subscriptionsAdmin } = withEarlier([discount()], vi.fn(async () => ({ ok: false, code: 'INVALID' })));
+    const dialog = await openConfirm(user);
+    pay(dialog, { amount: '140' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar inscripción' }));
+    expect(await within(dialog).findByRole('alert'))
+      .toHaveTextContent('La suscripción quedó creada, pero el descuento sigue pendiente.');
+    expect(within(dialog).queryByRole('button', { name: 'Confirmar inscripción' })).toBeNull();
+    expect(subscriptionsAdmin.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['no agreements', []],
+    ['a used discount', [discount({ discountUsedBy: 's-9' })]],
+    ['a refund', [discount({ kind: 'refund' })]],
+    ['a discount of another person', [discount({ planId: 'p-c-2' })]],
+  ])('changes nothing with %s', async (_name, agreements) => {
+    const { user, subscriptionsAdmin, services } = withEarlier(agreements);
+    const dialog = await openConfirm(user);
+    expect(within(dialog).queryByText(/Tiene un descuento/)).toBeNull();
+    expect(within(dialog).getByLabelText('Monto')).toHaveValue('160');
+    pay(dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar inscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.confirm).toHaveBeenCalledWith({
+      id: 's2', payment: { amount: 160, method: 'transfer', paidOn: '2026-12-01' },
+    }));
+    expect(services.coursesAdmin.useDiscount).not.toHaveBeenCalled();
   });
 });
 

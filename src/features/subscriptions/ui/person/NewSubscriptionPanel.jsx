@@ -48,7 +48,7 @@ function planError(p) {
 }
 
 function Form({
-  personId, courses, cycles, onClose, onCreated,
+  personId, courses, cycles, discounts, onUseDiscount, onClose, onCreated,
 }) {
   const admin = useSubscriptionsAdmin();
   const [origin, setOrigin] = useState('course');
@@ -63,6 +63,7 @@ function Form({
   const [errors, setErrors] = useState({});
   const [refusal, setRefusal] = useState('');
   const [saving, setSaving] = useState(false);
+  const [created, setCreated] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -86,13 +87,18 @@ function Form({
   }
   let priceNote = null;
   if (price !== null) priceNote = origin === 'package' ? COPY.packagePrice(price) : COPY.fullCyclePrice(price);
+  // shortcut: the oldest open discount of a chosen course; the others wait for later subscriptions.
+  const discount = discounts.find((d) => courseIds.includes(d.courseId)) ?? null;
+  const typed = amount === '' ? null : Number(amount);
+  const base = needsAmount ? typed : price;
+  const discounted = discount && base !== null ? Math.max(0, base - discount.amount) : base;
   let amountHint;
   if (needsAmount) amountHint = origin === 'custom' ? COPY.customAmountHint : COPY.partialAmountHint;
 
   const togglePay = (on) => {
     setPayNow(on);
     if (on && payment.amount === '') {
-      setPayment({ ...payment, amount: String(needsAmount ? amount : (price ?? '')) });
+      setPayment({ ...payment, amount: String(discounted ?? '') });
     }
   };
 
@@ -124,16 +130,28 @@ function Form({
       origin,
       ...(origin === 'package' ? { packageId } : {}),
       plans: courseIds.map((id) => toPlan(planOf(id))),
-      ...(needsAmount ? { amount: Number(amount) } : {}),
+      ...(discount ? { amount: discounted } : {}),
+      ...(!discount && needsAmount ? { amount: Number(amount) } : {}),
       ...(payNow ? {
         payment: {
           amount: Number(payment.amount), method: payment.method, paidOn: payment.paidOn,
         },
       } : {}),
     });
+    if (!result.ok) {
+      setSaving(false);
+      setRefusal(refusalMessage(result.code));
+      return;
+    }
+    // Two calls, not one transaction: if the second fails the discount stays open (no money lost).
+    const used = discount
+      ? await onUseDiscount({ agreementId: discount.id, subscriptionId: result.data.id })
+      : null;
     setSaving(false);
-    if (result.ok) onCreated();
-    else setRefusal(refusalMessage(result.code));
+    if (used && !used.ok) {
+      setCreated(true);
+      setRefusal(COPY.discountPending);
+    } else onCreated();
   };
 
   const select = (label, value, set, options, error) => (
@@ -218,7 +236,14 @@ function Form({
       ))}
       <fieldset className="new-subscription__section">
         <legend className="new-subscription__title">{COPY.paymentTitle}</legend>
-        {priceNote && <p className="plan-editor__note">{priceNote}</p>}
+        {discount && <p className="plan-editor__note">{COPY.discountNotice(discount.amount, discount.date)}</p>}
+        {priceNote && (
+          <p className="plan-editor__note">
+            {priceNote}
+            {discount && discounted !== null && COPY.discountTotal(discounted)}
+          </p>
+        )}
+        {discount && needsAmount && <p className="plan-editor__note">{COPY.discountOnTyped}</p>}
         {needsAmount && (
           <Field label={COPY.agreedAmount} hint={amountHint} error={errors.amount}>
             {({ id, describedBy, invalid }) => (
@@ -244,10 +269,14 @@ function Form({
       </fieldset>
       {refusal && <p className="text-md new-subscription__alert" role="alert">{refusal}</p>}
       <SlideOverActions>
-        <Button variant="primary" type="submit" disabled={saving}>
-          {saving ? COPY.saving : COPY.create}
-        </Button>
-        <Button onClick={onClose}>{COPY.cancel}</Button>
+        {created ? <Button variant="primary" onClick={onCreated}>{COPY.discountDone}</Button> : (
+          <>
+            <Button variant="primary" type="submit" disabled={saving}>
+              {saving ? COPY.saving : COPY.create}
+            </Button>
+            <Button onClick={onClose}>{COPY.cancel}</Button>
+          </>
+        )}
       </SlideOverActions>
     </form>
   );
@@ -255,16 +284,26 @@ function Form({
 
 const listShape = PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string.isRequired }));
 
+const discountsShape = PropTypes.arrayOf(PropTypes.shape({
+  id: PropTypes.string.isRequired,
+  courseId: PropTypes.string.isRequired,
+  amount: PropTypes.number.isRequired,
+  date: PropTypes.string,
+}));
+
 Form.propTypes = {
   personId: PropTypes.string.isRequired,
   courses: listShape.isRequired,
   cycles: listShape.isRequired,
+  discounts: discountsShape.isRequired,
+  onUseDiscount: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
   onCreated: PropTypes.func.isRequired,
 };
 
 export default function NewSubscriptionPanel({
-  open, personId, personName = undefined, courses, cycles, onClose, onCreated,
+  open, personId, personName = undefined, courses, cycles, discounts = [],
+  onUseDiscount = undefined, onClose, onCreated,
 }) {
   return (
     <SlideOver open={open} title={COPY.panelTitle} subtitle={personName} onClose={onClose}>
@@ -272,6 +311,8 @@ export default function NewSubscriptionPanel({
         personId={personId}
         courses={courses}
         cycles={cycles}
+        discounts={discounts}
+        onUseDiscount={onUseDiscount ?? (async () => ({ ok: true }))}
         onClose={onClose}
         onCreated={onCreated}
       />
@@ -285,6 +326,8 @@ NewSubscriptionPanel.propTypes = {
   personName: PropTypes.string,
   courses: listShape.isRequired,
   cycles: listShape.isRequired,
+  discounts: discountsShape,
+  onUseDiscount: PropTypes.func,
   onClose: PropTypes.func.isRequired,
   onCreated: PropTypes.func.isRequired,
 };

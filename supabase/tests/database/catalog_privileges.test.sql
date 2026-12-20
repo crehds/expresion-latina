@@ -462,9 +462,10 @@ select is(
         ('public', 'admin_remove_makeup', 'authenticated'),
         ('public', 'class_roster', 'authenticated'),
         ('public', 'class_summaries', 'authenticated'),
-        -- Cancellation agreements: both check private.is_admin ().
+        -- Cancellation agreements: all check private.is_admin ().
         ('public', 'admin_record_agreement', 'authenticated'),
-        ('public', 'admin_remove_agreement', 'authenticated')
+        ('public', 'admin_remove_agreement', 'authenticated'),
+        ('public', 'admin_use_discount', 'authenticated')
     )
     select count(*)::int
     from pg_temp.__catalog_function_grants() g

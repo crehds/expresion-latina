@@ -42,6 +42,16 @@ describe('holdingsOf', () => {
     id, expiresAt: '2027-01-01T00:00:00Z', plans: [{ courseId: 'c-1' }], ...extra,
   });
 
+  it('labels a compensation subscription "Compensación", not as a course', () => {
+    const held = holdingsOf(
+      [row('9', { status: 'confirmed', origin: 'compensation' })],
+      [detail('9')],
+      [{ id: 'c-1', name: 'Bachata · Intermedio' }],
+      NOW,
+    );
+    expect(held.map((h) => h.label)).toEqual(['Compensación']);
+  });
+
   it('lists what is pending or confirmed with the course, package or single class and its day', () => {
     const held = holdingsOf(
       [

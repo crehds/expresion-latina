@@ -19,6 +19,7 @@ import {
   PAYMENT_TITLE, PLAN_ERROR, PLAN_HINT, errorMessage,
   paymentErrors, pendingSubtitle, planInvalid,
 } from './adminCopy';
+import { COPY as PERSON_COPY } from '../person/personCopy';
 import { subscriptionShape } from './shapes';
 
 const toValue = (plan) => ({
@@ -39,12 +40,17 @@ const toPlan = (value) => (value.kind === 'partial'
   : { cycleId: value.cycleId });
 
 function ConfirmForm({
-  row, asked, onConfirm, onCancel,
+  row, asked, discounts, onConfirm, onCancel,
 }) {
   const originals = row.plans.map(toValue);
   const [plans, setPlans] = useState(originals);
+  // shortcut: the oldest open discount of the course; the others wait for later subscriptions.
+  const discount = discounts.find((d) => row.plans.some((p) => p.courseId === d.courseId)) ?? null;
+  const proposed = row.amount !== null && discount
+    ? Math.max(0, row.amount - discount.amount) : row.amount;
+  const [pending, setPending] = useState(false);
   const [payment, setPayment] = useState({
-    amount: row.amount === null ? '' : String(row.amount), method: '', paidOn: todayInLima(new Date()),
+    amount: proposed === null ? '' : String(proposed), method: '', paidOn: todayInLima(new Date()),
   });
   const [errors, setErrors] = useState({});
   const [planErrors, setPlanErrors] = useState({});
@@ -69,14 +75,15 @@ function ConfirmForm({
       id: row.id,
       payment: { amount: Number(payment.amount), method: payment.method, paidOn: payment.paidOn },
     };
-    if (adjusted) {
-      request.amount = request.payment.amount;
-      request.plans = plans.map(toPlan);
-    }
+    if (adjusted || discount) request.amount = request.payment.amount;
+    if (adjusted) request.plans = plans.map(toPlan);
     setSaving(true);
-    const result = await onConfirm(request);
+    const result = await onConfirm(request, discount);
     setSaving(false);
-    if (!result.ok) setFailure(errorMessage(result.code || RESULT_CODES.UNKNOWN));
+    if (result.discountPending) {
+      setPending(true);
+      setFailure(PERSON_COPY.discountPending);
+    } else if (!result.ok) setFailure(errorMessage(result.code || RESULT_CODES.UNKNOWN));
   };
 
   return (
@@ -102,13 +109,22 @@ function ConfirmForm({
       </section>
       <section className="admin-subscriptions__section" aria-label={PAYMENT_TITLE}>
         <h3 className="heading-xs">{PAYMENT_TITLE}</h3>
+        {discount && (
+          <p className="field__hint">
+            {PERSON_COPY.discountNotice(discount.amount, discount.date)}
+          </p>
+        )}
         {adjusted && <p className="field__hint">{AMOUNT_HINT}</p>}
         <PaymentFields value={payment} onChange={setPayment} errors={errors} />
       </section>
       {failure && <p className="admin-subscriptions__alert" role="alert">{failure}</p>}
       <SlideOverActions>
-        <Button type="submit" variant="primary" disabled={saving}>{CONFIRM_TITLE}</Button>
-        <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
+        {pending ? <Button variant="primary" onClick={onCancel}>{PERSON_COPY.discountDone}</Button> : (
+          <>
+            <Button type="submit" variant="primary" disabled={saving}>{CONFIRM_TITLE}</Button>
+            <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
+          </>
+        )}
       </SlideOverActions>
     </form>
   );
@@ -119,12 +135,13 @@ const askedShape = PropTypes.shape({ title: PropTypes.string, plan: PropTypes.st
 ConfirmForm.propTypes = {
   row: subscriptionShape.isRequired,
   asked: askedShape.isRequired,
+  discounts: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string })).isRequired,
   onConfirm: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };
 
 export default function ConfirmPanel({
-  row = null, asked = { title: '', plan: '' }, onConfirm, onClose,
+  row = null, asked = { title: '', plan: '' }, discounts = [], onConfirm, onClose,
 }) {
   return (
     <SlideOver
@@ -138,6 +155,7 @@ export default function ConfirmPanel({
           key={row.id}
           row={row}
           asked={asked}
+          discounts={discounts}
           onConfirm={onConfirm}
           onCancel={onClose}
         />
@@ -149,6 +167,7 @@ export default function ConfirmPanel({
 ConfirmPanel.propTypes = {
   row: subscriptionShape,
   asked: askedShape,
+  discounts: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string })),
   onConfirm: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
 };

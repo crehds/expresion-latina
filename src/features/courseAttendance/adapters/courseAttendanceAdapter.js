@@ -109,10 +109,15 @@ export function createCourseAttendanceAdapter(getClient) {
       const agreements = await run(
         (client) => client
           .from('cancellation_agreements')
-          .select('plan_id, cancellation_id, kind')
+          .select('plan_id, cancellation_id, kind, amount, method, refunded_on')
           .in('plan_id', planIds),
         (rows) => (rows ?? []).map((r) => ({
-          planId: r.plan_id, cancellationId: r.cancellation_id, kind: r.kind,
+          planId: r.plan_id,
+          cancellationId: r.cancellation_id,
+          kind: r.kind,
+          amount: r.amount == null ? null : Number(r.amount),
+          method: r.method ?? null,
+          refundedOn: r.refunded_on ?? null,
         })),
       );
       if (!agreements.ok) return agreements;

@@ -545,6 +545,40 @@ describe('Account: the new sections', () => {
       return services;
     };
 
+    // odd/tasks/cancellation-agreements T5, D5: a refund agreement is a line of Mis pagos; the
+    // member reads it with their own plans' agreements.
+    it('adds a "Devolución" line to Mis pagos for a refund agreement of the member\'s plans', async () => {
+      renderWith({
+        subscriptions: [{
+          ...confirmed('a', FULL),
+          payments: [{
+            id: 'p-1', amount: 100, method: 'cash', paidOn: '2025-03-01',
+          }],
+        }],
+        data: {
+          absences: [],
+          makeups: [],
+          agreements: [
+            {
+              planId: 'pl-a', cancellationId: 'k-1', kind: 'refund', amount: 20, method: 'qr', refundedOn: '2025-03-12',
+            },
+            {
+              planId: 'pl-a', cancellationId: 'k-2', kind: 'discount', amount: 10, method: null, refundedOn: null,
+            },
+          ],
+        },
+      });
+
+      const pays = await section('Mis pagos');
+      await waitFor(() => expect(within(pays).getAllByRole('listitem')).toHaveLength(2));
+      const [refund, paid] = within(pays).getAllByRole('listitem');
+      expect(refund).toHaveTextContent('Devolución');
+      expect(refund).toHaveTextContent('S/ 20.00');
+      expect(refund).toHaveTextContent('QR · 12 de marzo de 2025');
+      expect(paid).toHaveTextContent('S/ 100.00');
+      expect(paid).not.toHaveTextContent('Devolución');
+    });
+
     it('shows each class with its state, where an absence was recovered and the make-ups used', async () => {
       const services = renderWith({
         subscriptions: [confirmed('a', PARTIAL), confirmed('b', { ...FULL, cycleId: 'cy-future' })],

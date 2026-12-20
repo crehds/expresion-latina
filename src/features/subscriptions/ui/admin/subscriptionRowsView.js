@@ -48,6 +48,7 @@ export function askedOf(row, courses, holidays) {
     course: first?.name ?? ORIGIN_LABEL.course,
     package: `${ORIGIN_LABEL.package} ${row.packageName ?? ''}`.trim(),
     custom: ORIGIN_LABEL.custom,
+    compensation: ORIGIN_LABEL.compensation,
   };
   const plans = [...new Set(row.plans.map((p) => planOf(p, courses, holidays, row.origin !== 'course')).filter(Boolean))];
   return { title: titles[row.origin] ?? ORIGIN_LABEL.course, plan: plans.join(' · ') };

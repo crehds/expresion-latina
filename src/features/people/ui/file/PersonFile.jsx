@@ -28,7 +28,9 @@ import PersonAttendance from '../../../courseAttendance/ui/admin/PersonAttendanc
 import NewSubscriptionPanel from '../../../subscriptions/ui/person/NewSubscriptionPanel';
 import PossibleDuplicate from '../PossibleDuplicate';
 import MembershipTab from './MembershipTab';
-import { describeSubscription, paymentRows, sellableCourses } from './personFileModel';
+import {
+  describeSubscription, openDiscounts, paymentRows, sellableCourses,
+} from './personFileModel';
 import { PaymentsTable, SubscriptionsTable } from './PersonTables';
 import RecordPaymentPanel from './RecordPaymentPanel';
 
@@ -109,6 +111,7 @@ export default function PersonFile({ personId }) {
     [subscriptions, ctx],
   );
   const payments = useMemo(() => paymentRows(subscriptions ?? [], ctx), [subscriptions, ctx]);
+  const discounts = useMemo(() => openDiscounts(subscriptions ?? [], ctx), [subscriptions, ctx]);
 
   if (!people || !subscriptionsAdmin || !catalog || !coursesAdmin) return null;
 
@@ -256,6 +259,8 @@ export default function PersonFile({ personId }) {
         personName={person.fullName}
         courses={sellableCourses(named, todayInLima(new Date()))}
         cycles={data.cycles}
+        discounts={discounts}
+        onUseDiscount={coursesAdmin.useDiscount}
         onClose={closePanel}
         onCreated={() => { closePanel(); read(); }}
       />

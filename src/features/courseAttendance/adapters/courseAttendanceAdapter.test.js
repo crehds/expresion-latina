@@ -155,7 +155,17 @@ describe('createCourseAttendanceAdapter', () => {
           }],
           error: null,
         },
-        { data: [{ plan_id: 'l-2', cancellation_id: 'k-1', kind: 'refund' }], error: null },
+        {
+          data: [
+            {
+              plan_id: 'l-2', cancellation_id: 'k-1', kind: 'refund', amount: '45.00', method: 'cash', refunded_on: '2026-12-20',
+            },
+            {
+              plan_id: 'l-2', cancellation_id: 'k-2', kind: 'makeup', amount: null, method: null, refunded_on: null,
+            },
+          ],
+          error: null,
+        },
       ]);
 
       const result = await adapter.forPlans(['l-2']);
@@ -169,8 +179,25 @@ describe('createCourseAttendanceAdapter', () => {
           makeups: [{
             id: 'u-1', planId: 'l-2', missedDate: '2026-12-07', missedStartsAt: '19:00', makeupDate: '2026-12-21', makeupStartsAt: '19:00',
           }],
-          agreements: [{ planId: 'l-2', cancellationId: 'k-1', kind: 'refund' }],
+          agreements: [
+            {
+              planId: 'l-2', cancellationId: 'k-1', kind: 'refund', amount: 45, method: 'cash', refundedOn: '2026-12-20',
+            },
+            {
+              planId: 'l-2', cancellationId: 'k-2', kind: 'makeup', amount: null, method: null, refundedOn: null,
+            },
+          ],
         },
+      });
+      expect(statements[2].calls).toContainEqual(['select', 'plan_id, cancellation_id, kind, amount, method, refunded_on']);
+    });
+
+    it('answers no agreements when the plans have none', async () => {
+      const none = { data: [], error: null };
+      const { adapter } = adapterWith([none, none, none]);
+
+      expect(await adapter.forPlans(['l-2'])).toEqual({
+        ok: true, data: { absences: [], makeups: [], agreements: [] },
       });
     });
 

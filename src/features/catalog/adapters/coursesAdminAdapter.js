@@ -288,6 +288,15 @@ export function createCoursesAdminAdapter(getClient) {
     /** Removes an agreement and the subscription it created. */
     removeAgreement: (id) => run((client) => client.rpc('admin_remove_agreement', { p_agreement_id: id }), done),
 
+    /**
+     * Marks an open discount as used by the person's next subscription to the course (D5). INVALID
+     * for a subscription of another person or a discount that is not one; DUPLICATE when used.
+     */
+    useDiscount: ({ agreementId, subscriptionId }) => run(
+      (client) => client.rpc('admin_use_discount', { p_agreement_id: agreementId, p_subscription_id: subscriptionId }),
+      done,
+    ),
+
     /** Who gives one class instead of the titular, with the internal note when given (S3). */
     listReplacements: () => run(
       (client) => client

@@ -545,6 +545,18 @@ describe('createCoursesAdminAdapter', () => {
       expect((await record()).code).toBe('FORBIDDEN');
     });
 
+    it('uses a discount on a subscription through the rpc and maps its refusals', async () => {
+      const { adapter, statements } = adapterWith([{ data: null, error: null }, withCode('23505'), withCode('23514'), withCode('23503')]);
+      expect(await adapter.useDiscount({ agreementId: 'a-1', subscriptionId: 's-2' })).toEqual({ ok: true, data: null });
+      expect(statements[0]).toMatchObject({
+        rpc: 'admin_use_discount', args: { p_agreement_id: 'a-1', p_subscription_id: 's-2' },
+      });
+      const use = () => adapter.useDiscount({ agreementId: 'a-1', subscriptionId: 's-2' });
+      expect((await use()).code).toBe('DUPLICATE');
+      expect((await use()).code).toBe('INVALID');
+      expect((await use()).code).toBe('IN_USE');
+    });
+
     it('removes an agreement through the rpc', async () => {
       const { adapter, statements } = adapterWith([]);
       expect(await adapter.removeAgreement('a-1')).toEqual({ ok: true, data: null });

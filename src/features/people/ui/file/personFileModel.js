@@ -17,6 +17,7 @@ import {
 import {
   classesText, cycleRange, dayOf, monthName, planText, scheduleText, shortDate,
 } from '../../../subscriptions/ui/person/personCopy';
+import openDiscounts from '../../../subscriptions/domain/openDiscounts';
 import { ORIGIN_LABEL, formatSoles } from '../../../subscriptions/ui/subscriptionsCopy';
 
 const isPartial = (plan) => Boolean(plan.firstClass);
@@ -58,6 +59,7 @@ function paidLine({ amount, payments, status }) {
 /** What a subscription is, as a title: the course, the package or "Paquete personalizado". */
 export const subjectOf = (sub, ctx) => {
   if (sub.origin === 'course') return ctx.courses.get(sub.plans[0]?.courseId) ?? ORIGIN_LABEL.course;
+  if (sub.origin === 'compensation') return ORIGIN_LABEL.compensation;
   return sub.origin === 'package' ? (sub.packageName ?? ORIGIN_LABEL.package) : ORIGIN_LABEL.custom;
 };
 
@@ -78,6 +80,7 @@ export function describeSubscription(sub, ctx) {
   if (schedule) origin = `${origin} · ${schedule}`;
   if (sub.origin === 'package') origin = `${ORIGIN_LABEL.package} · ${web ? 'solicitud hecha en la web' : names.join(' y ')}`;
   if (sub.origin === 'custom') origin = names.join(' y ');
+  if (sub.origin === 'compensation') origin = `${ORIGIN_LABEL.compensation} · ${names.join(' y ')}`;
   return {
     id: sub.id,
     name: subjectOf(sub, ctx),
@@ -103,10 +106,30 @@ export function describeSubscription(sub, ctx) {
   };
 }
 
-/** Every payment of every subscription, newest first (a tie keeps the subscriptions' order). */
-export const paymentRows = (subscriptions, ctx) => subscriptions
-  .flatMap((sub) => sub.payments.map((p) => ({ ...p, what: paidFor(sub, ctx) })))
-  .sort((a, b) => b.paidOn.localeCompare(a.paidOn));
+/**
+ * Every payment of every subscription, newest first (a tie keeps the subscriptions' order), and a
+ * "Devolución" line (`refund: true`, `paidOn` its date) for each refund agreement of their plans
+ * (D5). A refund never changes what the subscription says it paid.
+ */
+export function paymentRows(subscriptions, ctx) {
+  const refunds = (ctx.agreements ?? []).filter((a) => a.kind === 'refund').flatMap((a) => {
+    const sub = subscriptions.find((s) => s.plans.some((p) => p.id === a.planId));
+    return sub ? [{
+      id: a.id,
+      refund: true,
+      amount: a.amount,
+      method: a.method,
+      paidOn: a.refundedOn,
+      what: `Devolución · ${paidFor(sub, ctx)}`,
+    }] : [];
+  });
+  return subscriptions
+    .flatMap((sub) => sub.payments.map((p) => ({ ...p, what: paidFor(sub, ctx) })))
+    .concat(refunds)
+    .sort((a, b) => b.paidOn.localeCompare(a.paidOn));
+}
+
+export { openDiscounts };
 
 /**
  * The courses a new subscription can still sell, by name: those with a closed cycle that has not
