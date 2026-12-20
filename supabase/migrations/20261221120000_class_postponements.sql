@@ -36,7 +36,8 @@ create table public.class_postponements (
   new_ends_at time not null,
   created_at timestamptz not null default now (),
   constraint class_postponements_unique unique (course_id, date, starts_at),
-  constraint class_postponements_ordered check (new_ends_at > new_starts_at)
+  constraint class_postponements_ordered check (new_ends_at > new_starts_at),
+  constraint class_postponements_moves check ((new_date, new_starts_at) <> (date, starts_at))
 );
 
 create table public.class_postponement_reasons (

@@ -13,7 +13,7 @@
 -- role`. The outer rollback undoes everything.
 begin;
 
-select plan(80);
+select plan(84);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -115,6 +115,13 @@ select throws_ok(
   '23514',
   null,
   'a moved class ends after it starts'
+);
+select throws_ok(
+  $$insert into public.class_postponements (course_id, date, starts_at, new_date, new_starts_at, new_ends_at)
+    values ('f1100000-0000-0000-0000-0000000000b1', '2031-03-31', '19:00', '2031-03-31', '19:00', '21:00')$$,
+  '23514',
+  'new row for relation "class_postponements" violates check constraint "class_postponements_moves"',
+  'a postponement moves the class: not the same date and start'
 );
 select lives_ok(
   $$insert into public.class_postponements (id, course_id, date, starts_at, new_date, new_starts_at, new_ends_at)
@@ -425,6 +432,12 @@ select throws_ok(
   'an unknown postponement gets no agreement'
 );
 select throws_ok(
+  $$select public.admin_record_agreement('f1400000-0000-0000-0000-000000000011',
+    'f1300000-0000-0000-0000-000000000001', 'discount', null, 30)$$,
+  'P0002', 'no cancellation has this id',
+  'a postponement''s id is not a cancellation''s'
+);
+select throws_ok(
   $$select public.admin_record_postponement_agreement('f1400000-0000-0000-0000-000000000011',
     'f1300000-0000-0000-0000-000000000005', 'discount', null, 30)$$,
   '22023', 'the plan is not of the postponed class''s course',
@@ -487,6 +500,18 @@ select results_eq(
     where plan_id = 'f1300000-0000-0000-0000-000000000003'$$,
   $$values ('f1500000-0000-0000-0000-000000000025'::uuid, null::uuid)$$,
   'and they name the cancellation'
+);
+select lives_ok(
+  $$select public.admin_record_agreement('f1500000-0000-0000-0000-000000000025',
+    'f1300000-0000-0000-0000-000000000001', 'discount', null, 15)$$,
+  'a plan with a postponement''s agreement also gets a cancellation''s'
+);
+select results_eq(
+  $$select cancellation_id, postponement_id from public.cancellation_agreements
+    where plan_id = 'f1300000-0000-0000-0000-000000000001' order by cancellation_id nulls last$$,
+  $$values ('f1500000-0000-0000-0000-000000000025'::uuid, null::uuid),
+    (null::uuid, 'f1400000-0000-0000-0000-000000000011'::uuid)$$,
+  'and both agreements of the plan stay'
 );
 
 -- The table's own rules (as postgres).
