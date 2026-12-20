@@ -2,7 +2,7 @@
 -- only when the agreed amount is 0. Fixtures as postgres; roles via `set local role`.
 begin;
 
-select plan(11);
+select plan(12);
 
 insert into auth.users (
   id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -56,6 +56,9 @@ select throws_ok(
 reset role;
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"ea000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select throws_ok(
+  $$select public.admin_confirm_subscription('ea200000-0000-0000-0000-000000000005', null, 'cash', null, 0)$$,
+  '22023', null, 'an amount of 0 with only part of a payment is refused');
 
 select lives_ok(
   $$select public.admin_confirm_subscription('ea200000-0000-0000-0000-000000000001', null, null, null, 0)$$,

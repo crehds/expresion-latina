@@ -96,6 +96,8 @@ begin
   where a.cancellation_id = p_cancellation_id and a.plan_id = p_plan_id
   returning a.compensation_id into v_old;
   if v_old is not null then
+    -- Lock its plans first, so an absence or make-up recorded meanwhile waits for this check.
+    perform 1 from public.subscription_plans p where p.subscription_id = v_old for update;
     if exists (
       select 1 from public.subscription_plans p
       where p.subscription_id = v_old
@@ -157,6 +159,8 @@ begin
     raise exception 'no agreement has this id' using errcode = 'P0002';
   end if;
   if v_comp is not null then
+    -- Lock its plans first, so an absence or make-up recorded meanwhile waits for this check.
+    perform 1 from public.subscription_plans p where p.subscription_id = v_comp for update;
     if exists (
       select 1 from public.subscription_plans p
       where p.subscription_id = v_comp
