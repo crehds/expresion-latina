@@ -40,7 +40,7 @@ const toPlan = (value) => (value.kind === 'partial'
   : { cycleId: value.cycleId });
 
 function ConfirmForm({
-  row, asked, discounts, onConfirm, onCancel,
+  row, asked, discounts, onConfirm, onUseDiscount, onCancel,
 }) {
   const originals = row.plans.map(toValue);
   const [plans, setPlans] = useState(originals);
@@ -58,6 +58,12 @@ function ConfirmForm({
   const [saving, setSaving] = useState(false);
 
   const adjusted = plans.some((value, index) => changed(value, originals[index]));
+
+  const retry = async () => {
+    setSaving(true);
+    await onUseDiscount({ agreementId: discount.id, subscriptionId: row.id });
+    setSaving(false);
+  };
 
   const submit = async (event) => {
     event.preventDefault();
@@ -78,7 +84,7 @@ function ConfirmForm({
     // The agreed amount is never the first payment: a discount lowers the price (the field starts
     // at that figure), and an adjusted plan's agreed amount is the one typed.
     if (adjusted) request.amount = request.payment.amount;
-    else if (discount) request.amount = proposed;
+    else if (discount && proposed !== null) request.amount = proposed;
     if (adjusted) request.plans = plans.map(toPlan);
     setSaving(true);
     const result = await onConfirm(request, discount);
@@ -122,7 +128,12 @@ function ConfirmForm({
       </section>
       {failure && <p className="admin-subscriptions__alert" role="alert">{failure}</p>}
       <SlideOverActions>
-        {pending ? <Button variant="primary" onClick={onCancel}>{PERSON_COPY.discountDone}</Button> : (
+        {pending ? (
+          <>
+            <Button variant="primary" disabled={saving} onClick={retry}>{PERSON_COPY.discountRetry}</Button>
+            <Button disabled={saving} onClick={onCancel}>{PERSON_COPY.discountDone}</Button>
+          </>
+        ) : (
           <>
             <Button type="submit" variant="primary" disabled={saving}>{CONFIRM_TITLE}</Button>
             <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
@@ -140,11 +151,12 @@ ConfirmForm.propTypes = {
   asked: askedShape.isRequired,
   discounts: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string })).isRequired,
   onConfirm: PropTypes.func.isRequired,
+  onUseDiscount: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };
 
 export default function ConfirmPanel({
-  row = null, asked = { title: '', plan: '' }, discounts = [], onConfirm, onClose,
+  row = null, asked = { title: '', plan: '' }, discounts = [], onConfirm, onUseDiscount = undefined, onClose,
 }) {
   return (
     <SlideOver
@@ -160,6 +172,7 @@ export default function ConfirmPanel({
           asked={asked}
           discounts={discounts}
           onConfirm={onConfirm}
+          onUseDiscount={onUseDiscount ?? (async () => ({ ok: true }))}
           onCancel={onClose}
         />
       )}
@@ -172,5 +185,6 @@ ConfirmPanel.propTypes = {
   asked: askedShape,
   discounts: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string })),
   onConfirm: PropTypes.func.isRequired,
+  onUseDiscount: PropTypes.func,
   onClose: PropTypes.func.isRequired,
 };

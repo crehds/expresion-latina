@@ -63,7 +63,8 @@ function Form({
   const [errors, setErrors] = useState({});
   const [refusal, setRefusal] = useState('');
   const [saving, setSaving] = useState(false);
-  const [created, setCreated] = useState(false);
+  // Set when the subscription exists but its discount could not be marked as used.
+  const [unmarked, setUnmarked] = useState(null);
 
   useEffect(() => {
     let live = true;
@@ -144,14 +145,20 @@ function Form({
       return;
     }
     // Two calls, not one transaction: if the second fails the discount stays open (no money lost).
-    const used = discount
-      ? await onUseDiscount({ agreementId: discount.id, subscriptionId: result.data.id })
-      : null;
+    const ids = discount ? { agreementId: discount.id, subscriptionId: result.data.id } : null;
+    const used = ids ? await onUseDiscount(ids) : null;
     setSaving(false);
     if (used && !used.ok) {
-      setCreated(true);
+      setUnmarked(ids);
       setRefusal(COPY.discountPending);
     } else onCreated();
+  };
+
+  const retry = async () => {
+    setSaving(true);
+    const used = await onUseDiscount(unmarked);
+    setSaving(false);
+    if (used.ok) onCreated();
   };
 
   const select = (label, value, set, options, error) => (
@@ -269,7 +276,12 @@ function Form({
       </fieldset>
       {refusal && <p className="text-md new-subscription__alert" role="alert">{refusal}</p>}
       <SlideOverActions>
-        {created ? <Button variant="primary" onClick={onCreated}>{COPY.discountDone}</Button> : (
+        {unmarked ? (
+          <>
+            <Button variant="primary" disabled={saving} onClick={retry}>{COPY.discountRetry}</Button>
+            <Button disabled={saving} onClick={onCreated}>{COPY.discountDone}</Button>
+          </>
+        ) : (
           <>
             <Button variant="primary" type="submit" disabled={saving}>
               {saving ? COPY.saving : COPY.create}

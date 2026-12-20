@@ -133,6 +133,15 @@ export default function SubscriptionsAdmin() {
     setConfirming(null);
     return result;
   };
+  // Retrying the discount of a request that was confirmed: a success is a normal success.
+  const onUseDiscount = async (ids) => {
+    const used = await coursesAdmin.useDiscount(ids);
+    if (used.ok) {
+      loadOwed();
+      setConfirming(null);
+    }
+    return used;
+  };
   const onReject = async (row, reason) => {
     const result = await admin.reject(row.id, reason);
     if (result.ok) {
@@ -271,6 +280,7 @@ export default function SubscriptionsAdmin() {
           owed,
         ) : []}
         onConfirm={onConfirm}
+        onUseDiscount={onUseDiscount}
         onClose={() => setConfirming(null)}
       />
       <RejectPanel

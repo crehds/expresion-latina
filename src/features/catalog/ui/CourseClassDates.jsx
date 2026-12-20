@@ -166,7 +166,7 @@ export default function CourseClassDates({
     setReplacementsFailed(!replaced.ok);
     if (replaced.ok) setReplacements(replaced.data.filter((r) => r.courseId === course.id));
     const [given, list, details] = await Promise.all([
-      coursesAdmin.listAgreements(),
+      coursesAdmin.listAgreements ? coursesAdmin.listAgreements() : { ok: true, data: [] },
       subscriptionsAdmin ? subscriptionsAdmin.list({ status: 'confirmed' }) : { ok: true, data: [] },
       subscriptionsAdmin ? subscriptionsAdmin.listDetails({}) : { ok: true, data: [] },
     ]);

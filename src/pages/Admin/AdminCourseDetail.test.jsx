@@ -893,6 +893,16 @@ describe('AdminCourseDetail cancellation agreements (odd/tasks/cancellation-agre
     expect(within(rowOf(/9 de diciembre de 2026/)).queryByRole('button', { name: /^Acuerdos/ })).not.toBeInTheDocument();
   });
 
+  it('works as if there were no agreements when the service has no listAgreements', async () => {
+    setup({
+      cycles: [DECEMBER],
+      students: STUDENTS,
+      admin: { listCancellations: vi.fn(async () => ok([CANCELLED])), listAgreements: undefined },
+    });
+    const row = await ready();
+    await waitFor(() => expect(row).toHaveTextContent('2 acuerdos por registrar'));
+  });
+
   it('keeps "Acuerdos" but no count once every agreement is recorded', async () => {
     setup({
       cycles: [DECEMBER],

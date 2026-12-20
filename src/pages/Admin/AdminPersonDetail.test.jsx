@@ -618,14 +618,20 @@ describe('AdminPersonDetail: a discount for a cancelled class (D5)', () => {
     expect(services.coursesAdmin.useDiscount).toHaveBeenCalledWith({ agreementId: 'g-1', subscriptionId: 'new' });
   });
 
-  it('says the discount stayed pending when marking it fails, and keeps the subscription', async () => {
+  it('says the subscription has the discount but it was not marked as used, and retries', async () => {
     const { user, services } = setup({ agreements: [agreement()], cancellations: CANCELLED_14 });
-    services.coursesAdmin.useDiscount.mockResolvedValue(fail('INVALID'));
+    services.coursesAdmin.useDiscount.mockResolvedValueOnce(fail('INVALID'));
     const dialog = await pickCourse(user);
     await user.click(within(dialog).getByRole('button', { name: 'Crear suscripción' }));
-    expect(await within(dialog).findByRole('alert'))
-      .toHaveTextContent('La suscripción quedó creada, pero el descuento sigue pendiente. Quedará disponible en la próxima suscripción.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'La suscripción quedó registrada con el descuento, pero no se pudo marcar como usado. Reintenta para que no se aplique otra vez.',
+    );
     expect(within(dialog).queryByRole('button', { name: 'Crear suscripción' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Entendido' })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(services.coursesAdmin.useDiscount).toHaveBeenCalledTimes(2));
+    expect(services.coursesAdmin.useDiscount).toHaveBeenLastCalledWith({ agreementId: 'g-1', subscriptionId: 'new' });
+    await waitFor(() => expect(where()).toBe('/admin/people/p-1'));
   });
 
   it.each([

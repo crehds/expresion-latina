@@ -466,15 +466,36 @@ describe('AdminSubscriptions confirm with a discount (D5)', () => {
     }));
   });
 
-  it('says the discount stayed pending when marking it fails, with no way to confirm twice', async () => {
-    const { user, subscriptionsAdmin } = withEarlier([discount()], vi.fn(async () => ({ ok: false, code: 'INVALID' })));
+  it('says the request has the discount but it was not marked as used, and retries', async () => {
+    const useDiscount = vi.fn().mockResolvedValueOnce({ ok: false, code: 'INVALID' }).mockResolvedValue(ok());
+    const { user, subscriptionsAdmin } = withEarlier([discount()], useDiscount);
     const dialog = await openConfirm(user);
     pay(dialog, { amount: '140' });
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar inscripción' }));
-    expect(await within(dialog).findByRole('alert'))
-      .toHaveTextContent('La suscripción quedó creada, pero el descuento sigue pendiente.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'La suscripción quedó registrada con el descuento, pero no se pudo marcar como usado. Reintenta para que no se aplique otra vez.',
+    );
     expect(within(dialog).queryByRole('button', { name: 'Confirmar inscripción' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Entendido' })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(useDiscount).toHaveBeenCalledTimes(2));
+    expect(useDiscount).toHaveBeenLastCalledWith({ agreementId: 'g-1', subscriptionId: 's2' });
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
     expect(subscriptionsAdmin.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends no amount for a request without one, even with a discount', async () => {
+    const { user, subscriptionsAdmin } = setup({
+      agreements: [discount()],
+      list: [...LIST.map((r) => (r.id === 's2' ? { ...r, amount: null } : r)), earlier],
+      details: [...DETAILS, detail('s8', { plans: [{ ...plan('c-1', 'y-1'), id: 'pl-8' }] })],
+    });
+    const dialog = await openConfirm(user);
+    pay(dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar inscripción' }));
+    await waitFor(() => expect(subscriptionsAdmin.confirm).toHaveBeenCalledWith({
+      id: 's2', payment: { amount: 160, method: 'transfer', paidOn: '2026-12-01' },
+    }));
   });
 
   it.each([
