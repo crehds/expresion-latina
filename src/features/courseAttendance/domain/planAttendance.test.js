@@ -91,4 +91,30 @@ describe('planAttendance', () => {
       ...base, cycle: null, plan: rosa, absences: [], makeups: [],
     })).toBeNull();
   });
+
+  it('adds a postponed class as its own row without changing the plan\'s classes or its make-ups', () => {
+    const result = planAttendance({
+      ...base,
+      plan: rosa,
+      absences: [],
+      makeups: [],
+      now: new Date('2026-12-20T12:00:00Z'),
+      postponements: [{
+        id: 'q-1', date: '2026-12-16', startsAt: '19:00', newDate: '2026-12-19', newStartsAt: '13:00', newEndsAt: '14:30',
+      }],
+      misses: [{ postponementId: 'q-1' }],
+    });
+
+    expect(result.classes.map((c) => [c.date, c.state])).toEqual([
+      ['2026-12-02', 'attended'],
+      ['2026-12-07', 'attended'],
+      ['2026-12-14', 'attended'],
+      ['2026-12-16', 'postponed'],
+      ['2026-12-19', 'postponement-miss'],
+    ]);
+    expect(result.usage).toEqual({
+      applies: true, used: 0, remaining: 2, limit: 2,
+    });
+    expect(result.unrecovered).toEqual([]);
+  });
 });

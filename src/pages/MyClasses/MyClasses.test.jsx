@@ -42,11 +42,11 @@ function LoginProbe() {
 }
 
 function renderPage({
-  session = signedIn, teacher = { teacherId: 't-1' }, mySingleClasses, roster = ROSTER,
+  session = signedIn, teacher = { teacherId: 't-1' }, mySingleClasses, roster = ROSTER, summaries = [CLASS],
 } = {}) {
   const courseAttendance = {
     myTeacher: vi.fn(async () => ok(teacher)),
-    summaries: vi.fn(async () => ok([CLASS])),
+    summaries: vi.fn(async () => ok(summaries)),
     roster: vi.fn(async () => ok(roster)),
   };
   const services = {
@@ -251,6 +251,37 @@ describe('MyClasses', () => {
 
       expect(await screen.findByRole('heading', { level: 2, name: 'Bachata sensual' })).toBeInTheDocument();
       expect(mySingleClasses.roster).toHaveBeenCalledWith('sc-2');
+    });
+  });
+
+  describe('a postponed class (odd/tasks/class-postponements S8)', () => {
+    // Wednesday 16 December 19:00 moved to Saturday 19 at 13:00-14:30; the key stays the original.
+    const MOVED = {
+      courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', endsAt: '20:30', enrolled: 4, absences: 0, makeups: 0, newDate: '2026-12-19', newStartsAt: '13:00', newEndsAt: '14:30',
+    };
+
+    it('lists the original day struck and the moved class at its new day, and reads it by the original key', async () => {
+      const service = renderPage({
+        summaries: [MOVED, CLASS],
+        roster: [{
+          kind: 'enrolled', name: 'Ana Quispe Mamani', absent: false, postponementMiss: true,
+        }, { kind: 'enrolled', name: 'Luis Gómez Ríos', absent: false }],
+      });
+      const user = userEvent.setup();
+
+      expect(await screen.findByText('Postergada al sábado 19')).toBeInTheDocument();
+      const moved = screen.getByRole('button', { name: /Sáb 19 de diciembre · 13:00 a 14:30/ });
+      expect(moved).toHaveTextContent('Postergada del miércoles 16');
+      expect(moved).toHaveTextContent('Pasada');
+      expect(screen.queryByRole('button', { name: /Mié 16 de diciembre/ })).toBeNull();
+
+      await user.click(moved);
+      expect(await screen.findByText('Sábado 19 de diciembre de 2026 · 13:00 a 14:30')).toBeInTheDocument();
+      expect(screen.getByText('Postergada del miércoles 16.')).toBeInTheDocument();
+      expect(service.roster).toHaveBeenLastCalledWith({ courseId: 'c-1', date: '2026-12-16', startsAt: '19:00' });
+      const rows = within(screen.getByRole('list', { name: 'Lista de la clase' })).getAllByRole('listitem');
+      expect(rows[0]).toHaveTextContent('Ana Quispe MamaniNo vino por la postergación');
+      expect(screen.getByText('1 asistió · 0 faltaron · 1 no vino por la postergación')).toBeInTheDocument();
     });
   });
 });

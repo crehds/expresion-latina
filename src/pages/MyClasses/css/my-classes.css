@@ -169,3 +169,29 @@
   margin: 0;
   border: 1px solid var(--surface-border-strong);
 }
+
+/* a class moved to another day: the original day stays in the list, struck */
+.my-classes__class--was {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  min-height: 4.4rem;
+  padding: 0 1.2rem;
+  color: var(--neutral-400);
+}
+
+.my-classes__moved {
+  text-decoration: line-through;
+}
+
+.my-classes__label {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.my-classes__from {
+  font-size: 1.3rem;
+  color: #e3d3f7;
+}

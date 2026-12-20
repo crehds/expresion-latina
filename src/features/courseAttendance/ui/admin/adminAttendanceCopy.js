@@ -79,6 +79,21 @@ export const STATE_ATTENDED = 'Asistió';
 export const STATE_ABSENT = 'Faltó';
 export const UNMARKED = 'Faltas aún sin marcar';
 
+// A moved class (odd/tasks/class-postponements S2-S4, S7; mockup Asistencia-Clase `postergada`).
+export const POSTPONEMENT_BUTTON = 'Por la postergación';
+export const STATE_POSTPONEMENT_MISS = 'No vino por la postergación';
+export const PENDING_AGREEMENT = 'Por registrar acuerdo';
+export const REGISTER_AGREEMENTS = 'Registrar acuerdos';
+export const ASSUMED_ATTENDED_POSTPONED = 'Quien no tiene «Faltó» ni «Por la postergación» cuenta como asistió.';
+/** "Postergada del miércoles 16" (day from `shortDay`). */
+export const postponedFrom = (day) => `Postergada del ${day}`;
+/** "Postergada del miércoles 16.", under a moved class of the week. */
+export const postponedFromNote = (day) => `${postponedFrom(day)}.`;
+export const postponementMisses = (count) => `${count} no vino por la postergación`;
+export const postponementLabel = (name) => `Marcar que ${name} no vino por la postergación`;
+export const postponedNote = (day) => `Es la clase del ${day}, postergada: para todos cuenta como una clase de su plan. Si alguien no vino por el cambio, márcalo «Por la postergación»: no es una falta y, si recupera, no cuenta para sus 2 recuperaciones.`;
+export const agreementsLink = (courseId, date, startsAt) => `/admin/courses/${courseId}?acuerdos=${date}T${startsAt}`;
+
 export const people = (count) => (count === 1 ? '1 persona' : `${count} personas`);
 export const absencesMarked = (count) => (count === 1 ? '1 falta marcada' : `${count} faltas marcadas`);
 export const markLabel = (name) => `Marcar falta de ${name}`;
@@ -103,6 +118,14 @@ const MARK_MESSAGE = new Map([
   [RESULT_CODES.NOT_FOUND, 'Ya no encontramos esa inscripción. Recarga la lista.'],
 ]);
 export const markMessage = (code) => MARK_MESSAGE.get(code) ?? 'No pudimos guardar el cambio. Inténtalo de nuevo.';
+
+const POSTPONEMENT_MESSAGE = new Map([
+  [RESULT_CODES.IN_USE, 'Esa marca ya tiene un acuerdo. Quita primero el acuerdo en la página del curso.'],
+  [RESULT_CODES.FORBIDDEN, 'Solo el administrador puede marcar a quien no vino por la postergación.'],
+  [RESULT_CODES.INVALID, 'No se puede marcar: la clase postergada no terminó, la persona ya tiene falta o ya no es de este plan.'],
+  [RESULT_CODES.NOT_FOUND, 'Ya no encontramos esa inscripción. Recarga la lista.'],
+]);
+export const postponementMessage = (code) => POSTPONEMENT_MESSAGE.get(code) ?? 'No pudimos guardar el cambio. Inténtalo de nuevo.';
 
 export const ATTENDANCE_TAB = 'Asistencia';
 export const NO_PLANS = 'No tiene planes de cursos confirmados.';

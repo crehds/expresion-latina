@@ -19,8 +19,11 @@ import {
 
 import './css/course-detail.css';
 
-/** The first class after `now` in any cycle that is not cancelled, or `undefined`. */
-function nextClassOf(cycles, holidays, now, today, cancelled) {
+/**
+ * The first class after `now` in any cycle that is not cancelled, or `undefined`. A postponed
+ * class counts where it now happens (odd/tasks/class-postponements D2).
+ */
+function nextClassOf(cycles, holidays, now, today, cancelled, postponed) {
   return cycles
     .flatMap((cycle) => {
       const from = cycle.startsOn > today ? cycle.startsOn : today;
@@ -28,20 +31,24 @@ function nextClassOf(cycles, holidays, now, today, cancelled) {
       const to = cycle.endsOn ?? addDays(from, 31);
       return cycleSessions({ cycle: { startsOn: from, endsOn: to }, slots: cycle.slots, holidays });
     })
-    .filter((s) => limaInstant(s.date, s.startsAt) > now)
     .filter((s) => !cancelled.some((c) => c.date === s.date && c.startsAt === s.startsAt))
+    .map((s) => {
+      const moved = postponed.find((p) => p.date === s.date && p.startsAt === s.startsAt);
+      return moved ? { date: moved.newDate, startsAt: moved.newStartsAt } : s;
+    })
+    .filter((s) => limaInstant(s.date, s.startsAt) > now)
     .sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt))[0];
 }
 
 export default function CourseDetailSummary({
-  cycles, holidays, now, cancellations = [],
+  cycles, holidays, now, cancellations = [], postponements = [],
 }) {
   const today = todayInLima(now);
   const current = cycleOn(cycles, today);
   const month = current && rowsOf(current, holidays, today)
     .find((row) => row.from <= today && today <= row.to);
   const inside = month ? holidaysInCycle({ startsOn: month.from, endsOn: month.to }, holidays) : [];
-  const next = nextClassOf(cycles, holidays, now, today, cancellations);
+  const next = nextClassOf(cycles, holidays, now, today, cancellations, postponements);
 
   return (
     <Card title={SUMMARY_TITLE}>
@@ -72,4 +79,7 @@ CourseDetailSummary.propTypes = {
   now: PropTypes.instanceOf(Date).isRequired,
   /** The course's cancelled class dates, `{ date, startsAt }`. */
   cancellations: PropTypes.arrayOf(PropTypes.shape({ date: PropTypes.string })),
+  postponements: PropTypes.arrayOf(
+    PropTypes.shape({ date: PropTypes.string, newDate: PropTypes.string }),
+  ),
 };

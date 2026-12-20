@@ -11,6 +11,9 @@ const TABLES = {
   cycle_slots: [{ id: 's1' }],
   rooms: [{ id: 'sala-1', name: 'Sala 1' }],
   class_cancellations: [{ course_id: 'c1', date: '2026-12-07', starts_at: '19:00:00' }],
+  class_postponements: [{
+    id: 'p1', course_id: 'c1', date: '2026-12-09', starts_at: '19:00:00', new_date: '2026-12-12', new_starts_at: '13:00:00', new_ends_at: '14:30:00',
+  }],
   class_replacements: [{
     course_id: 'c1', date: '2026-12-14', starts_at: '19:00:00', teacher_id: 'ana',
   }],
@@ -50,6 +53,7 @@ describe('createCatalogAdapter', () => {
         cycleSlots: TABLES.cycle_slots,
         rooms: TABLES.rooms,
         classCancellations: TABLES.class_cancellations,
+        classPostponements: TABLES.class_postponements,
         classReplacements: TABLES.class_replacements,
         rentalBlocks: TABLES.rental_blocks,
         singleClassOffers: TABLES.single_class_offers,
@@ -107,6 +111,7 @@ describe('createCatalogAdapter', () => {
 
     const columnsOf = (table) => requests.find((request) => request.table === table).columns;
     expect(columnsOf('class_cancellations')).toBe('id, course_id, date, starts_at');
+    expect(columnsOf('class_postponements')).toBe('id, course_id, date, starts_at, new_date, new_starts_at, new_ends_at');
     expect(requests.map(({ columns }) => columns).join(',')).not.toMatch(/reason|renter|monthly_rent/);
   });
 

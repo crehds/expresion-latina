@@ -9,6 +9,9 @@
  * course, with their `id` when the agreements are given; `absences` and `makeups` of this plan only
  * (as the adapter returns them). `agreements` `[{ planId, cancellationId }]` (needs `plan.id`): a
  * cancelled class the plan has no agreement for is passed over while the cycle has room (S6 D1).
+ * `postponements` (original key, new date and times, `id`) and this plan's `misses`
+ * `[{ postponementId }]` add the moved classes (see `planClassStates`); a postponed class never
+ * changes which classes the plan has.
  */
 import { skipFor } from '../../catalog/domain/cancellationAgreements';
 import { cycleSessions } from '../../catalog/domain/cycles';
@@ -19,6 +22,7 @@ import {
 
 export default function planAttendance({
   plan, cycle, courseEndsOn = null, holidays, cancelled, absences, makeups, now, agreements = [],
+  postponements = [], misses = [],
 }) {
   if (!cycle) return null;
   const cycleClasses = cycleSessions({
@@ -33,7 +37,7 @@ export default function planAttendance({
   });
   const ownClasses = own.ok ? own.classes : [];
   const classes = planClassStates({
-    classes: ownClasses, absences, makeups, cancelled, now,
+    classes: ownClasses, absences, makeups, cancelled, postponements, misses, now,
   });
   return {
     cycleClasses,

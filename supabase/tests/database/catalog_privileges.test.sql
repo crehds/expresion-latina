@@ -325,6 +325,20 @@ select is(
         ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'DELETE'),
+        -- Class postponements (20261221120000_class_postponements.sql): public like
+        -- the cancellations, only the admin writes; the reason is admin only; the
+        -- marks are read only (admin, or a member for their own plans) and written
+        -- through admin_mark_postponement_miss and admin_clear_postponement_miss.
+        ('public', 'class_postponements', 'anon', 'SELECT'),
+        ('public', 'class_postponements', 'authenticated', 'SELECT'),
+        ('public', 'class_postponements', 'authenticated', 'INSERT'),
+        ('public', 'class_postponements', 'authenticated', 'UPDATE'),
+        ('public', 'class_postponements', 'authenticated', 'DELETE'),
+        ('public', 'class_postponement_reasons', 'authenticated', 'SELECT'),
+        ('public', 'class_postponement_reasons', 'authenticated', 'INSERT'),
+        ('public', 'class_postponement_reasons', 'authenticated', 'UPDATE'),
+        ('public', 'class_postponement_reasons', 'authenticated', 'DELETE'),
+        ('public', 'postponement_misses', 'authenticated', 'SELECT'),
         -- People (20261203120000_people.sql): read only, filtered by RLS to the
         -- caller's own row or, for the admin, every row; writes go through functions.
         ('public', 'people', 'authenticated', 'SELECT'),
@@ -465,6 +479,10 @@ select is(
         -- Cancellation agreements: all check private.is_admin ().
         ('public', 'admin_record_agreement', 'authenticated'),
         ('public', 'admin_remove_agreement', 'authenticated'),
+        -- Class postponements: all check private.is_admin ().
+        ('public', 'admin_mark_postponement_miss', 'authenticated'),
+        ('public', 'admin_clear_postponement_miss', 'authenticated'),
+        ('public', 'admin_record_postponement_agreement', 'authenticated'),
         ('public', 'admin_use_discount', 'authenticated')
     )
     select count(*)::int

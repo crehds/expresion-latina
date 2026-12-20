@@ -45,8 +45,8 @@ export const beforeSummary = ({ enrolled, makeups }) => {
 };
 
 /** "4 asistieron · 1 faltó", once the class ended. */
-export const afterSummary = ({ attended, absent }) => (
-  `${attended} ${plural(attended, 'asistió', 'asistieron')} · ${absent} ${plural(absent, 'faltó', 'faltaron')}`
+export const afterSummary = ({ attended, absent, missed = 0 }) => (
+  `${attended} ${plural(attended, 'asistió', 'asistieron')} · ${absent} ${plural(absent, 'faltó', 'faltaron')}${missed > 0 ? ` · ${missed} no vino por la postergación` : ''}`
 );
 
 /** What the page says of when the class is. */
@@ -56,3 +56,9 @@ export const momentLine = ({
   if (ended) return 'La clase ya terminó';
   return today ? `La clase es hoy a las ${startsAt}` : `La clase es el ${classDay(date)}`;
 };
+
+// A postponed class (odd/tasks/class-postponements S8; Profesor-MisClases): "miércoles 16" is
+// the day it was moved from, "sábado 19" the day it moved to (`classDay` without the month).
+export const postponedFrom = (day) => `Postergada del ${day}`;
+export const postponedTo = (day) => `Postergada al ${day}`;
+export const POSTPONEMENT_MISS = 'No vino por la postergación';

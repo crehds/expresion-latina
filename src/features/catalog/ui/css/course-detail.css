@@ -300,3 +300,28 @@
 .agreements__for {
   margin: 0 0 var(--space-xs);
 }
+
+/* A postponed class's original row: the date it leaves is struck through (class-postponements). */
+.course-classes__struck {
+  text-decoration: line-through;
+  color: var(--text-secondary);
+}
+
+/* "Choca con …" when the new slot is taken. */
+.postpone-clash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-xs);
+  border: 1px solid #f2ad0f;
+  border-radius: var(--radius-md, 10px);
+}
+
+.postpone-clash p {
+  margin: 0;
+}
+
+.course-classes__line {
+  display: block;
+  margin-top: var(--space-3xs);
+}

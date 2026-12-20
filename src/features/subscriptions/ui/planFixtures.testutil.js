@@ -49,5 +49,7 @@ export const catalogServices = () => ({
     listCycles: vi.fn(async () => ok(CYCLES)),
     listCancellations: vi.fn(async () => ok([])),
     listAgreements: vi.fn(async () => ok([])),
+    listPostponements: vi.fn(async () => ok([])),
+    listPostponementMisses: vi.fn(async () => ok([])),
   },
 });

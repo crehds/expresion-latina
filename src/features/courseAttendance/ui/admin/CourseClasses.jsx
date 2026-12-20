@@ -18,7 +18,7 @@ import { classEnded } from '../../domain/courseAttendance';
 import {
   COURSE_CLASSES_ERROR, ENROLLED, HAPPENED, MAKING_UP_HERE, MARKED_ABSENCES,
   NOT_YET, NOT_YET_HAPPENED, OPEN_LIST, TODAY, UPCOMING_CLASSES, WEEK_CLASSES, holidayNote,
-  CHANGED_SHEET, daySummary, openListLabel, summaryLine, weekLine,
+  CHANGED_SHEET, daySummary, openListLabel, postponedFromNote, shortDay, summaryLine, weekLine,
 } from './adminAttendanceCopy';
 
 import './css/course-attendance-admin.css';
@@ -68,10 +68,19 @@ export default function CourseClasses({
   const now = new Date();
   const courses = new Map(catalog.courses.map((c) => [c.id, c]));
   const teachers = new Map(catalog.teachers.map((t) => [t.id, t.name]));
+  // A moved class is listed where and when it happens now (`shown`); its link keeps its key.
   const classes = state.classes
-    .map((c) => ({ ...c, ended: classEnded({ date: c.date, endsAt: c.endsAt, now }) }))
-    .sort((a, b) => `${a.date} ${a.startsAt}`.localeCompare(`${b.date} ${b.startsAt}`));
-  const days = [...new Set(classes.map((c) => c.date))];
+    .map((c) => ({
+      ...c,
+      shown: {
+        date: c.newDate ?? c.date,
+        startsAt: c.newStartsAt ?? c.startsAt,
+        endsAt: c.newEndsAt ?? c.endsAt,
+      },
+    }))
+    .map((c) => ({ ...c, ended: classEnded({ date: c.shown.date, endsAt: c.shown.endsAt, now }) }))
+    .sort((a, b) => `${a.shown.date} ${a.shown.startsAt}`.localeCompare(`${b.shown.date} ${b.shown.startsAt}`));
+  const days = [...new Set(classes.map((c) => c.shown.date))];
   const absences = classes.filter((c) => c.ended).reduce((sum, c) => sum + c.absences, 0);
   // The open days live in the URL, so coming back to it finds the page as it was; with none, today.
   const open = new Set(params.has(OPEN_DAYS) ? params.get(OPEN_DAYS).split(',') : [today]);
@@ -95,7 +104,7 @@ export default function CourseClasses({
       </dl>
       {days.map((day) => {
         const heading = day === today ? `${dayLabel(day)} · ${TODAY}` : dayLabel(day);
-        const ofDay = classes.filter((c) => c.date === day);
+        const ofDay = classes.filter((c) => c.shown.date === day);
         const isOpen = open.has(day);
         const listId = `course-classes-${day}`;
         return (
@@ -117,7 +126,7 @@ export default function CourseClasses({
             </h3>
             <ul className="course-classes__list" id={listId} aria-label={`Clases de ${heading}`} hidden={!isOpen}>
               {ofDay.map((c) => {
-                const range = `${c.startsAt} a ${c.endsAt}`;
+                const range = `${c.shown.startsAt} a ${c.shown.endsAt}`;
                 const course = courses.get(c.courseId);
                 const name = course?.name ?? '';
                 return (
@@ -128,6 +137,7 @@ export default function CourseClasses({
                       <span className={`att-chip${c.ended ? '' : ' att-chip--violet'}`}>
                         {c.ended ? HAPPENED : NOT_YET_HAPPENED}
                       </span>
+                      {c.newDate && <span className="att-muted">{postponedFromNote(shortDay(c.date))}</span>}
                     </span>
                     <dl>
                       <Counter term={ENROLLED} value={c.enrolled} />

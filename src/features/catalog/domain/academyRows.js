@@ -24,14 +24,15 @@ const slotIdOf = (start, end) => `t${start.replace(':', '')}-${end.replace(':', 
 /**
  * The sessions (and the time slots they reference) of the given ISO dates, each
  * from the cycle covering that date, cancelled dates already left out. Works
- * for any date, so a form can show the classes of a future day.
+ * for any date, so a form can show the classes of a future day. A postponed class
+ * is on its new date; `keepMoved` also keeps it on its original date, marked `movedTo`.
  *
  * @param {object} rows the catalog rows, as for `rowsToAcademy` (needs rooms,
  *   courses, courseCycles, cycleSlots and, optionally, classCancellations)
  * @param {{dates: string[], days: object[]}} context the dates and the static days
  * @returns {{sessions: object[], timeSlots: object[]}}
  */
-export function sessionsOnDates(rows, { dates, days }) {
+export function sessionsOnDates(rows, { dates, days, keepMoved = false }) {
   const cycles = rows.courseCycles.map((cycle) => ({
     id: cycle.id, courseId: cycle.course_id, startsOn: cycle.starts_on, endsOn: cycle.ends_on,
   }));
@@ -48,36 +49,85 @@ export function sessionsOnDates(rows, { dates, days }) {
   const replacedBy = new Map((rows.classReplacements ?? [])
     .map((r) => [`${r.course_id}|${r.date}|${toMinute(r.starts_at)}`, r.teacher_id]));
 
-  const dated = dates
-    .flatMap((date) => rows.courses.flatMap((course) => {
-      const current = cycleOn(cycles.filter((cycle) => cycle.courseId === course.id), date);
-      if (!current) return [];
-      return rows.cycleSlots
-        .filter((slot) => slot.cycle_id === current.id && slot.weekday === weekdayOf(date))
-        .filter((slot) => !cancelled.has(`${course.id}|${date}|${toMinute(slot.starts_at)}`))
-        .map((slot) => ({ slot, course, date }));
-    }));
+  // A postponed class keeps its original key; it leaves its original date (which only the public
+  // schedule keeps, as `movedTo`) and happens at its new date and time in the course's room.
+  const keyOf = (courseId, date, start) => `${courseId}|${date}|${toMinute(start)}`;
+  const postponed = new Map((rows.classPostponements ?? [])
+    .map((p) => [keyOf(p.course_id, p.date, p.starts_at), p]));
+  const courseCycles = (course) => cycles.filter((cycle) => cycle.courseId === course.id);
+  const slotsOf = (course, date) => {
+    const current = cycleOn(courseCycles(course), date);
+    if (!current) return [];
+    return rows.cycleSlots
+      .filter((slot) => slot.cycle_id === current.id && slot.weekday === weekdayOf(date));
+  };
 
-  const sessions = dated.map(({ slot, course, date }) => {
-    const replacementTeacherId = replacedBy.get(`${course.id}|${date}|${toMinute(slot.starts_at)}`);
+  const entries = dates.flatMap((date) => rows.courses.flatMap((course) => slotsOf(course, date)
+    .filter((slot) => !cancelled.has(keyOf(course.id, date, slot.starts_at)))
+    .flatMap((slot) => {
+      const move = postponed.get(keyOf(course.id, date, slot.starts_at));
+      if (!move) {
+        return [{
+          slot, course, date, start: slot.starts_at, end: slot.ends_at,
+        }];
+      }
+      return keepMoved ? [{
+        slot,
+        course,
+        date,
+        start: slot.starts_at,
+        end: slot.ends_at,
+        movedTo: {
+          date: move.new_date,
+          startsAt: toMinute(move.new_starts_at),
+          endsAt: toMinute(move.new_ends_at),
+        },
+      }] : [];
+    })));
+  (rows.classPostponements ?? []).filter((m) => dates.includes(m.new_date)).forEach((move) => {
+    const course = rows.courses.find((candidate) => candidate.id === move.course_id);
+    const slot = course && slotsOf(course, move.date)
+      .find((candidate) => toMinute(candidate.starts_at) === toMinute(move.starts_at));
+    if (!slot || cancelled.has(keyOf(move.course_id, move.date, move.starts_at))) return;
+    entries.push({
+      slot,
+      course,
+      date: move.new_date,
+      start: move.new_starts_at,
+      end: move.new_ends_at,
+      weekday: weekdayOf(move.new_date),
+      postponedFrom: { date: move.date, startsAt: toMinute(move.starts_at) },
+      id: `${slot.id}:${move.date}:moved`,
+    });
+  });
+
+  const sessions = entries.map((entry) => {
+    const {
+      slot, course, date, start, end, movedTo, postponedFrom,
+    } = entry;
+    const replacementTeacherId = replacedBy.get(
+      keyOf(course.id, postponedFrom?.date ?? date, postponedFrom?.startsAt ?? slot.starts_at),
+    );
     return {
-      id: `${slot.id}:${date}`,
+      id: entry.id ?? `${slot.id}:${date}`,
       date,
-      dayId: dayIds.get(slot.weekday),
-      slotId: slotIdOf(toMinute(slot.starts_at), toMinute(slot.ends_at)),
+      dayId: dayIds.get(entry.weekday ?? slot.weekday),
+      slotId: slotIdOf(toMinute(start), toMinute(end)),
       genreId: course.genre_id,
       teacherId: course.teacher_id,
       level: course.level,
       room: roomNames.get(course.room_id) ?? null,
       note: course.note,
       ...(replacementTeacherId ? { replacementTeacherId } : {}),
+      ...(movedTo ? { movedTo } : {}),
+      ...(postponedFrom ? { postponedFrom } : {}),
     };
   });
 
   const slots = new Map();
-  dated.forEach(({ slot }) => {
-    const start = toMinute(slot.starts_at);
-    const end = toMinute(slot.ends_at);
+  entries.forEach(({ start: from, end: to }) => {
+    const start = toMinute(from);
+    const end = toMinute(to);
     slots.set(slotIdOf(start, end), {
       id: slotIdOf(start, end), start, end, label: `${start} - ${end}`,
     });
@@ -133,6 +183,7 @@ export default function rowsToAcademy(rows, { today, days }) {
   const { sessions, timeSlots } = sessionsOnDates(rows, {
     dates: Array.from({ length: WEEK_DATES }, (_, offset) => addDays(today, offset)),
     days,
+    keepMoved: true,
   });
 
   const holidays = rows.holidays.map((holiday) => ({ day: holiday.day, name: holiday.name }));
