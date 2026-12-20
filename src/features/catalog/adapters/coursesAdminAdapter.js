@@ -26,6 +26,7 @@
 import { RESULT_CODES, fail, ok } from '../../../shared/backend/resultCodes';
 import { createDetailedRunner } from '../../../shared/backend/lockDetail';
 import requireRows from './requireRows';
+import { toPlans } from '../../subscriptions/adapters/subscriptionRows';
 
 const COURSE_COLUMNS = 'id, genre_id, teacher_id, room_id, level, note, course_price, starts_on, ends_on';
 const CYCLE_COLUMNS = 'id, course_id, starts_on, ends_on, monthly_price';
@@ -226,11 +227,66 @@ export function createCoursesAdminAdapter(getClient) {
       return stored;
     },
 
-    /** OVERLAP when a rental took the slot meanwhile. */
+    /** OVERLAP when a rental took the slot meanwhile; IN_USE when the class has agreements. */
     restoreClassDate: (id) => run(
       touching((client) => client.from('class_cancellations').delete().eq('id', id)),
       done,
     ),
+
+    /** Every agreement recorded for a cancelled class, with its internal note (S6 D3, D4). */
+    listAgreements: async () => {
+      const agreements = await run(
+        (client) => client
+          .from('cancellation_agreements')
+          .select('id, cancellation_id, plan_id, kind, compensation_id, amount, method, refunded_on, discount_used_by')
+          .order('created_at'),
+        (rows) => rows ?? [],
+      );
+      if (!agreements.ok || !agreements.data.length) return agreements.ok ? ok([]) : agreements;
+      const notes = await run(
+        (client) => client.from('cancellation_agreement_notes').select('agreement_id, note'),
+        (rows) => new Map((rows ?? []).map((r) => [r.agreement_id, r.note])),
+      );
+      if (!notes.ok) return notes;
+      return ok(agreements.data.map((r) => ({
+        id: r.id,
+        cancellationId: r.cancellation_id,
+        planId: r.plan_id,
+        kind: r.kind,
+        compensationId: r.compensation_id,
+        amount: money(r.amount),
+        method: r.method,
+        refundedOn: r.refunded_on,
+        discountUsedBy: r.discount_used_by,
+        note: notes.data.get(r.id) ?? null,
+      })));
+    },
+
+    /**
+     * Records (or replaces) the agreement of one plan for one cancelled class. `kind` 'makeup' |
+     * 'compensation' take `compensation` `{ cycleId, firstClass, classCount }` (the plan of the
+     * S/ 0
+     * subscription); 'discount' | 'refund' take `amount` and, for a refund, `method` and
+     * `refundedOn`. Returns `{ id }`; INVALID for a refused value, NOT_FOUND for an unknown id.
+     */
+    recordAgreement: ({
+      cancellationId, planId, kind, compensation, amount, method, refundedOn, note,
+    }) => run(
+      (client) => client.rpc('admin_record_agreement', {
+        p_cancellation_id: cancellationId,
+        p_plan_id: planId,
+        p_kind: kind,
+        p_compensation: compensation ? toPlans([compensation])[0] : null,
+        p_amount: amount ?? null,
+        p_method: method ?? null,
+        p_refunded_on: refundedOn ?? null,
+        p_note: note || null,
+      }),
+      (id) => ({ id }),
+    ),
+
+    /** Removes an agreement and the subscription it created. */
+    removeAgreement: (id) => run((client) => client.rpc('admin_remove_agreement', { p_agreement_id: id }), done),
 
     /** Who gives one class instead of the titular, with the internal note when given (S3). */
     listReplacements: () => run(

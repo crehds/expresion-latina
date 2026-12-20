@@ -1,4 +1,4 @@
-import { sellableCourses } from './personFileModel';
+import { describeSubscription, sellableCourses } from './personFileModel';
 
 const slot = (weekday, startsAt = '19:00', endsAt = '20:30') => ({
   id: `s${weekday}`, weekday, startsAt, endsAt,
@@ -29,5 +29,45 @@ describe('sellableCourses', () => {
     expect(names).toContain('Salsa · Principiantes');
     expect(names).toContain('Ritmos Fit · Todos los niveles · lunes, 19:00 a 20:30');
     expect(names).toContain('Ritmos Fit · Todos los niveles · sábado, 10:00 a 11:00');
+  });
+});
+
+describe('describeSubscription, the classes of a partial plan (S6 D1)', () => {
+  const dec = {
+    id: 'y-1', courseId: 'c-1', startsOn: '2026-12-01', endsOn: '2026-12-31', slots: [slot(1), slot(3)],
+  };
+  const sub = {
+    id: 's-1',
+    origin: 'course',
+    status: 'confirmed',
+    source: 'admin',
+    amount: 100,
+    payments: [],
+    plans: [{
+      id: 'l-1', courseId: 'c-1', cycleId: 'y-1', firstClass: '2026-12-14', classCount: 3,
+    }],
+  };
+  const ctx = {
+    courses: new Map([['c-1', 'Salsa']]),
+    cycles: new Map([['y-1', dec]]),
+    holidays: [],
+    now: new Date('2026-12-01T12:00:00Z'),
+  };
+  const line = (extra = {}) => describeSubscription(sub, { ...ctx, ...extra }).plans[0].classes;
+  const cancelled = [{
+    id: 'k-16', courseId: 'c-1', date: '2026-12-16', startsAt: '19:00',
+  }];
+
+  it('lists the classes as before when nothing is cancelled', () => {
+    expect(line()).toBe('14, 16 y 21 de diciembre');
+  });
+
+  it('passes over a cancelled class the plan has no agreement for', () => {
+    expect(line({ cancellations: cancelled, agreements: [] })).toBe('14, 21 y 23 de diciembre');
+  });
+
+  it('keeps a cancelled class the plan has an agreement for', () => {
+    const agreements = [{ planId: 'l-1', cancellationId: 'k-16' }];
+    expect(line({ cancellations: cancelled, agreements })).toBe('14, 16 y 21 de diciembre');
   });
 });

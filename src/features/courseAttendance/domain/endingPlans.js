@@ -4,14 +4,18 @@
  * plan's classes are computed as `planAttendance` does (the cycle's sessions less holidays, cut
  * to the plan).
  *
+ * `cancellations` `[{ id, date, startsAt }]` of the course and `agreements`
+ * `[{ planId, cancellationId }]` shift a partial plan past a cancelled class it has no agreement
+ * for (S6 D1).
  * `rows` the class roster; `plans` `[{ id, cycleId, firstClass, classCount }]` of the course;
  * `course` `{ endsOn, cycles }`. Returns `[{ row, lastDate, isLast }]` in roster order.
  */
+import { skipFor } from '../../catalog/domain/cancellationAgreements';
 import { cycleSessions } from '../../catalog/domain/cycles';
 import { planClasses } from '../../subscriptions/domain/subscriptions';
 
 export default function endingPlans({
-  rows, plans, course, holidays, date, startsAt,
+  rows, plans, course, holidays, date, startsAt, cancellations = [], agreements = [],
 }) {
   return rows.flatMap((row) => {
     const plan = plans.find((p) => p.id === row.planId);
@@ -23,6 +27,7 @@ export default function endingPlans({
         cycle, slots: cycle.slots, holidays, courseEndsOn: course.endsOn ?? null,
       }),
       plan: partial ? { kind: 'partial', from: plan.firstClass, count: plan.classCount } : { kind: 'full' },
+      skip: skipFor({ cancellations, agreements, planId: plan.id }),
     });
     if (!own.ok) return [];
     const at = own.classes.findIndex((c) => c.date === date && c.startsAt === startsAt);

@@ -2,10 +2,13 @@
  * What the person's file shows about each subscription (S4, S5): the plan in words with the classes
  * it covers (holidays are not classes), the cycle, the state and what is paid. Pure, so the tables
  * only draw it. `ctx` is `{ courses: Map id -> name, cycles: Map id -> cycle with slots and
- * courseId, holidays, now }`.
+ * courseId, holidays, now }`, plus `cancellations` `[{ id, courseId, date, startsAt }]` and
+ * `agreements` `[{ planId, cancellationId }]` when known: a partial plan's classes shift past them
+ * (S6 D1).
  */
 import { cycleMonth } from '../../../catalog/domain/monthRows';
 import { todayInLima } from '../../../../shared/limaCalendar';
+import { skipFor } from '../../../catalog/domain/cancellationAgreements';
 import { cycleSessions } from '../../../catalog/domain/cycles';
 import { cycleDates, monthLabel } from '../../../catalog/ui/coursesAdminCopy';
 import {
@@ -21,11 +24,17 @@ const isPartial = (plan) => Boolean(plan.firstClass);
 const datesOf = (cycle) => (cycle.endsOn ? cycleRange(cycle) : cycleDates(cycle));
 const soles = (cents) => formatSoles(cents / 100);
 
-function classesLine(plan, cycle, holidays) {
+function classesLine(plan, cycle, holidays, { cancellations = [], agreements = [] } = {}) {
   const slots = cycle.slots ?? [];
   const classes = cycleSessions({ cycle, slots, holidays });
   const covered = planClasses({
-    classes, plan: { kind: 'partial', from: plan.firstClass, count: plan.classCount },
+    classes,
+    plan: { kind: 'partial', from: plan.firstClass, count: plan.classCount },
+    skip: skipFor({
+      cancellations: cancellations.filter((c) => c.courseId === plan.courseId),
+      agreements,
+      planId: plan.id,
+    }),
   });
   if (!covered.ok) return null;
   const dates = [...new Set(covered.classes.map((c) => c.date))];
@@ -81,7 +90,7 @@ export function describeSubscription(sub, ctx) {
         id: plan.id,
         course: ctx.courses.get(plan.courseId) ?? '',
         text: planText(plan),
-        classes: isPartial(plan) && cycle ? classesLine(plan, cycle, ctx.holidays) : null,
+        classes: isPartial(plan) && cycle ? classesLine(plan, cycle, ctx.holidays, ctx) : null,
         cycle: cycle ? monthLabel(cycleMonth(cycle)) : '',
         dates: cycle ? datesOf(cycle) : '',
       };

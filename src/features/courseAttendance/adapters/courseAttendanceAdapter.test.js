@@ -155,11 +155,12 @@ describe('createCourseAttendanceAdapter', () => {
           }],
           error: null,
         },
+        { data: [{ plan_id: 'l-2', cancellation_id: 'k-1', kind: 'refund' }], error: null },
       ]);
 
       const result = await adapter.forPlans(['l-2']);
 
-      expect(statements.map((s) => s.table)).toEqual(['class_absences', 'makeups']);
+      expect(statements.map((s) => s.table)).toEqual(['class_absences', 'makeups', 'cancellation_agreements']);
       statements.forEach((s) => expect(s.calls).toContainEqual(['in', 'plan_id', ['l-2']]));
       expect(result).toEqual({
         ok: true,
@@ -168,6 +169,7 @@ describe('createCourseAttendanceAdapter', () => {
           makeups: [{
             id: 'u-1', planId: 'l-2', missedDate: '2026-12-07', missedStartsAt: '19:00', makeupDate: '2026-12-21', makeupStartsAt: '19:00',
           }],
+          agreements: [{ planId: 'l-2', cancellationId: 'k-1', kind: 'refund' }],
         },
       });
     });
@@ -175,7 +177,9 @@ describe('createCourseAttendanceAdapter', () => {
     it('asks nothing when there are no plans', async () => {
       const { adapter, statements } = adapterWith([]);
 
-      expect(await adapter.forPlans([])).toEqual({ ok: true, data: { absences: [], makeups: [] } });
+      expect(await adapter.forPlans([])).toEqual({
+        ok: true, data: { absences: [], makeups: [], agreements: [] },
+      });
       expect(statements).toEqual([]);
     });
   });

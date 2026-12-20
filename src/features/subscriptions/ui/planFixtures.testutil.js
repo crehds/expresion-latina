@@ -47,5 +47,7 @@ export const catalogServices = () => ({
   coursesAdmin: {
     listCourses: vi.fn(async () => ok(COURSES)),
     listCycles: vi.fn(async () => ok(CYCLES)),
+    listCancellations: vi.fn(async () => ok([])),
+    listAgreements: vi.fn(async () => ok([])),
   },
 });

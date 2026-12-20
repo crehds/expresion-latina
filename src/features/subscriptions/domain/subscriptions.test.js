@@ -65,6 +65,53 @@ describe('a plan\'s classes (S4)', () => {
     const result = planClasses({ classes: salsa, plan: { kind: 'partial', from: '2026-12-02', count: 0 } });
     expect(result).toEqual({ ok: false, reason: 'too_few' });
   });
+
+  describe('with cancelled classes to skip (S6 D1)', () => {
+    const at = (date) => ({ date, startsAt: '19:00' });
+    const partial = { kind: 'partial', from: '2026-12-02', count: 4 };
+
+    it('with nothing to skip gives the same classes', () => {
+      const plain = planClasses({ classes: salsa, plan: partial });
+      expect(planClasses({ classes: salsa, plan: partial, skip: [] })).toEqual(plain);
+    });
+
+    it('shifts one class past a cancelled one while the cycle has room', () => {
+      const result = planClasses({ classes: salsa, plan: partial, skip: [at('2026-12-07')] });
+      expect(dates(result.classes)).toEqual(['02', '14', '16', '21']);
+    });
+
+    it('keeps the class when there is no room left', () => {
+      const result = planClasses({
+        classes: salsa, plan: { kind: 'partial', from: '2026-12-16', count: 5 }, skip: [at('2026-12-21')],
+      });
+      expect(dates(result.classes)).toEqual(['16', '21', '23', '28', '30']);
+    });
+
+    it('spends the room one class at a time, earliest date first', () => {
+      const result = planClasses({
+        classes: salsa,
+        plan: { kind: 'partial', from: '2026-12-16', count: 3 },
+        skip: [at('2026-12-21'), at('2026-12-23'), at('2026-12-28')],
+      });
+      expect(dates(result.classes)).toEqual(['16', '28', '30']);
+    });
+
+    it('a class that is not in skip (it has an agreement) stays', () => {
+      const result = planClasses({ classes: salsa, plan: partial, skip: [at('2026-12-14')] });
+      expect(dates(result.classes)).toEqual(['02', '07', '16', '21']);
+    });
+
+    it('a full plan never shifts', () => {
+      expect(planClasses({ classes: salsa, plan: { kind: 'full' }, skip: [at('2026-12-07')] }))
+        .toEqual({ ok: true, classes: salsa });
+    });
+
+    it('still refuses what it refused', () => {
+      expect(planClasses({
+        classes: salsa, plan: { kind: 'partial', from: '2026-12-28', count: 3 }, skip: [at('2026-12-30')],
+      })).toEqual({ ok: false, reason: 'too_many' });
+    });
+  });
 });
 
 describe('when a cycle has started (S7)', () => {

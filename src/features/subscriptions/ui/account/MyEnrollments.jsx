@@ -65,6 +65,7 @@ function Request({
             catalog={names.catalog}
             absences={attendance.absences}
             makeups={attendance.makeups}
+            agreements={attendance.agreements ?? []}
             now={now}
           />
         ))}

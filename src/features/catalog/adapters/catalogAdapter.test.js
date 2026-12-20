@@ -98,13 +98,15 @@ describe('createCatalogAdapter', () => {
     expect(others.map(({ columns }) => columns).join(',')).not.toMatch(/price/);
   });
 
-  it('reads only the cancelled course, date and start', async () => {
+  // The id lets a member's agreement name its cancelled class
+  // (odd/tasks/cancellation-agreements S6 D4).
+  it('reads only the cancelled class id, course, date and start', async () => {
     const { fetchRows, requests } = fakeFetchRows();
 
     await createCatalogAdapter(fetchRows).loadCatalog();
 
     const columnsOf = (table) => requests.find((request) => request.table === table).columns;
-    expect(columnsOf('class_cancellations')).toBe('course_id, date, starts_at');
+    expect(columnsOf('class_cancellations')).toBe('id, course_id, date, starts_at');
     expect(requests.map(({ columns }) => columns).join(',')).not.toMatch(/reason|renter|monthly_rent/);
   });
 

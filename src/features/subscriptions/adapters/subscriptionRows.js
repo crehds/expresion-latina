@@ -14,6 +14,13 @@ import { createDetailedRunner, lockDetail } from '../../../shared/backend/lockDe
 
 export { createDetailedRunner, lockDetail };
 
+/** Plans in the shape the RPCs take (`admin_create_subscription`, `admin_record_agreement`). */
+export const toPlans = (plans) => (plans ?? []).map((p) => ({
+  cycle_id: p.cycleId,
+  first_class: p.firstClass ?? null,
+  class_count: p.classCount ?? null,
+}));
+
 export const money = (value) => (value === null || value === undefined ? null : Number(value));
 
 export const SUBSCRIPTION_COLUMNS = 'id, person_id, origin, package_id, source, status, amount, '

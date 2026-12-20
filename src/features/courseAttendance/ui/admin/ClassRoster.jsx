@@ -139,6 +139,9 @@ export default function ClassRoster({ courseId, date, startsAt }) {
   const inBar = useAdminBar();
   const subscriptions = useSubscriptionsAdmin();
   const [plans, setPlans] = useState(null);
+  // Cancellations (with ids) and agreements: a partial plan shifts past a cancelled class it has
+  // none for (S6 D1). Empty until read: the plans then show unshifted.
+  const [shift, setShift] = useState({ cancellations: [], agreements: [] });
   const coursesAdmin = useCoursesAdmin();
   // Undefined while read (or when it failed): no state and no button until it is known.
   const [replacement, setReplacement] = useState(undefined);
@@ -162,6 +165,13 @@ export default function ClassRoster({ courseId, date, startsAt }) {
     mounted.current = true;
     if (service) load();
     if (coursesAdmin) loadReplacement();
+    if (coursesAdmin?.listAgreements) {
+      Promise.all([coursesAdmin.listCancellations(), coursesAdmin.listAgreements()])
+        .then(([c, a]) => {
+          if (!mounted.current || !c.ok || !a.ok) return;
+          setShift({ cancellations: c.data, agreements: a.data });
+        });
+    }
     if (subscriptions) {
       subscriptions.listDetails({})
         .then((result) => {
@@ -203,7 +213,14 @@ export default function ClassRoster({ courseId, date, startsAt }) {
   const marked = enrolled.filter((r) => r.absent).length;
   // Null while the plans are read, so the section waits instead of saying nobody is finishing.
   const ending = Array.isArray(plans) ? endingPlans({
-    rows: enrolled, plans, course, holidays: catalog.holidays, date, startsAt,
+    rows: enrolled,
+    plans,
+    course,
+    holidays: catalog.holidays,
+    date,
+    startsAt,
+    cancellations: shift.cancellations.filter((c) => c.courseId === courseId),
+    agreements: shift.agreements,
   }) : null;
   const teacher = catalog.teachers.find((t) => t.id === course.teacherId)?.name;
 

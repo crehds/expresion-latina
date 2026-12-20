@@ -26,14 +26,25 @@ export function holidaysOnClassDays({ cycle, slots, holidays }) {
  * The classes a plan covers. `plan` is `{ kind: 'full' }` or
  * `{ kind: 'partial', from: 'YYYY-MM-DD', count }`. Returns `{ ok: true, classes }` or
  * `{ ok: false, reason }` with reason 'too_few', 'not_a_class' or 'too_many'.
+ *
+ * `skip` `[{ date, startsAt }]` are the cancelled classes this plan has no agreement for (S6 D1): a
+ * partial plan walks from its first class and passes over each one while the cycle has room left
+ * (the classes after `from` less `count`), so it ends later. A full plan never shifts.
  */
-export function planClasses({ classes, plan }) {
+export function planClasses({ classes, plan, skip = [] }) {
   if (plan.kind === 'full') return { ok: true, classes };
   if (!Number.isInteger(plan.count) || plan.count < 1) return { ok: false, reason: 'too_few' };
   const first = classes.findIndex((c) => c.date === plan.from);
   if (first < 0) return { ok: false, reason: 'not_a_class' };
   if (first + plan.count > classes.length) return { ok: false, reason: 'too_many' };
-  return { ok: true, classes: classes.slice(first, first + plan.count) };
+  const skipped = new Set(skip.map((c) => `${c.date} ${c.startsAt}`));
+  let room = classes.length - first - plan.count;
+  const taken = [];
+  for (let i = first; taken.length < plan.count; i += 1) {
+    if (room > 0 && skipped.has(`${classes[i].date} ${classes[i].startsAt}`)) room -= 1;
+    else taken.push(classes[i]);
+  }
+  return { ok: true, classes: taken };
 }
 
 /** Started once its first class's start time has passed (Lima time); no classes: not started. */

@@ -11,14 +11,8 @@
  */
 import { RESULT_CODES, fail } from '../../../shared/backend/resultCodes';
 import {
-  createDetailedRunner, money, readPackages, readSubscriptions,
+  createDetailedRunner, money, readPackages, readSubscriptions, toPlans,
 } from './subscriptionRows';
-
-const toPlans = (plans) => (plans ?? []).map((p) => ({
-  cycle_id: p.cycleId,
-  first_class: p.firstClass ?? null,
-  class_count: p.classCount ?? null,
-}));
 
 const paymentArgs = (payment) => ({
   p_payment_amount: payment?.amount ?? null,

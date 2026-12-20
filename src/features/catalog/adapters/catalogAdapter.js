@@ -27,7 +27,9 @@ const TABLES = [
   ['courseCycles', 'course_cycles', 'id, course_id, starts_on, ends_on, monthly_price'],
   ['cycleSlots', 'cycle_slots', 'id, cycle_id, weekday, starts_at, ends_at'],
   ['rooms', 'rooms', 'id, name'],
-  ['classCancellations', 'class_cancellations', 'course_id, date, starts_at'],
+  // The id lets a member's agreement name its cancelled class
+  // (odd/tasks/cancellation-agreements S6 D4).
+  ['classCancellations', 'class_cancellations', 'id, course_id, date, starts_at'],
   // Who gives a class instead of its titular; the internal note is admin only and never read here
   // (odd/tasks/teacher-replacements S4).
   ['classReplacements', 'class_replacements', 'course_id, date, starts_at, teacher_id'],
