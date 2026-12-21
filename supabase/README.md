@@ -460,6 +460,17 @@ a cancelled or holiday class is left out, a postponed one counts on its new
 date and a replaced one for the replacement. It calculates no pay. Deploy
 order: apply this migration before the code that reads it.
 
+## Reasons of a class change
+
+`20261223120000_class_change_reasons.sql` adds `public.class_change_reasons`:
+why a class was cancelled, postponed or replaced, grouped by who is
+responsible (`teacher`, `academy`, `external`, `other`). Only an admin reads
+it, and the API cannot write it: to add a reason, insert a row from the
+dashboard. The cancellation, postponement and replacement of a class keep
+theirs in `reason_id`, next to a text that is now its optional detail (`other`
+needs it). A record from before has only its text. Deploy order: apply this
+migration before the code that reads it.
+
 ## Retention of people and subscriptions
 
 `20261206120000_retention.sql` (S12) adds the fifth purge and widens one:

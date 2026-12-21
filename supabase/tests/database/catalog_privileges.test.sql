@@ -325,6 +325,8 @@ select is(
         ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'DELETE'),
+        -- Reasons of a class change (20261223120000_class_change_reasons.sql): admin only, read only.
+        ('public', 'class_change_reasons', 'authenticated', 'SELECT'),
         -- Teacher payments (20261222120000_teacher_payments.sql): admin only.
         ('public', 'teacher_payments', 'authenticated', 'SELECT'),
         ('public', 'teacher_payments', 'authenticated', 'INSERT'),

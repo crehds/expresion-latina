@@ -607,8 +607,8 @@ begin
   end if;
   insert into public.class_cancellations (id, course_id, date, starts_at)
   values ('e3000000-0000-0000-0000-000000000001', occurrence.course_id, occurrence.day, occurrence.starts_at);
-  insert into public.class_cancellation_reasons (cancellation_id, reason)
-  values ('e3000000-0000-0000-0000-000000000001', 'La sala se alquila para un ensayo general.');
+  insert into public.class_cancellation_reasons (cancellation_id, reason_id, reason)
+  values ('e3000000-0000-0000-0000-000000000001', 'other', 'La sala se alquila para un ensayo general.');
   insert into public.rentals (id, room_id, renter_id, date, starts_at, ends_at, rent, note)
   values (
     'e2000000-0000-0000-0000-000000000005', 'sala-1', 'e1000000-0000-0000-0000-000000000001',
