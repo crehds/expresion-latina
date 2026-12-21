@@ -153,15 +153,23 @@ describe('AdminTeacherPayments', () => {
     expect(cells(within(await table()).getAllByRole('row')[1])[2]).toBe('S/ 200.50');
   });
 
-  it('refuses an amount that is not above zero and a missing date', async () => {
+  it('refuses an amount it cannot read and a missing date', async () => {
     const user = userEvent.setup();
     const admin = renderPage();
     const dialog = await openValeria(user);
+    const amount = within(dialog).getByLabelText('Monto');
 
-    await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('El monto debe ser mayor que cero.');
+    await ['0', '1,200', '1.234'].reduce(async (previous, typed) => {
+      await previous;
+      await user.clear(amount);
+      await user.type(amount, typed);
+      await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
+      expect(within(dialog).getByRole('alert'))
+        .toHaveTextContent('Escribe un monto mayor que cero, sin separador de miles. Ejemplo: 1200.50.');
+    }, Promise.resolve());
 
-    await user.type(within(dialog).getByLabelText('Monto'), '10');
+    await user.clear(amount);
+    await user.type(amount, '10');
     fireEvent.change(within(dialog).getByLabelText('Fecha'), { target: { value: '' } });
     await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Elige una fecha válida para el pago.');
@@ -197,6 +205,59 @@ describe('AdminTeacherPayments', () => {
     expect(window.confirm).toHaveBeenLastCalledWith('¿Eliminar este pago?');
     expect(await within(dialog).findByText('Todavía no hay pagos.')).toBeInTheDocument();
     expect(cells(within(await table()).getAllByRole('row')[1])[2]).toBe('Sin pagos');
+  });
+
+  it('takes away a payment that someone else already deleted, and says so', async () => {
+    const user = userEvent.setup();
+    const listPayments = vi.fn(async () => ok([])).mockResolvedValueOnce(ok([PAID]));
+    renderPage({ listPayments, removePayment: vi.fn(async () => ({ ok: false, code: 'NOT_FOUND' })) });
+    const dialog = await openValeria(user);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar pago del 14 dic 2026' }));
+
+    expect(await within(dialog).findByText('Todavía no hay pagos.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('No encontramos ese registro.');
+  });
+
+  it('shows a saved payment once when the reload fails and is retried', async () => {
+    const user = userEvent.setup();
+    const saved = [];
+    let reads = 0;
+    renderPage({
+      listPayments: vi.fn(async () => {
+        reads += 1;
+        return reads === 2 ? { ok: false, code: 'NETWORK' } : ok([...saved]);
+      }),
+      addPayment: vi.fn(async (fields) => {
+        saved.push({ ...fields, id: 'p2', month: '2026-12-01' });
+        return ok();
+      }),
+    });
+    const dialog = await openValeria(user);
+    await user.type(within(dialog).getByLabelText('Monto'), '80');
+    await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
+
+    await user.click(await within(dialog).findByRole('button', { name: 'Reintentar' }));
+
+    expect(await within(dialog).findByText('Pagado: S/ 80.00')).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('button', { name: /^Eliminar pago/ })).toHaveLength(1);
+  });
+
+  it('lists two classes of a course moved to the same day apart', async () => {
+    const user = userEvent.setup();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderPage({
+      listTaughtClasses: vi.fn(async () => ok([
+        taught('val', '2026-12-19', { originalDate: '2026-12-16', startsAt: '10:00', endsAt: '11:00' }),
+        taught('val', '2026-12-19', { originalDate: '2026-12-17', startsAt: '12:00', endsAt: '13:00' }),
+      ])),
+    });
+    const dialog = await openValeria(user);
+
+    expect(within(dialog).getByText('Sábado 19: era la del miércoles 16')).toBeInTheDocument();
+    expect(within(dialog).getByText('Sábado 19: era la del jueves 17')).toBeInTheDocument();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it('shares the chosen month between the list and the panel', async () => {

@@ -11,6 +11,7 @@ import * as copy from './teacherPaymentsCopy';
 
 // Commas as decimals too, and at most two: what a payment can hold.
 const parseAmount = (text) => (/^\d+([.,]\d{1,2})?$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN);
+const formCopy = { ...copy, AMOUNT_INVALID: copy.TEACHER_AMOUNT_INVALID };
 
 function Notes({ group }) {
   const moved = group.classes.filter((item) => item.originalDate);
@@ -18,7 +19,7 @@ function Notes({ group }) {
   // One line says it all when every date of the group replaced the same titular.
   const sameTitular = taken.length === group.classes.length
     && new Set(taken.map((item) => item.titularId)).size === 1;
-  let replaced = taken.map((item) => [item.date, copy.titularOn(item.date, item.titularName)]);
+  let replaced = taken.map((item) => [`${item.date}${item.startsAt}`, copy.titularOn(item.date, item.titularName)]);
   if (sameTitular) replaced = [['all', copy.titular(taken[0].titularName)]];
   const line = (key, pill, text) => (
     <span key={key} className="teacher-panel__note">
@@ -28,7 +29,7 @@ function Notes({ group }) {
   );
   return (
     <>
-      {moved.map((item) => line(`moved-${item.date}`, copy.POSTPONED, copy.wasThe(item.date, item.originalDate)))}
+      {moved.map((item) => line(`moved-${item.date}${item.startsAt}`, copy.POSTPONED, copy.wasThe(item.date, item.originalDate)))}
       {replaced.map(([key, text]) => line(`taken-${key}`, copy.REPLACEMENT, text))}
       {group.kind === 'single' && <span className="teacher-panel__note">{copy.SINGLE_CLASS}</span>}
     </>
@@ -116,7 +117,7 @@ export default function TeacherPanel({
       <PaymentForm
         key={row.payments.length}
         title={copy.registerIn(name)}
-        copy={copy}
+        copy={formCopy}
         today={today}
         placeholder={copy.AMOUNT_PLACEHOLDER}
         parseAmount={parseAmount}

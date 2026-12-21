@@ -78,6 +78,7 @@ export const paymentsOf = (month) => `Pagos de ${month}`;
 export const registerIn = (month) => `Registrar un pago de ${month}`;
 export const TEACHER_AMOUNT_HINT = 'Lo que acordaste. El sistema no lo calcula.';
 export const AMOUNT_PLACEHOLDER = '0.00';
+export const TEACHER_AMOUNT_INVALID = 'Escribe un monto mayor que cero, sin separador de miles. Ejemplo: 1200.50.';
 export const willBeOrPaid = (paidCents, added) => (added > 0
   ? `Quedará pagado: ${formatPrice((paidCents + added) / 100)}`
   : `Pagado: ${formatPrice(paidCents / 100)}`);

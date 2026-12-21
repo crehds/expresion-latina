@@ -11,6 +11,7 @@ import {
 import {
   AdminPage, PageState, SegmentedControl, SlideOver, useAdminBar,
 } from '../../../components';
+import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { todayInLima } from '../../../shared/limaCalendar';
 import useWide from '../../rentals/ui/useWide';
 import useTeacherPayments from '../composition/useTeacherPayments';
@@ -70,7 +71,8 @@ export default function TeacherPayments() {
   const retry = () => { setLoaded(null); load(); };
   const writeThenLoad = async (call) => {
     const result = await call();
-    if (result.ok) await load();
+    // A payment that is gone means the list on screen is old.
+    if (result.ok || result.code === RESULT_CODES.NOT_FOUND) await load();
     return result;
   };
   const chooser = (

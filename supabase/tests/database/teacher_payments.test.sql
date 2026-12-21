@@ -6,7 +6,7 @@
 -- `set local role`. The outer rollback undoes everything.
 begin;
 
-select plan(28);
+select plan(31);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -40,30 +40,38 @@ insert into public.teacher_accounts (profile_id, teacher_id)
 values ('d7000000-0000-0000-0000-0000000000b2', 'tpay-titular');
 
 -- March 2026. A: Wednesdays 4, 11, 18, 25. B: Thursdays 5, 12, 19, 26.
--- C, with no teacher: Fridays 6, 13, 20, 27.
+-- C, with no teacher: Fridays 6, 13, 20, 27. D: twice on Monday the 2nd.
 insert into public.courses (id, genre_id, teacher_id, room_id, level, starts_on) values
   ('d7100000-0000-0000-0000-0000000000a1', 'tpay-genre', 'tpay-titular', 'tpay-room', 'A', '2026-03-01'),
   ('d7100000-0000-0000-0000-0000000000b1', 'tpay-genre', 'tpay-titular', 'tpay-room', 'B', '2026-03-01'),
-  ('d7100000-0000-0000-0000-0000000000c1', 'tpay-genre', null, 'tpay-room', 'C', '2026-03-01');
+  ('d7100000-0000-0000-0000-0000000000c1', 'tpay-genre', null, 'tpay-room', 'C', '2026-03-01'),
+  ('d7100000-0000-0000-0000-0000000000d1', 'tpay-genre', 'tpay-titular', 'tpay-room', 'D', '2026-03-02');
 insert into public.course_cycles (id, course_id, starts_on, ends_on) values
   ('d7110000-0000-0000-0000-0000000000a1', 'd7100000-0000-0000-0000-0000000000a1', '2026-03-01', '2026-03-31'),
   ('d7110000-0000-0000-0000-0000000000b1', 'd7100000-0000-0000-0000-0000000000b1', '2026-03-01', '2026-03-31'),
-  ('d7110000-0000-0000-0000-0000000000c1', 'd7100000-0000-0000-0000-0000000000c1', '2026-03-01', '2026-03-31');
+  ('d7110000-0000-0000-0000-0000000000c1', 'd7100000-0000-0000-0000-0000000000c1', '2026-03-01', '2026-03-31'),
+  ('d7110000-0000-0000-0000-0000000000d1', 'd7100000-0000-0000-0000-0000000000d1', '2026-03-02', '2026-03-02');
 insert into public.cycle_slots (cycle_id, weekday, starts_at, ends_at) values
   ('d7110000-0000-0000-0000-0000000000a1', 3, '19:00', '20:30'),
   ('d7110000-0000-0000-0000-0000000000b1', 4, '10:00', '11:00'),
-  ('d7110000-0000-0000-0000-0000000000c1', 5, '10:00', '11:00');
+  ('d7110000-0000-0000-0000-0000000000c1', 5, '10:00', '11:00'),
+  ('d7110000-0000-0000-0000-0000000000d1', 1, '10:00', '11:00'),
+  ('d7110000-0000-0000-0000-0000000000d1', 1, '12:00', '13:00');
 
 insert into public.class_replacements (id, course_id, date, starts_at, teacher_id) values
   ('d7200000-0000-0000-0000-000000000001', 'd7100000-0000-0000-0000-0000000000a1', '2026-03-11', '19:00', 'tpay-other'),
   ('d7200000-0000-0000-0000-000000000002', 'd7100000-0000-0000-0000-0000000000a1', '2026-03-18', '19:00', 'tpay-titular'),
-  ('d7200000-0000-0000-0000-000000000003', 'd7100000-0000-0000-0000-0000000000c1', '2026-03-13', '10:00', 'tpay-other');
+  ('d7200000-0000-0000-0000-000000000003', 'd7100000-0000-0000-0000-0000000000c1', '2026-03-13', '10:00', 'tpay-other'),
+  ('d7200000-0000-0000-0000-000000000004', 'd7100000-0000-0000-0000-0000000000a1', '2026-03-25', '19:00', 'tpay-other'),
+  ('d7200000-0000-0000-0000-000000000005', 'd7100000-0000-0000-0000-0000000000b1', '2026-03-05', '10:00', 'tpay-other');
 insert into public.class_replacement_notes (replacement_id, note)
 values ('d7200000-0000-0000-0000-000000000001', 'Titular at a congress');
 insert into public.class_cancellations (course_id, date, starts_at)
 values ('d7100000-0000-0000-0000-0000000000a1', '2026-03-25', '19:00');
--- B: the 12th moves to Saturday the 14th, the 26th to a date still to come.
+-- B: the 5th, given by a replacement, moves to April, the 12th to Saturday the
+-- 14th, the 26th to a date still to come.
 insert into public.class_postponements (course_id, date, starts_at, new_date, new_starts_at, new_ends_at) values
+  ('d7100000-0000-0000-0000-0000000000b1', '2026-03-05', '10:00', '2026-04-04', '13:00', '14:00'),
   ('d7100000-0000-0000-0000-0000000000b1', '2026-03-12', '10:00', '2026-03-14', '13:00', '14:30'),
   ('d7100000-0000-0000-0000-0000000000b1', '2026-03-26', '10:00', '2099-01-03', '13:00', '14:30');
 insert into public.holidays (day, name) values ('2026-03-19', 'Tpay Holiday')
@@ -144,7 +152,26 @@ select results_eq(
 select is_empty(
   $$select 1 from public.admin_taught_classes('2026-03-25', '2026-03-25')
     where course_id = 'd7100000-0000-0000-0000-0000000000a1'$$,
-  'a cancelled class is absent'
+  'a cancelled class is absent, also when it had a replacement'
+);
+select results_eq(
+  $$select class_date, original_date from public.admin_taught_classes('2026-03-01', '2026-03-31')
+    where course_id = 'd7100000-0000-0000-0000-0000000000b1'$$,
+  $$values ('2026-03-14'::date, '2026-03-12'::date)$$,
+  'a class moved to another month is absent from its first month'
+);
+select results_eq(
+  $$select class_date, original_date, teacher_id, titular_id
+    from public.admin_taught_classes('2026-04-01', '2026-04-30')
+    where course_id = 'd7100000-0000-0000-0000-0000000000b1'$$,
+  $$values ('2026-04-04'::date, '2026-03-05'::date, 'tpay-other', 'tpay-titular')$$,
+  'a class postponed and replaced counts once, on its new date, for the replacement'
+);
+select results_eq(
+  $$select starts_at, ends_at from public.admin_taught_classes('2026-03-02', '2026-03-02')
+    where course_id = 'd7100000-0000-0000-0000-0000000000d1' order by starts_at$$,
+  $$values ('10:00'::time, '11:00'::time), ('12:00'::time, '13:00'::time)$$,
+  'two classes of a course on one day are two classes'
 );
 select results_eq(
   $$select class_date, starts_at, ends_at, original_date from public.admin_taught_classes('2026-03-14', '2026-03-14')
