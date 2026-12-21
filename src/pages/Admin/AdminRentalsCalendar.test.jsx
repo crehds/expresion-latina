@@ -7,6 +7,15 @@ import {
 
 // Calendario: the room agenda, and the new rental form its "Nuevo alquiler" and free gaps open.
 const setup = (overrides) => renderRentals('/admin/rentals', overrides);
+// "Anular esa clase" asks for the reason first; the same button then cancels the class.
+const cancelButton = (dialog) => within(dialog).getByRole('button', { name: 'Anular esa clase' });
+const cancelWithReason = async (user, dialog) => {
+  await user.click(cancelButton(dialog));
+  await waitFor(() => expect(within(dialog).getByLabelText('Motivo')).toBeEnabled());
+  await user.selectOptions(within(dialog).getByLabelText('Motivo'), 'Otro motivo');
+  await user.type(within(dialog).getByLabelText('Detalle'), ' Alquiler del local ');
+  await user.click(cancelButton(dialog));
+};
 
 describe('Calendario (/admin/rentals)', () => {
   beforeEach(() => { vi.spyOn(window, 'confirm').mockReturnValue(true); });
@@ -105,10 +114,12 @@ describe('Calendario (/admin/rentals)', () => {
     expect(within(dialog).getByText('Choca con la clase de Salsa, de 19:00 a 21:00.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Crear alquiler' })).toBeDisabled();
 
-    await user.click(within(dialog).getByRole('button', { name: 'Anular esa clase' }));
+    await cancelWithReason(user, dialog);
 
     expect(window.confirm).toHaveBeenCalledWith('¿Anular la clase de Salsa del 3 de febrero de 2099, de 19:00 a 21:00?');
-    expect(services.coursesAdmin.cancelClassDate).toHaveBeenCalledWith({ courseId: 'c1', date: FUTURE, startsAt: '19:00' });
+    expect(services.coursesAdmin.cancelClassDate).toHaveBeenCalledWith({
+      courseId: 'c1', date: FUTURE, startsAt: '19:00', reasonId: 'other', detail: 'Alquiler del local',
+    });
     await waitFor(() => expect(within(dialog).queryByText(/Choca con/)).not.toBeInTheDocument());
     expect(within(dialog).getByRole('button', { name: 'Crear alquiler' })).toBeEnabled();
   });
@@ -120,10 +131,29 @@ describe('Calendario (/admin/rentals)', () => {
     const dialog = await openNewRental(user);
 
     fill(dialog, { from: '20:00', to: '22:00' });
-    await user.click(within(dialog).getByRole('button', { name: 'Anular esa clase' }));
+    await cancelWithReason(user, dialog);
 
     expect(services.coursesAdmin.cancelClassDate).not.toHaveBeenCalled();
     expect(within(dialog).getByText(/Choca con la clase de Salsa/)).toBeInTheDocument();
+  });
+
+  it('does not cancel the class without a reason, nor the detail of another reason', async () => {
+    const user = userEvent.setup();
+    const services = setup();
+    const dialog = await openNewRental(user);
+
+    fill(dialog, { from: '20:00', to: '22:00' });
+    expect(within(dialog).queryByLabelText('Motivo')).not.toBeInTheDocument();
+    await user.click(cancelButton(dialog));
+    await waitFor(() => expect(cancelButton(dialog)).toBeEnabled());
+    await user.click(cancelButton(dialog));
+    expect(within(dialog).getByText('Elige un motivo.')).toBeInTheDocument();
+
+    await user.selectOptions(within(dialog).getByLabelText('Motivo'), 'Otro motivo');
+    await user.click(cancelButton(dialog));
+    expect(within(dialog).getByText('Escribe el motivo en el detalle.')).toBeInTheDocument();
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(services.coursesAdmin.cancelClassDate).not.toHaveBeenCalled();
   });
 
   it('shows a fixed message when the class cannot be cancelled', async () => {
@@ -132,7 +162,7 @@ describe('Calendario (/admin/rentals)', () => {
     const dialog = await openNewRental(user);
 
     fill(dialog, { from: '20:00', to: '22:00' });
-    await user.click(within(dialog).getByRole('button', { name: 'Anular esa clase' }));
+    await cancelWithReason(user, dialog);
 
     expect(await within(dialog).findByText('Esa clase ya estaba anulada. Recarga la página.')).toBeInTheDocument();
   });

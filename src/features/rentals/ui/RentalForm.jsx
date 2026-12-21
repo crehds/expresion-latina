@@ -33,6 +33,7 @@ import { isWithinOpeningHours, toMinutes } from '../domain/openingHours';
 import { firstClash, occupancyOf } from '../domain/occupancy';
 import { occurrencesOf } from '../domain/recurrence';
 import { defaultRentCents } from '../domain/rent';
+import CancelClashingClass from './CancelClashingClass';
 import * as copy from './rentalsAdminCopy';
 
 import './css/rentals-admin.css';
@@ -44,7 +45,8 @@ const CHECKED_DAYS = 56;
 
 export default function RentalForm({
   rental = undefined, recurring = undefined, initial = undefined, rows, renters, rates, rentals,
-  recurringRentals, cancellations, today, onSave, onSaveRecurring, onCancelClass, onCancel,
+  recurringRentals, cancellations, today, coursesAdmin, onSave, onSaveRecurring, onCancelClass,
+  onCancel,
 }) {
   const saved = rental ?? recurring;
   const [repeats, setRepeats] = useState(Boolean(recurring));
@@ -138,7 +140,7 @@ export default function RentalForm({
     return repeats ? copy.repeatClash(formatDateOnly(clashDate), text) : text;
   };
 
-  const cancelClass = async () => {
+  const cancelClass = async (why) => {
     const slot = rows.cycleSlots.find((s) => s.id === clash.source.id.split(':')[0]);
     const cycle = rows.courseCycles.find((c) => c.id === slot?.cycle_id);
     const startsAt = slot?.starts_at.slice(0, 5);
@@ -148,7 +150,9 @@ export default function RentalForm({
     // eslint-disable-next-line no-alert -- cancelling a class is serious, one native confirmation
     if (!window.confirm(question)) return;
     setBusy(true);
-    const result = await onCancelClass({ courseId: cycle?.course_id, date: values.date, startsAt });
+    const result = await onCancelClass({
+      courseId: cycle?.course_id, date: values.date, startsAt, ...why,
+    });
     setBusy(false);
     setMessage(result.ok ? null : copy.errorMessage(result.code, copy.CANCEL_ERRORS));
   };
@@ -285,7 +289,13 @@ export default function RentalForm({
         <div className="rentals-form__clash">
           <p className="text-md">{clashText()}</p>
           {clash.kind === 'class' && !repeats && (
-            <Button size="sm" disabled={busy} onClick={cancelClass}>{copy.CANCEL_CLASS}</Button>
+            <CancelClashingClass
+              // Another class starts without the reason written for the previous one.
+              key={`${clash.source.id}|${values.date}`}
+              coursesAdmin={coursesAdmin}
+              busy={busy}
+              onCancelClass={cancelClass}
+            />
           )}
         </div>
       )}
@@ -381,6 +391,7 @@ RentalForm.propTypes = {
   recurringRentals: PropTypes.arrayOf(recurringShape).isRequired,
   cancellations: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   today: PropTypes.string.isRequired,
+  coursesAdmin: PropTypes.shape({}).isRequired,
   onSave: PropTypes.func.isRequired,
   onSaveRecurring: PropTypes.func.isRequired,
   onCancelClass: PropTypes.func.isRequired,
