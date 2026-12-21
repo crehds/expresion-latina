@@ -1,6 +1,6 @@
 /**
  * "Postergar clase" (odd/tasks/class-postponements S5 S6 S8): moves one class of a course to
- * another date and hours in the same room, with an optional reason. A class already moved can be
+ * another date and hours in the same room, with its reason. A class already moved can be
  * moved again from here, without undoing it first. Before saving, the room is asked what would
  * clash; the database still refuses a clash (OVERLAP) as the backstop.
  */
@@ -13,14 +13,15 @@ import {
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { clashLine } from '../../singleClasses/domain/admin/classModel';
 import { outsideClashes } from '../domain/classPostponements';
+import { checkReason, toReasonInput } from '../domain/classReasons';
+import ClassReasonField from './ClassReasonField';
 import {
-  CANCEL, ERRORS, FIELD_NEW_DATE, FIELD_REASON, POSTPONE_CLASH_HELP, POSTPONE_CLASS_FORM,
+  CANCEL, FIELD_NEW_DATE, POSTPONE_CLASH_HELP, POSTPONE_CLASS_FORM,
   POSTPONE_DATE_REQUIRED, POSTPONE_HOURS, POSTPONE_MARKED, POSTPONE_OVERLAP, SLOT_ENDS,
   SLOT_STARTS, AFFECTS_TITLE, enrolledLine, errorMessage, longClassLabel, postponeNote,
   stillInRoom,
 } from './coursesAdminCopy';
 
-const MAX_REASON = 500;
 const REFUSALS = {
   [RESULT_CODES.OVERLAP]: POSTPONE_OVERLAP,
   [RESULT_CODES.IN_USE]: POSTPONE_MARKED,
@@ -33,7 +34,8 @@ function PostponeForm({
   const [newDate, setNewDate] = useState(moved ? target.date : '');
   const [from, setFrom] = useState(target.startsAt);
   const [to, setTo] = useState(target.endsAt);
-  const [reason, setReason] = useState(moved?.reason ?? '');
+  const [reason, setReason] = useState(() => toReasonInput(moved?.reason));
+  const [ready, setReady] = useState(false);
   const [errors, setErrors] = useState({});
   const [clashes, setClashes] = useState([]);
   const [message, setMessage] = useState(null);
@@ -42,11 +44,11 @@ function PostponeForm({
   const key = moved ?? target;
 
   const save = async () => {
-    const text = reason.trim();
+    const checked = checkReason(reason);
     const found = {
       ...(newDate ? {} : { newDate: POSTPONE_DATE_REQUIRED }),
       ...(from && to && to > from ? {} : { hours: POSTPONE_HOURS }),
-      ...(text.length > MAX_REASON ? { reason: ERRORS.reason } : {}),
+      ...checked.errors,
     };
     setErrors(found);
     setClashes([]);
@@ -66,13 +68,13 @@ function PostponeForm({
     }
     const slot = { newDate, newStartsAt: from, newEndsAt: to };
     const result = moved
-      ? await coursesAdmin.repostponeClass(moved.id, { ...slot, reason: text || null })
+      ? await coursesAdmin.repostponeClass(moved.id, { ...slot, ...checked.value })
       : await coursesAdmin.postponeClass({
         courseId: target.courseId,
         date: key.date,
         startsAt: key.startsAt,
         ...slot,
-        reason: text || null,
+        ...checked.value,
       });
     if (result.ok) await onDone();
     else setMessage(REFUSALS[result.code] ?? errorMessage(result.code || RESULT_CODES.UNKNOWN));
@@ -80,7 +82,7 @@ function PostponeForm({
 
   const submit = async (event) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || !ready) return;
     setSaving(true);
     try {
       await save();
@@ -113,18 +115,20 @@ function PostponeForm({
           <p className="class-replacement__muted text-md">{POSTPONE_CLASH_HELP}</p>
         </div>
       )}
-      <Field label={FIELD_REASON} error={errors.reason}>
-        {({ id, describedBy }) => (
-          <textarea id={id} className="field__control" aria-describedby={describedBy} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-        )}
-      </Field>
+      <ClassReasonField
+        coursesAdmin={coursesAdmin}
+        value={reason}
+        errors={errors}
+        onChange={setReason}
+        onReady={setReady}
+      />
       <section className="cancel-affects" aria-labelledby="postpone-affects">
         <h3 className="text-md" id="postpone-affects">{AFFECTS_TITLE}</h3>
         <p className="text-md">{enrolledLine(enrolled)}</p>
         {newDate && <p className="class-replacement__muted text-md" role="note">{postponeNote(newDate)}</p>}
       </section>
       <SlideOverActions>
-        <Button type="submit" variant="primary" disabled={saving}>{POSTPONE_CLASS_FORM}</Button>
+        <Button type="submit" variant="primary" disabled={saving || !ready}>{POSTPONE_CLASS_FORM}</Button>
         <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
       </SlideOverActions>
     </form>
@@ -136,7 +140,7 @@ const TARGET = PropTypes.shape({
   date: PropTypes.string,
   startsAt: PropTypes.string,
   endsAt: PropTypes.string,
-  postponement: PropTypes.shape({ id: PropTypes.string, reason: PropTypes.string }),
+  postponement: PropTypes.shape({ id: PropTypes.string, reason: PropTypes.shape({}) }),
 });
 
 PostponeForm.propTypes = {
@@ -144,6 +148,7 @@ PostponeForm.propTypes = {
   roomName: PropTypes.string,
   enrolled: PropTypes.number.isRequired,
   coursesAdmin: PropTypes.shape({
+    listChangeReasons: PropTypes.func,
     postponementClashes: PropTypes.func,
     postponeClass: PropTypes.func,
     repostponeClass: PropTypes.func,
@@ -184,6 +189,7 @@ ClassPostponementPanel.propTypes = {
   /** How many plans have this class. */
   enrolled: PropTypes.number.isRequired,
   coursesAdmin: PropTypes.shape({
+    listChangeReasons: PropTypes.func,
     postponementClashes: PropTypes.func,
     postponeClass: PropTypes.func,
     repostponeClass: PropTypes.func,

@@ -1,7 +1,7 @@
 /**
  * The next eight weeks of classes of a course, on its page (odd/tasks/
  * business-model-d2-rentals S7, A6): each date and time, the cancelled ones
- * marked "Anulada" with their reason. "Anular" asks for an optional reason and
+ * marked "Anulada" with their reason. "Anular" asks for the reason and
  * cancels that one date; "Restaurar" brings it back while no rental holds the
  * time. After either, the page reads its data again (`onChanged`): the public
  * schedule and the attendance list take cancelled dates from the catalog.
@@ -20,33 +20,34 @@ import {
 import { useSearchParams } from 'react-router-dom';
 
 import {
-  Button, Card, DataTable, Field, RowActions, SlideOver, SlideOverActions,
+  Button, Card, DataTable, RowActions, SlideOver, SlideOverActions,
 } from '../../../components';
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { addDays } from '../../../shared/limaCalendar';
 import useSubscriptionsAdmin from '../../subscriptions/composition/useSubscriptionsAdmin';
 import { affectedPlans } from '../domain/cancellationAgreements';
 import { missRows } from '../domain/classPostponements';
+import { checkReason, toReasonInput } from '../domain/classReasons';
 import { cycleSessions } from '../domain/cycles';
 import { upcomingClassDates } from './CoursesAdminData';
 import CancellationAgreementsPanel from './CancellationAgreementsPanel';
+import ClassReasonField from './ClassReasonField';
 import ClassPostponementPanel from './ClassPostponementPanel';
 import ClassReplacementPanel from './ClassReplacementPanel';
 import {
   AFFECTS_NOTE, AFFECTS_PENDING, AFFECTS_SHIFTED, AFFECTS_TITLE, AGREEMENTS, AGREEMENTS_LOAD_ERROR,
   CANCEL, CANCEL_CLASS, CANCEL_CLASS_FORM, CANCELLED_CLASS, CLASSES_LOAD_ERROR, CLASSES_TITLE,
-  COLUMN_DATE, COLUMN_STATE, COLUMN_TIME, ERRORS, FIELD_REASON, MISS_PLAN_SUFFIX, NO_CLASSES,
+  COLUMN_DATE, COLUMN_STATE, COLUMN_TIME, MISS_PLAN_SUFFIX, NO_CLASSES,
   POSTPONED_CLASS, POSTPONEMENTS_LOAD_ERROR, POSTPONE_CLASS, POSTPONE_MARKED, REPLACED_CLASS,
   REPLACEMENTS_LOAD_ERROR, REPLACE_CLASS, RESTORE_CLASS, RESTORE_IN_USE, RESTORE_OVERLAP,
   SEE_AGREEMENTS, UNDO_OVERLAP, UNDO_POSTPONEMENT, bannerText, classLabel, dayMonth,
   dropsReplacement, errorMessage, givenBy, longClassLabel, noRoomLine, passesTo, pendingCountLabel,
-  planLine, postponedFrom, shiftedLine,
+  planLine, postponedFrom, reasonLine, shiftedLine,
 } from './coursesAdminCopy';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
 
 import './css/course-detail.css';
 
-const MAX_REASON = 500;
 const WEEKS = 8;
 const keyOf = (date, startsAt) => `${date}|${startsAt}`;
 const RESTORE_MESSAGES = {
@@ -92,24 +93,24 @@ AffectsPreview.propTypes = {
 };
 
 function CancelForm({
-  target, replacedBy = null, preview = [], onSubmit, onCancel,
+  target, replacedBy = null, preview = [], coursesAdmin, onSubmit, onCancel,
 }) {
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(toReasonInput(null));
+  const [errors, setErrors] = useState({});
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const submit = async (event) => {
     event.preventDefault();
-    if (saving) return;
-    const text = reason.trim();
+    if (saving || !ready) return;
+    const checked = checkReason(reason);
     setError(null);
-    if (text.length > MAX_REASON) {
-      setError(ERRORS.reason);
-      return;
-    }
+    setErrors(checked.errors);
+    if (Object.keys(checked.errors).length) return;
     setSaving(true);
     try {
-      const result = await onSubmit(text || null);
+      const result = await onSubmit(checked.value);
       if (!result.ok) setError(result.message ?? errorMessage(result.code || RESULT_CODES.UNKNOWN));
     } catch {
       setError(errorMessage(RESULT_CODES.UNKNOWN));
@@ -123,20 +124,16 @@ function CancelForm({
       <p className="text-md">{longClassLabel(target.date, target.startsAt)}</p>
       {replacedBy && <p className="text-md class-replacement__muted">{dropsReplacement(replacedBy)}</p>}
       {error && <p className="courses-admin__alert text-md" role="alert">{error}</p>}
-      <Field label={FIELD_REASON}>
-        {({ id }) => (
-          <input
-            id={id}
-            className="field__control"
-            type="text"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        )}
-      </Field>
+      <ClassReasonField
+        coursesAdmin={coursesAdmin}
+        value={reason}
+        errors={errors}
+        onChange={setReason}
+        onReady={setReady}
+      />
       <AffectsPreview preview={preview} />
       <SlideOverActions>
-        <Button type="submit" variant="primary" disabled={saving}>{CANCEL_CLASS_FORM}</Button>
+        <Button type="submit" variant="primary" disabled={saving || !ready}>{CANCEL_CLASS_FORM}</Button>
         <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
       </SlideOverActions>
     </form>
@@ -149,6 +146,7 @@ CancelForm.propTypes = {
   replacedBy: PropTypes.string,
   /** Who the cancel affects, as `affectedPlans` rows with their `line`. */
   preview: PropTypes.arrayOf(PropTypes.shape({})),
+  coursesAdmin: PropTypes.shape({ listChangeReasons: PropTypes.func }).isRequired,
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };
@@ -227,9 +225,9 @@ export default function CourseClassDates({
     await onChanged();
   };
 
-  const cancel = async (reason) => {
+  const cancel = async (why) => {
     const result = await coursesAdmin.cancelClassDate({
-      courseId: course.id, date: target.date, startsAt: target.startsAt, reason,
+      courseId: course.id, date: target.date, startsAt: target.startsAt, ...why,
     });
     // Cancelling a moved class drops its move, which a mark or an agreement keeps.
     if (result.code === RESULT_CODES.IN_USE && target.moved) {
@@ -375,7 +373,7 @@ export default function CourseClassDates({
       render: (row) => {
         if (row.cancellation) {
           const pending = pendingOf(row.cancellation);
-          const text = [CANCELLED_CLASS, row.cancellation.reason].filter(Boolean).join(' · ');
+          const text = [CANCELLED_CLASS, reasonLine(row.cancellation.reason)].filter(Boolean).join(' · ');
           if (!pending) return text;
           return (
             <span>
@@ -389,7 +387,7 @@ export default function CourseClassDates({
             <span>
               <span className="class-replacement__state">
                 <span className="class-replacement__chip">{POSTPONED_CLASS}</span>
-                {row.postponed.reason && <span>{row.postponed.reason}</span>}
+                {row.postponed.reason && <span>{reasonLine(row.postponed.reason)}</span>}
               </span>
               <span className="class-replacement__muted course-classes__line">{passesTo(row.postponed)}</span>
             </span>
@@ -518,6 +516,7 @@ export default function CourseClassDates({
             target={target}
             replacedBy={target.replacement ? teacherName(target.replacement.teacherId) : null}
             preview={previewOf(target)}
+            coursesAdmin={coursesAdmin}
             onSubmit={cancel}
             onCancel={() => setTarget(null)}
           />
@@ -580,6 +579,7 @@ CourseClassDates.propTypes = {
   today: PropTypes.string.isRequired,
   coursesAdmin: PropTypes.shape({
     listCancellations: PropTypes.func,
+    listChangeReasons: PropTypes.func,
     cancelClassDate: PropTypes.func,
     restoreClassDate: PropTypes.func,
     listAgreements: PropTypes.func,

@@ -318,33 +318,45 @@ describe('createCoursesAdminAdapter', () => {
   describe('class cancellations (cancelling one date of a course)', () => {
     it('lists cancellations with the reason embedded, whether it comes as an object, a list or nothing', async () => {
       const base = { course_id: 'c-1', date: '2026-12-07', starts_at: '19:00:00' };
+      const kind = { id: 'teacher-health', party: 'teacher', label: 'Salud' };
       const { adapter, statements } = adapterWith([{
         data: [
-          { id: 'k-1', ...base, class_cancellation_reasons: { reason: 'Teacher ill' } },
-          { id: 'k-2', ...base, class_cancellation_reasons: [{ reason: 'Holiday' }] },
-          { id: 'k-3', ...base, class_cancellation_reasons: null },
+          { id: 'k-1', ...base, class_cancellation_reasons: { reason: 'Flu', class_change_reasons: kind } },
+          { id: 'k-2', ...base, class_cancellation_reasons: [{ reason: null, class_change_reasons: [kind] }] },
+          { id: 'k-3', ...base, class_cancellation_reasons: { reason: 'Old text', class_change_reasons: null } },
+          { id: 'k-4', ...base, class_cancellation_reasons: null },
         ],
         error: null,
       }]);
+      const listed = (id, reason) => ({
+        id, courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason,
+      });
       expect(await adapter.listCancellations()).toEqual({
         ok: true,
         data: [
-          {
-            id: 'k-1', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Teacher ill',
-          },
-          {
-            id: 'k-2', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Holiday',
-          },
-          {
-            id: 'k-3', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: null,
-          },
+          listed('k-1', { ...kind, detail: 'Flu' }),
+          listed('k-2', { ...kind, detail: null }),
+          listed('k-3', {
+            id: null, party: null, label: null, detail: 'Old text',
+          }),
+          listed('k-4', null),
         ],
       });
-      expect(callOf(statements[0], 'select')[1]).toContain('class_cancellation_reasons(reason)');
+      expect(callOf(statements[0], 'select')[1])
+        .toContain('class_cancellation_reasons(reason, class_change_reasons(id, party, label))');
+    });
+
+    it('lists the reasons to choose from by position', async () => {
+      const rows = [{ id: 'external-strike', party: 'external', label: 'Paro' }];
+      const { adapter, statements } = adapterWith([{ data: rows, error: null }]);
+      expect(await adapter.listChangeReasons()).toEqual({ ok: true, data: rows });
+      expect(statements[0]).toEqual({
+        table: 'class_change_reasons', calls: [['select', 'id, party, label'], ['order', 'position']],
+      });
     });
 
     const CANCEL = {
-      courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Teacher ill',
+      courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reasonId: 'teacher-health', detail: 'Teacher ill',
     };
 
     it('cancels a date, then stores the reason', async () => {
@@ -352,13 +364,13 @@ describe('createCoursesAdminAdapter', () => {
       expect(await adapter.cancelClassDate(CANCEL)).toEqual({ ok: true, data: { id: 'k-9' } });
       expect(statements.map((s) => s.table)).toEqual(['class_cancellations', 'class_cancellation_reasons']);
       expect(callOf(statements[0], 'insert')[1]).toEqual({ course_id: 'c-1', date: '2026-12-07', starts_at: '19:00' });
-      expect(callOf(statements[1], 'insert')[1]).toEqual({ cancellation_id: 'k-9', reason: 'Teacher ill' });
+      expect(callOf(statements[1], 'insert')[1]).toEqual({ cancellation_id: 'k-9', reason_id: 'teacher-health', reason: 'Teacher ill' });
     });
 
     it('stores no reason row when none is given', async () => {
       const { adapter, statements } = adapterWith([{ data: { id: 'k-9' }, error: null }]);
-      await adapter.cancelClassDate({ ...CANCEL, reason: null });
-      await adapter.cancelClassDate({ ...CANCEL, reason: '' });
+      await adapter.cancelClassDate({ ...CANCEL, reasonId: null, detail: null });
+      await adapter.cancelClassDate({ courseId: 'c-1', date: '2026-12-07', startsAt: '19:00' });
       expect(statements.map((s) => s.table)).toEqual(['class_cancellations', 'class_cancellations']);
     });
 
@@ -392,7 +404,7 @@ describe('createCoursesAdminAdapter', () => {
       const { adapter, statements } = adapterWith([{
         data: [
           {
-            id: 'r-1', ...base, teacher_id: 'camila', class_replacement_notes: { note: 'Congress' },
+            id: 'r-1', ...base, teacher_id: 'camila', class_replacement_notes: { note: 'Congress', class_change_reasons: null },
           },
           {
             id: 'r-2', ...base, teacher_id: 'javier', class_replacement_notes: null,
@@ -404,19 +416,26 @@ describe('createCoursesAdminAdapter', () => {
         ok: true,
         data: [
           {
-            id: 'r-1', courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', teacherId: 'camila', note: 'Congress',
+            id: 'r-1',
+            courseId: 'c-1',
+            date: '2026-12-16',
+            startsAt: '19:00',
+            teacherId: 'camila',
+            reason: {
+              id: null, party: null, label: null, detail: 'Congress',
+            },
           },
           {
-            id: 'r-2', courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', teacherId: 'javier', note: null,
+            id: 'r-2', courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', teacherId: 'javier', reason: null,
           },
         ],
       });
       expect(statements[0].table).toBe('class_replacements');
-      expect(callOf(statements[0], 'select')[1]).toContain('class_replacement_notes(note)');
+      expect(callOf(statements[0], 'select')[1]).toContain('class_replacement_notes(note, class_change_reasons(id, party, label))');
     });
 
     const REPLACE = {
-      courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', teacherId: 'camila', note: 'Congress',
+      courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', teacherId: 'camila', reasonId: 'teacher-personal', detail: 'Congress',
     };
 
     it('saves a replacement over its class, then its note', async () => {
@@ -429,12 +448,12 @@ describe('createCoursesAdminAdapter', () => {
         },
         { onConflict: 'course_id,date,starts_at' },
       ]);
-      expect(callOf(statements[1], 'upsert')[1]).toEqual({ replacement_id: 'r-9', note: 'Congress' });
+      expect(callOf(statements[1], 'upsert')[1]).toEqual({ replacement_id: 'r-9', reason_id: 'teacher-personal', note: 'Congress' });
     });
 
     it('deletes the note of a replacement saved without one', async () => {
       const { adapter, statements } = adapterWith([{ data: { id: 'r-9' }, error: null }]);
-      await adapter.saveReplacement({ ...REPLACE, note: null });
+      await adapter.saveReplacement({ ...REPLACE, reasonId: null, detail: null });
       expect(statements[1].table).toBe('class_replacement_notes');
       expect(callOf(statements[1], 'delete')).toBeDefined();
       expect(callOf(statements[1], 'eq')).toEqual(['eq', 'replacement_id', 'r-9']);
@@ -590,7 +609,7 @@ describe('createCoursesAdminAdapter', () => {
           starts_at: '19:00:00',
           new_starts_at: '13:00:00',
           new_ends_at: '14:30:00',
-          class_postponement_reasons: { reason: 'Ensayo' },
+          class_postponement_reasons: { reason: 'Ensayo', class_change_reasons: null },
         }, {
           id: 'm-2', ...MOVE_ROW, class_postponement_reasons: null,
         }],
@@ -599,29 +618,38 @@ describe('createCoursesAdminAdapter', () => {
       const result = await adapter.listPostponements();
       expect(result.data).toEqual([
         {
-          id: 'm-1', courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', newDate: '2026-12-19', newStartsAt: '13:00', newEndsAt: '14:30', reason: 'Ensayo',
+          id: 'm-1',
+          courseId: 'c-1',
+          date: '2026-12-16',
+          startsAt: '19:00',
+          newDate: '2026-12-19',
+          newStartsAt: '13:00',
+          newEndsAt: '14:30',
+          reason: {
+            id: null, party: null, label: null, detail: 'Ensayo',
+          },
         },
         {
           id: 'm-2', courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', newDate: '2026-12-19', newStartsAt: '13:00', newEndsAt: '14:30', reason: null,
         },
       ]);
       expect(statements[0].table).toBe('class_postponements');
-      expect(callOf(statements[0], 'select')[1]).toContain('class_postponement_reasons(reason)');
+      expect(callOf(statements[0], 'select')[1]).toContain('class_postponement_reasons(reason, class_change_reasons(id, party, label))');
     });
 
     it('postpones a class, then stores the reason when given', async () => {
       const { adapter, statements } = adapterWith([{ data: { id: 'm-9' }, error: null }]);
-      expect(await adapter.postponeClass({ ...MOVE, reason: 'Ensayo' })).toEqual({ ok: true, data: { id: 'm-9' } });
+      expect(await adapter.postponeClass({ ...MOVE, reasonId: 'other', detail: 'Ensayo' })).toEqual({ ok: true, data: { id: 'm-9' } });
       expect(statements[0].calls).toEqual([['insert', MOVE_ROW], ['select', 'id'], ['single']]);
-      expect(statements[1]).toEqual({ table: 'class_postponement_reasons', calls: [['insert', { postponement_id: 'm-9', reason: 'Ensayo' }]] });
+      expect(statements[1]).toEqual({ table: 'class_postponement_reasons', calls: [['insert', { postponement_id: 'm-9', reason_id: 'other', reason: 'Ensayo' }]] });
     });
 
     it('stores no reason row without a reason, and removes the move when its reason fails', async () => {
       const bare = adapterWith([{ data: { id: 'm-9' }, error: null }]);
-      await bare.adapter.postponeClass({ ...MOVE, reason: null });
+      await bare.adapter.postponeClass({ ...MOVE, reasonId: null, detail: null });
       expect(bare.statements).toHaveLength(1);
       const failing = adapterWith([{ data: { id: 'm-9' }, error: null }, FAILED]);
-      expect(await failing.adapter.postponeClass({ ...MOVE, reason: 'x' })).toEqual({ ok: false, code: 'FORBIDDEN' });
+      expect(await failing.adapter.postponeClass({ ...MOVE, reasonId: 'external-strike', detail: null })).toEqual({ ok: false, code: 'FORBIDDEN' });
       expect(failing.statements[2]).toEqual({ table: 'class_postponements', calls: [['delete'], ['eq', 'id', 'm-9']] });
     });
 
@@ -635,17 +663,17 @@ describe('createCoursesAdminAdapter', () => {
       const again = { newDate: '2026-12-20', newStartsAt: '10:00', newEndsAt: '11:30' };
       const row = { new_date: '2026-12-20', new_starts_at: '10:00', new_ends_at: '11:30' };
       const withReason = adapterWith([ROWS]);
-      expect((await withReason.adapter.repostponeClass('m-1', { ...again, reason: 'Otro' })).ok).toBe(true);
+      expect((await withReason.adapter.repostponeClass('m-1', { ...again, reasonId: 'external-strike', detail: null })).ok).toBe(true);
       expect(withReason.statements[0].calls).toEqual([['update', row], ['eq', 'id', 'm-1'], ['select', 'id']]);
-      expect(withReason.statements[1]).toEqual({ table: 'class_postponement_reasons', calls: [['upsert', { postponement_id: 'm-1', reason: 'Otro' }]] });
+      expect(withReason.statements[1]).toEqual({ table: 'class_postponement_reasons', calls: [['upsert', { postponement_id: 'm-1', reason_id: 'external-strike', reason: null }]] });
       const cleared = adapterWith([ROWS]);
-      await cleared.adapter.repostponeClass('m-1', { ...again, reason: null });
+      await cleared.adapter.repostponeClass('m-1', { ...again, reasonId: null, detail: null });
       expect(cleared.statements[1]).toEqual({ table: 'class_postponement_reasons', calls: [['delete'], ['eq', 'postponement_id', 'm-1']] });
     });
 
     it('refuses to postpone again a class with marks (IN_USE) and one that is gone (NOT_FOUND)', async () => {
       const again = {
-        newDate: '2026-12-20', newStartsAt: '10:00', newEndsAt: '11:30', reason: null,
+        newDate: '2026-12-20', newStartsAt: '10:00', newEndsAt: '11:30',
       };
       expect((await adapterWith([withCode('23503')]).adapter.repostponeClass('m-1', again)).code).toBe('IN_USE');
       expect((await adapterWith([NONE]).adapter.repostponeClass('m-1', again)).code).toBe('NOT_FOUND');

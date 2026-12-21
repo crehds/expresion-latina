@@ -20,12 +20,12 @@ const CATALOG = {
 };
 
 const taught = (teacherId, date, extra = {}) => ({
-  kind: 'course', courseId: 'c1', singleClassId: null, className: null, teacherId, titularId: null, replacementNote: null, date, startsAt: '19:00', endsAt: '20:00', originalDate: null, ...extra,
+  kind: 'course', courseId: 'c1', singleClassId: null, className: null, teacherId, titularId: null, replacementReason: null, date, startsAt: '19:00', endsAt: '20:00', originalDate: null, ...extra,
 });
 const DECEMBER = [
   taught('val', '2026-12-02'),
   taught('val', '2026-12-19', { originalDate: '2026-12-16' }),
-  taught('cam', '2026-12-14', { titularId: 'val', replacementNote: 'Valeria viaja a un congreso.' }),
+  taught('cam', '2026-12-14', { titularId: 'val', replacementReason: { party: 'teacher', label: 'Personal', detail: 'Viaja a un congreso.' } }),
   taught('val', '2026-12-12', {
     kind: 'single', courseId: null, singleClassId: 's1', className: 'Taller de giros', startsAt: '19:00', endsAt: '21:00',
   }),
@@ -123,7 +123,7 @@ describe('AdminTeacherPayments', () => {
     expect(within(dialog).getByText('Sábado 19: era la del miércoles 16')).toBeInTheDocument();
     expect(within(dialog).getByText('Sáb 12, 19:00 a 21:00')).toBeInTheDocument();
     const not = within(dialog).getByRole('list', { name: 'Clases que no cuentan' });
-    expect(not).toHaveTextContent('Lun 14ReemplazoLa dictó Camila TorresMotivo: Valeria viaja a un congreso.');
+    expect(not).toHaveTextContent('Lun 14ReemplazoLa dictó Camila TorresMotivo del profesor: personal. Viaja a un congreso.');
     expect(within(dialog).getByText('Clases de Valeria que dictó otra persona. Cuentan para quien las dictó.')).toBeInTheDocument();
   });
 

@@ -45,11 +45,27 @@ const DECEMBER = {
   id: 'y-2', courseId: 'c-1', startsOn: '2026-12-01', endsOn: '2026-12-31', monthlyPrice: 130,
 };
 
+const REASONS = [
+  { id: 'teacher-health', party: 'teacher', label: 'Salud' },
+  { id: 'teacher-personal', party: 'teacher', label: 'Personal' },
+  { id: 'academy-maintenance', party: 'academy', label: 'Mantenimiento del local' },
+  { id: 'external-strike', party: 'external', label: 'Paro' },
+  { id: 'other', party: 'other', label: 'Otro motivo' },
+];
+
+// The reason list is read when a form opens, so wait for it before choosing.
+const pickReason = async (user, form, label = 'Personal') => {
+  const select = within(form).getByLabelText('Motivo');
+  await waitFor(() => expect(select).toBeEnabled());
+  await user.selectOptions(select, label);
+};
+
 function setup({
   catalog = CATALOG, courses = [COURSE], cycles = [NOVEMBER], admin = {}, path = '/admin/courses/c-1',
   bar = null, students = null,
 } = {}) {
   const coursesAdmin = {
+    listChangeReasons: vi.fn(async () => ok(REASONS)),
     listCourses: vi.fn(async () => ok(courses)),
     createCourse: vi.fn(async () => ok({ id: 'c-9' })),
     updateCourse: vi.fn(async () => ok()),
@@ -652,7 +668,13 @@ describe('AdminCourseDetail is academy only (S8)', () => {
 
 describe('AdminCourseDetail class dates (S7, A6)', () => {
   const CANCELLED = {
-    id: 'x-1', courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', reason: 'Teacher sick',
+    id: 'x-1',
+    courseId: 'c-1',
+    date: '2026-12-02',
+    startsAt: '19:00',
+    reason: {
+      id: null, party: null, label: null, detail: 'Teacher sick',
+    },
   };
   const classes = () => section('Próximas clases');
   const rowOf = (name) => within(classes()).getByRole('row', { name });
@@ -665,7 +687,7 @@ describe('AdminCourseDetail class dates (S7, A6)', () => {
     const cancelled = await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
     expect(cancelled).toHaveTextContent('19:00');
     expect(cancelled).toHaveTextContent('Anulada');
-    expect(cancelled).toHaveTextContent('Teacher sick');
+    expect(cancelled).toHaveTextContent('Anulada · Motivo: Teacher sick.');
     expect(rowOf(/30 de noviembre de 2026/)).not.toHaveTextContent('Anulada');
     expect(within(classes()).getAllByRole('row')).toHaveLength(1 + 1 + 13); // header, Mon 30 Nov, Dec
   });
@@ -676,32 +698,83 @@ describe('AdminCourseDetail class dates (S7, A6)', () => {
     expect(within(classes()).queryByText(/25 de enero de 2027/)).not.toBeInTheDocument();
   });
 
-  it('cancels a class with an optional reason, then reloads the page data', async () => {
-    const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
+  const openCancel = async (user) => {
     await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
     await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
-    const form = screen.getByRole('form', { name: 'Anular clase' });
-    await user.type(within(form).getByLabelText('Motivo (opcional)'), '  Teacher sick ');
-    await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
+    return screen.getByRole('form', { name: 'Anular clase' });
+  };
+  const send = (user, form) => user.click(within(form).getByRole('button', { name: 'Anular clase' }));
+
+  it('cancels a class with its reason and detail, then reloads the page data', async () => {
+    const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
+    const form = await openCancel(user);
+    await pickReason(user, form, 'Salud');
+    await user.type(within(form).getByLabelText('Detalle (opcional)'), '  Teacher sick ');
+    await send(user, form);
     await waitFor(() => expect(coursesAdmin.cancelClassDate).toHaveBeenCalledWith({
-      courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', reason: 'Teacher sick',
+      courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', reasonId: 'teacher-health', detail: 'Teacher sick',
     }));
     await waitFor(() => expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(2));
   });
 
-  it('sends no reason when it is empty and refuses one over 500 characters', async () => {
+  it('groups the reasons by who is responsible and says who it is', async () => {
+    const { user } = setup({ cycles: [DECEMBER] });
+    const form = await openCancel(user);
+    const select = within(form).getByLabelText('Motivo');
+    await waitFor(() => expect(select).toBeEnabled());
+    expect(within(select).getByRole('option', { name: 'Elige un motivo' })).toBeInTheDocument();
+    expect(within(select).getAllByRole('group').map((g) => g.label))
+      .toEqual(['Profesor', 'Academia', 'Externa', 'Otro']);
+    expect(within(form).queryByText(/^Responsable:/)).not.toBeInTheDocument();
+    expect(within(form).getByLabelText('Detalle (opcional)')).toHaveAccessibleDescription('Solo lo ve la administración.');
+    await user.selectOptions(select, 'Mantenimiento del local');
+    expect(select).toHaveAccessibleDescription('Responsable: la academia');
+    await user.selectOptions(select, 'Paro');
+    expect(select).toHaveAccessibleDescription('Responsable: una causa externa');
+    await user.selectOptions(select, 'Personal');
+    expect(select).toHaveAccessibleDescription('Responsable: el profesor');
+    await user.selectOptions(select, 'Otro motivo');
+    expect(within(form).queryByText(/^Responsable:/)).not.toBeInTheDocument();
+    expect(within(form).getByLabelText('Detalle')).toBeInTheDocument();
+  });
+
+  it('sends nothing without a reason, without the detail of "Otro motivo" or with one too long', async () => {
     const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
-    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
-    await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
-    const form = screen.getByRole('form', { name: 'Anular clase' });
-    fireEvent.change(within(form).getByLabelText('Motivo (opcional)'), { target: { value: 'x'.repeat(501) } });
-    await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
-    expect(within(form).getByText('El motivo admite hasta 500 caracteres.')).toBeInTheDocument();
+    const form = await openCancel(user);
+    await waitFor(() => expect(within(form).getByLabelText('Motivo')).toBeEnabled());
+    await send(user, form);
+    expect(within(form).getByLabelText('Motivo')).toHaveAccessibleDescription('Elige un motivo.');
+    await pickReason(user, form, 'Otro motivo');
+    await send(user, form);
+    expect(within(form).getByLabelText('Detalle'))
+      .toHaveAccessibleDescription('Solo lo ve la administración. Escribe el motivo en el detalle.');
+    fireEvent.change(within(form).getByLabelText('Detalle'), { target: { value: 'x'.repeat(501) } });
+    await send(user, form);
+    expect(within(form).getByText('El detalle admite hasta 500 caracteres.')).toBeInTheDocument();
     expect(coursesAdmin.cancelClassDate).not.toHaveBeenCalled();
-    fireEvent.change(within(form).getByLabelText('Motivo (opcional)'), { target: { value: '' } });
-    await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
+    await pickReason(user, form, 'Personal');
+    fireEvent.change(within(form).getByLabelText('Detalle (opcional)'), { target: { value: '  ' } });
+    await send(user, form);
     await waitFor(() => expect(coursesAdmin.cancelClassDate)
-      .toHaveBeenCalledWith(expect.objectContaining({ reason: null })));
+      .toHaveBeenCalledWith(expect.objectContaining({ reasonId: 'teacher-personal', detail: null })));
+  });
+
+  it('says it cannot load the reasons, sends nothing and tries again', async () => {
+    const list = vi.fn(async () => fail('UNKNOWN'));
+    const { user, coursesAdmin } = setup({
+      cycles: [DECEMBER], admin: { listChangeReasons: list },
+    });
+    const form = await openCancel(user);
+    expect(await within(form).findByRole('alert')).toHaveTextContent('No pudimos cargar los motivos.');
+    expect(within(form).getByLabelText('Motivo')).toBeDisabled();
+    expect(within(form).getByRole('button', { name: 'Anular clase' })).toBeDisabled();
+    fireEvent.submit(form);
+    expect(coursesAdmin.cancelClassDate).not.toHaveBeenCalled();
+    list.mockResolvedValueOnce(ok(REASONS));
+    await user.click(within(form).getByRole('button', { name: 'Reintentar' }));
+    await pickReason(user, form);
+    expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: 'Anular clase' })).toBeEnabled();
   });
 
   it('shows the fixed message of a failed cancel, and just reloads on DUPLICATE', async () => {
@@ -711,6 +784,7 @@ describe('AdminCourseDetail class dates (S7, A6)', () => {
     });
     await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
     await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    await pickReason(user, screen.getByRole('form', { name: 'Anular clase' }));
     await user.click(within(screen.getByRole('form', { name: 'Anular clase' })).getByRole('button', { name: 'Anular clase' }));
     expect(await screen.findByText('Revisa los datos: alguno no es válido.')).toBeInTheDocument();
     cancel.mockResolvedValueOnce(fail('DUPLICATE'));
@@ -737,7 +811,14 @@ describe('AdminCourseDetail class dates (S7, A6)', () => {
 
 describe('AdminCourseDetail teacher replacements (odd/tasks/teacher-replacements S3)', () => {
   const REPLACED = {
-    id: 'r-1', courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', teacherId: 't-2', note: 'Congress',
+    id: 'r-1',
+    courseId: 'c-1',
+    date: '2026-12-02',
+    startsAt: '19:00',
+    teacherId: 't-2',
+    reason: {
+      id: null, party: null, label: null, detail: 'Congress',
+    },
   };
   const classes = () => section('Próximas clases');
   const rowOf = (name) => within(classes()).getByRole('row', { name });
@@ -755,7 +836,7 @@ describe('AdminCourseDetail teacher replacements (odd/tasks/teacher-replacements
     expect(rowOf(/\b4 de diciembre de 2026/)).not.toHaveTextContent('La dicta');
   });
 
-  it('records another teacher than the titular, with an internal note, then reloads the page data', async () => {
+  it('records another teacher than the titular, with its reason, then reloads the page data', async () => {
     const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
     const form = await open(user, /2 de diciembre de 2026/);
     expect(form).toHaveTextContent('Titular: Ana Pérez');
@@ -767,29 +848,45 @@ describe('AdminCourseDetail teacher replacements (odd/tasks/teacher-replacements
 
     await user.selectOptions(select, 'Luis Soto');
     expect(form).toHaveTextContent('En el horario sigue Ana Pérez, con la nota «Esta clase la dicta Luis Soto en reemplazo.»');
-    await user.type(within(form).getByLabelText('Nota interna (opcional)'), '  Congress ');
+    await pickReason(user, form);
+    await user.type(within(form).getByLabelText('Detalle (opcional)'), '  Congress ');
     await user.click(within(form).getByRole('button', { name: 'Guardar reemplazo' }));
     await waitFor(() => expect(coursesAdmin.saveReplacement).toHaveBeenCalledWith({
-      courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', teacherId: 't-2', note: 'Congress',
+      courseId: 'c-1', date: '2026-12-02', startsAt: '19:00', teacherId: 't-2', reasonId: 'teacher-personal', detail: 'Congress',
     }));
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Reemplazo de profesor' })).not.toBeInTheDocument());
     expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(2);
     expect(coursesAdmin.listReplacements).toHaveBeenCalledTimes(2);
   });
 
-  it('sends no note when it is empty, refuses one over 500 characters, and keeps the panel open on a failure', async () => {
+  it('sends nothing without a reason, and keeps the panel open on a failure', async () => {
     const save = vi.fn(async () => fail('INVALID'));
     const { user } = setup({ cycles: [DECEMBER], admin: { saveReplacement: save } });
     const form = await open(user, /2 de diciembre de 2026/);
     await user.selectOptions(within(form).getByLabelText(/La dicta/), 'Luis Soto');
-    fireEvent.change(within(form).getByLabelText('Nota interna (opcional)'), { target: { value: 'x'.repeat(501) } });
+    await waitFor(() => expect(within(form).getByLabelText('Motivo')).toBeEnabled());
     await user.click(within(form).getByRole('button', { name: 'Guardar reemplazo' }));
-    expect(within(form).getByText('La nota puede tener hasta 500 caracteres.')).toBeInTheDocument();
+    expect(within(form).getByText('Elige un motivo.')).toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
-    fireEvent.change(within(form).getByLabelText('Nota interna (opcional)'), { target: { value: '' } });
+    await pickReason(user, form);
     await user.click(within(form).getByRole('button', { name: 'Guardar reemplazo' }));
     expect(await within(form).findByText('Revisa los datos: alguno no es válido.')).toBeInTheDocument();
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ note: null }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ reasonId: 'teacher-personal', detail: null }));
+  });
+
+  it('starts from the stored reason of a replacement', async () => {
+    const reason = {
+      id: 'teacher-health', party: 'teacher', label: 'Salud', detail: 'Flu',
+    };
+    const { user } = setup({
+      cycles: [DECEMBER],
+      admin: { listReplacements: vi.fn(async () => ok([{ ...REPLACED, reason }])) },
+    });
+    await within(await screen.findByRole('region', { name: 'Próximas clases' })).findByRole('row', { name: /2 de diciembre de 2026/ });
+    await waitFor(() => expect(rowOf(/2 de diciembre de 2026/)).toHaveTextContent('La dicta'));
+    const form = await open(user, /2 de diciembre de 2026/);
+    await waitFor(() => expect(within(form).getByLabelText('Motivo')).toHaveValue('teacher-health'));
+    expect(within(form).getByLabelText('Detalle (opcional)')).toHaveValue('Flu');
   });
 
   it('opens a replaced class with its teacher and note, and removes the replacement', async () => {
@@ -800,7 +897,8 @@ describe('AdminCourseDetail teacher replacements (odd/tasks/teacher-replacements
     await waitFor(() => expect(rowOf(/2 de diciembre de 2026/)).toHaveTextContent('La dicta'));
     const form = await open(user, /2 de diciembre de 2026/);
     expect(within(form).getByLabelText(/La dicta/)).toHaveValue('t-2');
-    expect(within(form).getByLabelText('Nota interna (opcional)')).toHaveValue('Congress');
+    expect(within(form).getByLabelText('Motivo')).toHaveValue('');
+    expect(within(form).getByLabelText('Detalle (opcional)')).toHaveValue('Congress');
     await user.click(within(form).getByRole('button', { name: 'Quitar reemplazo' }));
     await waitFor(() => expect(coursesAdmin.removeReplacement).toHaveBeenCalledWith('r-1'));
     await waitFor(() => expect(coursesAdmin.listCourses).toHaveBeenCalledTimes(2));
@@ -860,7 +958,13 @@ describe('AdminCourseDetail cancellation agreements (odd/tasks/cancellation-agre
     },
   ];
   const CANCELLED = {
-    id: 'x-2', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: 'Viaje de la profesora',
+    id: 'x-2',
+    courseId: 'c-1',
+    date: '2026-12-07',
+    startsAt: '19:00',
+    reason: {
+      id: 'teacher-personal', party: 'teacher', label: 'Personal', detail: 'Viaje de la profesora',
+    },
   };
   const REFUND = {
     id: 'g-1',
@@ -921,9 +1025,10 @@ describe('AdminCourseDetail cancellation agreements (odd/tasks/cancellation-agre
     await user.click(within(rowOf(/7 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
     const form = screen.getByRole('form', { name: 'Anular clase' });
     expect(within(form).queryByText('A quiénes afecta')).not.toBeInTheDocument();
+    await pickReason(user, form);
     await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
     await waitFor(() => expect(coursesAdmin.cancelClassDate).toHaveBeenCalledWith({
-      courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reason: null,
+      courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', reasonId: 'teacher-personal', detail: null,
     }));
   });
 
@@ -1001,7 +1106,7 @@ describe('AdminCourseDetail cancellation agreements (odd/tasks/cancellation-agre
     });
     const panel = await openList(user);
     const rows = within(panel).getAllByRole('listitem');
-    expect(panel).toHaveTextContent('Lunes 7 de diciembre de 2026, 19:00 · Viaje de la profesora');
+    expect(panel).toHaveTextContent('Lunes 7 de diciembre de 2026, 19:00 · Motivo del profesor: personal. Viaje de la profesora.');
     expect(panel).toHaveTextContent('A 1 se les corrió una clase. 1 acuerdo registrado y 1 por registrar.');
     expect(rows).toHaveLength(3); // pending, agreed, shifted
     expect(rows[0]).toHaveTextContent('Jorge Quispe Mamani');
@@ -1263,7 +1368,10 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
     newDate: '2026-12-19',
     newStartsAt: '13:00',
     newEndsAt: '14:30',
-    reason: 'Ensayo de la compañía',
+    reason: {
+      id: null, party: null, label: null, detail: 'Ensayo de la compañía',
+    },
+
   };
   const classes = () => section('Próximas clases');
   const rowOf = (name) => within(classes()).getByRole('row', { name });
@@ -1278,7 +1386,7 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
   });
   const postponeForm = () => screen.getByRole('form', { name: 'Postergar clase' });
 
-  it('postpones a class with an optional reason, after asking the room what clashes', async () => {
+  it('postpones a class with its reason, after asking the room what clashes', async () => {
     const { user, coursesAdmin } = setup({ cycles: [DECEMBER], students: STUDENTS });
     await ready();
     await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Postergar/ }));
@@ -1292,7 +1400,8 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
     expect(affects).toHaveTextContent('Si alguien no puede ir el sábado, no tiene falta: en la asistencia márcalo «Por la postergación»');
     fireEvent.change(within(form).getByLabelText('Desde'), { target: { value: '13:00' } });
     fireEvent.change(within(form).getByLabelText('Hasta'), { target: { value: '14:30' } });
-    await user.type(within(form).getByLabelText('Motivo (opcional)'), ' Ensayo ');
+    await pickReason(user, form, 'Otro motivo');
+    await user.type(within(form).getByLabelText('Detalle'), ' Ensayo ');
     await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
     await waitFor(() => expect(coursesAdmin.postponeClass).toHaveBeenCalledWith({
       courseId: 'c-1',
@@ -1301,7 +1410,8 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
       newDate: '2026-12-05',
       newStartsAt: '13:00',
       newEndsAt: '14:30',
-      reason: 'Ensayo',
+      reasonId: 'other',
+      detail: 'Ensayo',
     }));
     expect(coursesAdmin.postponementClashes).toHaveBeenCalledWith({
       date: '2026-12-05', startsAt: '13:00', endsAt: '14:30', excludeId: undefined,
@@ -1310,7 +1420,7 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
     expect(screen.queryByRole('form', { name: 'Postergar clase' })).not.toBeInTheDocument();
   });
 
-  it('asks for a date, sends no reason when empty and refuses hours that end before they start', async () => {
+  it('asks for a date and a reason and refuses hours that end before they start', async () => {
     const { user, coursesAdmin } = setup({ cycles: [DECEMBER] });
     await ready();
     await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Postergar/ }));
@@ -1324,8 +1434,12 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
     expect(coursesAdmin.postponeClass).not.toHaveBeenCalled();
     fireEvent.change(within(form).getByLabelText('Hasta'), { target: { value: '20:30' } });
     await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
+    expect(within(form).getByText('Elige un motivo.')).toBeInTheDocument();
+    expect(coursesAdmin.postponementClashes).not.toHaveBeenCalled();
+    await pickReason(user, form);
+    await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
     await waitFor(() => expect(coursesAdmin.postponeClass)
-      .toHaveBeenCalledWith(expect.objectContaining({ reason: null })));
+      .toHaveBeenCalledWith(expect.objectContaining({ reasonId: 'teacher-personal', detail: null })));
   });
 
   it('refuses a clash with the line the room gives, and ignores the class\'s own slot', async () => {
@@ -1338,6 +1452,7 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
     await ready();
     await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Postergar/ }));
     const form = postponeForm();
+    await pickReason(user, form);
     fireEvent.change(within(form).getByLabelText('Nueva fecha'), { target: { value: '2026-12-05' } });
     await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
     const alert = await within(form).findByRole('alert');
@@ -1361,6 +1476,7 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
     await ready();
     await user.click(within(rowOf(/2 de diciembre de 2026/)).getByRole('button', { name: /^Postergar/ }));
     const form = postponeForm();
+    await pickReason(user, form);
     fireEvent.change(within(form).getByLabelText('Nueva fecha'), { target: { value: '2026-12-05' } });
     await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
     expect(await within(form).findByRole('alert')).toHaveTextContent('Ese día y hora chocan con otra clase');
@@ -1373,7 +1489,7 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
     withMove();
     const original = await ready(/16 de diciembre de 2026/);
     expect(original).toHaveTextContent('Postergada');
-    expect(original).toHaveTextContent('Ensayo de la compañía');
+    expect(original).toHaveTextContent('Motivo: Ensayo de la compañía.');
     expect(original).toHaveTextContent('Pasa al sábado 19 de diciembre, 13:00–14:30');
     expect(within(original).getByText('19:00')).toHaveClass('course-classes__struck');
     expect(within(original).getAllByRole('button').map((b) => b.textContent)).toEqual(['Deshacer']);
@@ -1425,12 +1541,14 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
     const form = postponeForm();
     expect(within(form).getByLabelText('Nueva fecha')).toHaveValue('2026-12-19');
     expect(within(form).getByLabelText('Desde')).toHaveValue('13:00');
-    expect(within(form).getByLabelText('Motivo (opcional)')).toHaveValue('Ensayo de la compañía');
+    expect(within(form).getByLabelText('Motivo')).toHaveValue('');
+    expect(within(form).getByLabelText('Detalle (opcional)')).toHaveValue('Ensayo de la compañía');
     fireEvent.change(within(form).getByLabelText('Nueva fecha'), { target: { value: '2026-12-20' } });
-    fireEvent.change(within(form).getByLabelText('Motivo (opcional)'), { target: { value: '' } });
+    await pickReason(user, form);
+    fireEvent.change(within(form).getByLabelText('Detalle (opcional)'), { target: { value: '' } });
     await user.click(within(form).getByRole('button', { name: 'Postergar clase' }));
     await waitFor(() => expect(coursesAdmin.repostponeClass).toHaveBeenCalledWith('m-1', {
-      newDate: '2026-12-20', newStartsAt: '13:00', newEndsAt: '14:30', reason: null,
+      newDate: '2026-12-20', newStartsAt: '13:00', newEndsAt: '14:30', reasonId: 'teacher-personal', detail: null,
     }));
     expect(coursesAdmin.postponementClashes).toHaveBeenCalledWith(expect.objectContaining({ excludeId: 'm-1' }));
     expect(coursesAdmin.postponeClass).not.toHaveBeenCalled();
@@ -1440,12 +1558,14 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
     const { user, coursesAdmin } = withMove();
     await ready(/19 de diciembre de 2026/);
     await user.click(within(rowOf(/19 de diciembre de 2026/)).getByRole('button', { name: /^Anular/ }));
+    await pickReason(user, screen.getByRole('form', { name: 'Anular clase' }));
     await user.click(within(screen.getByRole('form', { name: 'Anular clase' })).getByRole('button', { name: 'Anular clase' }));
     await waitFor(() => expect(coursesAdmin.cancelClassDate).toHaveBeenCalledWith({
-      courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', reason: null,
+      courseId: 'c-1', date: '2026-12-16', startsAt: '19:00', reasonId: 'teacher-personal', detail: null,
     }));
     await user.click(within(rowOf(/19 de diciembre de 2026/)).getByRole('button', { name: /^Reemplazo/ }));
     await user.selectOptions(screen.getByLabelText(/La dicta/), 'Luis Soto');
+    await pickReason(user, screen.getByRole('form', { name: 'Reemplazo de profesor' }));
     await user.click(screen.getByRole('button', { name: 'Guardar reemplazo' }));
     await waitFor(() => expect(coursesAdmin.saveReplacement).toHaveBeenCalledWith(
       expect.objectContaining({ date: '2026-12-16', startsAt: '19:00', teacherId: 't-2' }),
@@ -1472,7 +1592,7 @@ describe('AdminCourseDetail postponed classes (odd/tasks/class-postponements T3)
       await ready(/19 de diciembre de 2026/);
       await user.click(screen.getByRole('button', { name: /^Acuerdos 19 de diciembre/ }));
       const panel = screen.getByRole('dialog', { name: 'Acuerdos' });
-      expect(panel).toHaveTextContent('Sábado 19 de diciembre de 2026, 13:00 · Postergada del miércoles 16 · Ensayo de la compañía');
+      expect(panel).toHaveTextContent('Sábado 19 de diciembre de 2026, 13:00 · Postergada del miércoles 16 · Motivo: Ensayo de la compañía.');
       expect(panel).toHaveTextContent('1 persona no vino por la postergación. 1 acuerdo por registrar.');
       expect(panel).toHaveTextContent('Luis Gómez Ríos');
       expect(panel).toHaveTextContent('Mes completo · No vino por la postergación');
