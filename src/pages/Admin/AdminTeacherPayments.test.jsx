@@ -153,6 +153,38 @@ describe('AdminTeacherPayments', () => {
     expect(cells(within(await table()).getAllByRole('row')[1])[2]).toBe('S/ 200.50');
   });
 
+  it('empties the form after saving, also when someone else deleted a payment meanwhile', async () => {
+    const user = userEvent.setup();
+    let payments = [PAID];
+    renderPage({
+      listPayments: vi.fn(async () => ok(payments)),
+      addPayment: vi.fn(async (fields) => {
+        payments = [{ ...fields, id: 'p2', month: '2026-12-01' }];
+        return ok();
+      }),
+    });
+    const dialog = await openValeria(user);
+    await user.type(within(dialog).getByLabelText('Monto'), '80');
+    await user.type(within(dialog).getByLabelText('Nota (opcional)'), 'Extra');
+    await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
+
+    expect(await within(dialog).findByText('Pagado: S/ 80.00')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Monto')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Nota (opcional)')).toHaveValue('');
+  });
+
+  it('keeps a payment being typed when another one is deleted', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const dialog = await openValeria(user);
+    await user.type(within(dialog).getByLabelText('Monto'), '80');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar pago del 14 dic 2026' }));
+
+    expect(await within(dialog).findByText('Todavía no hay pagos.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Monto')).toHaveValue('80');
+  });
+
   it('refuses an amount it cannot read and a missing date', async () => {
     const user = userEvent.setup();
     const admin = renderPage();

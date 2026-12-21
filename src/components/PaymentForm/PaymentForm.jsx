@@ -4,8 +4,9 @@
  * sticks over the whole panel. `copy` is the screen's words (the labels, the two
  * validation messages, `errorMessage(code, PAYMENT_ERRORS)`, the method names).
  * `help(amount)` and `willBe(amount)` get the typed text and return what to say,
- * or a falsy value for nothing. `onAdd(fields)` resolves to a result; a refusal
- * keeps what was typed. Give it a new `key` to start over.
+ * or a falsy value for nothing. `onAdd(fields)` resolves to a result: a saved
+ * payment empties the form, a refusal keeps what was typed. Give it a new `key`
+ * to offer another `startingAmount`.
  */
 import PropTypes from 'prop-types';
 import { useId, useState } from 'react';
@@ -23,9 +24,10 @@ export default function PaymentForm({
 }) {
   const formId = useId();
   const helpId = useId();
-  const [values, setValues] = useState(() => ({
+  const blank = {
     amount: startingAmount, method: 'cash', paidOn: today, note: '',
-  }));
+  };
+  const [values, setValues] = useState(blank);
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
   const setField = (field) => (event) => setValues((previous) => ({
@@ -45,7 +47,8 @@ export default function PaymentForm({
       amount, method: values.method, paidOn: values.paidOn, note: values.note.trim() || null,
     });
     setSaving(false);
-    if (!result.ok) setMessage(copy.errorMessage(result.code, copy.PAYMENT_ERRORS));
+    if (result.ok) setValues(blank);
+    else setMessage(copy.errorMessage(result.code, copy.PAYMENT_ERRORS));
   };
 
   const helpText = help(values.amount);

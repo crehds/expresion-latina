@@ -38,7 +38,8 @@ export function createTeacherPaymentsAdapter(getClient) {
         .from('teacher_payments')
         .select('id, teacher_id, month, amount, method, paid_on, note')
         .eq('month', firstDay(month))
-        .order('paid_on'),
+        .order('paid_on')
+        .order('created_at'),
       (rows) => (rows ?? []).map((r) => ({
         id: r.id,
         teacherId: r.teacher_id,

@@ -113,9 +113,7 @@ export default function TeacherPanel({
         copy={copy}
         onRemove={onRemove}
       />
-      {/* A new form after each payment, so nothing of the recorded one stays. */}
       <PaymentForm
-        key={row.payments.length}
         title={copy.registerIn(name)}
         copy={formCopy}
         today={today}

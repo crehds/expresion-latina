@@ -31,7 +31,7 @@ describe('teacherPaymentsAdapter', () => {
     });
   });
 
-  it('lists the payments of a month by the day they were paid', async () => {
+  it('lists the payments of a month by the day they were paid, then as recorded', async () => {
     const { adapter, calls } = clientWith({
       error: null,
       data: [{
@@ -46,6 +46,7 @@ describe('teacherPaymentsAdapter', () => {
       ['select', 'id, teacher_id, month, amount, method, paid_on, note'],
       ['eq', 'month', '2026-12-01'],
       ['order', 'paid_on'],
+      ['order', 'created_at'],
     ]);
     expect(result.data).toEqual([{
       id: 'p', teacherId: 'a', month: '2026-12-01', amount: 120.5, method: 'qr', paidOn: '2026-12-14', note: null,
