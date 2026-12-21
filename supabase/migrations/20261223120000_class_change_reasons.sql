@@ -14,7 +14,9 @@ create table public.class_change_reasons (
   id text primary key check (id ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   party text not null check (party in ('teacher', 'academy', 'external', 'other')),
   label text not null check (char_length(label) between 1 and 80),
-  position integer not null
+  position integer not null,
+  -- 'other' is read by its text, never by its label, so its group has no more reasons.
+  constraint class_change_reasons_other check ((id = 'other') = (party = 'other'))
 );
 
 insert into public.class_change_reasons (id, party, label, position) values

@@ -6,7 +6,7 @@
 -- everything.
 begin;
 
-select plan(22);
+select plan(24);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -165,6 +165,15 @@ select throws_ok(
 select throws_ok(
   $$insert into public.class_change_reasons (id, party, label, position) values ('new', 'nobody', 'New', 99)$$,
   '23514', null, 'the responsible party is one of the four'
+);
+
+select throws_ok(
+  $$insert into public.class_change_reasons (id, party, label, position) values ('rehearsal', 'other', 'Rehearsal', 99)$$,
+  '23514', null, 'the group "other" has only the reason that asks for a text'
+);
+select lives_ok(
+  $$insert into public.class_change_reasons (id, party, label, position) values ('academy-rehearsal', 'academy', 'Rehearsal', 65)$$,
+  'a new reason of a responsible party is just a row'
 );
 
 select * from finish();

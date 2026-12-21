@@ -466,7 +466,8 @@ order: apply this migration before the code that reads it.
 why a class was cancelled, postponed or replaced, grouped by who is
 responsible (`teacher`, `academy`, `external`, `other`). Only an admin reads
 it, and the API cannot write it: to add a reason, insert a row from the
-dashboard. The cancellation, postponement and replacement of a class keep
+dashboard under `teacher`, `academy` or `external` (`other` is only the reason
+that asks for a text). The cancellation, postponement and replacement of a class keep
 theirs in `reason_id`, next to a text that is now its optional detail (`other`
 needs it). A record from before has only its text. Deploy order: apply this
 migration before the code that reads it.
