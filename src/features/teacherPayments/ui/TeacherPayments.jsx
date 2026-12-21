@@ -1,8 +1,8 @@
 /**
  * Pagos a profesores (odd/tasks/teacher-payments S3-S7): what each teacher
  * taught in a month next to what the academy paid them. It never computes an
- * amount owed. The list and the side panel share the chosen month. A month shows
- * only its own figures: the answer for a month already left is dropped.
+ * amount owed. The side panel opens in the list's month and changes its own alone.
+ * Each month keeps its own figures, so a late answer never shows under another.
  */
 import {
   useCallback, useEffect, useRef, useState,
@@ -29,104 +29,115 @@ export default function TeacherPayments() {
   const today = todayInLima(new Date());
   const offered = monthsOffered(today);
   const [month, setMonth] = useState(offered[1]);
-  const [loaded, setLoaded] = useState(null);
+  // What each month holds: its grouped figures, or `failed`.
+  const [loaded, setLoaded] = useState({});
   // The panel keeps its teacher while it slides out.
-  const [panel, setPanel] = useState({ open: false, id: null, name: '' });
-  const wanted = useRef(month);
-  const ticket = useRef(0);
-  wanted.current = month;
+  const [panel, setPanel] = useState({
+    open: false, id: null, name: '', month,
+  });
+  const tickets = useRef({});
 
-  const load = useCallback(async () => {
-    ticket.current += 1;
-    const mine = ticket.current;
-    const asked = wanted.current;
+  const load = useCallback(async (asked) => {
+    const mine = (tickets.current[asked] ?? 0) + 1;
+    tickets.current[asked] = mine;
     const results = await Promise.all([
       catalog.loadCatalog(), admin.listTaughtClasses(monthRange(asked)), admin.listPayments(asked),
     ]);
-    if (mine !== ticket.current) return;
+    if (mine !== tickets.current[asked]) return;
+    let figures = { failed: true };
     if (results.every((result) => result.ok)) {
       const [rows, classes, payments] = results.map((result) => result.data);
-      setLoaded({
+      figures = {
         month: asked,
         ...groupMonth({
           catalog: rows, classes, payments, words: copy,
         }),
-      });
-    } else {
-      setLoaded({ month: asked, failed: true });
+      };
     }
+    setLoaded((previous) => ({ ...previous, [asked]: figures }));
   }, [admin, catalog]);
 
   useEffect(() => {
-    if (admin && catalog) load();
+    if (admin && catalog) load(month);
   }, [admin, catalog, load, month]);
 
   if (!admin || !catalog) return null;
 
-  const data = loaded?.month === month ? loaded : null;
   const months = offered.map((value) => ({ value, label: copy.monthOption(value) }));
-  const { from, to } = monthRange(month);
-  const note = month === offered[1] ? copy.upToToday(today) : copy.wholeMonth(from, to);
-
-  const retry = () => { setLoaded(null); load(); };
-  const writeThenLoad = async (call) => {
-    const result = await call();
-    // A payment that is gone means the list on screen is old.
-    if (result.ok || result.code === RESULT_CODES.NOT_FOUND) await load();
-    return result;
+  const noteOf = (value) => {
+    const { from, to } = monthRange(value);
+    return value === offered[1] ? copy.upToToday(today) : copy.wholeMonth(from, to);
   };
-  const chooser = (
+  const chooser = (value, onChange) => (
     <div className="teacher-payments__months">
       <SegmentedControl
         legend={copy.MONTHS_LEGEND}
         options={months}
-        value={month}
-        onChange={setMonth}
+        value={value}
+        onChange={onChange}
       />
     </div>
   );
-  const state = () => {
-    if (data?.failed) return <PageState kind="error" message={copy.LOAD_ERROR} onRetry={retry} />;
-    return data ? null : <PageState kind="loading" message={copy.LOADING} />;
+  const retry = (value) => {
+    setLoaded((previous) => ({ ...previous, [value]: undefined }));
+    load(value);
   };
+  /** What to say instead of the month's figures while there are none. */
+  const stateOf = (value) => {
+    if (loaded[value]?.failed) return <PageState kind="error" message={copy.LOAD_ERROR} onRetry={() => retry(value)} />;
+    return loaded[value] ? null : <PageState kind="loading" message={copy.LOADING} />;
+  };
+  const writeThenLoad = async (call) => {
+    const result = await call();
+    // A payment that is gone means the figures on screen are old.
+    if (result.ok || result.code === RESULT_CODES.NOT_FOUND) await load(panel.month);
+    return result;
+  };
+  const choosePanelMonth = (value) => {
+    setPanel((previous) => ({ ...previous, month: value }));
+    load(value);
+  };
+  const closePanel = () => setPanel((previous) => ({ ...previous, open: false }));
 
-  const row = data?.rows?.find((item) => item.id === panel.id);
+  const row = loaded[panel.month]?.rows?.find((item) => item.id === panel.id);
 
   return (
     <AdminPage title={copy.TITLE} description={inBar ? copy.PHONE_SUBTITLE : copy.LEAD}>
       <div className="teacher-payments__top">
-        {chooser}
-        <p className="teacher-payments__muted">{note}</p>
+        {chooser(month, setMonth)}
+        <p className="teacher-payments__muted">{noteOf(month)}</p>
       </div>
-      {state() ?? (
+      {stateOf(month) ?? (
         <TeacherList
-          data={data}
+          data={loaded[month]}
           wide={wide}
-          onOpen={({ id, name }) => setPanel({ open: true, id, name })}
+          onOpen={({ id, name }) => setPanel({
+            open: true, id, name, month,
+          })}
         />
       )}
       <SlideOver
         open={panel.open}
         title={copy.panelTitle(panel.name)}
         subtitle={copy.PANEL_SUBTITLE}
-        onClose={() => setPanel((previous) => ({ ...previous, open: false }))}
+        onClose={closePanel}
       >
         <div className="teacher-panel">
-          {chooser}
-          {state()}
-          {row && !data.failed && (
+          {chooser(panel.month, choosePanelMonth)}
+          {stateOf(panel.month)}
+          {row && (
             <TeacherPanel
-              key={`${row.id}|${month}`}
+              key={`${row.id}|${panel.month}`}
               row={row}
-              month={month}
-              note={note}
+              month={panel.month}
+              note={noteOf(panel.month)}
               today={today}
               wide={wide}
               onAdd={(fields) => writeThenLoad(
-                () => admin.addPayment({ ...fields, teacherId: row.id, month }),
+                () => admin.addPayment({ ...fields, teacherId: row.id, month: panel.month }),
               )}
               onRemove={(id) => writeThenLoad(() => admin.removePayment(id))}
-              onClose={() => setPanel((previous) => ({ ...previous, open: false }))}
+              onClose={closePanel}
             />
           )}
         </div>

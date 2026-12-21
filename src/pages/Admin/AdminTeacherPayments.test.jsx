@@ -292,16 +292,42 @@ describe('AdminTeacherPayments', () => {
     errors.mockRestore();
   });
 
-  it('shares the chosen month between the list and the panel', async () => {
+  it('changes the month of the panel alone, starting from the one of the list', async () => {
     const user = userEvent.setup();
     renderPage();
     const dialog = await openValeria(user);
+    expect(within(dialog).getByRole('radio', { name: 'Diciembre 2026' })).toBeChecked();
 
     await user.click(within(dialog).getByRole('radio', { name: 'Noviembre 2026' }));
 
     expect(await within(dialog).findByText('Registrar un pago de noviembre')).toBeInTheDocument();
     expect(within(dialog).getByText('Del 1 al 30 de noviembre.')).toBeInTheDocument();
-    expect(screen.getAllByRole('radio', { name: 'Noviembre 2026' }).every((radio) => radio.checked)).toBe(true);
+    expect(await table()).toHaveTextContent('S/ 120.00');
+
+    await user.click(within(dialog).getAllByRole('button', { name: 'Cerrar' })[0]);
+    const reopened = await openValeria(user);
+    expect(within(reopened).getByRole('radio', { name: 'Diciembre 2026' })).toBeChecked();
+    expect(within(reopened).getByText('Registrar un pago de diciembre')).toBeInTheDocument();
+  });
+
+  it('records a payment in the month of the panel, and leaves the list in its own', async () => {
+    const user = userEvent.setup();
+    const byMonth = { '2026-11': [], '2026-12': [PAID] };
+    const admin = renderPage({
+      listPayments: vi.fn(async (month) => ok([...byMonth[month]])),
+      addPayment: vi.fn(async (fields) => {
+        byMonth[fields.month].push({ ...fields, id: 'p2', month: `${fields.month}-01` });
+        return ok();
+      }),
+    });
+    const dialog = await openValeria(user);
+    await user.click(within(dialog).getByRole('radio', { name: 'Noviembre 2026' }));
+    await user.type(await within(dialog).findByLabelText('Monto'), '80');
+    await user.click(within(dialog).getByRole('button', { name: 'Registrar pago' }));
+
+    expect(await within(dialog).findByText('Pagado: S/ 80.00')).toBeInTheDocument();
+    expect(admin.addPayment).toHaveBeenCalledWith(expect.objectContaining({ teacherId: 'val', month: '2026-11' }));
+    expect(cells(within(await table()).getAllByRole('row')[1])[2]).toBe('S/ 120.00');
   });
 
   it('ignores a late answer for a month the admin already left', async () => {
