@@ -449,6 +449,17 @@ deleted while the record exists, because delivery 7 counts those classes
 for the teachers' pay. Deploy order: apply this migration before the code
 that reads it (the public pages request `class_replacements`).
 
+## Teacher payments
+
+`20261222120000_teacher_payments.sql` adds `public.teacher_payments`, admin
+only: what the academy paid a teacher (the month it pays, stored as its first
+day, amount, method, the day it was paid and an optional note). A teacher
+with payments cannot be deleted. `admin_taught_classes(from, to)`, admin only
+and at most 62 days, lists the course and single classes that already ended:
+a cancelled or holiday class is left out, a postponed one counts on its new
+date and a replaced one for the replacement. It calculates no pay. Deploy
+order: apply this migration before the code that reads it.
+
 ## Retention of people and subscriptions
 
 `20261206120000_retention.sql` (S12) adds the fifth purge and widens one:

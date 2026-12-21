@@ -325,6 +325,11 @@ select is(
         ('public', 'class_cancellation_reasons', 'authenticated', 'INSERT'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'UPDATE'),
         ('public', 'class_cancellation_reasons', 'authenticated', 'DELETE'),
+        -- Teacher payments (20261222120000_teacher_payments.sql): admin only.
+        ('public', 'teacher_payments', 'authenticated', 'SELECT'),
+        ('public', 'teacher_payments', 'authenticated', 'INSERT'),
+        ('public', 'teacher_payments', 'authenticated', 'UPDATE'),
+        ('public', 'teacher_payments', 'authenticated', 'DELETE'),
         -- Class postponements (20261221120000_class_postponements.sql): public like
         -- the cancellations, only the admin writes; the reason is admin only; the
         -- marks are read only (admin, or a member for their own plans) and written
@@ -483,7 +488,9 @@ select is(
         ('public', 'admin_mark_postponement_miss', 'authenticated'),
         ('public', 'admin_clear_postponement_miss', 'authenticated'),
         ('public', 'admin_record_postponement_agreement', 'authenticated'),
-        ('public', 'admin_use_discount', 'authenticated')
+        ('public', 'admin_use_discount', 'authenticated'),
+        -- Teacher payments: checks private.is_admin ().
+        ('public', 'admin_taught_classes', 'authenticated')
     )
     select count(*)::int
     from pg_temp.__catalog_function_grants() g
