@@ -61,7 +61,7 @@ describe('AdminFrame', () => {
     const links = within(subNavigation()).getAllByRole('link');
 
     expect(links.map((link) => link.textContent)).toEqual([
-      'Personas', 'Inscripciones', 'Asistencia', 'Clases sueltas', 'Cursos', 'Paquetes', 'Profesores', 'Géneros', 'Feriados', 'Novedades',
+      'Personas', 'Inscripciones', 'Asistencia', 'Clases sueltas', 'Cursos', 'Paquetes', 'Profesores', 'Pagos a profesores', 'Géneros', 'Feriados', 'Novedades',
       'Calendario', 'Lista', 'Arrendatarios', 'Tarifas',
       'Volver al sitio',
     ]);
@@ -73,6 +73,7 @@ describe('AdminFrame', () => {
       '/admin/courses',
       '/admin/packages',
       '/admin/teachers',
+      '/admin/teacher-payments',
       '/admin/genres',
       '/admin/holidays',
       '/admin/news',
@@ -103,7 +104,7 @@ describe('AdminFrame', () => {
     const academy = within(subNavigation()).getByRole('group', { name: 'Academia' });
     const rentals = within(subNavigation()).getByRole('group', { name: 'Alquileres' });
     expect(within(academy).getAllByRole('link').map((link) => link.textContent))
-      .toEqual(['Personas', 'Inscripciones', 'Asistencia', 'Clases sueltas', 'Cursos', 'Paquetes', 'Profesores', 'Géneros', 'Feriados', 'Novedades']);
+      .toEqual(['Personas', 'Inscripciones', 'Asistencia', 'Clases sueltas', 'Cursos', 'Paquetes', 'Profesores', 'Pagos a profesores', 'Géneros', 'Feriados', 'Novedades']);
     expect(within(rentals).getAllByRole('link').map((link) => link.textContent))
       .toEqual(['Calendario', 'Lista', 'Arrendatarios', 'Tarifas']);
     expect(within(subNavigation()).getByText('Academia')).toBeInTheDocument();

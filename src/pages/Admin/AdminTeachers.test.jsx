@@ -203,7 +203,7 @@ describe('AdminTeachers', () => {
 
     await user.click(screen.getByRole('button', { name: 'Eliminar Ana Pérez' }));
 
-    expect(await screen.findByText(/hay cursos que usan a este profesor/)).toBeInTheDocument();
+    expect(await screen.findByText(/este profesor tiene cursos, clases o pagos registrados/)).toBeInTheDocument();
     expect(teachersAdmin.remove).not.toHaveBeenCalled();
   });
 

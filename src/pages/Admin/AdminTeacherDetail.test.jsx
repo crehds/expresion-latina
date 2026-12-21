@@ -226,8 +226,20 @@ describe('AdminTeacherDetail', () => {
 
       await user.click(screen.getByRole('button', { name: 'Eliminar profesor' }));
 
-      expect(await screen.findByText(/hay cursos que usan a este profesor/)).toBeInTheDocument();
+      expect(await screen.findByText(/este profesor tiene cursos, clases o pagos registrados/)).toBeInTheDocument();
       expect(teachersAdmin.remove).not.toHaveBeenCalled();
+    });
+
+    it('names courses or payments when the database refuses the delete', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      setup({ id: 'bea-diaz', overrides: { remove: vi.fn(async () => fail('IN_USE')) } });
+      await screen.findByLabelText('Nombre');
+
+      await user.click(screen.getByRole('button', { name: 'Eliminar profesor' }));
+
+      expect(await screen.findByText(/este profesor tiene cursos, clases o pagos registrados/)).toBeInTheDocument();
+      window.confirm.mockRestore();
     });
 
     it('removes a teacher no course uses, once confirmed, and goes back to the list', async () => {

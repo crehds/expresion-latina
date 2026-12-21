@@ -31,6 +31,7 @@ const ADMIN_GROUPS = [
       { to: '/admin/courses', label: 'Cursos' },
       { to: '/admin/packages', label: 'Paquetes' },
       { to: '/admin/teachers', label: 'Profesores' },
+      { to: '/admin/teacher-payments', label: 'Pagos a profesores' },
       { to: '/admin/genres', label: 'Géneros' },
       { to: '/admin/holidays', label: 'Feriados' },
       { to: '/admin/news', label: 'Novedades' },
