@@ -72,6 +72,8 @@ const SUPABASE_JS_MARKER = 'GoTrueClient';
 const CATALOG_TABLES = new Set([
   'genres', 'teachers', 'teacher_genres', 'holidays', 'courses', 'course_cycles', 'cycle_slots', 'rooms',
   'class_cancellations',
+  'class_postponements',
+  'class_replacements',
   'rental_blocks',
   'single_class_offers',
 ]);
