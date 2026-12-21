@@ -1,0 +1,52 @@
+@import url("../../PaymentList/css/payments.css");
+
+.payment-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.payment-form__help {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+  line-height: 2rem;
+}
+
+.payment-form__message {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* Phone: the amount to be paid takes its own row under the two buttons. */
+.payment-form__submit {
+  flex: 1 1 auto;
+}
+
+.payment-form__will-be {
+  order: 3;
+  flex: 1 0 100%;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+@media (min-width: 900px) {
+  .payment-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .payment-form__submit {
+    flex: none;
+  }
+
+  .payment-form__will-be {
+    order: 0;
+    flex: 0 1 auto;
+  }
+
+  .payment-form__close {
+    margin-left: auto;
+  }
+}

@@ -33,6 +33,7 @@ describe('createServices', () => {
       'mySingleClasses',
       'news',
       'newsAdmin',
+      'teacherPaymentsAdmin',
     ]);
     expect(typeof services.genresAdmin.create).toBe('function');
     expect(typeof services.holidaysAdmin.add).toBe('function');
@@ -53,6 +54,7 @@ describe('createServices', () => {
     expect(typeof services.subscriptionsAdmin.confirm).toBe('function');
     expect(typeof services.courseAttendance.markAbsence).toBe('function');
     expect(typeof services.courseAttendance.roster).toBe('function');
+    expect(typeof services.teacherPaymentsAdmin.addPayment).toBe('function');
   });
 
   it('does not load the client while building the services', () => {

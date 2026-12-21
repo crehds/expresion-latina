@@ -1,0 +1,29 @@
+/* The sections of a payments panel, shared by the list and the form. */
+.payments__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.payments__title {
+  margin: 0;
+  font-size: 1.8rem;
+  line-height: 2.6rem;
+}
+
+.payments__muted {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+  line-height: 2rem;
+}
+
+.payments__block {
+  display: block;
+}
+
+.payments__amount {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

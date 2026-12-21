@@ -51,7 +51,7 @@ export const URL_INVALID = 'Escribe un enlace completo que empiece con http:// o
 export const BIRTH_DATE_INVALID = 'Escribe un año (1990) o una fecha válida (1990-05-01).';
 export const ACHIEVEMENT_INVALID = 'Cada logro necesita un título; el año, si lo escribes, debe tener 4 dígitos.';
 
-export const IN_USE = 'No se puede eliminar: hay cursos que usan a este profesor. Cámbialos de profesor primero.';
+export const IN_USE = 'No se puede eliminar: este profesor tiene cursos, clases o pagos registrados. Si son cursos, cámbialos de profesor primero.';
 
 export const NO_ACCOUNT = 'Sin cuenta vinculada';
 export const LINKED_ACCOUNT = 'Cuenta vinculada';
@@ -72,6 +72,7 @@ const SAVE_ERRORS = new Map([
   [RESULT_CODES.FORBIDDEN, 'No tienes permiso para esto o tu sesión venció. Vuelve a ingresar.'],
   [RESULT_CODES.NOT_FOUND, 'El profesor ya no existe. Actualiza la lista.'],
   [RESULT_CODES.INVALID, 'Algún dato no es válido. Revisa el formulario.'],
+  [RESULT_CODES.IN_USE, IN_USE],
 ]);
 
 export const saveErrorMessage = (code) => SAVE_ERRORS.get(code) ?? FALLBACK;
