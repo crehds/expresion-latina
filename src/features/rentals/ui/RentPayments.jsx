@@ -7,12 +7,8 @@
  * resolve to results; the parent reloads the payments.
  */
 import PropTypes from 'prop-types';
-import { useId, useState } from 'react';
 
-import {
-  Button, DataTable, Field, SegmentedControl, SlideOverActions,
-} from '../../../components';
-import { isIsoDate } from '../../../shared/limaCalendar';
+import { PaymentForm, PaymentList, SegmentedControl } from '../../../components';
 import paymentStatus from '../domain/payments';
 import { toCents } from '../domain/rent';
 import * as copy from './rentalsAdminCopy';
@@ -20,99 +16,7 @@ import useWide from './useWide';
 
 import './css/rentals-admin.css';
 
-const METHODS = Object.keys(copy.METHOD_NAMES);
-
 export const money = (cents) => (cents === null ? copy.NO_PRICE : copy.formatPrice(cents / 100));
-
-function AddPayment({
-  remainingCents = undefined, paidCents, today, onAdd, onClose,
-}) {
-  const formId = useId();
-  const helpId = useId();
-  const [values, setValues] = useState(() => ({
-    amount: remainingCents ? (remainingCents / 100).toFixed(2) : '',
-    method: 'cash',
-    paidOn: today,
-    note: '',
-  }));
-  const [message, setMessage] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const setField = (field) => (event) => setValues((previous) => ({
-    ...previous, [field]: event.target.value,
-  }));
-
-  const submit = async (event) => {
-    event.preventDefault();
-    const amount = Number(values.amount);
-    let problem = null;
-    if (!values.amount.trim() || !(amount > 0)) problem = copy.AMOUNT_INVALID;
-    else if (!isIsoDate(values.paidOn)) problem = copy.PAID_ON_INVALID;
-    setMessage(problem);
-    if (problem) return;
-    setSaving(true);
-    const result = await onAdd({
-      amount, method: values.method, paidOn: values.paidOn, note: values.note.trim() || null,
-    });
-    setSaving(false);
-    if (!result.ok) setMessage(copy.errorMessage(result.code, copy.PAYMENT_ERRORS));
-  };
-
-  const showHelp = remainingCents > 0 && toCents(values.amount) === remainingCents;
-
-  return (
-    <>
-      <section className="rent-payments__section">
-        <h3 className="rent-payments__title">{copy.REGISTER_PAYMENT}</h3>
-        <form id={formId} className="rentals-form rent-payments__fields" noValidate onSubmit={submit}>
-          {message && <p className="text-md rent-payments__message" role="alert">{message}</p>}
-          <Field label={copy.AMOUNT_LABEL}>
-            {({ id, describedBy }) => (
-              <>
-                <input className="field__control" id={id} aria-describedby={[describedBy, showHelp && helpId].filter(Boolean).join(' ') || undefined} inputMode="decimal" value={values.amount} onChange={setField('amount')} />
-                {showHelp && <p className="rent-payments__help" id={helpId}>{copy.AMOUNT_HINT}</p>}
-              </>
-            )}
-          </Field>
-          <Field label={copy.METHOD_LABEL}>
-            {({ id, describedBy }) => (
-              <select className="field__control" id={id} aria-describedby={describedBy} value={values.method} onChange={setField('method')}>
-                {METHODS.map((method) => (
-                  <option key={method} value={method}>{copy.METHOD_NAMES[method]}</option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label={copy.PAID_ON_LABEL}>
-            {({ id, describedBy }) => (
-              <input className="field__control" id={id} aria-describedby={describedBy} type="date" value={values.paidOn} onChange={setField('paidOn')} />
-            )}
-          </Field>
-          <Field label={copy.NOTE_LABEL}>
-            {({ id, describedBy }) => (
-              <input className="field__control" id={id} aria-describedby={describedBy} value={values.note} onChange={setField('note')} />
-            )}
-          </Field>
-        </form>
-      </section>
-      {/* A child of the panel's body, not of the form, so it sticks over the whole panel. */}
-      <SlideOverActions>
-        <Button className="rent-payments__submit" type="submit" form={formId} variant="primary" disabled={saving}>{copy.ADD_PAYMENT}</Button>
-        {Number(values.amount) > 0 && (
-          <span className="rent-payments__will-be">{copy.willBePaid(money(paidCents + toCents(values.amount)))}</span>
-        )}
-        <Button className="rent-payments__close" onClick={onClose}>{copy.CLOSE}</Button>
-      </SlideOverActions>
-    </>
-  );
-}
-
-AddPayment.propTypes = {
-  remainingCents: PropTypes.number,
-  paidCents: PropTypes.number.isRequired,
-  today: PropTypes.string.isRequired,
-  onAdd: PropTypes.func.isRequired,
-  onClose: PropTypes.func.isRequired,
-};
 
 export default function RentPayments({
   rentCents = undefined,
@@ -129,7 +33,6 @@ export default function RentPayments({
   const {
     paidCents, remainingCents, extraCents, status,
   } = paymentStatus({ rentCents, payments });
-  const [message, setMessage] = useState(null);
   const wide = useWide();
   const stateWord = {
     paid: copy.PAID, overpaid: copy.overpaid(money(extraCents)), pending: copy.PENDING,
@@ -140,81 +43,6 @@ export default function RentPayments({
   ].filter(Boolean).join(' · ');
   // Alone, the paid words start the sentence: "Todavía no pagaste".
   const sentence = caption.charAt(0).toUpperCase() + caption.slice(1);
-
-  const remove = async (payment) => {
-    // eslint-disable-next-line no-alert -- one irreversible delete, one native confirmation
-    if (!window.confirm(copy.CONFIRM_REMOVE_PAYMENT)) return;
-    const result = await onRemove(payment.id);
-    setMessage(result.ok ? null : copy.errorMessage(result.code));
-  };
-  const removeButton = (payment) => (
-    <Button size="sm" variant="ghost" aria-label={copy.removePayment(copy.shortDate(payment.paidOn))} onClick={() => remove(payment)}>{copy.DELETE}</Button>
-  );
-  const note = (payment) => payment.note || copy.NO_NOTE;
-  const columns = [
-    {
-      key: 'paidOn',
-      header: copy.PAID_ON_HEADER,
-      render: (row) => (row.total ? <span className="rent-payments__muted">{copy.TOTAL_PAID}</span> : (
-        <>
-          <span className="rent-payments__block">{copy.shortDate(row.paidOn)}</span>
-          <span className="rent-payments__block rent-payments__muted">{note(row)}</span>
-        </>
-      )),
-    },
-    {
-      key: 'amount',
-      header: copy.AMOUNT_HEADER,
-      align: 'end',
-      render: (row) => (
-        <strong className="rent-payments__amount">
-          {row.total ? money(paidCents) : copy.formatPrice(row.amount)}
-        </strong>
-      ),
-    },
-    { key: 'method', header: copy.METHOD_HEADER, render: (row) => (row.total ? '' : copy.METHOD_NAMES[row.method]) },
-    {
-      key: 'actions',
-      header: copy.ACTIONS_HEADER,
-      align: 'end',
-      render: (row) => (row.total ? '' : removeButton(row)),
-    },
-  ];
-  // The total is the table's last row, so DataTable can draw it.
-  const table = (
-    <DataTable
-      caption={copy.PAYMENTS_CAPTION}
-      columns={columns}
-      rows={[...payments, { id: 'total', total: true }]}
-      rowKey={(payment) => payment.id}
-      emptyMessage={copy.NO_PAYMENTS}
-    />
-  );
-  const list = (
-    <div>
-      <ul className="rent-payments__list">
-        {payments.map((payment) => (
-          <li key={payment.id} className="rent-payments__item">
-            <span className="rent-payments__item-text">
-              <strong className="rent-payments__amount">{copy.formatPrice(payment.amount)}</strong>
-              <span className="rent-payments__muted">
-                {copy.methodLine(
-                  copy.shortDate(payment.paidOn),
-                  copy.METHOD_NAMES[payment.method],
-                  note(payment),
-                )}
-              </span>
-            </span>
-            {removeButton(payment)}
-          </li>
-        ))}
-      </ul>
-      <p className="rent-payments__total">
-        <span className="rent-payments__muted">{copy.TOTAL_PAID}</span>
-        <strong>{money(paidCents)}</strong>
-      </p>
-    </div>
-  );
 
   return (
     <div className="rent-payments">
@@ -228,9 +56,9 @@ export default function RentPayments({
           />
         </div>
       )}
-      <section className="rent-payments__section">
+      <section className="payments__section">
         <div className="rent-payments__head">
-          <h3 className="rent-payments__title">{copy.HOW_MUCH_MISSING}</h3>
+          <h3 className="payments__title">{copy.HOW_MUCH_MISSING}</h3>
           <span className={`rent-payments__pill rent-payments__pill--${status}`}>{stateWord}</span>
         </div>
         <dl className="rent-payments__tiles">
@@ -258,20 +86,28 @@ export default function RentPayments({
             <div className="rent-payments__fill" style={{ width: `${rentCents ? Math.min(100, (paidCents * 100) / rentCents) : 100}%` }} />
           </div>
         )}
-        {caption && <p className="rent-payments__muted">{sentence}</p>}
+        {caption && <p className="payments__muted">{sentence}</p>}
       </section>
-      <section className="rent-payments__section">
-        <h3 className="rent-payments__title">{copy.PAYMENTS_CAPTION}</h3>
-        {message && <p className="text-md" role="alert">{message}</p>}
-        {payments.length === 0 && <p className="rent-payments__muted">{copy.NO_PAYMENTS}</p>}
-        {payments.length > 0 && (wide ? table : list)}
-      </section>
-      {/* A new form after each payment or month, so the amount offered is the new balance. */}
-      <AddPayment
-        key={`${month}|${payments.length}`}
-        remainingCents={remainingCents}
+      <PaymentList
+        title={copy.PAYMENTS_CAPTION}
+        payments={payments}
         paidCents={paidCents}
+        wide={wide}
+        copy={copy}
+        onRemove={onRemove}
+      />
+      {/* A new form after each payment or month, so the amount offered is the new balance. */}
+      <PaymentForm
+        key={`${month}|${payments.length}`}
+        title={copy.REGISTER_PAYMENT}
+        copy={copy}
         today={today}
+        startingAmount={remainingCents ? (remainingCents / 100).toFixed(2) : ''}
+        help={(amount) => (
+          remainingCents > 0 && toCents(amount) === remainingCents && copy.AMOUNT_HINT
+        )}
+        willBe={(amount) => Number(amount) > 0
+          && copy.willBePaid(money(paidCents + toCents(amount)))}
         onAdd={onAdd}
         onClose={onClose}
       />

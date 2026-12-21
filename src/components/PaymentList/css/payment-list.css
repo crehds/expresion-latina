@@ -1,0 +1,30 @@
+@import url("./payments.css");
+
+.payment-list__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payment-list__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 6rem;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.payment-list__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.payment-list__total {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding-top: var(--space-xs);
+  font-variant-numeric: tabular-nums;
+}
