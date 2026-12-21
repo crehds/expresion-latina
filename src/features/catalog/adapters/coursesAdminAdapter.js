@@ -20,6 +20,7 @@
  *   what is stored.
  * - `cancelClassDate` inserts the cancellation, then its reason when given; a
  *   reason that cannot be stored removes the cancellation just inserted.
+ * A reason is `{ id, party, label, detail }`; a record from before has only the detail.
  * A repeated weekday and start is refused here with INVALID, because the unique
  * violation (23505) has no result code of its own.
  */
@@ -84,6 +85,26 @@ const agreementArgs = ({
   p_refunded_on: refundedOn ?? null,
   p_note: note || null,
 });
+
+const REASON_KIND = 'class_change_reasons(id, party, label)';
+
+// A one-to-one embed comes as an object; accept a list too.
+const toReason = (embed, textKey) => {
+  const row = [embed].flat()[0];
+  if (!row) return null;
+  const kind = [row.class_change_reasons].flat()[0];
+  return {
+    id: kind?.id ?? null,
+    party: kind?.party ?? null,
+    label: kind?.label ?? null,
+    detail: row[textKey] ?? null,
+  };
+};
+
+// The columns of a reason row, or null when there is nothing to keep.
+const reasonColumns = ({ reasonId, detail }, textKey) => (reasonId || detail
+  ? { reason_id: reasonId ?? null, [textKey]: detail ?? null }
+  : null);
 
 const hasRepeat = (slots) => new Set(slots.map((s) => `${s.weekday}|${s.startsAt}`)).size !== slots.length;
 
@@ -197,28 +218,30 @@ export function createCoursesAdminAdapter(getClient) {
       done,
     ),
 
+    /** What a class change can be put down to. */
+    listChangeReasons: () => run(
+      (client) => client.from('class_change_reasons').select('id, party, label').order('position'),
+      (rows) => rows ?? [],
+    ),
+
     /** One date of a course, with the private reason when given (S7). */
     listCancellations: () => run(
       (client) => client
         .from('class_cancellations')
-        .select('id, course_id, date, starts_at, class_cancellation_reasons(reason)')
+        .select(`id, course_id, date, starts_at, class_cancellation_reasons(reason, ${REASON_KIND})`)
         .order('date'),
-      (rows) => (rows ?? []).map((r) => {
-        // A one-to-one embed comes as an object; accept a list too.
-        const reason = [r.class_cancellation_reasons].flat()[0]?.reason ?? null;
-        return {
-          id: r.id,
-          courseId: r.course_id,
-          date: r.date,
-          startsAt: r.starts_at.slice(0, 5),
-          reason,
-        };
-      }),
+      (rows) => (rows ?? []).map((r) => ({
+        id: r.id,
+        courseId: r.course_id,
+        date: r.date,
+        startsAt: r.starts_at.slice(0, 5),
+        reason: toReason(r.class_cancellation_reasons, 'reason'),
+      })),
     ),
 
     /** The cancellation, then the reason when given; a failed reason removes the cancellation. */
     cancelClassDate: async ({
-      courseId, date, startsAt, reason,
+      courseId, date, startsAt, ...why
     }) => {
       const created = await run(
         (client) => client
@@ -228,11 +251,12 @@ export function createCoursesAdminAdapter(getClient) {
           .single(),
         (answer) => ({ id: answer.id }),
       );
+      const reason = reasonColumns(why, 'reason');
       if (!created.ok || !reason) return created;
       const stored = await run(
         (client) => client
           .from('class_cancellation_reasons')
-          .insert({ cancellation_id: created.data.id, reason }),
+          .insert({ cancellation_id: created.data.id, ...reason }),
         done,
       );
       if (stored.ok) return created;
@@ -312,11 +336,11 @@ export function createCoursesAdminAdapter(getClient) {
       done,
     ),
 
-    /** Who gives one class instead of the titular, with the internal note when given (S3). */
+    /** Who gives one class instead of the titular, with the private reason when given (S3). */
     listReplacements: () => run(
       (client) => client
         .from('class_replacements')
-        .select('id, course_id, date, starts_at, teacher_id, class_replacement_notes(note)')
+        .select(`id, course_id, date, starts_at, teacher_id, class_replacement_notes(note, ${REASON_KIND})`)
         .order('date')
         .order('starts_at')
         .order('id'),
@@ -326,17 +350,16 @@ export function createCoursesAdminAdapter(getClient) {
         date: r.date,
         startsAt: r.starts_at.slice(0, 5),
         teacherId: r.teacher_id,
-        // A one-to-one embed comes as an object; accept a list too.
-        note: [r.class_replacement_notes].flat()[0]?.note ?? null,
+        reason: toReason(r.class_replacement_notes, 'note'),
       })),
     ),
 
     /**
-     * Records or changes who gives the class, then stores or clears its note. Saving
-     * again is safe: a failed note leaves the replacement saved, and a retry repeats both.
+     * Records or changes who gives the class, then stores or clears its reason. Saving
+     * again is safe: a failed reason leaves the replacement saved, and a retry repeats both.
      */
     saveReplacement: async ({
-      courseId, date, startsAt, teacherId, note,
+      courseId, date, startsAt, teacherId, ...why
     }) => {
       const saved = await run(
         (client) => client
@@ -353,9 +376,10 @@ export function createCoursesAdminAdapter(getClient) {
       );
       if (!saved.ok) return saved;
       const { id } = saved.data;
+      const reason = reasonColumns(why, 'note');
       const stored = await run(
-        (client) => (note
-          ? client.from('class_replacement_notes').upsert({ replacement_id: id, note })
+        (client) => (reason
+          ? client.from('class_replacement_notes').upsert({ replacement_id: id, ...reason })
           : client.from('class_replacement_notes').delete().eq('replacement_id', id)),
         done,
       );
@@ -371,7 +395,7 @@ export function createCoursesAdminAdapter(getClient) {
     listPostponements: () => run(
       (client) => client
         .from('class_postponements')
-        .select('id, course_id, date, starts_at, new_date, new_starts_at, new_ends_at, class_postponement_reasons(reason)')
+        .select(`id, course_id, date, starts_at, new_date, new_starts_at, new_ends_at, class_postponement_reasons(reason, ${REASON_KIND})`)
         .order('date')
         .order('starts_at'),
       (rows) => (rows ?? []).map((r) => ({
@@ -382,13 +406,13 @@ export function createCoursesAdminAdapter(getClient) {
         newDate: r.new_date,
         newStartsAt: r.new_starts_at.slice(0, 5),
         newEndsAt: r.new_ends_at.slice(0, 5),
-        reason: [r.class_postponement_reasons].flat()[0]?.reason ?? null,
+        reason: toReason(r.class_postponement_reasons, 'reason'),
       })),
     ),
 
     /** The move, then the reason when given; a failed reason removes it. OVERLAP: room taken. */
     postponeClass: async ({
-      courseId, date, startsAt, newDate, newStartsAt, newEndsAt, reason,
+      courseId, date, startsAt, newDate, newStartsAt, newEndsAt, ...why
     }) => {
       const created = await run(
         (client) => client
@@ -405,9 +429,10 @@ export function createCoursesAdminAdapter(getClient) {
           .single(),
         (answer) => ({ id: answer.id }),
       );
+      const reason = reasonColumns(why, 'reason');
       if (!created.ok || !reason) return created;
       const stored = await run(
-        (client) => client.from('class_postponement_reasons').insert({ postponement_id: created.data.id, reason }),
+        (client) => client.from('class_postponement_reasons').insert({ postponement_id: created.data.id, ...reason }),
         done,
       );
       if (stored.ok) return created;
@@ -417,7 +442,7 @@ export function createCoursesAdminAdapter(getClient) {
 
     /** Moves a moved class again (S6), then stores or clears its reason. IN_USE: it has marks. */
     repostponeClass: async (id, {
-      newDate, newStartsAt, newEndsAt, reason,
+      newDate, newStartsAt, newEndsAt, ...why
     }) => {
       const moved = await run(
         touching((client) => client.from('class_postponements').update({
@@ -426,9 +451,10 @@ export function createCoursesAdminAdapter(getClient) {
         done,
       );
       if (!moved.ok) return moved;
+      const reason = reasonColumns(why, 'reason');
       return run(
         (client) => (reason
-          ? client.from('class_postponement_reasons').upsert({ postponement_id: id, reason })
+          ? client.from('class_postponement_reasons').upsert({ postponement_id: id, ...reason })
           : client.from('class_postponement_reasons').delete().eq('postponement_id', id)),
         done,
       );

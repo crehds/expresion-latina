@@ -104,6 +104,13 @@ function rentalsServices(overrides) {
     catalog: { loadCatalog: vi.fn(async () => ({ ok: true, data: rows() })) },
     coursesAdmin: {
       listCancellations: vi.fn(async () => ({ ok: true, data: state.classCancellations })),
+      listChangeReasons: vi.fn(async () => ({
+        ok: true,
+        data: [
+          { id: 'academy-maintenance', party: 'academy', label: 'Mantenimiento del local' },
+          { id: 'other', party: 'other', label: 'Otro motivo' },
+        ],
+      })),
       cancelClassDate: vi.fn(async (cancel) => {
         state.classCancellations.push({
           id: 'x1', courseId: cancel.courseId, date: cancel.date, startsAt: cancel.startsAt, reason: null,

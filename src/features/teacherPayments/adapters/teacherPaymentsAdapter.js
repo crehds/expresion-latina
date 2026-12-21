@@ -25,7 +25,11 @@ export function createTeacherPaymentsAdapter(getClient) {
         className: r.class_name,
         teacherId: r.teacher_id,
         titularId: r.titular_id,
-        replacementNote: r.replacement_note,
+        replacementReason: {
+          party: r.replacement_reason_party,
+          label: r.replacement_reason_label,
+          detail: r.replacement_note,
+        },
         date: r.class_date,
         startsAt: hhmm(r.starts_at),
         endsAt: hhmm(r.ends_at),

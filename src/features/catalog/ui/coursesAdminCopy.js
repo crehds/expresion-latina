@@ -62,7 +62,6 @@ export const ERRORS = {
   price: 'La mensualidad no puede ser negativa.',
   coursePrice: 'El precio del curso no puede ser negativo.',
   slots: 'Agrega al menos un rango de horario.',
-  reason: 'El motivo admite hasta 500 caracteres.',
 };
 
 export const SLOT_PROBLEMS = {
@@ -213,7 +212,41 @@ export const CANCELLED_CLASS = 'Anulada';
 export const CANCEL_CLASS = 'Anular';
 export const CANCEL_CLASS_FORM = 'Anular clase';
 export const RESTORE_CLASS = 'Restaurar';
-export const FIELD_REASON = 'Motivo (opcional)';
+export const FIELD_REASON = 'Motivo';
+export const CHOOSE_REASON = 'Elige un motivo';
+export const FIELD_DETAIL = 'Detalle';
+export const FIELD_DETAIL_OPTIONAL = 'Detalle (opcional)';
+export const REASON_HINT = 'Solo lo ve la administración.';
+export const REASON_REQUIRED = 'Elige un motivo.';
+export const REASON_DETAIL_ERRORS = {
+  required: 'Escribe el motivo en el detalle.',
+  tooLong: 'El detalle admite hasta 500 caracteres.',
+};
+export const REASONS_LOAD_ERROR = 'No pudimos cargar los motivos.';
+export const RETRY = 'Reintentar';
+export const REASON_GROUPS = [
+  ['teacher', 'Profesor'], ['academy', 'Academia'], ['external', 'Externa'], ['other', 'Otro'],
+];
+export const RESPONSIBLE = {
+  teacher: 'Responsable: el profesor',
+  academy: 'Responsable: la academia',
+  external: 'Responsable: una causa externa',
+};
+
+const REASON_PREFIX = {
+  teacher: 'Motivo del profesor', academy: 'Motivo de la academia', external: 'Motivo externo',
+};
+const sentence = (text) => (/[.!?…]$/.test(text) ? text : `${text}.`);
+/** A stored reason as it is read; null when there is nothing to say. */
+export const reasonLine = (reason) => {
+  if (!reason) return null;
+  const { party, label, detail } = reason;
+  const prefix = REASON_PREFIX[party];
+  const parts = prefix
+    ? [`${prefix}: ${label.charAt(0).toLowerCase()}${label.slice(1)}`, detail]
+    : [detail && `Motivo: ${detail}`];
+  return parts.filter(Boolean).map(sentence).join(' ') || null;
+};
 export const RESTORE_OVERLAP = 'Un alquiler ocupa ese horario: no se puede restaurar la clase.';
 export const classLabel = (date, time) => `${formatDateOnlyOrNull(date)}, ${time}`;
 export const CLASSES_LOAD_ERROR = 'No pudimos cargar las clases anuladas. Inténtalo de nuevo.';
@@ -223,10 +256,7 @@ export const REPLACE_CLASS = 'Reemplazo';
 export const REPLACE_TITLE = 'Reemplazo de profesor';
 export const REPLACED_CLASS = 'Reemplazo';
 export const FIELD_REPLACEMENT = 'La dicta';
-export const FIELD_REPLACEMENT_NOTE = 'Nota interna (opcional)';
-export const REPLACEMENT_NOTE_HINT = 'Solo la ve la administración.';
 export const REPLACEMENT_REQUIRED = 'Elige quién dicta la clase.';
-export const REPLACEMENT_NOTE_TOO_LONG = 'La nota puede tener hasta 500 caracteres.';
 export const SAVE_REPLACEMENT = 'Guardar reemplazo';
 export const REMOVE_REPLACEMENT = 'Quitar reemplazo';
 export const REPLACEMENTS_LOAD_ERROR = 'No pudimos cargar los reemplazos. Inténtalo de nuevo.';
@@ -357,7 +387,7 @@ export const postponedFrom = (date) => `del ${weekdayNumber(date)}`;
 /** "Pasa al sábado 19 de diciembre, 13:00–14:30". */
 export const passesTo = (p) => `Pasa al ${weekdayDay(p.newDate)}, ${p.newStartsAt}–${p.newEndsAt}`;
 export const postponedSubtitle = (p) => [
-  longClassLabel(p.newDate, p.newStartsAt), `Postergada ${postponedFrom(p.date)}`, p.reason,
+  longClassLabel(p.newDate, p.newStartsAt), `Postergada ${postponedFrom(p.date)}`, reasonLine(p.reason),
 ].filter(Boolean).join(' · ');
 export const postponedAgreementFor = (p) => `Por la clase postergada ${postponedFrom(p.date)} al ${longClassLabel(p.newDate, p.newStartsAt).toLowerCase()}, a la que no vino.`;
 export const postponedSummary = ({ total, agreed, pending }) => {

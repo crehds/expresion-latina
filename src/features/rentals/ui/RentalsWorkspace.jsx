@@ -314,6 +314,7 @@ export default function RentalsWorkspace() {
           recurringRentals={recurringRentals}
           cancellations={cancellations}
           today={today}
+          coursesAdmin={coursesAdmin}
           onSave={saveRental}
           onSaveRecurring={saveRecurring}
           onCancelClass={(cancel) => writeThenLoad(() => coursesAdmin.cancelClassDate(cancel))}

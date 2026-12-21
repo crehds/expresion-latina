@@ -16,7 +16,7 @@ describe('teacherPaymentsAdapter', () => {
     const { adapter, calls } = clientWith({
       error: null,
       data: [{
-        kind: 'course', course_id: 'c1', single_class_id: null, class_name: null, teacher_id: 'a', titular_id: 'b', replacement_note: 'x', class_date: '2026-12-02', starts_at: '19:00:00', ends_at: '20:00:00', original_date: null,
+        kind: 'course', course_id: 'c1', single_class_id: null, class_name: null, teacher_id: 'a', titular_id: 'b', replacement_note: 'x', replacement_reason_party: 'teacher', replacement_reason_label: 'Personal', class_date: '2026-12-02', starts_at: '19:00:00', ends_at: '20:00:00', original_date: null,
       }],
     });
 
@@ -26,7 +26,7 @@ describe('teacherPaymentsAdapter', () => {
     expect(result).toEqual({
       ok: true,
       data: [{
-        kind: 'course', courseId: 'c1', singleClassId: null, className: null, teacherId: 'a', titularId: 'b', replacementNote: 'x', date: '2026-12-02', startsAt: '19:00', endsAt: '20:00', originalDate: null,
+        kind: 'course', courseId: 'c1', singleClassId: null, className: null, teacherId: 'a', titularId: 'b', replacementReason: { party: 'teacher', label: 'Personal', detail: 'x' }, date: '2026-12-02', startsAt: '19:00', endsAt: '20:00', originalDate: null,
       }],
     });
   });

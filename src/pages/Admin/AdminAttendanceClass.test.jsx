@@ -71,6 +71,9 @@ const withTeacher = () => {
   services.coursesAdmin.listCourses = vi.fn(async () => ok2(
     COURSES.map((c) => ({ ...c, teacherId: 't-1', roomId: 'r-1' })),
   ));
+  services.coursesAdmin.listChangeReasons = vi.fn(async () => ok2([
+    { id: 'teacher-health', party: 'teacher', label: 'Salud' },
+  ]));
   services.coursesAdmin.listReplacements = vi.fn(async () => ok2([]));
   services.coursesAdmin.saveReplacement = vi.fn(async () => ok2({ id: 'r-9' }));
   services.coursesAdmin.removeReplacement = vi.fn(async () => ok2(null));
@@ -277,7 +280,14 @@ describe('AdminAttendanceClass', () => {
 // The admin frame's top bar on a phone (odd/tasks/d4-follow-ups S8), stood in for by a slot.
 describe('AdminAttendanceClass teacher replacement (odd/tasks/teacher-replacements S3)', () => {
   const REPLACED = {
-    id: 'r-1', courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', teacherId: 't-2', note: 'Congress',
+    id: 'r-1',
+    courseId: 'c-1',
+    date: '2026-12-07',
+    startsAt: '19:00',
+    teacherId: 't-2',
+    reason: {
+      id: null, party: null, label: null, detail: 'Congress',
+    },
   };
   const teacherLine = async () => (await screen.findByText('Valeria Montoya Ríos')).closest('p');
 
@@ -297,9 +307,11 @@ describe('AdminAttendanceClass teacher replacement (odd/tasks/teacher-replacemen
     expect(within(form).queryByRole('option', { name: 'Valeria Montoya Ríos' })).not.toBeInTheDocument();
     expect(within(form).queryByRole('button', { name: 'Quitar reemplazo' })).not.toBeInTheDocument();
     await user.selectOptions(within(form).getByLabelText(/La dicta/), 'Lucía Ferrer Ayala');
+    await waitFor(() => expect(within(form).getByLabelText('Motivo')).toBeEnabled());
+    await user.selectOptions(within(form).getByLabelText('Motivo'), 'Salud');
     await user.click(within(form).getByRole('button', { name: 'Guardar reemplazo' }));
     await waitFor(() => expect(coursesAdmin.saveReplacement).toHaveBeenCalledWith({
-      courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', teacherId: 't-2', note: null,
+      courseId: 'c-1', date: '2026-12-07', startsAt: '19:00', teacherId: 't-2', reasonId: 'teacher-health', detail: null,
     }));
     await waitFor(() => expect(coursesAdmin.listReplacements).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('form', { name: 'Reemplazo de profesor' })).not.toBeInTheDocument();

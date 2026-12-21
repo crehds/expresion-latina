@@ -72,7 +72,6 @@ export const NOT_COUNTED = 'No cuentan';
 export const NOT_COUNTED_LABEL = 'Clases que no cuentan';
 export const notCountedHint = (name) => `Clases de ${name.split(' ')[0]} que dictó otra persona. Cuentan para quien las dictó.`;
 export const taughtBy = (name) => `La dictó ${name}`;
-export const reason = (note) => `Motivo: ${note}`;
 
 export const paymentsOf = (month) => `Pagos de ${month}`;
 export const registerIn = (month) => `Registrar un pago de ${month}`;

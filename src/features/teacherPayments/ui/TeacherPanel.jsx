@@ -6,6 +6,7 @@
 import PropTypes from 'prop-types';
 
 import { PaymentForm, PaymentList } from '../../../components';
+import { reasonLine } from '../../catalog/ui/coursesAdminCopy';
 import { toCents } from '../../rentals/domain/rent';
 import * as copy from './teacherPaymentsCopy';
 
@@ -99,7 +100,7 @@ export default function TeacherPanel({
                   <span className="teacher-panel__pill">{copy.REPLACEMENT}</span>
                   <span>{copy.taughtBy(item.teacherName)}</span>
                 </span>
-                {item.replacementNote && <span className="teacher-panel__note">{copy.reason(item.replacementNote)}</span>}
+                {reasonLine(item.replacementReason) && <span className="teacher-panel__note">{reasonLine(item.replacementReason)}</span>}
               </li>
             ))}
           </ul>
@@ -136,7 +137,7 @@ const classShape = PropTypes.shape({
   titularId: PropTypes.string,
   titularName: PropTypes.string,
   teacherName: PropTypes.string,
-  replacementNote: PropTypes.string,
+  replacementReason: PropTypes.shape({}),
 });
 
 Notes.propTypes = {

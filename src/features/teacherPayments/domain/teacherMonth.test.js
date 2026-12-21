@@ -17,7 +17,7 @@ const catalog = {
 };
 
 const course = (teacherId, date, extra = {}) => ({
-  kind: 'course', courseId: 'c1', singleClassId: null, className: null, teacherId, titularId: null, replacementNote: null, date, startsAt: '19:00', endsAt: '20:00', originalDate: null, ...extra,
+  kind: 'course', courseId: 'c1', singleClassId: null, className: null, teacherId, titularId: null, replacementReason: null, date, startsAt: '19:00', endsAt: '20:00', originalDate: null, ...extra,
 });
 const single = (teacherId, date, startsAt, endsAt) => course(teacherId, date, {
   kind: 'single', courseId: null, singleClassId: 's1', className: 'Taller', startsAt, endsAt,

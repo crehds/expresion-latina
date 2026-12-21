@@ -1,7 +1,7 @@
 /**
  * Who gives one class instead of the titular (odd/tasks/teacher-replacements S3): the side panel
  * of a course's "Próximas clases" and of a class's attendance page. The replacement is chosen from
- * the teachers, with an optional note only the administration reads; the panel says what the
+ * the teachers, with the reason only the administration reads; the panel says what the
  * public schedule will show. A class that already has one can change it or drop it.
  */
 import PropTypes from 'prop-types';
@@ -11,22 +11,27 @@ import {
   Button, Field, SlideOver, SlideOverActions,
 } from '../../../components';
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
+import { checkReason, toReasonInput } from '../domain/classReasons';
+import ClassReasonField from './ClassReasonField';
 import {
-  CANCEL, CHOOSE, FIELD_REPLACEMENT, FIELD_REPLACEMENT_NOTE, REMOVE_REPLACEMENT,
-  REPLACEMENT_NOTE_HINT, REPLACEMENT_NOTE_TOO_LONG, REPLACEMENT_REQUIRED, REPLACE_TITLE,
+  CANCEL, CHOOSE, FIELD_REPLACEMENT, REMOVE_REPLACEMENT, REPLACEMENT_REQUIRED, REPLACE_TITLE,
   SAVE_REPLACEMENT, classLabel, errorMessage, scheduleLine, titularLine,
 } from './coursesAdminCopy';
 
-const MAX_NOTE = 500;
+// Attendance opens this panel without the course pages, which load these.
+import './css/courses-admin.css';
+import './css/course-detail.css';
+
 const TEACHERS = PropTypes.arrayOf(PropTypes.shape({
   id: PropTypes.string, name: PropTypes.string,
 }));
 
 function ReplacementForm({
-  target, titular = null, teachers, replacement = null, onSave, onRemove, onCancel,
+  target, titular = null, teachers, replacement = null, coursesAdmin, onSave, onRemove, onCancel,
 }) {
   const [teacherId, setTeacherId] = useState(replacement?.teacherId ?? '');
-  const [note, setNote] = useState(replacement?.note ?? '');
+  const [reason, setReason] = useState(() => toReasonInput(replacement?.reason));
+  const [ready, setReady] = useState(false);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -48,14 +53,15 @@ function ReplacementForm({
 
   const submit = (event) => {
     event.preventDefault();
-    const text = note.trim();
+    if (!ready) return;
+    const checked = checkReason(reason);
     const found = {
       ...(teacherId ? {} : { teacher: REPLACEMENT_REQUIRED }),
-      ...(text.length > MAX_NOTE ? { note: REPLACEMENT_NOTE_TOO_LONG } : {}),
+      ...checked.errors,
     };
     setErrors(found);
     if (Object.keys(found).length) return;
-    act(() => onSave({ teacherId, note: text || null }));
+    act(() => onSave({ teacherId, ...checked.value }));
   };
 
   return (
@@ -71,14 +77,16 @@ function ReplacementForm({
           </select>
         )}
       </Field>
-      <Field label={FIELD_REPLACEMENT_NOTE} hint={REPLACEMENT_NOTE_HINT} error={errors.note}>
-        {({ id, describedBy }) => (
-          <textarea className="field__control" id={id} aria-describedby={describedBy} rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
-        )}
-      </Field>
+      <ClassReasonField
+        coursesAdmin={coursesAdmin}
+        value={reason}
+        errors={errors}
+        onChange={setReason}
+        onReady={setReady}
+      />
       {chosen && <p className="class-replacement__preview text-md">{scheduleLine(titular, chosen)}</p>}
       <SlideOverActions>
-        <Button type="submit" variant="primary" disabled={saving}>{SAVE_REPLACEMENT}</Button>
+        <Button type="submit" variant="primary" disabled={saving || !ready}>{SAVE_REPLACEMENT}</Button>
         <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
         {replacement && (
           <Button variant="danger" disabled={saving} onClick={() => act(onRemove)}>{REMOVE_REPLACEMENT}</Button>
@@ -89,7 +97,7 @@ function ReplacementForm({
 }
 
 const REPLACEMENT = PropTypes.shape({
-  id: PropTypes.string, teacherId: PropTypes.string, note: PropTypes.string,
+  id: PropTypes.string, teacherId: PropTypes.string, reason: PropTypes.shape({}),
 });
 
 ReplacementForm.propTypes = {
@@ -97,6 +105,7 @@ ReplacementForm.propTypes = {
   titular: PropTypes.string,
   teachers: TEACHERS.isRequired,
   replacement: REPLACEMENT,
+  coursesAdmin: PropTypes.shape({ listChangeReasons: PropTypes.func }).isRequired,
   onSave: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
@@ -117,9 +126,9 @@ export default function ClassReplacementPanel({
     return { ok: true };
   };
 
-  const save = async ({ teacherId, note }) => {
+  const save = async (choice) => {
     const result = await coursesAdmin.saveReplacement({
-      courseId: course.id, date: target.date, startsAt: target.startsAt, teacherId, note,
+      courseId: course.id, date: target.date, startsAt: target.startsAt, ...choice,
     });
     return result.ok ? done() : result;
   };
@@ -139,6 +148,7 @@ export default function ClassReplacementPanel({
           titular={titular}
           teachers={choices}
           replacement={replacement}
+          coursesAdmin={coursesAdmin}
           onSave={save}
           onRemove={remove}
           onCancel={onClose}
@@ -156,7 +166,9 @@ ClassReplacementPanel.propTypes = {
   /** The class's current replacement, if any. */
   replacement: REPLACEMENT,
   coursesAdmin: PropTypes.shape({
-    saveReplacement: PropTypes.func, removeReplacement: PropTypes.func,
+    listChangeReasons: PropTypes.func,
+    saveReplacement: PropTypes.func,
+    removeReplacement: PropTypes.func,
   }).isRequired,
   onClose: PropTypes.func.isRequired,
   /** Reads the data again after a save or a removal. */
