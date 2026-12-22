@@ -166,6 +166,7 @@ export default function rowsToAcademy(rows, { today, days }) {
     name: teacher.name,
     shortName: teacher.short_name,
     imageKey: teacher.image_key,
+    photoPath: teacher.photo_path,
     genreIds: rows.teacherGenres
       .filter((link) => link.teacher_id === teacher.id)
       .sort(byPosition)

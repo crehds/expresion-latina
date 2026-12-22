@@ -24,7 +24,7 @@ const baseRows = () => ({
       id: 'b', name: 'Beto', short_name: 'B', image_key: null, bio: '', facebook_url: null, instagram_url: 'https://i.example/b', tiktok_url: null, birth_date: '1990', achievements: [{ title: 'Copa', year: 2020 }], position: 2,
     },
     {
-      id: 'a', name: 'Ana', short_name: 'A', image_key: 'ana.jpg', bio: 'Hola', facebook_url: 'https://f.example/a', instagram_url: null, tiktok_url: null, birth_date: null, achievements: [], position: 1,
+      id: 'a', name: 'Ana', short_name: 'A', image_key: 'ana.jpg', photo_path: 'uuid.jpg', bio: 'Hola', facebook_url: 'https://f.example/a', instagram_url: null, tiktok_url: null, birth_date: null, achievements: [], position: 1,
     },
   ],
   teacherGenres: [
@@ -72,6 +72,7 @@ describe('rowsToAcademy', () => {
       name: 'Ana',
       shortName: 'A',
       imageKey: 'ana.jpg',
+      photoPath: 'uuid.jpg',
       genreIds: ['salsa', 'bachata'],
       bio: 'Hola',
       social: { facebook: 'https://f.example/a', instagram: null, tiktok: null },

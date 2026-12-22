@@ -1,5 +1,5 @@
 import { YOUTUBE_EMBED } from '../shared/youtube';
-import { resolveTeacherImage, resolveVideoAsset } from './assets';
+import { resolveVideoAsset, teacherPhoto } from './assets';
 
 /**
  * Freezes deeply, so a component that accidentally mutates shared content
@@ -98,11 +98,11 @@ export default function createContent(source) {
    */
   const classGenres = genres.filter((genre) => genre.kind !== 'rehearsal');
 
-  /** Each teacher carries its bundled image URL, resolved when content is built. */
+  /** Each teacher carries the URL of their photo, resolved when content is built. */
   const teachers = deepFreeze(
     source.teachers.map((teacher) => ({
       ...teacher,
-      image: teacher.imageKey ? resolveTeacherImage(teacher.imageKey) : undefined,
+      image: teacherPhoto(teacher.photoPath, teacher.imageKey),
       initials: initialsOf(teacher.name),
       age: ageFrom(teacher.birthDate),
       achievements: teacher.achievements ?? [],

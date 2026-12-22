@@ -1,6 +1,7 @@
-/** The summary card of a teacher's page (S15): initials avatar, the saved profile at a glance. */
+/** The summary card of a teacher's page (S15): photo or initials, the saved profile at a glance. */
 import PropTypes from 'prop-types';
 
+import { teacherPhoto } from '../../../data/assets';
 import { ageFrom } from '../../../data/content';
 import {
   AGE_LABEL, COURSES_COUNT, GENRES_LABEL, LINKED_ACCOUNT, NO_ACCOUNT, NO_GENRES,
@@ -20,9 +21,12 @@ export default function TeacherDetailCard({
   teacher, genreNames, courseCount, linked,
 }) {
   const age = ageFrom(teacher.birth_date);
+  const photo = teacherPhoto(teacher.photo_path, teacher.image_key);
   return (
     <aside className="teacher-detail__card" aria-label={teacher.name}>
-      <span className="teacher-detail__avatar" aria-hidden="true">{initials(teacher.name)}</span>
+      {photo
+        ? <img className="teacher-detail__avatar" src={photo} alt="" />
+        : <span className="teacher-detail__avatar" aria-hidden="true">{initials(teacher.name)}</span>}
       <p className="heading-sm teacher-detail__card-name">{teacher.name}</p>
       <dl className="teacher-detail__facts">
         <dt>{SHORT_NAME_LABEL}</dt>
@@ -55,6 +59,8 @@ TeacherDetailCard.propTypes = {
     name: PropTypes.string.isRequired,
     short_name: PropTypes.string.isRequired,
     birth_date: PropTypes.string,
+    photo_path: PropTypes.string,
+    image_key: PropTypes.string,
   }).isRequired,
   genreNames: PropTypes.arrayOf(PropTypes.string).isRequired,
   courseCount: PropTypes.number.isRequired,

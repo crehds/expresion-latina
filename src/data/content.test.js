@@ -76,6 +76,25 @@ describe('createContent', () => {
     });
   });
 
+  describe('teacher photos', () => {
+    const imageOf = (fields) => createContent({
+      ...fixture, teachers: [{ id: 'mary', name: 'Mary Sol', ...fields }],
+    }).teachers[0].image;
+
+    beforeEach(() => {
+      vi.stubEnv('VITE_SUPABASE_URL', 'https://abc.supabase.co');
+      vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('shows the uploaded photo, else the one in the repository, else none', () => {
+      expect(imageOf({ photoPath: 'uuid.jpg', imageKey: 'ladies_mary.jpg' }))
+        .toBe('https://abc.supabase.co/storage/v1/object/public/teacher-photos/uuid.jpg');
+      expect(imageOf({ photoPath: null, imageKey: 'ladies_mary.jpg' })).toMatch(/ladies_mary.*\.jpg/);
+      expect(imageOf({ photoPath: null, imageKey: null })).toBeUndefined();
+    });
+  });
+
   it('keeps classGenres free of rehearsals', () => {
     const content = createContent({
       ...fixture,

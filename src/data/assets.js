@@ -1,3 +1,5 @@
+import { publicStorageUrl } from '../shared/backend/client';
+
 /**
  * academy.json is data, so it cannot import an image the way a module can.
  * It stores file names instead, and these maps turn them into bundled URLs.
@@ -32,6 +34,18 @@ export const VIDEO_ASSETS = byFileName(
 /** @returns {string|undefined} bundled URL, or undefined when the file is missing */
 export function resolveTeacherImage(imageKey) {
   return TEACHER_IMAGES[imageKey];
+}
+
+export const TEACHER_PHOTOS_BUCKET = 'teacher-photos';
+
+/**
+ * The photo of a teacher: the one uploaded in the administration, or the file of
+ * the repository that `imageKey` names.
+ */
+export function teacherPhoto(photoPath, imageKey) {
+  return photoPath
+    ? publicStorageUrl(TEACHER_PHOTOS_BUCKET, photoPath)
+    : resolveTeacherImage(imageKey);
 }
 
 /** @returns {string|undefined} bundled URL, or undefined when the file is missing */

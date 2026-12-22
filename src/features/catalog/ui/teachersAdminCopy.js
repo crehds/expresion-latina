@@ -22,6 +22,14 @@ export const CANCEL = 'Cancelar';
 export const REMOVE_ROW = 'Quitar';
 export const ADD_ACHIEVEMENT = 'Agregar logro';
 
+export const PHOTO_LABEL = 'Foto (opcional)';
+export const CURRENT_PHOTO = 'Foto actual. Sube otra si quieres cambiarla.';
+export const REMOVE_PHOTO = 'Quitar la foto';
+export const DROP_PHOTO = 'Arrastra la foto aquí o elige un archivo';
+export const PICK_PHOTO = 'Elige la foto en tu teléfono';
+export const PHOTO_HINT = 'Se ve mejor cuadrada, con la cara al centro.';
+export const PHOTO_UNREADABLE = 'No pudimos leer esa foto. Elige una imagen JPG, PNG o WebP.';
+
 export const NAME_LABEL = 'Nombre';
 export const SHORT_NAME_LABEL = 'Nombre corto';
 export const BIO_LABEL = 'Biografía';

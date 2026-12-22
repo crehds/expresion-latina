@@ -6,7 +6,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { AdminBarContext } from '../../components/AdminPage/AdminBar';
 import BackendContext from '../../shared/backend/BackendContext';
+import toJpeg from '../../shared/toJpeg';
 import AdminTeacherDetail from './AdminTeacherDetail';
+
+// The browser's canvas, which jsdom has not: the photo comes out as a small JPEG.
+vi.mock('../../shared/toJpeg', () => ({ default: vi.fn() }));
 
 const ok = (data = null) => ({ ok: true, data });
 const fail = (code) => ({ ok: false, code });
@@ -51,7 +55,7 @@ const MEMBERS = {
 };
 
 function setup({
-  id = 'ana-perez', links = [], overrides = {}, state = undefined, bar = null,
+  id = 'ana-perez', links = [], overrides = {}, state = undefined, bar = null, teacher = {},
 } = {}) {
   const teachersAdmin = {
     updateProfile: vi.fn(async () => ok()),
@@ -62,9 +66,10 @@ function setup({
     unlink: vi.fn(async () => ok()),
     ...overrides,
   };
+  const teachers = CATALOG.teachers.map((row) => (row.id === id ? { ...row, ...teacher } : row));
   const services = {
     teachersAdmin,
-    catalog: { loadCatalog: vi.fn(async () => ok(CATALOG)) },
+    catalog: { loadCatalog: vi.fn(async () => ok({ ...CATALOG, teachers })) },
     membership: {
       searchMembers: vi.fn(async () => ok(Object.values(MEMBERS))),
       getMember: vi.fn(async (pid) => (MEMBERS[pid] ? ok(MEMBERS[pid]) : fail('NOT_FOUND'))),
@@ -174,6 +179,99 @@ describe('AdminTeacherDetail', () => {
     }));
     expect(teachersAdmin.replaceGenres).toHaveBeenCalledWith('ana-perez', ['salsa', 'kizomba', 'bachata']);
     expect(services.catalog.loadCatalog).toHaveBeenCalledTimes(2);
+  });
+
+  describe('the photo', () => {
+    const SMALL = new File(['small'], 'foto.jpg', { type: 'image/jpeg' });
+    const PNG = () => new File(['x'], 'foto.png', { type: 'image/png' });
+    const UPLOADED = { photo_path: 'uuid.jpg', image_key: null };
+    const photoSaved = (teachersAdmin) => {
+      const [{ photo, photoPath }] = teachersAdmin.updateProfile.mock.calls[0];
+      return { photo, photoPath };
+    };
+
+    beforeEach(() => {
+      vi.stubEnv('VITE_SUPABASE_URL', 'https://abc.supabase.co');
+      vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+      toJpeg.mockResolvedValue(SMALL);
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('is left alone by a save that does not change it', async () => {
+      const user = userEvent.setup();
+      const { teachersAdmin } = setup({ teacher: UPLOADED });
+      await screen.findByLabelText('Nombre');
+
+      await save(user);
+
+      await screen.findByText('Cambios guardados.');
+      expect(photoSaved(teachersAdmin)).toEqual({ photo: undefined, photoPath: 'uuid.jpg' });
+    });
+
+    it('is reduced before it is uploaded with the profile', async () => {
+      const user = userEvent.setup();
+      const { teachersAdmin } = setup();
+      const file = PNG();
+
+      const input = await screen.findByLabelText('Foto (opcional)');
+      expect(input).toHaveAccessibleDescription('Se ve mejor cuadrada, con la cara al centro.');
+      expect(screen.queryByText('Foto actual. Sube otra si quieres cambiarla.')).not.toBeInTheDocument();
+      await user.upload(input, file);
+      await save(user);
+
+      await screen.findByText('Cambios guardados.');
+      expect(toJpeg).toHaveBeenCalledWith(file);
+      expect(photoSaved(teachersAdmin)).toEqual({ photo: SMALL, photoPath: undefined });
+
+      // The next save does not upload it again.
+      await save(user);
+      expect(teachersAdmin.updateProfile.mock.calls[1][0].photo).toBeUndefined();
+    });
+
+    it('is shown in the card and beside the field, and can be taken away', async () => {
+      const user = userEvent.setup();
+      const { teachersAdmin } = setup({ teacher: UPLOADED });
+      const url = 'https://abc.supabase.co/storage/v1/object/public/teacher-photos/uuid.jpg';
+
+      const card = await screen.findByRole('complementary', { name: 'Ana Pérez' });
+      expect(card.querySelector('img')).toHaveAttribute('src', url);
+      const strip = screen.getByText('Foto actual. Sube otra si quieres cambiarla.').parentElement;
+      expect(strip.querySelector('img')).toHaveAttribute('src', url);
+
+      await user.click(screen.getByRole('button', { name: 'Quitar la foto' }));
+      expect(screen.queryByText('Foto actual. Sube otra si quieres cambiarla.')).not.toBeInTheDocument();
+      await save(user);
+
+      await screen.findByText('Cambios guardados.');
+      expect(photoSaved(teachersAdmin)).toEqual({ photo: null, photoPath: 'uuid.jpg' });
+    });
+
+    // The files of the repository stay as they are until one is uploaded over them.
+    it('of the repository is shown without a way to take it away', async () => {
+      setup({ teacher: { photo_path: null, image_key: 'ladies_mary.jpg' } });
+
+      const strip = (await screen.findByText('Foto actual. Sube otra si quieres cambiarla.')).parentElement;
+      expect(strip.querySelector('img').getAttribute('src')).toMatch(/ladies_mary/);
+      expect(screen.queryByRole('button', { name: 'Quitar la foto' })).not.toBeInTheDocument();
+    });
+
+    it('that the browser cannot read is refused, and nothing is saved', async () => {
+      const user = userEvent.setup();
+      toJpeg.mockRejectedValue(new Error('unreadable'));
+      const { teachersAdmin } = setup();
+
+      await user.upload(await screen.findByLabelText('Foto (opcional)'), PNG());
+      await save(user);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos leer esa foto. Elige una imagen JPG, PNG o WebP.');
+      expect(teachersAdmin.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it('is asked for in the words of a phone, on a phone', async () => {
+      setup({ bar: document.body });
+
+      expect(await screen.findByText('Elige la foto en tu teléfono')).toBeInTheDocument();
+    });
   });
 
   it('adds and removes achievement rows', async () => {

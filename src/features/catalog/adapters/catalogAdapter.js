@@ -20,7 +20,7 @@ import { fail, ok, toResultCode } from '../../../shared/backend/resultCodes';
 // Result key, table and the columns read. Each table answers on its own request.
 const TABLES = [
   ['genres', 'genres', 'id, name, kind, description, accent_color, position'],
-  ['teachers', 'teachers', 'id, name, short_name, image_key, bio, facebook_url, instagram_url, tiktok_url, birth_date, achievements, position'],
+  ['teachers', 'teachers', 'id, name, short_name, image_key, photo_path, bio, facebook_url, instagram_url, tiktok_url, birth_date, achievements, position'],
   ['teacherGenres', 'teacher_genres', 'teacher_id, genre_id, position'],
   ['holidays', 'holidays', 'day, name'],
   ['courses', 'courses', 'id, genre_id, teacher_id, room_id, level, note, starts_on, ends_on'],

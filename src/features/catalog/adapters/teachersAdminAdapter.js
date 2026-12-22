@@ -6,11 +6,16 @@
  *
  * `createTeachersAdminAdapter(getClient)` calls the lazy client getter only when
  * a method runs, and every method resolves to a result (`ok` / `fail`), never
- * throws, and carries nothing of the backend's error. The photo (`image_key`)
- * and the videos are not written here: they stay as the workbook left them.
+ * throws, and carries nothing of the backend's error. The uploaded photo is saved
+ * with the profile; `image_key`, the photo that is a file of the repository, is
+ * not written here.
  */
+import { TEACHER_PHOTOS_BUCKET } from '../../../data/assets';
+import createImageBucket from '../../../shared/backend/imageBucket';
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
 import requireRows from './requireRows';
+
+const photos = createImageBucket(TEACHER_PHOTOS_BUCKET);
 
 const toRow = (teacher) => ({
   name: teacher.name,
@@ -37,11 +42,19 @@ export function createTeachersAdminAdapter(getClient) {
     ),
 
     // The profile fields only: the id never changes and neither does the position.
-    updateProfile: (teacher) => run(
-      async (client) => requireRows(await client
-        .from('teachers').update(toRow(teacher)).eq('id', teacher.id).select('id')),
-      done,
-    ),
+    // `photo` is a new one, `null` to take away the current one (`photoPath`), or
+    // nothing to leave it.
+    updateProfile: (teacher) => run(async (client) => {
+      const write = async (values) => requireRows(await client
+        .from('teachers').update({ ...toRow(teacher), ...values }).eq('id', teacher.id).select('id'));
+      if (teacher.photo === undefined) return write({});
+      const replace = async (path) => {
+        const answer = await write({ photo_path: path });
+        if (!answer.error && teacher.photoPath) await photos.discard(client, teacher.photoPath);
+        return answer;
+      };
+      return teacher.photo ? photos.uploadFor(client, teacher.photo, replace) : replace(null);
+    }, done),
 
     // NOT atomic: two requests. The selected genres are written first (upsert, the
     // selection order as `position`), then the unselected ones are removed. If the
@@ -76,9 +89,14 @@ export function createTeachersAdminAdapter(getClient) {
     // `courses.teacher_id` restricts the delete: the screen checks first, and the
     // database refuses a teacher a course still uses.
     remove: (id) => run(
-      async (client) => requireRows(
-        await client.from('teachers').delete().eq('id', id).select('id'),
-      ),
+      async (client) => {
+        const answer = requireRows(
+          await client.from('teachers').delete().eq('id', id).select('id, photo_path'),
+        );
+        const path = answer.data?.[0].photo_path;
+        if (path) await photos.discard(client, path);
+        return answer;
+      },
       done,
     ),
 
