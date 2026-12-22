@@ -80,11 +80,13 @@ function rentalsServices(overrides) {
     postponements: [],
     agreements: [],
     classCancellations: [],
+    singleClassOffers: [],
     rooms: [{ id: 'sala-1', name: 'Sala 1' }],
     ...overrides,
   };
   const rows = () => ({
     rooms: state.rooms,
+    singleClassOffers: state.singleClassOffers,
     genres: [{ id: 'salsa', name: 'Salsa', position: 1 }, { id: 'tango', name: 'Tango', position: 2 }],
     teachers: [],
     teacherGenres: [],

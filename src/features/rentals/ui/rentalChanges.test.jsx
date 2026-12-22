@@ -77,6 +77,27 @@ describe('changes of a rental', () => {
     expect(services.rentalsAdmin.postponeRental).not.toHaveBeenCalled();
   });
 
+  it('names the single class that takes the room, and says when the server finds it taken', async () => {
+    const user = userEvent.setup();
+    const services = await open(user, {
+      rentals: [one()],
+      singleClassOffers: [{
+        id: 'k1', name: 'Taller de giros', genre_id: 'salsa', teacher_id: null, day: '2099-02-18', starts_at: '13:00:00', ends_at: '15:00:00',
+      }],
+      admin: { postponeRental: vi.fn(async () => ({ ok: false, code: 'OVERLAP' })) },
+    });
+    await user.click(within(dialogOf('Ana Ruiz')).getByRole('button', { name: 'Postergar' }));
+    const form = dialogOf('Postergar alquiler');
+    set(form, 'Nueva fecha', '2099-02-18');
+    expect(form).toHaveTextContent('Taller de giros');
+    expect(within(form).getByRole('button', { name: 'Postergar alquiler' })).toBeDisabled();
+
+    set(form, 'Nueva fecha', '2099-02-25');
+    await user.click(within(form).getByRole('button', { name: 'Postergar alquiler' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Ese horario ya está ocupado por una clase o por otro alquiler.');
+    expect(services.rentalsAdmin.postponeRental).toHaveBeenCalledTimes(1);
+  });
+
   it('shows where a postponed rental was, what was returned and its agreements', async () => {
     const user = userEvent.setup();
     const services = await open(user, {
