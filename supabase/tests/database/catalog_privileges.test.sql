@@ -327,6 +327,12 @@ select is(
         ('public', 'class_cancellation_reasons', 'authenticated', 'DELETE'),
         -- Reasons of a class change (20261223120000_class_change_reasons.sql): admin only, read only.
         ('public', 'class_change_reasons', 'authenticated', 'SELECT'),
+        -- Rental changes (20261225140000_rental_changes.sql): admin only; the old
+        -- dates are written through admin_postpone_rental.
+        ('public', 'rental_postponements', 'authenticated', 'SELECT'),
+        ('public', 'rental_agreements', 'authenticated', 'SELECT'),
+        ('public', 'rental_agreements', 'authenticated', 'INSERT'),
+        ('public', 'rental_agreements', 'authenticated', 'DELETE'),
         -- Teacher payments (20261222120000_teacher_payments.sql): admin only.
         ('public', 'teacher_payments', 'authenticated', 'SELECT'),
         ('public', 'teacher_payments', 'authenticated', 'INSERT'),
@@ -497,6 +503,8 @@ select is(
         -- checks private.is_admin ().
         ('public', 'admin_panel_pending', 'authenticated'),
         ('public', 'admin_panel_money', 'authenticated'),
+        -- Rental changes (20261225140000_rental_changes.sql).
+        ('public', 'admin_postpone_rental', 'authenticated'),
         ('public', 'admin_panel_absences', 'authenticated')
     )
     select count(*)::int
