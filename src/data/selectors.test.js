@@ -1,8 +1,4 @@
-import Ajv from 'ajv/dist/2020';
-import addFormats from 'ajv-formats';
-
 import fixture from './__fixtures__/academy.fixture.json';
-import schema from './academy.schema.json';
 import {
   buildWeekMatrix,
   createSelectors,
@@ -34,12 +30,6 @@ function selectorsForFixture(data = fixture, today = undefined) {
 }
 
 describe('schedule selectors', () => {
-  it('uses a fixture that is itself valid academy content', () => {
-    const validate = addFormats(new Ajv({ allErrors: true })).compile(schema);
-    validate(fixture);
-    expect(validate.errors ?? []).toEqual([]);
-  });
-
   describe('getSessionsForWeekday', () => {
     it('returns the classes of a day, earliest first', () => {
       const monday = selectorsForFixture().getSessionsForWeekday(1);

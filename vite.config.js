@@ -51,8 +51,8 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       globals: true,
       setupFiles: './src/setupTests.js',
-      // The importer runs on node --test through npm run test:data; it has no
-      // DOM and no bundler, and must stay independent of this config.
+      // The tests of scripts/ run on node --test: they have no DOM and no bundler,
+      // and must stay independent of this config.
       include: ['src/**/*.{test,spec}.{js,jsx}'],
       css: false,
       // vitest 5.0.4+ hashes file contents for its on-disk module cache, and
