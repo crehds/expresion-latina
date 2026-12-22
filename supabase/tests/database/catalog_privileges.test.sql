@@ -492,7 +492,12 @@ select is(
         ('public', 'admin_record_postponement_agreement', 'authenticated'),
         ('public', 'admin_use_discount', 'authenticated'),
         -- Teacher payments: checks private.is_admin ().
-        ('public', 'admin_taught_classes', 'authenticated')
+        ('public', 'admin_taught_classes', 'authenticated'),
+        -- The monitoring panel (20261224120000_monitoring_panel.sql): each
+        -- checks private.is_admin ().
+        ('public', 'admin_panel_pending', 'authenticated'),
+        ('public', 'admin_panel_money', 'authenticated'),
+        ('public', 'admin_panel_absences', 'authenticated')
     )
     select count(*)::int
     from pg_temp.__catalog_function_grants() g
