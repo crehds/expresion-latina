@@ -86,7 +86,8 @@ const PUBLIC_ROWS = {
   }],
   ...Object.fromEntries([
     'teacher_genres', 'holidays', 'courses', 'course_cycles', 'cycle_slots', 'rooms', 'class_cancellations',
-    'class_postponements', 'class_replacements', 'rental_blocks', 'single_class_offers', 'reviews', 'news',
+    'class_postponements', 'class_replacements', 'rental_blocks', 'single_class_offers', 'cancelled_single_classes',
+    'reviews', 'news',
   ].map((table) => [table, []])),
 };
 const publicRowsOf = (request, pathname) => (request.method() === 'GET' && pathname.startsWith('/rest/v1/')
