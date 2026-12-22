@@ -469,7 +469,7 @@ begin
 end;
 $$;
 
--- Whether somebody was marked as not coming: the class was given as it stands.
+-- Whether somebody who goes was marked as not coming: the class was given as it stands.
 create function private.single_class_marked(p_id uuid)
 returns boolean
 language sql
@@ -479,7 +479,7 @@ as $$
   select exists (
     select 1
     from public.single_class_absences a
-    join public.subscriptions s on s.id = a.subscription_id
+    join private.live_single_signups s on s.id = a.subscription_id
     where s.single_class_id = p_id
   );
 $$;

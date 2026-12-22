@@ -739,6 +739,18 @@ describe('Account: single-class sign-ups', () => {
     expect(item).toHaveTextContent('Cambió de fecha: era el domingo 20 de diciembre, de 10:00 a 12:00. Tu inscripción sigue valiendo.');
   });
 
+  it('does not say that a sign-up which expired still counts', async () => {
+    renderAccount({
+      mySingleClasses: singles([{
+        ...SIGNUP, status: 'pending', expiresAt: PAST, movedFrom: { day: '2026-12-13', startsAt: '10:00', endsAt: '12:00' },
+      }]),
+    });
+
+    const [item] = await within(await section('Mis suscripciones')).findAllByRole('listitem');
+    expect(item).toHaveTextContent('Vencida');
+    expect(item).not.toHaveTextContent('sigue valiendo');
+  });
+
   it('says what was agreed with who does not go to the new date', async () => {
     renderAccount({
       subscriptions: [singleSubscription()],

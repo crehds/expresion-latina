@@ -6,7 +6,7 @@
 -- outer rollback undoes all.
 begin;
 
-select plan(62);
+select plan(63);
 
 -- ---- fixtures (as postgres) ----
 insert into auth.users (
@@ -337,11 +337,17 @@ select lives_ok(
 );
 select throws_ok(
   $$select public.admin_use_discount((select id from agreed), 'db300000-0000-0000-0000-0000000000c1')$$,
-  null, null, 'once'
+  '23505', null, 'once'
 );
 
 -- ---- removing it ----
-select public.admin_cancel_single_class('db100000-0000-0000-0000-00000000000b', 'teacher-health');
+reset role;
+insert into public.single_class_absences (subscription_id) values ('db300000-0000-0000-0000-000000000005');
+set local role authenticated;
+select lives_ok(
+  $$select public.admin_cancel_single_class('db100000-0000-0000-0000-00000000000b', 'teacher-health')$$,
+  'an absence of who no longer goes does not stop the class from being cancelled'
+);
 select is(
   (select g.owed from public.admin_get_single_class('db100000-0000-0000-0000-00000000000b') g), 1,
   'a postponed class that is then cancelled owes one to who paid and had none yet'

@@ -10,9 +10,9 @@ import {
 } from '../singleClassCopy';
 
 export default function SingleClassSignup({ signup, state }) {
-  const live = ['pending', 'confirmed'].includes(signup.status);
-  const cancelled = live && signup.cancelled;
-  const note = live ? changeNote(signup) : null;
+  const live = ['pending', 'confirmed'];
+  const cancelled = live.includes(signup.status) && signup.cancelled;
+  const note = cancelled || live.includes(state) ? changeNote(signup) : null;
   let label = STATE_LABEL[state] ?? state;
   if (cancelled) label = CLASS_CANCELLED;
   else if (signup.agreement) label = NOT_GOING;

@@ -99,7 +99,7 @@ export const COPY = {
   saving: 'Guardando…',
   loading: 'Cargando…',
   loadError: 'No pudimos cargar los cursos y paquetes.',
-  // Only the discount of a single class has no course.
+  // Only the discount for a cancelled class of a course has a date.
   discountNotice: ({ amount, date }) => `Tiene un descuento de ${formatSoles(amount)} ${date ? `por la clase anulada del ${dayOf(date)} de ${monthName(date)}` : 'acordado con la academia'}.`,
   discountTotal: (total) => ` Con el descuento, ${formatSoles(total)}.`,
   discountOnTyped: 'Se resta del monto acordado que escribas.',
