@@ -5,7 +5,7 @@ import { useId } from 'react';
 import { Button } from '../../../components';
 import { todayInLima } from '../../../shared/limaCalendar';
 import * as changes from './rentalChangesCopy';
-import { shortDate } from './rentalsAdminCopy';
+import { monthLabel, shortDate } from './rentalsAdminCopy';
 
 export default function RentalAgreements({ agreements, onRegister, onRemove }) {
   const titleId = useId();
@@ -21,7 +21,9 @@ export default function RentalAgreements({ agreements, onRegister, onRemove }) {
               return (
                 <li key={agreement.id} className="rental-detail__agreement">
                   <span className="rental-detail__agreement-head">
-                    <span className="text-sm rental-detail__muted">{date}</span>
+                    <span className="text-sm rental-detail__muted">
+                      {agreement.month ? `${monthLabel(agreement.month)} · ${date}` : date}
+                    </span>
                     <Button
                       size="sm"
                       variant="ghost"
@@ -51,6 +53,7 @@ RentalAgreements.propTypes = {
     id: PropTypes.string.isRequired,
     text: PropTypes.string.isRequired,
     createdAt: PropTypes.string.isRequired,
+    month: PropTypes.string,
     amount: PropTypes.number,
   })).isRequired,
   onRegister: PropTypes.func.isRequired,

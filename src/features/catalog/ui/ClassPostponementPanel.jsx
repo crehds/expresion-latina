@@ -184,7 +184,7 @@ export default function ClassPostponementPanel({
 ClassPostponementPanel.propTypes = {
   /** The class as listed: `{ courseId, date, startsAt, endsAt, postponement? }`; null: closed. */
   target: TARGET,
-  /** The course's room, named in "Sigue en el …". */
+  /** The course's room, named in "Sigue en …". */
   roomName: PropTypes.string,
   /** How many plans have this class. */
   enrolled: PropTypes.number.isRequired,

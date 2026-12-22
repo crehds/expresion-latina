@@ -50,6 +50,7 @@ export const HAD_REFUND = 'Hubo una devolución';
 export const AMOUNT_LABEL = 'Monto devuelto';
 export const paidForRental = (paid) => `Pagó ${paid} por este alquiler.`;
 export const paidInMonth = (month, paid) => `En ${monthLabel(month).split(' ')[0].toLowerCase()} pagó ${paid}.`;
+export const refundLimit = (amount) => `Puedes devolver hasta ${amount}.`;
 export const SAVE_AGREEMENT = 'Guardar acuerdo';
 export const TEXT_REQUIRED = 'Escribe qué acordaron.';
 export const TEXT_TOO_LONG = 'El acuerdo admite hasta 500 caracteres.';

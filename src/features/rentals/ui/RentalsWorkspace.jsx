@@ -46,7 +46,7 @@ import BackendContext from '../../../shared/backend/BackendContext';
 import { anniversary, todayInLima } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../../catalog/composition/useCoursesAdmin';
 import useRentalsAdmin from '../composition/useRentalsAdmin';
-import { agreementsOf } from '../domain/agreements';
+import { agreementsOf, refundedCents } from '../domain/agreements';
 import paymentStatus from '../domain/payments';
 import { toCents } from '../domain/rent';
 import AgreementForm from './AgreementForm';
@@ -326,7 +326,11 @@ export default function RentalsWorkspace() {
   // Who the agreement is with, what its form offers and what was paid.
   const agreementTarget = agreementPanel.target;
   let agreement = null;
-  const paidOf = (list) => money(paymentStatus({ rentCents: null, payments: list }).paidCents);
+  // Payments and agreements point to their rental in the same way, so one filter serves both.
+  const paidOf = (target) => paymentStatus({
+    rentCents: null, payments: agreementsOf(payments, target),
+  }).paidCents;
+  const refundableOf = (target) => paidOf(target) - refundedCents(agreementsOf(agreements, target));
   if (agreementTarget?.kind === 'rental') {
     const rental = rentals.find((candidate) => candidate.id === agreementTarget.id);
     if (rental) {
@@ -338,9 +342,8 @@ export default function RentalsWorkspace() {
           rental.endsAt,
         ),
         target: { rentalId: rental.id },
-        paidLine: () => changes.paidForRental(
-          paidOf(payments.filter((payment) => payment.rentalId === rental.id)),
-        ),
+        paidLine: () => changes.paidForRental(money(paidOf({ rentalId: rental.id }))),
+        refundableCents: () => refundableOf({ rentalId: rental.id }),
       };
     }
   } else if (agreementTarget?.kind === 'recurring') {
@@ -365,10 +368,11 @@ export default function RentalsWorkspace() {
         target: { recurringRentalId: recurring.id },
         months: months.map((month) => ({ value: month, label: copy.monthLabel(month) })),
         initialMonth: months.includes(today.slice(0, 7)) ? today.slice(0, 7) : months.at(-1),
-        paidLine: (month) => changes.paidInMonth(month, paidOf(payments.filter(
-          (payment) => payment.recurringRentalId === recurring.id
-            && payment.month?.startsWith(month),
-        ))),
+        paidLine: (month) => changes.paidInMonth(
+          month,
+          money(paidOf({ recurringRentalId: recurring.id, month })),
+        ),
+        refundableCents: (month) => refundableOf({ recurringRentalId: recurring.id, month }),
       };
     }
   }
@@ -504,6 +508,7 @@ export default function RentalsWorkspace() {
             months={agreement.months}
             initialMonth={agreement.initialMonth}
             paidLine={agreement.paidLine}
+            refundableCents={agreement.refundableCents}
             today={today}
             onSave={saveAgreement}
             onCancel={closeAgreement}

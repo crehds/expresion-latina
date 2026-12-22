@@ -41,7 +41,7 @@ describe('changes of a rental', () => {
     await user.click(within(dialogOf('Ana Ruiz')).getByRole('button', { name: 'Postergar' }));
     const form = dialogOf('Postergar alquiler');
     expect(form).toHaveTextContent('Ana Ruiz · miércoles 11 de febrero, 12:00 a 14:00');
-    expect(form).toHaveTextContent('Sigue en el Sala 1.');
+    expect(form).toHaveTextContent('Sigue en Sala 1.');
     expect(form).toHaveTextContent('El alquiler de S/ 80.00 y lo que ya pagó pasan a la nueva fecha. El salón queda libre el miércoles 11 de 12:00 a 14:00.');
     set(form, 'Nueva fecha', '2099-02-18');
     set(form, 'Hasta', '13:30');
@@ -135,7 +135,12 @@ describe('changes of a rental', () => {
     expect(form).toHaveTextContent('Pagó S/ 80.00 por este alquiler.');
     await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
     expect(within(form).getByRole('alert')).toHaveTextContent('El monto debe ser mayor que cero.');
-    await user.type(within(form).getByLabelText('Monto devuelto'), '20');
+    const amount = within(form).getByLabelText('Monto devuelto');
+    await user.type(amount, '200');
+    await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent('Puedes devolver hasta S/ 80.00.');
+    await user.clear(amount);
+    await user.type(amount, '20');
     await user.selectOptions(within(form).getByLabelText('Medio'), 'qr');
     await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
     await waitFor(() => expect(services.rentalsAdmin.addRentAgreement).toHaveBeenLastCalledWith({
@@ -154,6 +159,7 @@ describe('changes of a rental', () => {
     }, '/admin/rentals/detail/recurring/rr1');
     const dialog = dialogOf('Beto Luna');
     expect(within(dialog).getByRole('region', { name: 'Pagos por mes' })).toHaveTextContent('pagado S/ 100.00 · devuelto S/ 80.00');
+    expect(within(dialog).getByRole('region', { name: 'Acuerdos con el arrendatario' })).toHaveTextContent('Febrero de 2099 · 5 feb 2099');
 
     await user.click(within(dialog).getByRole('button', { name: 'Registrar acuerdo' }));
     const form = dialogOf('Registrar acuerdo');
@@ -162,6 +168,10 @@ describe('changes of a rental', () => {
     await user.type(within(form).getByLabelText('Qué acordaron'), 'No usó una fecha.');
     await user.click(within(form).getByRole('checkbox', { name: 'Hubo una devolución' }));
     expect(form).toHaveTextContent('En febrero pagó S/ 100.00.');
+    // 80 of the 100 were already returned.
+    await user.type(within(form).getByLabelText('Monto devuelto'), '20.01');
+    await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent('Puedes devolver hasta S/ 20.00.');
     await user.click(within(form).getByRole('button', { name: 'Cancelar' }));
     expect(services.rentalsAdmin.addRentAgreement).not.toHaveBeenCalled();
 
