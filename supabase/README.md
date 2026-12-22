@@ -364,6 +364,29 @@ The contract (tables, functions, codes) is at the end of the migration.
   lists classes that have not ended, with `places_left`, and nothing about who
   signed up.
 
+### Cancelling and postponing a single class
+
+`20261225120000_single_class_changes.sql` gives a class its changes, admin
+only and always with a reason of `class_change_reasons`:
+
+- **`admin_cancel_single_class`** frees the room and closes the sign-ups; the
+  sign-ups and their payments stay. `admin_restore_single_class` undoes it
+  while no agreement was recorded for the cancellation and the room is free.
+- **`admin_postpone_single_class`** moves the class and its sign-ups, whose
+  expiry follows the new end. The class row always holds the current date;
+  `single_class_postponements` (no client reads it) keeps each date it left.
+  There is no undo: postpone again.
+- Both also work after the class's hour, for a class nobody could open, and
+  both are refused once somebody is marked absent.
+- **Public read**: `single_class_offers` leaves out cancelled classes and says
+  where a moved one was at first (`moved_from_*`); `cancelled_single_classes`
+  names the cancelled ones until their end. Neither says the reason.
+
+It also prepares `cancellation_agreements` for the agreements of a sign-up
+(`signup_id`) and of a replaced class (`replacement_id`). Deploy order: apply
+this migration before the code that reads it; the code before it keeps
+working.
+
 ### Single-class sign-ups
 
 `20261209130000_single_class_signups.sql` makes a sign-up a subscription with
