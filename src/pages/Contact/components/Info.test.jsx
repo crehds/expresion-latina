@@ -60,4 +60,13 @@ describe('the contact details', () => {
     expect(screen.getByRole('link', { name: 'academia.peru' })).toHaveAttribute('href', 'https://www.facebook.com/academia.peru/');
     expect(screen.getByRole('link', { name: 'academia' })).toHaveAttribute('href', 'https://www.instagram.com/academia');
   });
+
+  it.each([
+    'https://www.facebook.com/profile.php?id=100063',
+    'https://www.facebook.com/people/Academia/100063/',
+  ])('names the network when %s carries no account name', (facebook) => {
+    renderInfo(null, null, { facebook, instagram: 'https://www.instagram.com/academia' });
+
+    expect(screen.getByRole('link', { name: 'Facebook' })).toHaveAttribute('href', facebook);
+  });
 });

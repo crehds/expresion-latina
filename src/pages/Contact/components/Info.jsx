@@ -18,8 +18,11 @@ Row.propTypes = {
   children: PropTypes.node.isRequired,
 };
 
-/** The account a profile link points at, as the network writes it: "academia.peru". */
-const accountOf = (url) => new URL(url).pathname.replace(/^\/|\/$/g, '');
+/**
+ * The account a profile link points at, as the network writes it: "academia.peru". None for a
+ * link without one, such as Facebook's /profile.php?id=… and /people/….
+ */
+const accountOf = (url) => /^\/(?!profile\.php)([^/]+)\/?$/.exec(new URL(url).pathname)?.[1];
 
 function Info() {
   const {

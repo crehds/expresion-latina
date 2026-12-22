@@ -8,6 +8,8 @@ describe('youtubeIdOf', () => {
     'https://youtube.com/shorts/AbCdEf-_123',
     'https://www.youtube.com/live/AbCdEf-_123',
     'https://www.youtube.com/embed/AbCdEf-_123',
+    'youtu.be/AbCdEf-_123',
+    'www.youtube.com/watch?v=AbCdEf-_123',
   ])('finds the video of %s', (link) => {
     expect(youtubeIdOf(link)).toBe('AbCdEf-_123');
   });

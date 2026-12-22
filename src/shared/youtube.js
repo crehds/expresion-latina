@@ -11,9 +11,11 @@ const SITES = ['youtube.com', 'www.youtube.com', 'm.youtube.com'];
 
 /** The id of the video a YouTube link points at, or null when it points at none. */
 export function youtubeIdOf(link) {
+  const text = link.trim();
   let url;
   try {
-    url = new URL(link.trim());
+    // A phone often copies the address without its https://.
+    url = new URL(/^[a-z]+:/i.test(text) ? text : `https://${text}`);
   } catch {
     return null;
   }
