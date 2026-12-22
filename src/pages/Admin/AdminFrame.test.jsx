@@ -61,11 +61,12 @@ describe('AdminFrame', () => {
     const links = within(subNavigation()).getAllByRole('link');
 
     expect(links.map((link) => link.textContent)).toEqual([
-      'Personas', 'Inscripciones', 'Asistencia', 'Clases sueltas', 'Cursos', 'Paquetes', 'Profesores', 'Pagos a profesores', 'Géneros', 'Feriados', 'Novedades',
+      'Panel', 'Personas', 'Inscripciones', 'Asistencia', 'Clases sueltas', 'Cursos', 'Paquetes', 'Profesores', 'Pagos a profesores', 'Géneros', 'Feriados', 'Novedades',
       'Calendario', 'Lista', 'Arrendatarios', 'Tarifas',
       'Volver al sitio',
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/admin',
       '/admin/people',
       '/admin/subscriptions',
       '/admin/attendance',

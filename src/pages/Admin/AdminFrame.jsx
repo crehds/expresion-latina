@@ -19,6 +19,8 @@ import './css/admin-frame.css';
 // S8): what the academy runs, and the rentals of its room. A page joins by being
 // added here, next to the route that shows it. An entry stays current on the
 // addresses under it (a person's page marks "Personas"), unless it has `end`.
+// The first entry stands on its own, above the groups; `end` keeps it from matching every page.
+const PANEL = { to: '/admin', label: 'Panel', end: true };
 const ADMIN_GROUPS = [
   {
     id: 'academy',
@@ -160,6 +162,7 @@ export default function AdminFrame() {
           aria-label="Secciones de administración"
           onClick={(event) => { if (event.target.closest('a')) setOpen(false); }}
         >
+          <NavLink className={linkClass} to={PANEL.to} end={PANEL.end}>{PANEL.label}</NavLink>
           {ADMIN_GROUPS.map(({ id, label, pages }) => (
             <div key={id} role="group" aria-labelledby={`admin-nav-${id}`} className="admin-frame__group">
               <p id={`admin-nav-${id}`} className="admin-frame__group-title text-sm">{label}</p>

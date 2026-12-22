@@ -472,6 +472,17 @@ theirs in `reason_id`, next to a text that is now its optional detail (`other`
 needs it). A record from before has only its text. Deploy order: apply this
 migration before the code that reads it.
 
+## Monitoring panel
+
+`20261224120000_monitoring_panel.sql` adds three admin-only reads for the
+panel: `admin_panel_pending()` (requests still to confirm with the oldest day,
+people flagged as possible duplicates with one name),
+`admin_panel_money(month)` (student payments by `paid_on`, refunds by
+`refunded_on`, other agreements by the Lima day they were recorded) and
+`admin_panel_absences(from, to)` (students with 3 absences or more among their
+classes that ended, at most 62 days). No new table. Deploy order: apply this
+migration before the code that reads it.
+
 ## Retention of people and subscriptions
 
 `20261206120000_retention.sql` (S12) adds the fifth purge and widens one:
