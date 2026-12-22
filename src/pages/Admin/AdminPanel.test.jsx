@@ -75,6 +75,7 @@ function services(overrides = {}) {
       listRecurringCancellations: answers([]),
       listRentPayments: answers([]),
       listRates: answers([]),
+      listRentAgreements: answers([]),
     },
     teacherPaymentsAdmin: { listPayments: answers([{ teacherId: 't', amount: 870 }]) },
     courseAttendance: {
@@ -171,6 +172,22 @@ describe('AdminPanel', () => {
     expect(await within(block('Asistencia por curso')).findByText('No hubo clases de cursos en el mes.')).toBeInTheDocument();
     expect(await within(block('Alumnos con 3 faltas o más')).findByText('Nadie llegó a 3 faltas en el mes.')).toBeInTheDocument();
     expect(await within(block('Clases sueltas por género')).findByText('No hubo clases sueltas en el mes.')).toBeInTheDocument();
+  });
+
+  it('shows apart what was returned to renters, only when there is any', async () => {
+    const rentalsAdmin = {
+      ...services().rentalsAdmin,
+      listRentals: answers([{
+        id: 'r1', renterId: 'x', date: '2026-12-10', rent: 80, cancelledAt: null,
+      }]),
+      listRentPayments: answers([{ rentalId: 'r1', amount: 80 }]),
+      listRentAgreements: answers([{ rentalId: 'r1', amount: 20 }]),
+    };
+    renderPage(services({ rentalsAdmin }));
+
+    await within(block('Alquileres')).findByText('Devuelto a arrendatarios');
+    expect(text(block('Alquileres'))).toContain('CobradoSin contar lo devueltoS/ 60.00');
+    expect(text(block('Alquileres'))).toContain('Devuelto a arrendatarios1 devoluciónS/ 20.00');
   });
 
   it('counts the courses with classes and nobody enrolled in one line, not in the table', async () => {
