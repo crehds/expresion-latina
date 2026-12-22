@@ -15,6 +15,11 @@ export const DATE_PAST = 'La nueva fecha ya pasó.';
 export const POSTPONE_INVALID = 'No pudimos postergar el alquiler. Revisa la fecha y el horario, o recarga la página.';
 
 export const slotSubtitle = (name, date, startsAt, endsAt) => `${name} · ${weekdayDay(date)}, ${startsAt} a ${endsAt}`;
+// "Miércoles 16 de diciembre de 2026"
+export const fullDate = (date) => {
+  const day = weekdayDay(date);
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)} de ${date.slice(0, 4)}`;
+};
 // "jueves y viernes, 15:00 a 17:00"
 export const repeatingSubtitle = (name, dayNames, startsAt, endsAt) => `${name} · ${repeatingWhen(dayNames, startsAt, endsAt).toLowerCase().replace(', de ', ', ')}`;
 // "miércoles 9"

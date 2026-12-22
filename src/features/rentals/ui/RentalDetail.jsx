@@ -233,12 +233,12 @@ function Actions({
 }) {
   return (
     <SlideOverActions>
-      {canEdit && <Button onClick={onEdit}>{copy.EDIT}</Button>}
+      {canEdit && <Button variant="primary" onClick={onEdit}>{copy.EDIT}</Button>}
       {onPostpone && <Button onClick={onPostpone}>{changes.POSTPONE}</Button>}
       {cancelled
         ? <Button onClick={onRestore}>{copy.RESTORE}</Button>
         : <Button onClick={onCancel}>{copy.CANCEL_RENTAL}</Button>}
-      <Button variant="danger" onClick={onRemove}>{copy.DELETE}</Button>
+      <Button variant="ghost" onClick={onRemove}>{copy.DELETE}</Button>
     </SlideOverActions>
   );
 }
@@ -356,7 +356,11 @@ export function SingleDetail({ rental, workspace }) {
       )}
       <Facts
         facts={[
-          [detail.WHEN_LABEL, detail.singleWhen(date, hhmm(rental.startsAt), hhmm(rental.endsAt))],
+          [detail.WHEN_LABEL, detail.singleWhen(
+            changes.fullDate(rental.date),
+            hhmm(rental.startsAt),
+            hhmm(rental.endsAt),
+          )],
           [detail.COST_LABEL, detail.rentAndState(copy.formatPrice(rental.rent), state)],
           [detail.PUBLIC_LABEL, rental.publicTitle ?? copy.PUBLIC_DEFAULT],
           [detail.NOTE_LABEL, rental.note],

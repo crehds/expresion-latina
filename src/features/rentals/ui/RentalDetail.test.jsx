@@ -249,7 +249,7 @@ describe('the rental detail panel', () => {
       });
 
       const dialog = dialogOf('Ana Ruiz');
-      expect(within(dialog).getByText('10 de febrero de 2099, de 10:00 a 12:00')).toBeInTheDocument();
+      expect(within(dialog).getByText('Martes 10 de febrero de 2099, de 10:00 a 12:00')).toBeInTheDocument();
       expect(within(dialog).getByText('S/ 80.00 · Pendiente · falta S/ 50.00')).toBeInTheDocument();
       expect(within(dialog).getByText('Clase abierta')).toBeInTheDocument();
       expect(within(dialog).getByText('Pago en efectivo')).toBeInTheDocument();
