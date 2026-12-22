@@ -390,7 +390,7 @@ export const UNDO_OVERLAP = 'Otra clase o un alquiler ocupa el horario original:
 export const POSTPONEMENTS_LOAD_ERROR = 'No pudimos cargar las clases postergadas. Inténtalo de nuevo.';
 export const MISS_PLAN_SUFFIX = ' · No vino por la postergación';
 export const MISS_NOTE = 'Aquí aparece quien marcaste «Por la postergación» en la asistencia de la clase postergada.';
-export const stillInRoom = (room) => `Sigue en el ${room}.`;
+export const stillInRoom = (room) => `Sigue en ${room}.`;
 export const enrolledLine = (n) => (n === 1
   ? 'Al único inscrito. Para él sigue siendo una clase de su plan: solo cambian el día y la hora.'
   : `A los ${n} inscritos. Para todos sigue siendo una clase de su plan: solo cambian el día y la hora.`);

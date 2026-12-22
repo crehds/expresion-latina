@@ -28,6 +28,7 @@ import { createSingleClassesAdminAdapter } from '../features/singleClasses/adapt
 import { createNewsAdapter } from '../features/news/adapters/newsAdapter';
 import { createNewsAdminAdapter } from '../features/news/adapters/newsAdminAdapter';
 import createPanelAdapter from '../features/panel/adapters/panelAdapter';
+import { createSiteContentAdminAdapter } from '../features/siteContent/adapters/siteContentAdminAdapter';
 import { createTeacherPaymentsAdapter } from '../features/teacherPayments/adapters/teacherPaymentsAdapter';
 import { fetchAuthSettings, fetchPublicRows, publicStorageUrl } from '../shared/backend/client';
 
@@ -50,6 +51,7 @@ export default function createServices(getClient) {
     singleClassesAdmin: createSingleClassesAdminAdapter(getClient),
     singleClassSignUp: createSingleClassSignUpAdapter(getClient),
     mySingleClasses: createMySingleClassesAdapter(getClient),
+    siteContentAdmin: createSiteContentAdminAdapter(getClient),
     news: createNewsAdapter(fetchPublicRows, publicStorageUrl),
     newsAdmin: createNewsAdminAdapter(getClient, publicStorageUrl),
     teacherPaymentsAdmin: createTeacherPaymentsAdapter(getClient),

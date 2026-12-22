@@ -1,23 +1,21 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
+import { ContentContext } from '../../features/catalog/composition/ContentProvider';
+import Footer from './Footer';
+
 /*
- * The footer is on every page, and every field it shows but the studio name is
- * nullable in the schema. A studio published without a WhatsApp number should
+ * The footer is on every page, and every field it shows but the studio name
+ * may be empty. A studio published without a WhatsApp number should
  * lose that one line; it should not take the bottom of all five routes with
  * it. That is the same contract that broke the Hero once, which is why both
  * halves of it are pinned here rather than left to the happy path.
- *
- * Each case mocks the data module and imports the component after it, because
- * the module reads the studio once, at import.
  */
-async function renderFooter(data) {
-  vi.resetModules();
-  vi.doMock('../../data', () => data);
-
-  const { default: Footer } = await import('./Footer');
-  return render(<Footer />, { wrapper: MemoryRouter });
-}
+const renderFooter = (content) => render(
+  <MemoryRouter>
+    <ContentContext.Provider value={content}><Footer /></ContentContext.Provider>
+  </MemoryRouter>,
+);
 
 const FULL = {
   studio: {
@@ -44,8 +42,6 @@ const EMPTY = {
   },
   whatsappLink: null,
 };
-
-afterEach(() => vi.doUnmock('../../data'));
 
 describe('a studio with its details published', () => {
   beforeEach(() => renderFooter(FULL));
@@ -82,5 +78,17 @@ describe('a studio with no contact details', () => {
   it('shows no links but the legal ones rather than links to nowhere', () => {
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href')))
       .toEqual(['/terms', '/privacy']);
+  });
+});
+
+// The content comes from the database (odd/tasks/site-content-db S4): the footer is outside the
+// pages' gate, so it must stand on its own while nothing has arrived or the read failed.
+describe.each(['loading', 'error'])('while the content is %s', (status) => {
+  it('keeps the legal links and shows no contact details', () => {
+    renderFooter({ status, retry: () => {} });
+
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href')))
+      .toEqual(['/terms', '/privacy']);
+    expect(screen.queryByText('Escríbenos')).not.toBeInTheDocument();
   });
 });

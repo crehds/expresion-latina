@@ -34,6 +34,7 @@ import { firstClash, occupancyOf } from '../domain/occupancy';
 import { occurrencesOf } from '../domain/recurrence';
 import { defaultRentCents } from '../domain/rent';
 import CancelClashingClass from './CancelClashingClass';
+import { classNameIn, clashWords, dateClash } from './dateClash';
 import * as copy from './rentalsAdminCopy';
 
 import './css/rentals-admin.css';
@@ -87,18 +88,16 @@ export default function RentalForm({
   let clash = null;
   let clashDate = values.date;
   if (ready && !repeats && isIsoDate(values.date)) {
-    const { sessions, timeSlots } = sessionsOnDates(rows, { dates: [values.date], days });
-    clash = firstClash(
-      values,
-      occupancyOf({
-        date: values.date,
-        room,
-        sessions,
-        timeSlots,
-        rentals: [...rentals, ...occurrencesOf(recurringRentals, cancellations, [values.date])],
-      }),
-      { ignoreId: rental?.id },
-    );
+    clash = dateClash({
+      rows,
+      rentals,
+      recurringRentals,
+      cancellations,
+      room,
+      date: values.date,
+      slot: values,
+      ignoreId: rental?.id,
+    });
   }
   // A repeating rental: its occurrences of the next eight weeks, no cancelled date making room.
   const weekdayNumbers = values.weekdays.map(Number);
@@ -129,14 +128,9 @@ export default function RentalForm({
   }
   const blocked = hoursProblem || Boolean(clash);
 
-  const className = (session) => copy.classNameOf(
-    rows.genres.find((g) => g.id === session.genreId)?.name ?? session.genreId,
-    session.level,
-  );
+  const className = classNameIn(rows);
   const clashText = () => {
-    const text = clash.kind === 'rental'
-      ? copy.clashWithRental(clash.source.renterName ?? '', clash.startsAt, clash.endsAt)
-      : copy.clashWithClass(className(clash.source), clash.startsAt, clash.endsAt);
+    const text = clashWords(clash, rows);
     return repeats ? copy.repeatClash(formatDateOnly(clashDate), text) : text;
   };
 

@@ -5,15 +5,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { ContentContext } from '../../../features/catalog/composition/ContentProvider';
 import Hero from './Hero';
 
-vi.mock('../../../data', async (importOriginal) => ({
-  ...(await importOriginal()),
-  studio: {
-    name: 'Expresión Latina', address: null, city: null, whatsapp: null,
-  },
-  // Derived from studio.whatsapp, so a studio without a number has no link.
-  whatsappLink: null,
-}));
-
 /*
  * Stubbed rather than built from real content. Which genres count as scheduled
  * is the selector's own question and is tested where it lives — this only pins
@@ -22,6 +13,11 @@ vi.mock('../../../data', async (importOriginal) => ({
 const content = {
   status: 'ready',
   retry: () => {},
+  studio: {
+    name: 'Expresión Latina', address: null, city: null, whatsapp: null,
+  },
+  // Derived from studio.whatsapp, so a studio without a number has no link.
+  whatsappLink: null,
   classGenres: [
     { id: 'jazz', name: 'Jazz' },
     { id: 'salsa', name: 'Salsa' },
@@ -42,8 +38,7 @@ function Wrapper({ children }) {
 Wrapper.propTypes = { children: PropTypes.node.isRequired };
 
 /*
- * The schema makes address, city and whatsapp optional, so a published
- * academy.json is allowed to omit them. Hero is the first thing the landing
+ * The address, the city and the WhatsApp number may be empty. Hero is the first thing the landing
  * page renders, so a throw here is a blank site rather than a missing button.
  */
 describe('a studio with no contact details', () => {

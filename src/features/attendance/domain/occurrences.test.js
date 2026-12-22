@@ -47,8 +47,7 @@ describe('occurrenceOn', () => {
     });
   });
 
-  // Same outputs as `toSlug` (scripts/data/build-academy.mjs): an accented
-  // room name must slug the same way the data pipeline would.
+  // The stored confirmations carry these keys.
   it.each([
     ['Sala 1', 'sala-1'],
     ['Salón Principal', 'salon-principal'],

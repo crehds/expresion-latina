@@ -69,7 +69,13 @@ describe('rentFigures', () => {
   });
   const figures = (data) => rentFigures({
     data: {
-      rentals: [], recurringRentals: [], cancellations: [], rates: [], payments: [], ...data,
+      rentals: [],
+      recurringRentals: [],
+      cancellations: [],
+      rates: [],
+      payments: [],
+      agreements: [],
+      ...data,
     },
     month: '2026-12',
     today: '2026-12-21',
@@ -87,7 +93,13 @@ describe('rentFigures', () => {
     });
 
     expect(result).toEqual({
-      rentCents: 18000, paidCents: 12000, owedCents: 6000, dates: 2, renters: 1,
+      rentCents: 18000,
+      paidCents: 12000,
+      refundCents: 0,
+      refunds: 0,
+      owedCents: 6000,
+      dates: 2,
+      renters: 1,
     });
   });
 
@@ -100,7 +112,43 @@ describe('rentFigures', () => {
     });
 
     expect(result).toEqual({
-      rentCents: 20000, paidCents: 5000, owedCents: 15000, dates: 4, renters: 1,
+      rentCents: 20000,
+      paidCents: 5000,
+      refundCents: 0,
+      refunds: 0,
+      owedCents: 15000,
+      dates: 4,
+      renters: 1,
+    });
+  });
+
+  it('collects what stayed: a cancelled rental counts and what was returned does not', () => {
+    const result = figures({
+      rentals: [
+        single('a', '2026-12-01', 100),
+        single('gone', '2026-12-05', 80, { cancelledAt: '2026-12-01' }),
+        single('out', '2026-11-30', 500),
+      ],
+      payments: [{ rentalId: 'a', amount: 100 }, { rentalId: 'gone', amount: 80 }],
+      agreements: [
+        { rentalId: 'a', amount: 20 },
+        { rentalId: 'gone', amount: 30 },
+        { rentalId: 'gone', amount: null },
+        { rentalId: 'out', amount: 500 },
+        { recurringRentalId: 'w', month: '2026-12-01', amount: 5 },
+        { recurringRentalId: 'w', month: '2026-11-01', amount: 500 },
+      ],
+    });
+
+    // Paid 180, returned 20 + 30 + 5; a refund does not reopen the debt.
+    expect(result).toEqual({
+      rentCents: 10000,
+      paidCents: 12500,
+      refundCents: 5500,
+      refunds: 3,
+      owedCents: 0,
+      dates: 1,
+      renters: 0,
     });
   });
 });

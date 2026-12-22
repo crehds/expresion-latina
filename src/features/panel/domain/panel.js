@@ -12,6 +12,7 @@ import paymentStatus from '../../rentals/domain/payments';
 import { occurrencesOf } from '../../rentals/domain/recurrence';
 import { toCents } from '../../rentals/domain/rent';
 import { classNameOf } from '../../rentals/ui/rentalsAdminCopy';
+import { refundedCents } from '../../rentals/domain/agreements';
 import { monthRowsOf } from '../../rentals/ui/recurringView';
 import { days as weekDays } from '../../../data';
 
@@ -59,8 +60,9 @@ export const teacherTotal = (payments) => ({
 
 /**
  * The rent of the month, as Lista counts it: single rentals dated in it and the month row of
- * each repeating one. A cancelled rental owes nothing and is left out; a rent with no rate has
- * no amount, so only what was paid of it counts.
+ * each repeating one. A rent with no rate has no amount, so only what was paid of it counts.
+ * A cancelled rental owes nothing, but what stayed of its payments was collected: `paidCents`
+ * is what was paid less what was returned in the agreements of those rentals and months.
  */
 export function rentFigures({ data, month, today }) {
   const singles = data.rentals
@@ -83,9 +85,18 @@ export function rentFigures({ data, month, today }) {
     .filter((row) => row.month === month)
     .map((row) => ({ ...row, renterId: recurring.renterId, dates: row.dates.length })));
   const all = [...singles, ...repeating];
+  const inMonth = data.rentals.filter((r) => r.date.startsWith(month));
+  const cancelled = new Set(inMonth.filter((r) => r.cancelledAt).map((r) => r.id));
+  const kept = data.payments.filter((p) => cancelled.has(p.rentalId));
+  const ids = new Set(inMonth.map((r) => r.id));
+  const refunds = data.agreements.filter((a) => a.amount
+    && (a.rentalId ? ids.has(a.rentalId) : a.month.startsWith(month)));
+  const refundCents = refundedCents(refunds);
   return {
     rentCents: sum(all, (r) => r.rentCents ?? 0),
-    paidCents: sum(all, (r) => r.paidCents),
+    paidCents: sum(all, (r) => r.paidCents) + sum(kept, (p) => toCents(p.amount)) - refundCents,
+    refundCents,
+    refunds: refunds.length,
     owedCents: sum(all, (r) => r.remainingCents ?? 0),
     dates: sum(all, (r) => r.dates),
     renters: new Set(all.filter((r) => r.remainingCents > 0).map((r) => r.renterId)).size,

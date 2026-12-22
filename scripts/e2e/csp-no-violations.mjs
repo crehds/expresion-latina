@@ -10,9 +10,12 @@
  *  1. The default build, with the backend feature off.
  *  2. A build with a (fake) Supabase project configured, which widens
  *     `connect-src` to that origin. On the public routes the only calls to that
- *     origin are the plain GETs of the public catalog tables, which every page
- *     reads, and the supabase-js chunk must not even be requested, because no
- *     session is stored: the feature stays lazy until it is needed. This build
+ *     origin are the plain GETs of the public tables, which this check answers
+ *     itself, so the pages show their content and the frames they embed (the map
+ *     of the contact page, a YouTube video) are held to the policy too. The supabase-js chunk must
+ *     not even be requested, because no session is stored: the feature stays lazy
+ *     until it is needed. The one exception is the page of a style, which reads
+ *     the packages it offers through supabase-js. This build
  *     also visits the privacy notice, which is static and so held to the same
  *     rule, and the login page, which uses the backend by design: it loads
  *     supabase-js and asks the (fake, here aborted) origin which providers are
@@ -29,10 +32,9 @@
  * /admin/attendance, which do the same), the terms page and a single class's
  * page exist only while the feature is on, so the first build also visits them,
  * expecting the not-found page. The second build visits the terms page, static
- * like the privacy notice, and a single class's page, which reads only the
- * public catalog.
+ * like the privacy notice, and a single class's page, which starts a session.
  *
- * It reads the tracked content as it is and writes nothing tracked: each build
+ * It writes nothing tracked: each build
  * goes to a temporary directory that is removed afterwards. Requests to any
  * other origin (Google Fonts, the map) are aborted instead of sent, so the
  * check needs no network, and an aborted request is not a policy violation.
@@ -56,7 +58,6 @@ import { chromium } from 'playwright';
 import { build, preview } from 'vite';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const ACADEMY_JSON = resolve(repoRoot, 'src/data/academy.json');
 
 // vite preview's own default, pinned and strict like the content check: a port
 // already in use fails loudly instead of serving whatever was running there.
@@ -68,18 +69,34 @@ const FAKE_SUPABASE_ORIGIN = 'https://abcd1234.supabase.co';
 const SUPABASE_JS_MARKER = 'GoTrueClient';
 
 // The public catalog every page reads without a session, with plain GETs and
-// never through supabase-js (src/features/catalog/adapters/catalogAdapter.js).
-const CATALOG_TABLES = new Set([
-  'genres', 'teachers', 'teacher_genres', 'holidays', 'courses', 'course_cycles', 'cycle_slots', 'rooms',
-  'class_cancellations',
-  'class_postponements',
-  'class_replacements',
-  'rental_blocks',
-  'single_class_offers',
-]);
-const isCatalogRead = (request, pathname) => request.method() === 'GET'
-  && pathname.startsWith('/rest/v1/')
-  && CATALOG_TABLES.has(pathname.slice('/rest/v1/'.length));
+// never through supabase-js (src/features/catalog/adapters/catalogAdapter.js), and
+// the news of the home page; each with the rows this check answers.
+const PUBLIC_ROWS = {
+  genres: [{
+    id: 'salsa', name: 'Salsa', kind: 'class', description: '', accent_color: null, position: 1,
+  }],
+  teachers: [{
+    id: 'ana', name: 'Ana Ruiz', short_name: 'Ana', bio: '', achievements: [], position: 1,
+  }],
+  studio: [{
+    name: 'Academia', address: 'Av. Uno 1', city: 'Lima', country: 'Perú', map_embed_url: 'https://www.google.com/maps/embed?pb=1',
+  }],
+  videos: [{
+    id: 'v1', title: 'Salsa', asset_key: null, youtube_id: 'AbCdEf12345', genre_id: 'salsa', teacher_id: null, position: 1,
+  }],
+  ...Object.fromEntries([
+    'teacher_genres', 'holidays', 'courses', 'course_cycles', 'cycle_slots', 'rooms', 'class_cancellations',
+    'class_postponements', 'class_replacements', 'rental_blocks', 'single_class_offers', 'reviews', 'news',
+  ].map((table) => [table, []])),
+};
+const publicRowsOf = (request, pathname) => (request.method() === 'GET' && pathname.startsWith('/rest/v1/')
+  ? PUBLIC_ROWS[pathname.slice('/rest/v1/'.length)] : undefined);
+
+// The frame each page embeds once its content is there.
+const FRAMES = {
+  '/contact': 'https://www.google.com/maps/embed',
+  '/dances/salsa/videos': 'https://www.youtube-nocookie.com/embed/',
+};
 
 // The pages that depend on the feature switch. `heading` is what proves the
 // page rendered under the policy, and that it is the right page and not a blank
@@ -106,10 +123,9 @@ const ADMIN_ATTENDANCE_PATH = '/admin/attendance';
 // The terms page is static, like the privacy notice.
 const TERMS_PATH = '/terms';
 const TERMS_HEADING = 'Términos y condiciones';
-// A single class's page. It reads only the public catalog, and the (fake)
-// catalog read is aborted here, so with the feature on it shows the catalog's
-// error state, which has no heading: what it proves is that the page loads no
-// supabase-js and breaks no policy.
+// A single class's page. The catalog holds no such class here, so it says the
+// class is gone. The page starts a session on mount, to sign a member up as
+// themselves, so it loads supabase-js by design.
 const SINGLE_CLASS_PATH = '/single-classes/00000000-0000-4000-8000-000000000000';
 
 // The privacy notice goes before the login page: the login page's retries of a
@@ -142,7 +158,7 @@ const VARIANTS = [
       { path: PRIVACY_PATH, heading: PRIVACY_HEADING, usesBackend: false },
       { path: CONFIRM_PATH, heading: CONFIRM_HEADING, usesBackend: false },
       { path: TERMS_PATH, heading: TERMS_HEADING, usesBackend: false },
-      { path: SINGLE_CLASS_PATH, heading: null, usesBackend: false },
+      { path: SINGLE_CLASS_PATH, heading: 'Clase suelta', usesBackend: true },
       { path: '/login', heading: 'Ingresar', usesBackend: true },
       // No session is stored, so the account page starts one (it loads supabase-js
       // by design) and sends the visitor to the login page.
@@ -157,24 +173,19 @@ const VARIANTS = [
   },
 ];
 
-function publicRoutes() {
-  const academy = JSON.parse(readFileSync(ACADEMY_JSON, 'utf8'));
-  const [teacher] = academy.teachers;
-  const [genre] = academy.genres;
-  assert.ok(teacher?.id, 'academy.json debería traer al menos un profesor');
-  assert.ok(genre?.id, 'academy.json debería traer al menos un género');
-
-  return [
-    '/',
-    '/teachers',
-    `/teachers/${teacher.id}`,
-    '/dances',
-    `/dances/${genre.id}/videos`,
-    '/schedules',
-    '/contact',
-    '/esta-direccion-no-existe',
-  ];
-}
+const PUBLIC_ROUTES = [
+  '/',
+  '/teachers',
+  '/teachers/ana',
+  '/dances',
+  '/dances/salsa/videos',
+  '/schedules',
+  '/contact',
+  '/esta-direccion-no-existe',
+];
+// The page of a style offers its courses and packages, and packages are read
+// through supabase-js.
+const PUBLIC_ROUTES_WITH_BACKEND = ['/dances/salsa/videos'];
 
 // The files of a build whose text contains the marker.
 function chunksContaining(outDir, marker) {
@@ -193,7 +204,10 @@ async function visitRoutes(browser, baseUrl, variant, routes, supabaseChunks) {
   // Those that use the backend by design are not held to the "no backend
   // request" check.
   const visits = [
-    ...routes.map((path) => ({ path, usesBackend: false })),
+    ...routes.map((path) => ({
+      path,
+      usesBackend: Boolean(variant.supabaseOrigin) && PUBLIC_ROUTES_WITH_BACKEND.includes(path),
+    })),
     ...variant.featureRoutes,
   ];
   let visit = { path: '', usesBackend: false };
@@ -206,7 +220,13 @@ async function visitRoutes(browser, baseUrl, variant, routes, supabaseChunks) {
   });
 
   // Nothing leaves the machine; whatever is aborted is still seen by 'request'.
-  await context.route((url) => url.origin !== origin, (request) => request.abort());
+  await context.route((url) => url.origin !== origin, (route) => {
+    const { origin: target, pathname } = new URL(route.request().url());
+    const rows = target === variant.supabaseOrigin && publicRowsOf(route.request(), pathname);
+    return rows
+      ? route.fulfill({ json: rows, headers: { 'access-control-allow-origin': '*' } })
+      : route.abort();
+  });
 
   page.on('console', (message) => {
     if (message.type() === 'error' && /content security policy/i.test(message.text())) {
@@ -219,7 +239,7 @@ async function visitRoutes(browser, baseUrl, variant, routes, supabaseChunks) {
     }
     const { origin: target, pathname } = new URL(request.url());
     if (variant.supabaseOrigin && target === variant.supabaseOrigin
-      && !isCatalogRead(request, pathname)) {
+      && !publicRowsOf(request, pathname)) {
       problems.push(`${visit.path}: pidió ${request.url()} sin una sesión guardada.`);
     }
     if (target === origin && supabaseChunks.some((chunk) => pathname.endsWith(chunk))) {
@@ -242,6 +262,17 @@ async function visitRoutes(browser, baseUrl, variant, routes, supabaseChunks) {
         await page.getByRole('heading', { level: 1, name: next.heading }).waitFor({ timeout: 10000 });
       } catch {
         problems.push(`${next.path}: la página no mostró el encabezado "${next.heading}".`);
+      }
+    }
+    if (variant.supabaseOrigin && FRAMES[next.path]) {
+      try {
+        // A frame loads when it comes into view, and only then the policy speaks.
+        // eslint-disable-next-line no-await-in-loop
+        await page.locator(`iframe[src^="${FRAMES[next.path]}"]`).first().scrollIntoViewIfNeeded({ timeout: 10000 });
+        // eslint-disable-next-line no-await-in-loop
+        await page.waitForLoadState('networkidle');
+      } catch {
+        problems.push(`${next.path}: la página no mostró el marco de ${FRAMES[next.path]}.`);
       }
     }
     // eslint-disable-next-line no-await-in-loop
@@ -305,7 +336,6 @@ async function checkVariant(browser, variant, routes) {
 }
 
 async function main() {
-  const routes = publicRoutes();
   const problems = [];
   let browser = null;
 
@@ -313,7 +343,7 @@ async function main() {
     browser = await chromium.launch();
     for (const variant of VARIANTS) {
       // eslint-disable-next-line no-await-in-loop
-      const found = await checkVariant(browser, variant, routes);
+      const found = await checkVariant(browser, variant, PUBLIC_ROUTES);
       found.forEach((problem) => problems.push(`[${variant.name}] ${problem}`));
     }
   } catch (cause) {

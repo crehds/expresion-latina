@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 
-import { studio, whatsappLink } from '../../../data';
+import { useContent } from '../../../features/catalog/composition/ContentProvider';
 
 import '../css/info.css';
 
@@ -18,10 +18,18 @@ Row.propTypes = {
   children: PropTypes.node.isRequired,
 };
 
+/**
+ * The account a profile link points at, as the network writes it: "academia.peru". None for a
+ * link without one, such as Facebook's /profile.php?id=… and /people/….
+ */
+const accountOf = (url) => /^\/(?!profile\.php)([^/]+)\/?$/.exec(new URL(url).pathname)?.[1];
+
 function Info() {
   const {
-    address, email, social, whatsapp,
-  } = studio;
+    studio: {
+      address, email, social, whatsapp,
+    }, whatsappLink,
+  } = useContent();
 
   return (
     <section className="info" aria-labelledby="contact-info">
@@ -49,14 +57,14 @@ function Info() {
         {social?.instagram && (
           <Row label="Instagram">
             <a className="text-md info__link" href={social.instagram} target="_blank" rel="noreferrer">
-              expresionlatina.peru
+              {accountOf(social.instagram) || 'Instagram'}
             </a>
           </Row>
         )}
         {social?.facebook && (
           <Row label="Facebook">
             <a className="text-md info__link" href={social.facebook} target="_blank" rel="noreferrer">
-              expresionlatina.peru
+              {accountOf(social.facebook) || 'Facebook'}
             </a>
           </Row>
         )}

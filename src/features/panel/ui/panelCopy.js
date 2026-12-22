@@ -90,6 +90,8 @@ export const SEE_RENTALS = 'Ver alquileres';
 export const MONTH_RENT = 'Alquileres del mes';
 export const COLLECTED = 'Cobrado';
 export const OWED = 'Falta cobrar';
+export const WITHOUT_REFUNDS = 'Sin contar lo devuelto';
+export const REFUNDED_TO_RENTERS = 'Devuelto a arrendatarios';
 export const datesCount = (n) => count(n, 'fecha', 'fechas');
 export const rentersCount = (n) => count(n, 'arrendatario', 'arrendatarios');
 

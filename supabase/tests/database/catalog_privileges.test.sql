@@ -308,6 +308,20 @@ select is(
         ('public', 'news', 'authenticated', 'INSERT'),
         ('public', 'news', 'authenticated', 'UPDATE'),
         ('public', 'news', 'authenticated', 'DELETE'),
+        -- Site content (20261226120000_site_content.sql): anyone reads, only the admin
+        -- writes; nobody adds or deletes the studio's row, and what a video lets the
+        -- admin write is by column (check 8).
+        ('public', 'studio', 'anon', 'SELECT'),
+        ('public', 'studio', 'authenticated', 'SELECT'),
+        ('public', 'studio', 'authenticated', 'UPDATE'),
+        ('public', 'videos', 'anon', 'SELECT'),
+        ('public', 'videos', 'authenticated', 'SELECT'),
+        ('public', 'videos', 'authenticated', 'DELETE'),
+        ('public', 'reviews', 'anon', 'SELECT'),
+        ('public', 'reviews', 'authenticated', 'SELECT'),
+        ('public', 'reviews', 'authenticated', 'INSERT'),
+        ('public', 'reviews', 'authenticated', 'UPDATE'),
+        ('public', 'reviews', 'authenticated', 'DELETE'),
         -- Teacher replacements (20261218130000_class_replacements.sql): public like
         -- the cancellations, the schedule names the replacement; only the admin
         -- writes, and only the admin reads or writes the internal notes.
@@ -331,6 +345,12 @@ select is(
         ('public', 'class_cancellation_reasons', 'authenticated', 'DELETE'),
         -- Reasons of a class change (20261223120000_class_change_reasons.sql): admin only, read only.
         ('public', 'class_change_reasons', 'authenticated', 'SELECT'),
+        -- Rental changes (20261225140000_rental_changes.sql): admin only; the old
+        -- dates are written through admin_postpone_rental.
+        ('public', 'rental_postponements', 'authenticated', 'SELECT'),
+        ('public', 'rental_agreements', 'authenticated', 'SELECT'),
+        ('public', 'rental_agreements', 'authenticated', 'INSERT'),
+        ('public', 'rental_agreements', 'authenticated', 'DELETE'),
         -- Teacher payments (20261222120000_teacher_payments.sql): admin only.
         ('public', 'teacher_payments', 'authenticated', 'SELECT'),
         ('public', 'teacher_payments', 'authenticated', 'INSERT'),
@@ -506,6 +526,8 @@ select is(
         -- checks private.is_admin ().
         ('public', 'admin_panel_pending', 'authenticated'),
         ('public', 'admin_panel_money', 'authenticated'),
+        -- Rental changes (20261225140000_rental_changes.sql).
+        ('public', 'admin_postpone_rental', 'authenticated'),
         ('public', 'admin_panel_absences', 'authenticated')
     )
     select count(*)::int
@@ -629,6 +651,18 @@ select is(
         ('public', 'paid_periods', 'ends_on', 'authenticated', 'INSERT'),
         ('public', 'paid_periods', 'starts_on', 'authenticated', 'UPDATE'),
         ('public', 'paid_periods', 'ends_on', 'authenticated', 'UPDATE'),
+        -- Videos: asset_key is written by migrations only.
+        ('public', 'videos', 'id', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'title', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'youtube_id', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'genre_id', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'teacher_id', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'position', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'title', 'authenticated', 'UPDATE'),
+        ('public', 'videos', 'youtube_id', 'authenticated', 'UPDATE'),
+        ('public', 'videos', 'genre_id', 'authenticated', 'UPDATE'),
+        ('public', 'videos', 'teacher_id', 'authenticated', 'UPDATE'),
+        ('public', 'videos', 'position', 'authenticated', 'UPDATE'),
         ('public', 'attendance_confirmations', 'class_date', 'authenticated', 'INSERT'),
         ('public', 'attendance_confirmations', 'start_time', 'authenticated', 'INSERT'),
         ('public', 'attendance_confirmations', 'end_time', 'authenticated', 'INSERT'),

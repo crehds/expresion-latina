@@ -1,8 +1,6 @@
 /**
- * The id a new genre or teacher gets from its name: the same rule as the
- * workbook importer (scripts/data/build-academy.mjs toSlug), so ids created in
- * the admin panel look like the ones the workbook produced, and the catalog
- * tables' slug CHECK accepts them.
+ * The id a new genre or teacher gets from its name, as the catalog tables' slug
+ * CHECK accepts it.
  *
  * @param {string} name
  * @returns {string} '' when the name has no letters or digits

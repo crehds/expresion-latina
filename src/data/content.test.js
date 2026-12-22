@@ -52,6 +52,56 @@ describe('createContent', () => {
     expect(content.cancelledSingleClasses).toEqual([cancelled]);
   });
 
+  describe('videos', () => {
+    const video = (id, place = {}) => ({
+      id, title: id, assetKey: 'video_corto.mp4', genreId: null, teacherId: null, ...place,
+    });
+    const content = createContent({
+      ...fixture,
+      videos: [video('reel'), video('of-genre', { genreId: 'salsa' }), video('of-teacher', { teacherId: 'mishel' }), video('of-gone', { genreId: 'gone' })],
+    });
+    const ids = (videos) => videos.map(({ id }) => id);
+
+    it('gives a genre and a teacher their own', () => {
+      expect(ids(content.getVideosByGenreId('salsa'))).toEqual(['of-genre']);
+      expect(ids(content.getVideosByTeacherId('mishel'))).toEqual(['of-teacher']);
+      expect(content.getVideosByGenreId('bachata')).toEqual([]);
+    });
+
+    // A genre page with no footage of its own shows these, so it is never an empty box.
+    it('keeps the ones of neither a genre nor a teacher as the academy\'s own', () => {
+      expect(ids(content.getAcademyVideos())).toEqual(['reel']);
+    });
+
+    it('resolves a file of the site to its address, and a YouTube video to its frame', () => {
+      expect(content.videos[0].src).toMatch(/video_corto.*\.mp4/);
+
+      const [youtube] = createContent({
+        ...fixture, videos: [{ ...video('yt'), assetKey: null, youtubeId: 'AbCdEf12345' }],
+      }).videos;
+      expect(youtube.src).toBe('https://www.youtube-nocookie.com/embed/AbCdEf12345');
+    });
+  });
+
+  describe('teacher photos', () => {
+    const imageOf = (fields) => createContent({
+      ...fixture, teachers: [{ id: 'mary', name: 'Mary Sol', ...fields }],
+    }).teachers[0].image;
+
+    beforeEach(() => {
+      vi.stubEnv('VITE_SUPABASE_URL', 'https://abc.supabase.co');
+      vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('shows the uploaded photo, else the one in the repository, else none', () => {
+      expect(imageOf({ photoPath: 'uuid.jpg', imageKey: 'ladies_mary.jpg' }))
+        .toBe('https://abc.supabase.co/storage/v1/object/public/teacher-photos/uuid.jpg');
+      expect(imageOf({ photoPath: null, imageKey: 'ladies_mary.jpg' })).toMatch(/ladies_mary.*\.jpg/);
+      expect(imageOf({ photoPath: null, imageKey: null })).toBeUndefined();
+    });
+  });
+
   it('keeps classGenres free of rehearsals', () => {
     const content = createContent({
       ...fixture,

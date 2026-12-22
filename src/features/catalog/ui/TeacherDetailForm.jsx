@@ -2,21 +2,25 @@
  * The editable sections of a teacher's page (S15): Datos, Géneros, Logros and Redes,
  * in one "Perfil" card saved together from its footer (odd/tasks/admin-polish S8).
  * `onSave(input, genreIds)` resolves to a result; a failure shows the fixed message
- * of its code. Nothing is sent until the fields pass `validateTeacher`.
+ * of its code. Nothing is sent until the fields pass `validateTeacher`. The input
+ * carries the `photo` only when it changed, already reduced.
  * The genres are chips: the order they are chosen in is the order they are saved in.
  */
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 
 import {
-  Button, Card, ChipGroup, Field,
+  Button, Card, ChipGroup, Field, FileDrop, useAdminBar,
 } from '../../../components';
+import { teacherPhoto } from '../../../data/assets';
+import toJpeg from '../../../shared/toJpeg';
 import { toTeacherInput, validateTeacher } from './TeachersAdminRules';
 import {
   ACHIEVEMENTS_LABEL, ACHIEVEMENT_TITLE_LABEL, ACHIEVEMENT_YEAR_LABEL, ADD_ACHIEVEMENT, BIO_LABEL,
-  BIRTH_DATE_LABEL, DATA_SECTION, FACEBOOK_LABEL, GENRES_HINT, GENRES_LABEL, INSTAGRAM_LABEL,
-  NAME_LABEL, NETWORKS_SECTION, PROFILE_SECTION, REMOVE_ROW, SAVE, SAVED, SAVING, SHORT_NAME_LABEL,
-  TIKTOK_LABEL, saveErrorMessage,
+  BIRTH_DATE_LABEL, CURRENT_PHOTO, DATA_SECTION, DROP_PHOTO, FACEBOOK_LABEL, GENRES_HINT,
+  GENRES_LABEL, INSTAGRAM_LABEL, NAME_LABEL, NETWORKS_SECTION, PHOTO_HINT, PHOTO_LABEL,
+  PHOTO_UNREADABLE, PICK_PHOTO, PROFILE_SECTION, REMOVE_PHOTO, REMOVE_ROW, SAVE, SAVED, SAVING,
+  SHORT_NAME_LABEL, TIKTOK_LABEL, saveErrorMessage,
 } from './teachersAdminCopy';
 
 import './css/teacher-detail.css';
@@ -52,9 +56,13 @@ export default function TeacherDetailForm({
 }) {
   const [values, setValues] = useState(() => initialValues(teacher));
   const [genreIds, setGenreIds] = useState(initialGenreIds);
+  // A chosen file, `null` when the current photo is to go, `undefined` when it stays.
+  const [photo, setPhoto] = useState(undefined);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState({ kind: '', text: '' });
   const [saving, setSaving] = useState(false);
+  const onPhone = useAdminBar();
+  const currentPhoto = teacherPhoto(photo === null ? null : teacher.photo_path, teacher.image_key);
 
   const setField = (field, value) => setValues((previous) => ({ ...previous, [field]: value }));
   const setRow = (index, field, value) => setValues((previous) => ({
@@ -73,8 +81,19 @@ export default function TeacherDetailForm({
       return;
     }
     setSaving(true);
-    const result = await onSave(toTeacherInput(values), genreIds);
+    let newPhoto = photo;
+    if (photo) {
+      try {
+        newPhoto = await toJpeg(photo);
+      } catch {
+        setSaving(false);
+        setMessage({ kind: 'alert', text: PHOTO_UNREADABLE });
+        return;
+      }
+    }
+    const result = await onSave({ ...toTeacherInput(values), photo: newPhoto }, genreIds);
     setSaving(false);
+    if (result.ok) setPhoto(undefined);
     setMessage(result.ok
       ? { kind: 'status', text: SAVED }
       : { kind: 'alert', text: saveErrorMessage(result.code) });
@@ -112,6 +131,25 @@ export default function TeacherDetailForm({
         )}
       >
         <Section title={DATA_SECTION}>
+          <FileDrop
+            // A saved photo empties the field, so the next one starts from none.
+            key={teacher.photo_path}
+            label={PHOTO_LABEL}
+            prompt={onPhone ? PICK_PHOTO : DROP_PHOTO}
+            hint={PHOTO_HINT}
+            types={['image/jpeg', 'image/png', 'image/webp']}
+            onChoose={(file) => setPhoto(file ?? undefined)}
+          >
+            {currentPhoto && (
+              <div className="file-drop__current">
+                <img className="teacher-detail__photo" src={currentPhoto} alt="" />
+                <span className="teacher-detail__photo-text">{CURRENT_PHOTO}</span>
+                {teacher.photo_path && photo === undefined && (
+                  <Button size="sm" aria-label={REMOVE_PHOTO} onClick={() => setPhoto(null)}>{REMOVE_ROW}</Button>
+                )}
+              </div>
+            )}
+          </FileDrop>
           {input('name', NAME_LABEL)}
           {input('shortName', SHORT_NAME_LABEL)}
           {input('birthDate', BIRTH_DATE_LABEL)}
@@ -199,7 +237,11 @@ export default function TeacherDetailForm({
 }
 
 TeacherDetailForm.propTypes = {
-  teacher: PropTypes.shape({ id: PropTypes.string.isRequired }).isRequired,
+  teacher: PropTypes.shape({
+    id: PropTypes.string.isRequired,
+    photo_path: PropTypes.string,
+    image_key: PropTypes.string,
+  }).isRequired,
   teachers: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string.isRequired })).isRequired,
   genres: PropTypes.arrayOf(PropTypes.shape({
     id: PropTypes.string.isRequired, name: PropTypes.string.isRequired,

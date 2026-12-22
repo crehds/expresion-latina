@@ -52,6 +52,20 @@
   background: var(--accent-strong);
   color: var(--text-on-accent);
   font-size: 3.2rem;
+  object-fit: cover;
+}
+
+.teacher-detail__photo {
+  flex: none;
+  width: 7.2rem;
+  height: 7.2rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.teacher-detail__photo-text {
+  flex: 1;
 }
 
 .teacher-detail__card-name,

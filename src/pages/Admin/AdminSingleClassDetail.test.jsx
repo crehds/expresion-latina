@@ -324,7 +324,7 @@ describe('AdminSingleClassDetail: postponing a class', () => {
   it('moves the class with its sign-ups, after asking the room', async () => {
     const { singleClassesAdmin } = setup();
     const form = await openPostpone();
-    expect(within(form).getByText('Sigue en el Salón principal.')).toBeInTheDocument();
+    expect(within(form).getByText('Sigue en Salón principal.')).toBeInTheDocument();
     expect(within(form).getByText('Las 4 inscripciones y sus pagos pasan a la nueva fecha.')).toBeInTheDocument();
     expect(within(form).getByText('Si alguien que pagó no puede ir, registra después lo que acuerden: su lugar queda libre. El enlace de la clase avisa que cambió de fecha.')).toBeInTheDocument();
     await send(form);

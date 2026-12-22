@@ -4,7 +4,7 @@
  * "Clases que cambiaron: a quién avisar". This pins the whole path, from the catalog
  * rows to the comparison the page makes.
  */
-import academy from '../../../data/academy.json';
+import academy from '../../../data/__fixtures__/academy.json';
 import { readyContent } from '../../catalog/composition/ContentProvider';
 import rowsToAcademy from '../../catalog/domain/academyRows';
 import { expectedOccurrenceKeys, flagScheduleMismatch } from './scheduleMatch';
@@ -46,7 +46,7 @@ const confirmation = (classDate) => ({
 });
 
 function compare(classCancellations) {
-  // The same composition as ContentProvider: the static content, then the mapped rows.
+  // The fixture's content, with the schedule of the mapped rows.
   const mapped = rowsToAcademy(rows(classCancellations), { today: TODAY, days: academy.days });
   const { getSessionsForDate } = readyContent({ ...academy, ...mapped });
   const expected = expectedOccurrenceKeys(getSessionsForDate, TODAY, NEXT_WEEK);

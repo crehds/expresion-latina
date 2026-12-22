@@ -2,7 +2,7 @@
  * The door between the public site and the catalog tables in Supabase (S2, S11):
  * genres, teachers, the holidays, the rooms, the courses, their cycles, the
  * weekly slots of each cycle, the cancelled dates, the replaced teachers, the rental blocks and
- * the single classes.
+ * the single classes; and the site content beside them: the studio, the videos and the reviews.
  * Anyone can read them; nothing here writes.
  *
  * `createCatalogAdapter(fetchRows)` takes the reader of one public table
@@ -19,8 +19,8 @@ import { fail, ok, toResultCode } from '../../../shared/backend/resultCodes';
 
 // Result key, table and the columns read. Each table answers on its own request.
 const TABLES = [
-  ['genres', 'genres', 'id, name, kind, description, accent_color, video_ids, position'],
-  ['teachers', 'teachers', 'id, name, short_name, image_key, bio, facebook_url, instagram_url, tiktok_url, birth_date, achievements, video_ids, position'],
+  ['genres', 'genres', 'id, name, kind, description, accent_color, position'],
+  ['teachers', 'teachers', 'id, name, short_name, image_key, photo_path, bio, facebook_url, instagram_url, tiktok_url, birth_date, achievements, position'],
   ['teacherGenres', 'teacher_genres', 'teacher_id, genre_id, position'],
   ['holidays', 'holidays', 'day, name'],
   ['courses', 'courses', 'id, genre_id, teacher_id, room_id, level, note, starts_on, ends_on'],
@@ -43,6 +43,10 @@ const TABLES = [
   // The cancelled ones, for whoever opens their link; the reason is admin only
   // (odd/tasks/single-class-rental-changes S1).
   ['cancelledSingleClasses', 'cancelled_single_classes', 'id, name, day, starts_at, ends_at'],
+  // The site content (odd/tasks/site-content-db S1): the studio is one row.
+  ['studio', 'studio', 'name, address, city, country, whatsapp, email, facebook_url, instagram_url, map_embed_url'],
+  ['videos', 'videos', 'id, title, asset_key, youtube_id, genre_id, teacher_id, position'],
+  ['reviews', 'reviews', 'id, author, body, source, source_url, position'],
 ];
 
 export function createCatalogAdapter(fetchRows) {

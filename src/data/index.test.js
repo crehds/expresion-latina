@@ -1,7 +1,8 @@
-import academy from './academy.json';
-import {
-  ageFrom,
-  days,
+import academy from './__fixtures__/academy.json';
+import createContent, { ageFrom } from './content';
+import { days } from './index';
+
+const {
   classGenres,
   genres,
   getDayByWeekday,
@@ -9,12 +10,9 @@ import {
   getGenreBySlug,
   getTeacherById,
   getTeachersByGenreId,
-  getAcademyVideos,
-  getVideosByGenreId,
   studio,
   teachers,
-  uniqueById,
-} from './index';
+} = createContent({ ...academy, days });
 
 describe('academy data layer', () => {
   // This codebase carried three hardcoded day arrays, two of them ordered
@@ -98,95 +96,11 @@ describe('academy data layer', () => {
     });
   });
 
-  describe('videos', () => {
-    it('returns an empty list for a genre with no videos attached', () => {
-      expect(getVideosByGenreId('salsa')).toEqual([]);
-    });
-  });
-
-  /*
-   * The guard that used to be repeated at every call site. Three components
-   * link to WhatsApp, the schema allows a studio without one, and each copy of
-   * the check was a chance to forget it and take a route down mid-render.
-   */
-  /*
-   * The importer fills BOTH links for a teacher's own video: buildTeachers
-   * sets teacher.videoIds while buildTeacherVideo sets teacherId on the same
-   * record. So every imported teacher video arrives on both of the two routes
-   * this lookup unions, and the panel renders whatever it returns.
-   *
-   * No committed teacher carries videoIds today, so nothing exercised the
-   * union until here.
-   */
-  /*
-   * The helper the two video lookups share. Its contract is only observable
-   * here: a duplicate id never reaches it through academy.json, because
-   * indexById collapses those upstream, so the union can only diverge if one
-   * route starts transforming its results.
-   */
-  describe('uniqueById', () => {
-    it('keeps the first entry for an id, as the lookups promise', () => {
-      const listed = { id: 'shared', title: 'Listed' };
-      const claimed = { id: 'shared', title: 'Claimed' };
-
-      expect(uniqueById([listed, claimed])).toEqual([listed]);
-    });
-
-    it('keeps everything with an id of its own', () => {
-      const first = { id: 'a' };
-      const second = { id: 'b' };
-
-      expect(uniqueById([first, second])).toEqual([first, second]);
-    });
-
-    it('preserves the order it was given', () => {
-      expect(uniqueById([{ id: 'b' }, { id: 'a' }, { id: 'b' }]).map((e) => e.id))
-        .toEqual(['b', 'a']);
-    });
-  });
-
-  describe('getVideosByTeacherId with both links set', () => {
-    async function lookupDoubleLinked() {
-      vi.resetModules();
-      vi.doMock('./academy.json', () => ({
-        default: {
-          ...academy,
-          teachers: [{
-            id: 'mishel', name: 'Mishel', genreIds: [], videoIds: ['video-mishel'],
-          }],
-          videos: [{
-            id: 'video-mishel',
-            title: 'Mishel',
-            genreId: null,
-            teacherId: 'mishel',
-            assetKey: null,
-            externalUrl: 'https://example.test/mishel.mp4',
-          }],
-        },
-      }));
-
-      const mod = await import('./index');
-      vi.doUnmock('./academy.json');
-
-      return mod.getVideosByTeacherId('mishel');
-    }
-
-    it('returns the video once, not once per link', async () => {
-      expect(await lookupDoubleLinked()).toHaveLength(1);
-    });
-
-    it('returns the video the links point at', async () => {
-      const [video] = await lookupDoubleLinked();
-
-      expect(video.id).toBe('video-mishel');
-    });
-  });
-
   /*
    * Four decision points and nothing asserted any of them. The value is only
    * observable as teachers[].age, printed in the panel as "<n> años", and it
-   * is computed once at module load from the real clock — so a wrong branch
-   * produces a plausible number that nothing contradicts.
+   * is computed from the real clock when the content is built — so a wrong
+   * branch produces a plausible number that nothing contradicts.
    *
    * The reference date is passed in, which is what makes every case below
    * deterministic rather than a function of the day the suite runs.
@@ -233,69 +147,6 @@ describe('academy data layer', () => {
     });
   });
 
-  /*
-   * The academy's own reel: the footage that belongs to the school rather
-   * than to one style or one teacher. A genre page with no footage of its
-   * own shows these, so the page is never an empty box.
-   *
-   * Every case injects its videos. The first version asserted greater-than-
-   * zero against the committed academy.json, which the importer regenerates
-   * wholesale: retiring the reel, or the ladies footage the companion case
-   * needed, would have turned them red with no code change. The suite was
-   * already mocking the data module a few cases below for exactly this.
-   */
-  describe('getAcademyVideos', () => {
-    const REEL = {
-      id: 'presentacion', title: 'Presentación', genreId: null, teacherId: null, assetKey: null, externalUrl: 'https://example.test/reel.mp4',
-    };
-    const OF_A_GENRE = {
-      id: 'ladies-latinas', title: 'Ladies latinas', genreId: 'ladies', teacherId: null, assetKey: null, externalUrl: 'https://example.test/ladies.mp4',
-    };
-    const OF_A_TEACHER = {
-      id: 'video-mishel', title: 'Mishel', genreId: null, teacherId: 'mishel', assetKey: null, externalUrl: 'https://example.test/mishel.mp4',
-    };
-
-    async function reelFrom(videoList) {
-      vi.resetModules();
-      vi.doMock('./academy.json', () => ({
-        default: { ...academy, videos: videoList },
-      }));
-
-      const mod = await import('./index');
-      vi.doUnmock('./academy.json');
-
-      return mod.getAcademyVideos();
-    }
-
-    it('returns the video tied to neither a genre nor a teacher', async () => {
-      const reel = await reelFrom([REEL, OF_A_GENRE, OF_A_TEACHER]);
-
-      expect(reel.map((video) => video.id)).toEqual(['presentacion']);
-    });
-
-    it('leaves out a video that belongs to a genre', async () => {
-      const reel = await reelFrom([OF_A_GENRE]);
-
-      expect(reel).toEqual([]);
-    });
-
-    it('leaves out a video that belongs to a teacher', async () => {
-      const reel = await reelFrom([OF_A_TEACHER]);
-
-      expect(reel).toEqual([]);
-    });
-
-    /*
-     * The shipped file must actually carry a reel, because the genre pages
-     * fall back to it. That is a fact about the content rather than about the
-     * predicate, so it is asserted once, on its own, where a failure says
-     * "the academy retired its reel" instead of "the lookup is broken".
-     */
-    it('finds a reel in the published data, which the genre pages rely on', () => {
-      expect(getAcademyVideos().length).toBeGreaterThan(0);
-    });
-  });
-
   describe('the whatsapp link', () => {
     /*
      * The number is fed in rather than read out. An earlier version of the
@@ -304,57 +155,47 @@ describe('academy data layer', () => {
      * data, so it could not fail for any input and said nothing when the
      * studio had no number.
      */
-    async function linkFor(whatsapp) {
-      vi.resetModules();
-      vi.doMock('./academy.json', () => ({
-        default: { ...academy, studio: { ...academy.studio, whatsapp } },
-      }));
+    const linkFor = (whatsapp) => createContent({
+      ...academy, studio: { ...academy.studio, whatsapp },
+    }).whatsappLink;
 
-      const { whatsappLink: link } = await import('./index');
-      vi.doUnmock('./academy.json');
-
-      return link;
-    }
-
-    it('strips the formatting wa.me will not accept', async () => {
-      expect(await linkFor('+51 960 507 583')).toBe('https://wa.me/51960507583');
+    it('strips the formatting wa.me will not accept', () => {
+      expect(linkFor('+51 960 507 583')).toBe('https://wa.me/51960507583');
     });
 
-    it('strips punctuation a workbook is just as likely to carry', async () => {
-      expect(await linkFor('+51 (960) 507-583')).toBe('https://wa.me/51960507583');
+    it('strips punctuation a number is just as likely to carry', () => {
+      expect(linkFor('+51 (960) 507-583')).toBe('https://wa.me/51960507583');
     });
 
-    it('leaves a number that needs no cleaning alone', async () => {
-      expect(await linkFor('51960507583')).toBe('https://wa.me/51960507583');
+    it('leaves a number that needs no cleaning alone', () => {
+      expect(linkFor('51960507583')).toBe('https://wa.me/51960507583');
     });
 
     /*
-     * Not an endorsement of this output — it is the reason normaliseWhatsapp
-     * exists in the importer. This module strips and links whatever it is
-     * given, so a number stored without a country code still builds a wa.me
-     * address nobody can open. Only values that came through an import carry
-     * the fix; a hand-edited academy.json does not, and this pins what the
-     * footer and the hero would render if one ever did.
+     * Not an endorsement of this output: this module strips and links whatever
+     * it is given, so a number without a country code still builds a wa.me
+     * address nobody can open. The studio's form and the database refuse such a
+     * number; this pins what the footer and the hero would render without them.
      */
-    it('still builds an undialable link for a number no import normalised', async () => {
-      expect(await linkFor('960 507 583')).toBe('https://wa.me/960507583');
+    it('still builds an undialable link for a number with no country code', () => {
+      expect(linkFor('960 507 583')).toBe('https://wa.me/960507583');
     });
 
     /*
-     * A cell can be non-empty and still carry no number: a dash, a note, a
+     * A text can be non-empty and still carry no number: a dash, a note, a
      * stray space. Stripping those leaves nothing, and a link to wa.me with
      * no number behind it is the "link to nowhere" the case below is named
      * for — the footer and the hero both branch on this value alone.
      */
     it.each(['-', 'n/a', '   ', 'preguntar por WhatsApp'])(
       'is null for %j, which carries no number at all',
-      async (value) => {
-        expect(await linkFor(value)).toBeNull();
+      (value) => {
+        expect(linkFor(value)).toBeNull();
       },
     );
 
-    it('is null, never a link to nowhere, when the studio has no number', async () => {
-      expect(await linkFor(null)).toBeNull();
+    it('is null, never a link to nowhere, when the studio has no number', () => {
+      expect(linkFor(null)).toBeNull();
     });
   });
 

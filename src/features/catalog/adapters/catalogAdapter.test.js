@@ -22,6 +22,9 @@ const TABLES = {
   }],
   single_class_offers: [{ id: 'k1', name: 'Taller de giros', price: 35 }],
   cancelled_single_classes: [{ id: 'k2', name: 'Bachata sensual' }],
+  studio: [{ name: 'Academia' }],
+  videos: [{ id: 'v1', title: 'Cómo llegar' }],
+  reviews: [{ id: 'r1', author: 'Ana' }],
 };
 
 // Answers each `fetchRows(table, columns)` with the rows of that table, or
@@ -37,7 +40,7 @@ function fakeFetchRows({ failOn = null, error = Object.assign(new Error('private
 }
 
 describe('createCatalogAdapter', () => {
-  it('loads the catalog sources and nothing else', async () => {
+  it('loads the catalog and the site content, and nothing else', async () => {
     const { fetchRows, requests } = fakeFetchRows();
 
     const result = await createCatalogAdapter(fetchRows).loadCatalog();
@@ -59,6 +62,9 @@ describe('createCatalogAdapter', () => {
         rentalBlocks: TABLES.rental_blocks,
         singleClassOffers: TABLES.single_class_offers,
         cancelledSingleClasses: TABLES.cancelled_single_classes,
+        studio: TABLES.studio,
+        videos: TABLES.videos,
+        reviews: TABLES.reviews,
       },
     });
     expect(requests.map(({ table }) => table).sort()).toEqual(Object.keys(TABLES).sort());

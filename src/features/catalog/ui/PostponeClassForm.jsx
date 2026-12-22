@@ -128,7 +128,7 @@ PostponeClassForm.propTypes = {
     reason: PropTypes.shape({}),
   }).isRequired,
   intro: PropTypes.node,
-  /** The room, named in "Sigue en el …". */
+  /** The room, named in "Sigue en …". */
   roomName: PropTypes.string,
   affects: PropTypes.string.isRequired,
   noteOf: PropTypes.func.isRequired,

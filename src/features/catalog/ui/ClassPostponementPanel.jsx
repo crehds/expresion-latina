@@ -84,7 +84,7 @@ ClassPostponementPanel.propTypes = {
     endsAt: PropTypes.string,
     postponement: PropTypes.shape({ id: PropTypes.string, reason: PropTypes.shape({}) }),
   }),
-  /** The course's room, named in "Sigue en el …". */
+  /** The course's room, named in "Sigue en …". */
   roomName: PropTypes.string,
   /** How many plans have this class. */
   enrolled: PropTypes.number.isRequired,

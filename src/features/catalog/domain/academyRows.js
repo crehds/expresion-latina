@@ -1,12 +1,13 @@
 /**
  * Maps the catalog rows of the database to the academy-shaped object the public
  * pages are built from (see `createContent` in src/data/content.js), so the
- * pages and their selectors cannot tell the database from the static file.
+ * pages and their selectors know nothing of tables.
  *
  * Pure: the rows, today's Lima date and the static weekday names come in; the
  * clock is never read here.
  */
 import { addDays, weekdayOf } from '../../../shared/limaCalendar';
+import formatPhone from '../../people/domain/phone';
 import { cycleOn } from './monthRows';
 
 // Today and the seven days after it: the public week (today..+6) and the admin
@@ -18,7 +19,7 @@ const byPosition = (a, b) => a.position - b.position;
 // Postgres prints a `time` as 'HH:MM:SS'; the schedule works in whole minutes.
 const toMinute = (time) => time.slice(0, 5);
 
-// The id the importer gave a slot, e.g. 't1900-2030', so ids match across both sources.
+// The id of a slot, e.g. 't1900-2030'.
 const slotIdOf = (start, end) => `t${start.replace(':', '')}-${end.replace(':', '')}`;
 
 /**
@@ -145,7 +146,8 @@ export function sessionsOnDates(rows, { dates, days, keepMoved = false }) {
  *
  * @param {object} rows `{genres, teachers, teacherGenres, holidays, rooms,
  *   courses, courseCycles, cycleSlots, classCancellations?,
- *   rentalBlocks?, singleClassOffers?, cancelledSingleClasses?}` as the catalog adapter reads them
+ *   rentalBlocks?, singleClassOffers?, cancelledSingleClasses?, studio?, videos?,
+ *   reviews?}` as the catalog adapter reads them
  * @param {{today: string, days: object[]}} context today's Lima date (ISO) and
  *   the static days, which name the weekdays
  */
@@ -157,7 +159,6 @@ export default function rowsToAcademy(rows, { today, days }) {
     kind: genre.kind,
     description: genre.description,
     accentColor: genre.accent_color,
-    videoIds: genre.video_ids,
   }));
 
   const teachers = [...rows.teachers].sort(byPosition).map((teacher) => ({
@@ -165,6 +166,7 @@ export default function rowsToAcademy(rows, { today, days }) {
     name: teacher.name,
     shortName: teacher.short_name,
     imageKey: teacher.image_key,
+    photoPath: teacher.photo_path,
     genreIds: rows.teacherGenres
       .filter((link) => link.teacher_id === teacher.id)
       .sort(byPosition)
@@ -177,7 +179,6 @@ export default function rowsToAcademy(rows, { today, days }) {
     },
     birthDate: teacher.birth_date,
     achievements: teacher.achievements,
-    videoIds: teacher.video_ids,
   }));
 
   const { sessions, timeSlots } = sessionsOnDates(rows, {
@@ -231,9 +232,44 @@ export default function rowsToAcademy(rows, { today, days }) {
     end: toMinute(single.ends_at),
   }));
 
+  // The table holds one row, which nobody can delete.
+  const row = rows.studio?.[0] ?? {};
+  const studio = {
+    name: row.name,
+    address: row.address,
+    city: row.city,
+    country: row.country,
+    whatsapp: formatPhone(row.whatsapp),
+    email: row.email,
+    social: { facebook: row.facebook_url, instagram: row.instagram_url },
+    mapEmbedUrl: row.map_embed_url,
+  };
+
+  const videos = [...rows.videos ?? []].sort(byPosition).map((video) => ({
+    id: video.id,
+    title: video.title,
+    assetKey: video.asset_key,
+    youtubeId: video.youtube_id,
+    genreId: video.genre_id,
+    teacherId: video.teacher_id,
+    position: video.position,
+  }));
+
+  const reviews = [...rows.reviews ?? []].sort(byPosition).map((review) => ({
+    id: review.id,
+    author: review.author,
+    text: review.body,
+    source: review.source,
+    sourceUrl: review.source_url,
+    position: review.position,
+  }));
+
   return {
+    studio,
     genres,
     teachers,
+    videos,
+    reviews,
     sessions,
     timeSlots,
     holidays,

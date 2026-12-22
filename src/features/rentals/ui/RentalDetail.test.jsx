@@ -249,7 +249,7 @@ describe('the rental detail panel', () => {
       });
 
       const dialog = dialogOf('Ana Ruiz');
-      expect(within(dialog).getByText('10 de febrero de 2099, de 10:00 a 12:00')).toBeInTheDocument();
+      expect(within(dialog).getByText('Martes 10 de febrero de 2099, de 10:00 a 12:00')).toBeInTheDocument();
       expect(within(dialog).getByText('S/ 80.00 · Pendiente · falta S/ 50.00')).toBeInTheDocument();
       expect(within(dialog).getByText('Clase abierta')).toBeInTheDocument();
       expect(within(dialog).getByText('Pago en efectivo')).toBeInTheDocument();
@@ -301,7 +301,7 @@ describe('the rental detail panel', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }));
 
       expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-        'No se puede eliminar: tiene pagos registrados. Cancélalo para liberar el horario y conservar sus pagos.',
+        'No se puede eliminar: tiene pagos o acuerdos registrados. Cancélalo para liberar el horario y conservarlos.',
       );
     });
 
@@ -313,7 +313,7 @@ describe('the rental detail panel', () => {
       });
 
       const dialog = dialogOf('Ana Ruiz');
-      expect(dialog).toHaveTextContent('Cancelado · Ruido');
+      expect(dialog).toHaveTextContent('CanceladoMotivo: Ruido');
       await user.click(within(dialog).getByRole('button', { name: 'Restaurar' }));
       expect(services.rentalsAdmin.restoreRental).toHaveBeenCalledWith('rent-future');
 
