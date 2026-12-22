@@ -494,6 +494,17 @@ deleted while the record exists, because delivery 7 counts those classes
 for the teachers' pay. Deploy order: apply this migration before the code
 that reads it (the public pages request `class_replacements`).
 
+`20261225150000_replacement_agreements.sql` adds
+**`admin_record_replacement_agreement`** (admin only): what the academy agrees
+with one person of a replaced class who does not accept the replacement, in the
+same table and with the same four kinds as a cancelled class. Nobody is owed
+one, and it does not change the person's attendance. A plan has one agreement
+per replacement; the plan must have that class (`22023` otherwise). While a
+replacement has agreements it cannot be removed, nor its class cancelled
+(`23503`). A member reads the agreements of their own plans, never the note.
+Deploy order: apply this migration before the code that calls it; the code
+before it keeps working.
+
 ## Teacher payments
 
 `20261222120000_teacher_payments.sql` adds `public.teacher_payments`, admin

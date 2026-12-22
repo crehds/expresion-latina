@@ -498,6 +498,7 @@ select is(
         ('public', 'admin_mark_postponement_miss', 'authenticated'),
         ('public', 'admin_clear_postponement_miss', 'authenticated'),
         ('public', 'admin_record_postponement_agreement', 'authenticated'),
+        ('public', 'admin_record_replacement_agreement', 'authenticated'),
         ('public', 'admin_use_discount', 'authenticated'),
         -- Teacher payments: checks private.is_admin ().
         ('public', 'admin_taught_classes', 'authenticated'),
