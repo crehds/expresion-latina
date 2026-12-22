@@ -54,7 +54,8 @@ export default function ContentProvider({ children }) {
       setState(FAILED);
       return;
     }
-    setState(LOADING);
+    // A page that already shows the content keeps it while it is read again.
+    setState((previous) => (previous.status === 'ready' ? previous : LOADING));
     let result;
     try {
       result = await catalog.loadCatalog();

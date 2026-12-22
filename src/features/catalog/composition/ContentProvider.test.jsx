@@ -129,6 +129,24 @@ describe('ContentProvider', () => {
     expect(result.current.status).toBe('ready');
   });
 
+  // An admin screen reads the content again after a save: the page must not blink.
+  it('keeps the content on the page while it is read again', async () => {
+    let answer;
+    const loadCatalog = vi.fn()
+      .mockResolvedValueOnce({ ok: true, data: ROWS })
+      .mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const { result } = renderHook(() => useContent(), {
+      wrapper: wrapperFor(servicesWith(loadCatalog)),
+    });
+    await act(async () => {});
+
+    act(() => { result.current.retry(); });
+    expect(result.current.status).toBe('ready');
+
+    await act(async () => { answer({ ok: true, data: { ...ROWS, studio: [{ name: 'Otra' }] } }); });
+    expect(result.current.studio.name).toBe('Otra');
+  });
+
   it('is an error when the adapter rejects', async () => {
     const { result } = renderHook(() => useContent(), {
       wrapper: wrapperFor(servicesWith(async () => { throw new Error('boom'); })),
