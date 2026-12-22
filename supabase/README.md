@@ -454,6 +454,11 @@ embed address). The migration also writes the content the site showed that day.
 Deploy order: apply this migration before the code that reads it; without the
 tables the whole catalog fails to load.
 
+`20261226130000_teacher_photos.sql` adds `teachers.photo_path` and the public
+bucket `teacher-photos` (JPG up to 1 MB, admin writes). The site shows the
+uploaded photo, then the one of the repository that `image_key` names, then the
+initials. Same deploy order.
+
 ## Teacher replacements
 
 `20261218130000_class_replacements.sql` adds `public.class_replacements`:
