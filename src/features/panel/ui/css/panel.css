@@ -242,7 +242,8 @@
   color: var(--mustard-100);
 }
 
-.panel-money__note {
+.panel-block__note {
+  margin: 0;
   padding: 1.2rem var(--space-sm);
   border-top: 1px solid var(--surface-border);
 }
@@ -250,9 +251,6 @@
 .panel-table th {
   font-size: 1.3rem;
   font-weight: 600;
-}
-
-.panel-table th {
   white-space: nowrap;
 }
 
@@ -260,6 +258,15 @@
 .panel-table--today th,
 .panel-table--today td {
   padding-inline: 1rem;
+}
+
+/* The first and last columns line up with the block's heading. */
+.panel-table tr > :first-child {
+  padding-inline-start: var(--space-sm);
+}
+
+.panel-table tr > :last-child {
+  padding-inline-end: var(--space-sm);
 }
 
 .panel-table--today .panel-gaps {

@@ -97,6 +97,7 @@ export const ATTENDANCE = 'Asistencia por curso';
 export const ATTENDANCE_LEAD = 'De menor a mayor. Solo clases ya terminadas.';
 export const attendanceCaption = (month) => `Asistencia por curso en ${monthName(month)}`;
 export const NO_CLASSES = 'No hubo clases de cursos en el mes.';
+export const withoutStudents = (n) => `${count(n, 'curso tuvo', 'cursos tuvieron')} clases sin ningún inscrito.`;
 export const COURSE_HEADER = 'Curso';
 export const CLASSES_HEADER = 'Clases';
 export const ABSENCES_HEADER = 'Faltas';

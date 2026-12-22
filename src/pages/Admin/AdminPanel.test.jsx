@@ -172,6 +172,18 @@ describe('AdminPanel', () => {
     expect(await within(block('Clases sueltas por género')).findByText('No hubo clases sueltas en el mes.')).toBeInTheDocument();
   });
 
+  it('counts the courses with classes and nobody enrolled in one line, not in the table', async () => {
+    const summary = (courseId, enrolled) => ({
+      courseId, date: '2026-12-07', startsAt: '19:00', endsAt: '20:30', newDate: null, newEndsAt: null, enrolled, absences: 0,
+    });
+    const summaries = answers([summary('c1', 10), summary('c2', 0), summary('c3', 0)]);
+    renderPage(services({ courseAttendance: { summaries } }));
+
+    const own = block('Asistencia por curso');
+    expect(await within(own).findByText('2 cursos tuvieron clases sin ningún inscrito.')).toBeInTheDocument();
+    expect(within(own).getAllByRole('row')).toHaveLength(2);
+  });
+
   it('keeps the rest of the page when a read fails, and reads it again', async () => {
     const user = userEvent.setup();
     const money = vi.fn(async () => ok(noMoney)).mockResolvedValueOnce({ ok: false, code: 'UNKNOWN' });

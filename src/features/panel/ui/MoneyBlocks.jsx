@@ -60,7 +60,7 @@ export function AcademyBlock({ services, month }) {
               cents={data.teacher.cents}
             />
           </dl>
-          {copy.agreedNote(data) && <p className="panel-money__note panel__muted">{copy.agreedNote(data)}</p>}
+          {copy.agreedNote(data) && <p className="panel-block__note panel__muted">{copy.agreedNote(data)}</p>}
         </>
       )}
     </PanelBlock>

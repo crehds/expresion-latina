@@ -26,16 +26,24 @@ export function CourseAttendanceBlock({ services, month }) {
   );
   return (
     <PanelBlock title={copy.ATTENDANCE} lead={copy.ATTENDANCE_LEAD} block={block} what="la asistencia por curso">
-      {(rows) => (rows.length === 0
-        ? <p className="panel-block__body">{copy.NO_CLASSES}</p>
-        : table(copy.attendanceCaption(month), [
-          { key: 'name', header: copy.COURSE_HEADER, render: (r) => strong(r.name) },
-          { key: 'classes', header: copy.CLASSES_HEADER, align: 'end' },
-          { key: 'absences', header: copy.ABSENCES_HEADER, align: 'end' },
-          {
-            key: 'percent', header: copy.ATTENDANCE_HEADER, align: 'end', render: (r) => strong(copy.percent(r.percent)),
-          },
-        ], rows, (r) => r.courseId))}
+      {(rows) => {
+        const attended = rows.filter((r) => r.percent !== null);
+        const empty = rows.length - attended.length;
+        return (
+          <>
+            {rows.length === 0 && <p className="panel-block__body">{copy.NO_CLASSES}</p>}
+            {attended.length > 0 && table(copy.attendanceCaption(month), [
+              { key: 'name', header: copy.COURSE_HEADER, render: (r) => strong(r.name) },
+              { key: 'classes', header: copy.CLASSES_HEADER, align: 'end' },
+              { key: 'absences', header: copy.ABSENCES_HEADER, align: 'end' },
+              {
+                key: 'percent', header: copy.ATTENDANCE_HEADER, align: 'end', render: (r) => strong(copy.percent(r.percent)),
+              },
+            ], attended, (r) => r.courseId)}
+            {empty > 0 && <p className="panel-block__note panel__muted">{copy.withoutStudents(empty)}</p>}
+          </>
+        );
+      }}
     </PanelBlock>
   );
 }
