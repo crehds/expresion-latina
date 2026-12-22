@@ -17,6 +17,14 @@ const CATALOG = {
   teachers: [{ id: 't-1', name: 'Valeria Montoya Ríos' }],
   holidays: [],
   rooms: [{ id: 'sala-1', name: 'Salón principal' }],
+  // Wednesdays 20:00.
+  cycleSlots: [{
+    id: 'l-1', cycle_id: 'y-1', weekday: 3, starts_at: '20:00:00', ends_at: '21:30:00',
+  }],
+  classCancellations: [{
+    id: 'x-1', course_id: 'k-1', date: '2026-12-16', starts_at: '20:00:00',
+  }],
+  classPostponements: [],
 };
 const KLASS = {
   id: 'c-1',
@@ -39,6 +47,9 @@ const KLASS = {
   owed: 0,
 };
 const HEALTH = { party: 'teacher', label: 'Salud', detail: 'Se lesionó la rodilla.' };
+const DECEMBER = {
+  id: 'y-1', courseId: 'k-1', startsOn: '2026-12-01', endsOn: '2026-12-31', monthlyPrice: 100,
+};
 const REASONS = [
   { id: 'teacher-health', party: 'teacher', label: 'Salud' },
   { id: 'academy-maintenance', party: 'academy', label: 'Mantenimiento del local' },
@@ -91,6 +102,12 @@ function setup({
   const coursesAdmin = {
     listChangeReasons: vi.fn(async () => ok(REASONS)),
     listAgreements: vi.fn(async () => ok([])),
+    listCourses: vi.fn(async () => ok([{
+      id: 'k-1', genreId: 'salsa', level: 'Principiantes', roomId: 'sala-1', endsOn: null,
+    }])),
+    listCycles: vi.fn(async () => ok([DECEMBER])),
+    recordSignupAgreement: vi.fn(async () => ok({ id: 'g-1' })),
+    removeAgreement: vi.fn(async () => ok()),
     ...courses,
   };
   const subscriptionsAdmin = {
@@ -374,6 +391,131 @@ describe('AdminSingleClassDetail: postponing a class', () => {
     await click(await screen.findByRole('button', { name: 'Editar' }));
     const form = await screen.findByRole('form', { name: 'Editar clase suelta' });
     expect(within(form).getByLabelText('Fecha')).toBeEnabled();
+  });
+});
+
+describe('AdminSingleClassDetail: agreements', () => {
+  const CANCELLED = {
+    ...KLASS, cancelledAt: '2026-12-03T15:00:00Z', cancelReason: HEALTH, owed: 1,
+  };
+  const MOVED = {
+    ...KLASS,
+    day: '2026-12-19',
+    startsAt: '16:00',
+    endsAt: '18:00',
+    postponements: [{
+      day: '2026-12-12', startsAt: '19:00', endsAt: '21:00', reason: { party: 'academy', label: 'Mantenimiento del local', detail: null },
+    }],
+  };
+  const agreement = (extra) => ({
+    id: 'g-1', signupId: 's-r', planId: null, kind: 'refund', amount: 35, method: 'transfer', refundedOn: '2026-12-08', note: 'Llamó por teléfono', ...extra,
+  });
+  const show = (klass, agreements, extra = {}) => setup({
+    admin: { get: vi.fn(async () => ok(klass)) },
+    courses: { listAgreements: vi.fn(async () => ok(agreements)) },
+    ...extra,
+  });
+  const row = (name) => within(screen.getByRole('row', { name }));
+  const open = async (name) => {
+    await click(await screen.findByRole('button', { name }));
+    return screen.findByRole('form', { name: 'Registrar acuerdo' });
+  };
+
+  it('says for each person of a cancelled class what was agreed or is still to agree', async () => {
+    show(CANCELLED, [agreement()]);
+    expect(await screen.findByText('Falta por registrar 1 acuerdo')).toBeInTheDocument();
+    expect(screen.getByText('2 personas pagaron · 1 acuerdo registrado')).toBeInTheDocument();
+    expect(screen.getByText('Todas 4 · Pendientes 2 · Confirmadas 2')).toBeInTheDocument();
+    expect(row(/Bruno Salas Vidal/).getByText('Acuerdo por registrar')).toBeInTheDocument();
+    expect(row(/Rosa Huamán Torres/).getByText('Devolución de S/ 35.00 por transferencia, el 8 de diciembre.')).toBeInTheDocument();
+    expect(row(/Rosa Huamán Torres/).getByRole('button', { name: 'Cambiar el acuerdo con Rosa Huamán Torres' })).toHaveTextContent('Cambiar');
+    expect(row(/Ana Quispe/).getByText('No pagó: solo ve el aviso')).toBeInTheDocument();
+    expect(row(/Ana Quispe/).queryByRole('button', { name: /acuerdo/ })).not.toBeInTheDocument();
+    expect(row(/Ana Quispe/).getByRole('button', { name: 'Confirmar el pago de Ana Quispe' })).toBeInTheDocument();
+  });
+
+  it('proposes to return what the person paid and records it for the sign-up', async () => {
+    const { coursesAdmin } = show(CANCELLED, []);
+    const form = await open('Registrar acuerdo con Bruno Salas Vidal');
+    expect(screen.getByText('Bruno Salas Vidal · pagó S/ 35.00')).toBeInTheDocument();
+    expect(screen.getByText('Por la clase anulada del sábado 12 de diciembre de 2026, 19:00.')).toBeInTheDocument();
+    await click(within(form).getByRole('button', { name: /^Devolución/ }));
+    expect(within(form).getByLabelText('Monto devuelto')).toHaveValue('35.00');
+    expect(within(form).getByText('Es lo que pagó. Aparece en sus pagos como devolución.')).toBeInTheDocument();
+    await userEvent.selectOptions(within(form).getByLabelText('Medio'), 'transfer');
+    coursesAdmin.listAgreements.mockResolvedValue(ok([agreement({ signupId: 's-b' })]));
+    await click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+    expect(coursesAdmin.recordSignupAgreement).toHaveBeenCalledWith({
+      signupId: 's-b', kind: 'refund', amount: 35, method: 'transfer', refundedOn: '2026-12-03', note: null,
+    });
+    await waitFor(() => expect(row(/Bruno Salas Vidal/).getByText(/^Devolución de S\/ 35\.00/)).toBeInTheDocument());
+  });
+
+  it('offers a class of a course that still stands, and a discount for any course', async () => {
+    const { coursesAdmin } = show(CANCELLED, []);
+    const form = await open('Registrar acuerdo con Bruno Salas Vidal');
+    expect(within(form).getByRole('button', { name: /^Va a otra clase/ })).toHaveAttribute('aria-pressed', 'true');
+    const choice = within(form).getByRole('option', { name: /miércoles 9 de diciembre, 20:00/ });
+    // The class of the 16th is cancelled.
+    expect(within(form).queryByRole('option', { name: /miércoles 16 de diciembre/ })).not.toBeInTheDocument();
+    await userEvent.selectOptions(within(form).getByLabelText('Clase'), choice);
+    await click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+    expect(coursesAdmin.recordSignupAgreement).toHaveBeenCalledWith({
+      signupId: 's-b', kind: 'makeup', note: null, compensation: { cycleId: 'y-1', firstClass: '2026-12-09', classCount: 1 },
+    });
+    const again = await open('Registrar acuerdo con Bruno Salas Vidal');
+    await click(within(again).getByRole('button', { name: /^Descuento/ }));
+    expect(within(again).getByText('Se descuenta cuando registres su próxima suscripción, a cualquier curso. Si no se inscribe, no se aplica.')).toBeInTheDocument();
+  });
+
+  it('changes an agreement, or removes it after asking', async () => {
+    const { coursesAdmin } = show(CANCELLED, [agreement()], {
+      courses: {
+        listAgreements: vi.fn(async () => ok([agreement()])),
+        removeAgreement: vi.fn()
+          .mockResolvedValueOnce({ ok: false, code: 'IN_USE' })
+          .mockResolvedValueOnce(ok()),
+      },
+    });
+    const form = await open('Cambiar el acuerdo con Rosa Huamán Torres');
+    expect(within(form).getByRole('button', { name: /^Devolución/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(form).getByLabelText('Nota interna (opcional)')).toHaveValue('Llamó por teléfono');
+    await click(screen.getByRole('button', { name: 'Quitar acuerdo' }));
+    const confirm = screen.getByRole('group', { name: 'Confirmar acuerdo' });
+    expect(within(confirm).getByText('¿Quitar el acuerdo con Rosa Huamán Torres?')).toBeInTheDocument();
+    await click(within(confirm).getByRole('button', { name: 'Quitar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta compensación ya tiene faltas');
+    coursesAdmin.listAgreements.mockResolvedValue(ok([]));
+    await click(within(screen.getByRole('group', { name: 'Confirmar acuerdo' })).getByRole('button', { name: 'Quitar' }));
+    expect(coursesAdmin.removeAgreement).toHaveBeenLastCalledWith('g-1');
+    expect(await screen.findByRole('button', { name: 'Registrar acuerdo con Rosa Huamán Torres' })).toBeInTheDocument();
+  });
+
+  it('in a postponed class, says who does not go and that their place is free', async () => {
+    show({ ...MOVED, taken: 17, confirmed: 11 }, [agreement({ kind: 'discount', method: null, refundedOn: null })]);
+    expect(await screen.findByText('Todas 4 · Pendientes 2 · Confirmadas 1 · No van 1')).toBeInTheDocument();
+    expect(row(/Rosa Huamán Torres/).getByText('No va')).toBeInTheDocument();
+    expect(row(/Rosa Huamán Torres/).getByText('Descuento de S/ 35.00 en su próximo pago. Su lugar quedó libre.')).toBeInTheDocument();
+    expect(screen.queryByText('Acuerdo por registrar')).not.toBeInTheDocument();
+    await open('Registrar acuerdo con Bruno Salas Vidal');
+    expect(screen.getByText('Por la clase del sábado 12, postergada al sábado 19 de diciembre de 2026, 16:00, a la que no puede ir. Su lugar queda libre.')).toBeInTheDocument();
+  });
+
+  it('keeps who did not go out of the attendance of a postponed class', async () => {
+    show(MOVED, [agreement()], { now: '2026-12-20T03:00:00Z' });
+    expect(await screen.findByText('Quién vino')).toBeInTheDocument();
+    expect(screen.getByText('1 confirmada')).toBeInTheDocument();
+    expect(row(/Rosa Huamán Torres/).getByText('No va')).toBeInTheDocument();
+    expect(row(/Rosa Huamán Torres/).queryByRole('button', { name: /Marcar falta/ })).not.toBeInTheDocument();
+    expect(row(/Bruno Salas Vidal/).getByRole('button', { name: 'Marcar falta de Bruno Salas Vidal' })).toBeInTheDocument();
+    expect(row(/Bruno Salas Vidal/).getByRole('button', { name: 'Registrar acuerdo con Bruno Salas Vidal' })).toBeInTheDocument();
+  });
+
+  it('reads no agreements for a class that nothing happened to', async () => {
+    const { coursesAdmin } = setup();
+    await screen.findByText('Quedan 2 lugares');
+    expect(coursesAdmin.listAgreements).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /acuerdo/ })).not.toBeInTheDocument();
   });
 });
 

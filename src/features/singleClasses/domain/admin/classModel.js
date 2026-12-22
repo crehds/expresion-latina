@@ -91,19 +91,24 @@ export function formatContact(contact) {
   return match ? `+51 ${match[1]} ${match[2]} ${match[3]}` : contact;
 }
 
+/**
+ * The sign-ups by state. One with an `agreement` no longer goes to the class: it counts only as
+ * `agreed`. `paid` and `unpaid` are the rest, by whether they paid.
+ */
 export function signupCounts(signups) {
   const count = (test) => signups.filter(test).length;
+  const goes = (s) => s.status === 'confirmed' && !s.agreement;
   const pending = count((s) => s.status === 'pending');
-  const confirmed = count((s) => s.status === 'confirmed');
-  const paid = count((s) => s.status === 'confirmed' && s.paid > 0);
+  const confirmed = count(goes);
+  const paid = count((s) => goes(s) && s.paid > 0);
   return {
     all: signups.length,
     pending,
     confirmed,
+    agreed: count((s) => Boolean(s.agreement)),
     expired: count((s) => s.status === 'expired'),
-    absent: count((s) => s.status === 'confirmed' && s.absent),
+    absent: count((s) => goes(s) && s.absent),
     paid,
-    // Whoever still counts on the class and paid nothing.
     unpaid: pending + confirmed - paid,
   };
 }

@@ -8,26 +8,13 @@ import PropTypes from 'prop-types';
 import { useState } from 'react';
 
 import { Button, SlideOver, SlideOverActions } from '../../../components';
-import { RESULT_CODES } from '../../../shared/backend/resultCodes';
-import { METHOD_LABEL } from '../../subscriptions/ui/subscriptionsCopy';
 import AgreementForm from './AgreementForm';
+import RemoveAgreement from './RemoveAgreement';
 import {
-  AGREEMENTS, AGREEMENT_STATES, CHANGE_AGREEMENT, CONFIRM_REMOVE_AGREEMENT, MAKEUP_BUTTON,
-  REGISTER_AGREEMENT, REMOVE_AGREEMENT, REMOVE_AGREEMENT_QUESTION, CANCEL, affectedSummary,
-  COMPENSATION_IN_USE, MISS_NOTE, dayMonth, errorMessage, longClassLabel, postponedAgreementFor,
-  postponedSubtitle, postponedSummary, reasonLine,
+  AGREEMENTS, AGREEMENT_STATES, CHANGE_AGREEMENT, MAKEUP_BUTTON, MISS_NOTE, REGISTER_AGREEMENT,
+  REMOVE_AGREEMENT, affectedSummary, agreementLine, cancelledAgreementFor, longClassLabel,
+  postponedAgreementFor, postponedSubtitle, postponedSummary, reasonLine,
 } from './coursesAdminCopy';
-
-const money = (n) => `S/ ${n.toFixed(2)}`;
-
-/** What was agreed, in one line. */
-function agreementLine(a) {
-  if (a.kind === 'refund') {
-    return `Devolución de ${money(a.amount)} por ${METHOD_LABEL[a.method].toLowerCase()}, el ${dayMonth(a.refundedOn)}.`;
-  }
-  if (a.kind === 'discount') return `Descuento de ${money(a.amount)} en su próximo pago.`;
-  return a.kind === 'makeup' ? 'Recupera en otro horario.' : 'Clases sin costo.';
-}
 
 export default function CancellationAgreementsPanel({
   cancellation = null, postponed = false, rows, courses, holidays, today, skipClasses,
@@ -36,7 +23,6 @@ export default function CancellationAgreementsPanel({
   // `{ row, agreement }` while the form is open.
   const [editing, setEditing] = useState(null);
   const [removing, setRemoving] = useState(null);
-  const [message, setMessage] = useState(null);
 
   const counts = {
     shifted: rows.filter((r) => r.state === 'shifted').length,
@@ -44,24 +30,19 @@ export default function CancellationAgreementsPanel({
     pending: rows.filter((r) => r.state === 'pending').length,
   };
 
+  const record = (args) => {
+    const { id } = cancellation;
+    const { planId } = editing.row;
+    return postponed
+      ? coursesAdmin.recordPostponementAgreement({ postponementId: id, planId, ...args })
+      : coursesAdmin.recordAgreement({ cancellationId: id, planId, ...args });
+  };
   const saved = async () => {
     setEditing(null);
     await onChanged();
   };
 
-  const remove = async (row) => {
-    setMessage(null);
-    const result = await coursesAdmin.removeAgreement(row.agreement.id);
-    if (result.ok || result.code === RESULT_CODES.NOT_FOUND) {
-      setRemoving(null);
-      await onChanged();
-    } else {
-      const inUse = result.code === RESULT_CODES.IN_USE;
-      setMessage(inUse ? COMPENSATION_IN_USE : errorMessage(result.code || RESULT_CODES.UNKNOWN));
-    }
-  };
-
-  const close = () => { setEditing(null); setRemoving(null); setMessage(null); onClose(); };
+  const close = () => { setEditing(null); setRemoving(null); onClose(); };
 
   const button = (row) => {
     const open = (agreement) => setEditing({ row, agreement });
@@ -98,15 +79,13 @@ export default function CancellationAgreementsPanel({
           <p className="text-md agreements__for">
             {postponed
               ? postponedAgreementFor(cancellation)
-              : `Por la clase anulada del ${longClassLabel(cancellation.date, cancellation.startsAt).toLowerCase()}.`}
+              : cancelledAgreementFor(cancellation)}
           </p>
           <AgreementForm
             key={editing.row.planId}
-            cancellation={cancellation}
-            postponed={postponed}
-            plan={editing.row}
+            courseId={cancellation.courseId}
             agreement={editing.agreement}
-            coursesAdmin={coursesAdmin}
+            onRecord={record}
             onSaved={saved}
             onCancel={() => setEditing(null)}
             courses={courses}
@@ -119,13 +98,15 @@ export default function CancellationAgreementsPanel({
       {cancellation && !editing && (
         <div className="agreements">
           <p className="text-md">{postponed ? postponedSummary({ total: rows.length, ...counts }) : affectedSummary(counts)}</p>
-          {message && <p className="courses-admin__alert text-md" role="alert">{message}</p>}
           {removing && (
-            <div role="group" aria-label="Confirmar acuerdo" className="course-detail__confirm">
-              <p>{REMOVE_AGREEMENT_QUESTION(removing.personName)}</p>
-              <Button variant="danger" onClick={() => remove(removing)}>{CONFIRM_REMOVE_AGREEMENT}</Button>
-              <Button onClick={() => setRemoving(null)}>{CANCEL}</Button>
-            </div>
+            <RemoveAgreement
+              key={removing.planId}
+              agreementId={removing.agreement.id}
+              personName={removing.personName}
+              coursesAdmin={coursesAdmin}
+              onRemoved={async () => { setRemoving(null); await onChanged(); }}
+              onCancel={() => setRemoving(null)}
+            />
           )}
           <ul className="agreements__list">
             {rows.map((row) => (
@@ -156,6 +137,7 @@ CancellationAgreementsPanel.propTypes = {
   /** The cancelled class (with `id`), or the postponement when `postponed`; null: closed. */
   cancellation: PropTypes.shape({
     id: PropTypes.string,
+    courseId: PropTypes.string,
     date: PropTypes.string,
     startsAt: PropTypes.string,
     reason: PropTypes.shape({}),
@@ -171,7 +153,11 @@ CancellationAgreementsPanel.propTypes = {
   holidays: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   today: PropTypes.string.isRequired,
   skipClasses: PropTypes.instanceOf(Set).isRequired,
-  coursesAdmin: PropTypes.shape({ removeAgreement: PropTypes.func }).isRequired,
+  coursesAdmin: PropTypes.shape({
+    recordAgreement: PropTypes.func,
+    recordPostponementAgreement: PropTypes.func,
+    removeAgreement: PropTypes.func,
+  }).isRequired,
   onClose: PropTypes.func.isRequired,
   onChanged: PropTypes.func.isRequired,
 };

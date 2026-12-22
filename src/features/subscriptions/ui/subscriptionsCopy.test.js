@@ -6,7 +6,7 @@ describe('subscriptionsCopy', () => {
   it('names every state, method, origin and plan kind the database stores', () => {
     expect(Object.keys(STATE_LABEL)).toEqual(['pending', 'confirmed', 'rejected', 'cancelled', 'expired']);
     expect(Object.keys(METHOD_LABEL)).toEqual(['cash', 'qr', 'transfer', 'card']);
-    expect(Object.keys(ORIGIN_LABEL)).toEqual(['course', 'package', 'custom', 'compensation']);
+    expect(Object.keys(ORIGIN_LABEL)).toEqual(['course', 'package', 'custom', 'compensation', 'single']);
     expect(Object.keys(PLAN_LABEL)).toEqual(['full', 'partial']);
   });
 

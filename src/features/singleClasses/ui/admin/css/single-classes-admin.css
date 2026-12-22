@@ -204,6 +204,20 @@
   gap: var(--space-xs);
 }
 
+/* Somebody who paid for a cancelled class and has no agreement yet. */
+.single-classes__to-agree {
+  color: var(--mustard-100);
+  font-size: 1.3rem;
+}
+
+.button.single-classes__agree {
+  border-color: var(--accent);
+}
+
+.button.single-classes__remove {
+  align-self: flex-start;
+}
+
 .single-classes__toggle[aria-pressed="true"] {
   background: var(--accent);
   color: var(--text-on-accent);

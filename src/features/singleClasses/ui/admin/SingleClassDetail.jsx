@@ -4,7 +4,8 @@
  * the same panels as Inscripciones. Once the class has started the sign-ups become "Quién vino":
  * the admin marks who did not come and copies the names. "Editar" opens the panel filled in.
  * "Postergar" and "Anular clase" ask for the reason (odd/tasks/single-class-rental-changes S1
- * S2); a cancelled class says what is still to agree with who paid, and is only restored.
+ * S2); a cancelled class says what is still to agree with who paid, and is only restored. In a
+ * cancelled or postponed class each person who paid has "Registrar acuerdo" or "Cambiar".
  */
 import PropTypes from 'prop-types';
 import {
@@ -19,7 +20,9 @@ import useBack from '../../../../shared/navigation/useBack';
 import { useCopyNames } from '../../../attendance/ui/MismatchList';
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import useCoursesAdmin from '../../../catalog/composition/useCoursesAdmin';
-import { RESTORE_IN_USE, reasonLine } from '../../../catalog/ui/coursesAdminCopy';
+import {
+  CHANGE_AGREEMENT, REGISTER_AGREEMENT, RESTORE_IN_USE, reasonLine,
+} from '../../../catalog/ui/coursesAdminCopy';
 import useSubscriptionsAdmin from '../../../subscriptions/composition/useSubscriptionsAdmin';
 import ConfirmPanel from '../../../subscriptions/ui/admin/ConfirmPanel';
 import RejectPanel from '../../../subscriptions/ui/admin/RejectPanel';
@@ -28,6 +31,7 @@ import {
   formatContact, momentOf, placesLeft, signupCounts,
 } from '../../domain/admin/classModel';
 import ClassChangePanels from './ClassChangePanels';
+import SignupAgreementPanel from './SignupAgreementPanel';
 import SingleClassPanel from './SingleClassPanel';
 import * as copy from './singleClassesCopy';
 import useClassOptions from './useClassOptions';
@@ -90,12 +94,24 @@ export default function SingleClassDetail({ classId }) {
   const [rejecting, setRejecting] = useState(null);
   const [editing, setEditing] = useState(false);
   const [changing, setChanging] = useState(null);
+  const [agreeing, setAgreeing] = useState(null);
 
   const load = useCallback(async () => {
     const [klass, signups] = await Promise.all([admin.get(classId), admin.signups(classId)]);
-    if (klass.ok && signups.ok) setState({ status: 'ready', klass: klass.data, signups: signups.data });
-    else setState({ status: klass.code === 'NOT_FOUND' ? 'missing' : 'error' });
-  }, [admin, classId]);
+    // Only a class that was cancelled or moved has agreements.
+    const given = klass.ok && coursesAdmin
+      && (klass.data.cancelledAt || klass.data.postponements.length > 0)
+      ? await coursesAdmin.listAgreements() : { ok: true, data: [] };
+    if (klass.ok && signups.ok && given.ok) {
+      const agreements = new Map(given.data.map((a) => [a.signupId, a]));
+      setState({
+        status: 'ready',
+        klass: klass.data,
+        signups: signups.data
+          .map((s) => ({ ...s, agreement: agreements.get(s.subscriptionId) ?? null })),
+      });
+    } else setState({ status: klass.code === 'NOT_FOUND' ? 'missing' : 'error' });
+  }, [admin, coursesAdmin, classId]);
 
   useEffect(() => {
     if (admin) load();
@@ -103,7 +119,9 @@ export default function SingleClassDetail({ classId }) {
 
   const signups = state.signups ?? [];
   const confirmed = useMemo(() => signups.filter((s) => s.status === 'confirmed'), [signups]);
-  const [copied, copyNames] = useCopyNames(confirmed.map((s) => s.fullName));
+  const [copied, copyNames] = useCopyNames(
+    confirmed.filter((s) => !s.agreement).map((s) => s.fullName),
+  );
 
   if (!admin) return null;
   if (state.status !== 'ready') {
@@ -183,14 +201,51 @@ export default function SingleClassDetail({ classId }) {
   };
 
   const asked = { title: klass.name, plan: '' };
+  // Under the state of a sign-up: what was agreed, what is missing or what they see.
+  const stateLine = (signup) => {
+    if (signup.agreement) {
+      const line = cancelled ? copy.signupAgreementLine : copy.notGoingLine;
+      return <span>{line(signup.agreement)}</span>;
+    }
+    if (signup.status === 'rejected') return <span className="single-classes__muted">{copy.FREED}</span>;
+    if (!cancelled || !['pending', 'confirmed'].includes(signup.status)) return null;
+    return signup.status === 'confirmed' && signup.paid > 0
+      ? <span className="single-classes__to-agree">{copy.TO_AGREE}</span>
+      : <span className="single-classes__muted">{copy.ONLY_TOLD}</span>;
+  };
+  const notGoing = <span className="single-classes__chip">{copy.NOT_GOING}</span>;
   const stateCell = (signup) => (
     <span className="single-classes__stack">
-      <span className={`single-classes__chip single-classes__chip--${signup.status}`}>
-        {copy.STATE[signup.status] ?? signup.status}
-      </span>
-      {signup.status === 'rejected' && <span className="single-classes__muted">{copy.FREED}</span>}
+      {signup.agreement && !cancelled ? notGoing : (
+        <span className={`single-classes__chip single-classes__chip--${signup.status}`}>
+          {copy.STATE[signup.status] ?? signup.status}
+        </span>
+      )}
+      {stateLine(signup)}
     </span>
   );
+  const agreementButton = (signup) => {
+    if (signup.agreement) {
+      return (
+        <Button
+          aria-label={copy.changeAgreementLabel(signup.fullName)}
+          onClick={() => setAgreeing(signup)}
+        >
+          {CHANGE_AGREEMENT}
+        </Button>
+      );
+    }
+    if (!(cancelled || moved) || signup.status !== 'confirmed' || !signup.paid) return null;
+    return (
+      <Button
+        className={cancelled ? 'single-classes__agree' : undefined}
+        aria-label={copy.recordAgreementLabel(signup.fullName)}
+        onClick={() => setAgreeing(signup)}
+      >
+        {REGISTER_AGREEMENT}
+      </Button>
+    );
+  };
   const signupColumns = [
     {
       key: 'who',
@@ -235,7 +290,7 @@ export default function SingleClassDetail({ classId }) {
             {copy.REJECT}
           </Button>
         </span>
-      )) || null,
+      )) || agreementButton(signup),
     },
   ];
   const attendanceColumns = [
@@ -244,21 +299,29 @@ export default function SingleClassDetail({ classId }) {
     {
       key: 'attendance',
       header: copy.ATTENDANCE_COLUMNS.attendance,
-      render: (signup) => (signup.absent ? copy.ABSENT : copy.CAME),
+      render: (signup) => {
+        if (signup.agreement) return stateCell(signup);
+        return signup.absent ? copy.ABSENT : copy.CAME;
+      },
     },
     {
       key: 'mark',
       header: copy.ATTENDANCE_COLUMNS.mark,
       render: (signup) => (
-        <button
-          type="button"
-          className="single-classes__open single-classes__toggle"
-          aria-pressed={signup.absent}
-          aria-label={copy.absenceLabel(signup.fullName)}
-          onClick={() => toggleAbsence(signup)}
-        >
-          {copy.ABSENT}
-        </button>
+        <span className="single-classes__row-actions">
+          {!signup.agreement && (
+            <button
+              type="button"
+              className="single-classes__open single-classes__toggle"
+              aria-pressed={signup.absent}
+              aria-label={copy.absenceLabel(signup.fullName)}
+              onClick={() => toggleAbsence(signup)}
+            >
+              {copy.ABSENT}
+            </button>
+          )}
+          {agreementButton(signup)}
+        </span>
       ),
     },
   ];
@@ -315,9 +378,9 @@ export default function SingleClassDetail({ classId }) {
         </p>
         {inBar && <div className="single-classes__row-actions">{changes}</div>}
         {cancelled && (
-          <div className={`single-classes__places${klass.owed ? ' single-classes__places--owed' : ''}`}>
-            <span className="single-classes__places-head">{copy.owedHeadline(klass.owed, counts.paid - klass.owed)}</span>
-            <span>{copy.paidLine(counts.paid, counts.paid - klass.owed)}</span>
+          <div className={`single-classes__places${counts.paid ? ' single-classes__places--owed' : ''}`}>
+            <span className="single-classes__places-head">{copy.owedHeadline(counts.paid, counts.agreed)}</span>
+            <span>{copy.paidLine(counts.paid + counts.agreed, counts.agreed)}</span>
             <span className="single-classes__muted">{copy.unpaidLine(counts.unpaid)}</span>
           </div>
         )}
@@ -347,7 +410,7 @@ export default function SingleClassDetail({ classId }) {
           <section className="single-classes__section" aria-labelledby="single-class-who-came">
             <div className="single-classes__section-head">
               <h3 className="heading-xs" id="single-class-who-came">{copy.WHO_CAME}</h3>
-              <span className="single-classes__muted">{copy.whoCameSummary(confirmed.length)}</span>
+              <span className="single-classes__muted">{copy.whoCameSummary(counts.confirmed)}</span>
               <span role="status">{copied}</span>
               <Button onClick={copyNames}>{copy.COPY_NAMES}</Button>
             </div>
@@ -366,7 +429,7 @@ export default function SingleClassDetail({ classId }) {
           <section className="single-classes__section" aria-labelledby="single-class-signups">
             <div className="single-classes__section-head">
               <h3 className="heading-xs" id="single-class-signups">{copy.SIGNUPS_TITLE}</h3>
-              <span className="single-classes__muted">{copy.signupsSummary(counts)}</span>
+              <span className="single-classes__muted">{copy.signupsSummary(cancelled ? { ...counts, confirmed: confirmed.length, agreed: 0 } : counts)}</span>
             </div>
             <DataTable
               stacked
@@ -400,6 +463,15 @@ export default function SingleClassDetail({ classId }) {
             admin={admin}
             coursesAdmin={coursesAdmin}
             onClose={() => setChanging(null)}
+            onChanged={load}
+          />
+        )}
+        {coursesAdmin && (
+          <SignupAgreementPanel
+            klass={klass}
+            signup={agreeing}
+            coursesAdmin={coursesAdmin}
+            onClose={() => setAgreeing(null)}
             onChanged={load}
           />
         )}

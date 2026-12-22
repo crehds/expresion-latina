@@ -1,7 +1,8 @@
 /**
  * "Registrar acuerdo" (odd/tasks/cancellation-agreements S5, D3): what the admin agreed with one
- * student for a cancelled class. Four kinds, each with its own fields; the optional internal note
- * is read by the administration only. Recording again for the same plan replaces the agreement.
+ * person for a class that changed, of a course or a single one. Four kinds, each with its own
+ * fields; the optional internal note is read by the administration only. `onRecord({ kind, note,
+ * ... })` resolves to a result; recording again for the same person replaces the agreement.
  */
 import PropTypes from 'prop-types';
 import { useState } from 'react';
@@ -40,17 +41,17 @@ const cyclesOf = (course, today) => (course?.cycles ?? [])
   .filter((y) => y.endsOn && y.endsOn >= today);
 
 export default function AgreementForm({
-  cancellation, postponed = false, plan, agreement = null, courses, holidays, today, skipClasses,
-  coursesAdmin, onSaved, onCancel,
+  courseId: ownCourseId = null, agreement = null, suggestedAmount = null, kinds = AGREEMENT_KINDS,
+  hints = AGREEMENT_HINTS, courses, holidays, today, skipClasses, onRecord, onSaved, onCancel,
 }) {
-  const own = courses.find((c) => c.id === cancellation.courseId);
+  const own = courses.find((c) => c.id === ownCourseId);
   const [kind, setKind] = useState(agreement?.kind ?? 'makeup');
   const [classKey, setClassKey] = useState('');
   const [courseId, setCourseId] = useState(own?.id ?? courses[0]?.id ?? '');
   const [cycleId, setCycleId] = useState('');
   const [count, setCount] = useState('1');
   const [from, setFrom] = useState('');
-  const [amount, setAmount] = useState(agreement ? agreement.amount?.toFixed(2) ?? '' : '');
+  const [amount, setAmount] = useState((agreement?.amount ?? suggestedAmount)?.toFixed(2) ?? '');
   const [method, setMethod] = useState(agreement?.method ?? 'cash');
   const [date, setDate] = useState(agreement?.refundedOn ?? today);
   const [note, setNote] = useState(agreement?.note ?? '');
@@ -70,12 +71,7 @@ export default function AgreementForm({
   const build = () => {
     const found = {};
     const text = note.trim();
-    const args = {
-      [postponed ? 'postponementId' : 'cancellationId']: cancellation.id,
-      planId: plan.planId,
-      kind,
-      note: text || null,
-    };
+    const args = { kind, note: text || null };
     if (text.length > MAX_NOTE) found.note = AGREEMENT_ERRORS.note;
     if (kind === 'makeup') {
       const chosen = choices.find((c) => c.key === classKey);
@@ -113,9 +109,7 @@ export default function AgreementForm({
     if (Object.keys(found).length) return;
     setSaving(true);
     try {
-      const result = await (postponed
-        ? coursesAdmin.recordPostponementAgreement(args)
-        : coursesAdmin.recordAgreement(args));
+      const result = await onRecord(args);
       if (result.ok) await onSaved();
       else {
         const inUse = result.code === RESULT_CODES.IN_USE;
@@ -164,7 +158,7 @@ export default function AgreementForm({
       <section className="agreement-kinds">
         <h3 className="text-md" id="agreement-kind">{AGREEMENT_KIND_TITLE}</h3>
         <div role="group" aria-labelledby="agreement-kind" className="agreement-kinds__group">
-          {AGREEMENT_KINDS.map((k) => (
+          {kinds.map((k) => (
             <button
               key={k.kind}
               type="button"
@@ -183,7 +177,7 @@ export default function AgreementForm({
         classKey,
         setClassKey,
         [<option key="" value="">{AGREEMENT_CHOOSE}</option>, ...choices.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)],
-        { hint: AGREEMENT_HINTS.makeup, error: errors.class },
+        { hint: hints.makeup, error: errors.class },
       )}
       {kind === 'compensation' && (
         <>
@@ -209,14 +203,14 @@ export default function AgreementForm({
             from || dates[0] || '',
             setFrom,
             dates.map((d) => <option key={d} value={d}>{weekdayDay(d)}</option>),
-            { hint: AGREEMENT_HINTS.compensation, error: errors.from },
+            { hint: hints.compensation, error: errors.from },
           )}
         </>
       )}
-      {kind === 'discount' && money(AGREEMENT_FIELDS.discount, AGREEMENT_HINTS.discount)}
+      {kind === 'discount' && money(AGREEMENT_FIELDS.discount, hints.discount)}
       {kind === 'refund' && (
         <>
-          {money(AGREEMENT_FIELDS.refund, AGREEMENT_HINTS.refund)}
+          {money(AGREEMENT_FIELDS.refund, hints.refund)}
           {select(
             AGREEMENT_FIELDS.method,
             method,
@@ -252,11 +246,8 @@ export default function AgreementForm({
 }
 
 AgreementForm.propTypes = {
-  /** The cancelled class, or the postponement if `postponed`: `{ id, courseId, date }`. */
-  cancellation: PropTypes.shape({ id: PropTypes.string, courseId: PropTypes.string }).isRequired,
-  /** The agreement is for a postponed class: it is saved through `recordPostponementAgreement`. */
-  postponed: PropTypes.bool,
-  plan: PropTypes.shape({ planId: PropTypes.string }).isRequired,
+  /** The course of the class, chosen at first; none for a single class. */
+  courseId: PropTypes.string,
   /** The recorded agreement being changed; null to record a new one. */
   agreement: PropTypes.shape({
     kind: PropTypes.string,
@@ -265,15 +256,19 @@ AgreementForm.propTypes = {
     refundedOn: PropTypes.string,
     note: PropTypes.string,
   }),
+  /** What a discount or a refund starts from, such as what the person paid. */
+  suggestedAmount: PropTypes.number,
+  kinds: PropTypes.arrayOf(PropTypes.shape({
+    kind: PropTypes.string, label: PropTypes.string, hint: PropTypes.string,
+  })),
+  hints: PropTypes.objectOf(PropTypes.string),
   /** Every course with its cycles and their slots (`namedCourses`). */
   courses: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string })).isRequired,
   holidays: PropTypes.arrayOf(PropTypes.shape({ day: PropTypes.string })).isRequired,
   today: PropTypes.string.isRequired,
   /** Classes a make-up cannot take (`courseId|date|startsAt`), such as cancelled ones. */
   skipClasses: PropTypes.instanceOf(Set).isRequired,
-  coursesAdmin: PropTypes.shape({
-    recordAgreement: PropTypes.func, recordPostponementAgreement: PropTypes.func,
-  }).isRequired,
+  onRecord: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };

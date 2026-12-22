@@ -1,6 +1,7 @@
 import {
   describeSubscription, openDiscounts, paymentRows, sellableCourses,
 } from './personFileModel';
+import { discountFor } from '../../../subscriptions/domain/openDiscounts';
 
 const slot = (weekday, startsAt = '19:00', endsAt = '20:30') => ({
   id: `s${weekday}`, weekday, startsAt, endsAt,
@@ -137,6 +138,50 @@ describe('payments, refunds and discounts of cancelled classes (D5)', () => {
         id: 'g-1', courseId: 'c-1', amount: 20, date: '2026-12-14',
       }]);
     expect(openDiscounts([sub('s-1', 'l-1')], ctx)).toEqual([]);
+  });
+
+  describe('of a single class', () => {
+    const signup = {
+      id: 's-7',
+      origin: 'single',
+      status: 'confirmed',
+      source: 'web',
+      amount: 35,
+      expiresAt: '2026-12-13T02:00:00Z',
+      payments: [{
+        id: 'm-7', amount: 35, method: 'cash', paidOn: '2026-12-02',
+      }],
+      plans: [],
+    };
+    const agreement = (extra) => ({
+      id: 'g-7', signupId: 's-7', planId: null, cancellationId: null, amount: 35, discountUsedBy: null, ...extra,
+    });
+
+    it('names the sign-up by its class day, not as a package', () => {
+      expect(describeSubscription(signup, ctx)).toMatchObject({
+        name: 'Clase suelta del 12 de diciembre', origin: 'Clase suelta',
+      });
+    });
+
+    it('adds its refund to the payments', () => {
+      const rows = paymentRows([signup], {
+        ...ctx, agreements: [agreement({ kind: 'refund', method: 'transfer', refundedOn: '2026-12-08' })],
+      });
+      expect(rows.map((r) => [r.what, r.amount, Boolean(r.refund)])).toEqual([
+        ['Devolución · Clase suelta del 12 de diciembre', 35, true],
+        ['Clase suelta del 12 de diciembre', 35, false],
+      ]);
+    });
+
+    it('offers its discount for any course', () => {
+      const discounts = openDiscounts([signup], { ...ctx, agreements: [agreement({ kind: 'discount' })] });
+      expect(discounts).toEqual([{
+        id: 'g-7', courseId: null, amount: 35, date: null,
+      }]);
+      expect(discountFor(discounts, ['c-9'])).toBe(discounts[0]);
+      expect(discountFor(discounts, [])).toBeNull();
+      expect(discountFor([{ id: 'g-1', courseId: 'c-1' }], ['c-9'])).toBeNull();
+    });
   });
 
   it('titles a compensation subscription "Compensación"', () => {

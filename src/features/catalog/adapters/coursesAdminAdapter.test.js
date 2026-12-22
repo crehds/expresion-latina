@@ -503,10 +503,10 @@ describe('createCoursesAdminAdapter', () => {
         ok: true,
         data: [
           {
-            id: 'a-1', cancellationId: 'k-1', postponementId: null, planId: 'l-1', kind: 'makeup', compensationId: null, amount: null, method: null, refundedOn: null, discountUsedBy: null, note: null,
+            id: 'a-1', cancellationId: 'k-1', postponementId: null, replacementId: null, signupId: null, planId: 'l-1', kind: 'makeup', compensationId: null, amount: null, method: null, refundedOn: null, discountUsedBy: null, note: null,
           },
           {
-            id: 'a-2', cancellationId: 'k-1', postponementId: null, planId: 'l-1', kind: 'refund', compensationId: null, amount: 45.5, method: 'qr', refundedOn: '2026-12-20', discountUsedBy: null, note: 'Pidió el dinero',
+            id: 'a-2', cancellationId: 'k-1', postponementId: null, replacementId: null, signupId: null, planId: 'l-1', kind: 'refund', compensationId: null, amount: 45.5, method: 'qr', refundedOn: '2026-12-20', discountUsedBy: null, note: 'Pidió el dinero',
           },
         ],
       });
@@ -739,6 +739,41 @@ describe('createCoursesAdminAdapter', () => {
       expect((await adapter.recordPostponementAgreement({
         postponementId: 'm-1', planId: 'l-1', kind: 'discount', amount: 5,
       })).code).toBe('INVALID');
+    });
+
+    it('records the agreement of a single-class sign-up, which has no plan', async () => {
+      const { adapter, statements } = adapterWith([{ data: 'a-9', error: null }]);
+      const result = await adapter.recordSignupAgreement({
+        signupId: 's-1', kind: 'makeup', compensation: { cycleId: 'y-1', firstClass: '2026-12-16', classCount: 1 }, note: null,
+      });
+      expect(result).toEqual({ ok: true, data: { id: 'a-9' } });
+      expect(statements[0]).toMatchObject({
+        rpc: 'admin_record_single_class_agreement',
+        args: {
+          p_subscription_id: 's-1',
+          p_kind: 'makeup',
+          p_compensation: { cycle_id: 'y-1', first_class: '2026-12-16', class_count: 1 },
+          p_amount: null,
+          p_method: null,
+          p_refunded_on: null,
+          p_note: null,
+        },
+      });
+    });
+
+    it('lists the agreement of a sign-up with its signupId and no plan', async () => {
+      const { adapter } = adapterWith([
+        {
+          data: [{
+            id: 'a-1', signup_id: 's-1', plan_id: null, kind: 'discount', amount: '35.00',
+          }],
+          error: null,
+        },
+        { data: [], error: null },
+      ]);
+      expect((await adapter.listAgreements()).data[0]).toMatchObject({
+        signupId: 's-1', planId: null, amount: 35,
+      });
     });
 
     it('lists an agreement of a postponement with its postponementId and no cancellation', async () => {

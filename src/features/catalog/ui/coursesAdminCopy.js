@@ -4,6 +4,7 @@
  */
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
+import { METHOD_LABEL, formatSoles } from '../../subscriptions/ui/subscriptionsCopy';
 
 export const TITLE = 'Cursos';
 export const NO_COURSES = 'Todavía no hay cursos.';
@@ -335,6 +336,15 @@ export const dayMonth = (date) => formatDateOnlyOrNull(date)?.replace(MONTH_DAY,
 export const weekdayDay = (date) => `${WEEKDAY.format(new Date(`${date}T00:00:00Z`))} ${dayMonth(date)}`;
 /** "Lunes 14 de diciembre de 2026, 19:00". */
 export const longClassLabel = (date, time) => `${upperFirst(WEEKDAY.format(new Date(`${date}T00:00:00Z`)))} ${classLabel(date, time)}`;
+/** What was agreed, in one line; `makeup` when that kind has other words. */
+export const agreementLine = (a, { makeup = 'Recupera en otro horario.' } = {}) => {
+  if (a.kind === 'refund') {
+    return `Devolución de ${formatSoles(a.amount)} por ${METHOD_LABEL[a.method].toLowerCase()}, el ${dayMonth(a.refundedOn)}.`;
+  }
+  if (a.kind === 'discount') return `Descuento de ${formatSoles(a.amount)} en su próximo pago.`;
+  return a.kind === 'makeup' ? makeup : 'Clases sin costo.';
+};
+export const cancelledAgreementFor = (c) => `Por la clase anulada del ${longClassLabel(c.date, c.startsAt).toLowerCase()}.`;
 export const planLine = (plan) => (plan.classCount ? `Plan de ${classCount(plan.classCount)}` : FULL_MONTH);
 export const shiftedLine = (plan, lastDate) => `${planLine(plan)}: ahora termina el ${dayMonth(lastDate)}.`;
 export const noRoomLine = (plan, lastDate) => (plan.classCount
