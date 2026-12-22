@@ -2,12 +2,14 @@
  * The workspace of the rentals pages (odd/tasks/admin-shell-rentals-ux S4, S7):
  * the layout route of Calendario, Lista and Tarifas. It reads the room's data
  * once, keeps it while the administrator moves between those pages, renders the
- * page of the address in its `Outlet`, and owns the four panels any page opens
- * (the rental form, the payments, the cancel form, a rental's detail). Everything is read again
+ * page of the address in its `Outlet`, and owns the panels any page opens
+ * (the rental form, the payments, the cancel form, a rental's detail, postpone,
+ * agreement). Everything is read again
  * after every write; the database stays the authority.
  *
  * `useRentalsWorkspace()` gives a page:
- * - `data`: `{ rows, renters, rates, rentals, recurringRentals, cancellations, payments }`,
+ * - `data`: `{ rows, renters, rates, rentals, recurringRentals, cancellations, payments,
+ *   postponements, agreements }`,
  *   or `null` while the first read runs and after a read fails. `rows` is the
  *   catalog (rooms, courses, cycles, slots...) with the courses service's class
  *   cancellations as `classCancellations`; the rest are the adapter's lists.
@@ -28,6 +30,9 @@
  * - `openCancel(target)`: the cancel form for `{ kind: 'rental', id }`,
  *   `{ kind: 'recurring', id }` (from a date, today by default) or `{ kind: 'date', id, date }`
  *   (one date of a repeating rental).
+ * - `openPostpone(rentalId)` and `openAgreement({ kind: 'rental' | 'recurring', id })`: both
+ *   replace the detail,
+ *   which comes back when they close.
  * - `openDetail(target)`: the detail of `{ kind: 'rental', id }` or `{ kind: 'recurring', id }`.
  *   Opening any other panel closes it, and it closes by itself when its rental is gone.
  */
@@ -41,13 +46,18 @@ import BackendContext from '../../../shared/backend/BackendContext';
 import { anniversary, todayInLima } from '../../../shared/limaCalendar';
 import useCoursesAdmin from '../../catalog/composition/useCoursesAdmin';
 import useRentalsAdmin from '../composition/useRentalsAdmin';
+import { agreementsOf } from '../domain/agreements';
+import paymentStatus from '../domain/payments';
 import { toCents } from '../domain/rent';
+import AgreementForm from './AgreementForm';
 import CancelForm from './CancelForm';
+import PostponeForm from './PostponeForm';
+import * as changes from './rentalChangesCopy';
 import { RecurringDetail, SingleDetail } from './RentalDetail';
 import RentalForm from './RentalForm';
-import RentPayments from './RentPayments';
+import RentPayments, { money } from './RentPayments';
 import {
-  monthRowsOf, nameOf, paymentsSubtitle, recurringName,
+  dayNamesOf, monthRowsOf, nameOf, paymentsSubtitle, recurringName,
 } from './recurringView';
 import * as copy from './rentalsAdminCopy';
 
@@ -78,6 +88,8 @@ export default function RentalsWorkspace() {
   // What is being cancelled: a rental, a repeating rental (from a date) or one date of it.
   const [cancelPanel, setCancelPanel] = useState({ open: false, target: null });
   const [detailPanel, setDetailPanel] = useState({ open: false, target: null });
+  const [postponePanel, setPostponePanel] = useState({ open: false, target: null });
+  const [agreementPanel, setAgreementPanel] = useState({ open: false, target: null });
   const [message, setMessage] = useState(null);
 
   const catalog = services?.catalog;
@@ -87,6 +99,7 @@ export default function RentalsWorkspace() {
       catalog.loadCatalog(), admin.listRenters(), admin.listRates(),
       admin.listRentals(), admin.listRecurringRentals(), admin.listRecurringCancellations(),
       admin.listRentPayments(), coursesAdmin.listCancellations(),
+      admin.listRentalPostponements(), admin.listRentAgreements(),
     ]);
     if (results.every((result) => result.ok)) {
       const [
@@ -98,6 +111,8 @@ export default function RentalsWorkspace() {
         cancellations,
         payments,
         classCancellations,
+        postponements,
+        agreements,
       ] = results.map((result) => result.data);
       setData({
         rows: withClassCancellations(rows, classCancellations),
@@ -107,6 +122,8 @@ export default function RentalsWorkspace() {
         recurringRentals,
         cancellations,
         payments,
+        postponements,
+        agreements,
       });
     } else {
       setLoadFailed(true);
@@ -149,6 +166,17 @@ export default function RentalsWorkspace() {
     setCancelPanel({ open: true, target });
   }, [closeDetail]);
 
+  const openPostpone = useCallback((id) => {
+    setMessage(null);
+    closeDetail();
+    setPostponePanel({ open: true, target: id });
+  }, [closeDetail]);
+  const openAgreement = useCallback((target) => {
+    setMessage(null);
+    closeDetail();
+    setAgreementPanel({ open: true, target });
+  }, [closeDetail]);
+
   const today = todayInLima(new Date());
   const shown = loadFailed ? null : data;
   const value = useMemo(() => ({
@@ -165,9 +193,11 @@ export default function RentalsWorkspace() {
     openPayments,
     openCancel,
     openDetail,
+    openPostpone,
+    openAgreement,
   }), [
     shown, today, loadFailed, load, writeThenLoad, act, message, admin, coursesAdmin,
-    openRental, openPayments, openCancel, openDetail,
+    openRental, openPayments, openCancel, openDetail, openPostpone, openAgreement,
   ]);
 
   if (!admin || !catalog || !coursesAdmin) return null;
@@ -185,7 +215,7 @@ export default function RentalsWorkspace() {
   }
 
   const {
-    rows, renters, rates, rentals, recurringRentals, cancellations, payments,
+    rows, renters, rates, rentals, recurringRentals, cancellations, payments, agreements,
   } = shown;
 
   const editingRental = rentals.find((rental) => rental.id === rentalPanel.target);
@@ -233,6 +263,7 @@ export default function RentalsWorkspace() {
         subtitle: paymentsSubtitle({ rental, rates }),
         rentCents: toCents(rental.rent),
         payments: payments.filter((payment) => payment.rentalId === rental.id),
+        refunds: agreementsOf(agreements, { rentalId: rental.id }).filter((a) => a.amount),
         target: { rentalId: rental.id },
       };
     }
@@ -264,6 +295,9 @@ export default function RentalsWorkspace() {
           (payment) => payment.recurringRentalId === recurring.id
             && payment.month?.slice(0, 7) === row.month,
         ),
+        refunds: agreementsOf(agreements, {
+          recurringRentalId: recurring.id, month: row.month,
+        }).filter((a) => a.amount),
         target: { recurringRentalId: recurring.id, month: `${row.month}-01` },
       };
     }
@@ -277,6 +311,78 @@ export default function RentalsWorkspace() {
     : rentals.find((candidate) => candidate?.id === detailTarget?.id);
 
   const detailShown = detailPanel.open && Boolean(detailed);
+
+  const postponed = rentals.find((candidate) => candidate.id === postponePanel.target);
+  const closePostpone = () => {
+    setPostponePanel((previous) => ({ ...previous, open: false }));
+    openDetail({ kind: 'rental', id: postponePanel.target });
+  };
+  const savePostponement = async (slot) => {
+    const result = await writeThenLoad(() => admin.postponeRental(postponed.id, slot));
+    if (result.ok) closePostpone();
+    return result;
+  };
+
+  // Who the agreement is with, what its form offers and what was paid.
+  const agreementTarget = agreementPanel.target;
+  let agreement = null;
+  const paidOf = (list) => money(paymentStatus({ rentCents: null, payments: list }).paidCents);
+  if (agreementTarget?.kind === 'rental') {
+    const rental = rentals.find((candidate) => candidate.id === agreementTarget.id);
+    if (rental) {
+      agreement = {
+        subtitle: changes.slotSubtitle(
+          nameOf(rental),
+          rental.date,
+          rental.startsAt,
+          rental.endsAt,
+        ),
+        target: { rentalId: rental.id },
+        paidLine: () => changes.paidForRental(
+          paidOf(payments.filter((payment) => payment.rentalId === rental.id)),
+        ),
+      };
+    }
+  } else if (agreementTarget?.kind === 'recurring') {
+    const recurring = recurringRentals.find((candidate) => candidate.id === agreementTarget.id);
+    if (recurring) {
+      const listed = monthRowsOf({
+        recurring,
+        own: cancellations.filter((c) => c.recurringRentalId === recurring.id),
+        rates,
+        payments,
+        today,
+      }).map((row) => row.month);
+      // A rental with no month listed yet (it starts later) takes its first one.
+      const months = listed.length ? listed : [recurring.startsOn.slice(0, 7)];
+      agreement = {
+        subtitle: changes.repeatingSubtitle(
+          nameOf(recurring),
+          dayNamesOf(recurring),
+          recurring.startsAt,
+          recurring.endsAt,
+        ),
+        target: { recurringRentalId: recurring.id },
+        months: months.map((month) => ({ value: month, label: copy.monthLabel(month) })),
+        initialMonth: months.includes(today.slice(0, 7)) ? today.slice(0, 7) : months.at(-1),
+        paidLine: (month) => changes.paidInMonth(month, paidOf(payments.filter(
+          (payment) => payment.recurringRentalId === recurring.id
+            && payment.month?.startsWith(month),
+        ))),
+      };
+    }
+  }
+  const closeAgreement = () => {
+    setAgreementPanel((previous) => ({ ...previous, open: false }));
+    openDetail(agreementTarget);
+  };
+  const saveAgreement = async (fields) => {
+    const result = await writeThenLoad(
+      () => admin.addRentAgreement({ ...agreement.target, ...fields }),
+    );
+    if (result.ok) closeAgreement();
+    return result;
+  };
 
   const editedName = editingRecurring
     ? recurringName(editingRecurring)
@@ -335,6 +441,7 @@ export default function RentalsWorkspace() {
             months={pay.months}
             month={pay.month}
             dateCount={pay.dateCount}
+            refunds={pay.refunds}
             onMonth={(month) => setPayPanel((previous) => ({
               ...previous, target: { ...previous.target, month },
             }))}
@@ -357,6 +464,49 @@ export default function RentalsWorkspace() {
             from={cancelTarget.kind === 'recurring' ? today : undefined}
             onConfirm={confirmCancel}
             onClose={closeCancel}
+          />
+        )}
+      </SlideOver>
+      <SlideOver
+        open={postponePanel.open && Boolean(postponed)}
+        title={changes.POSTPONE_TITLE}
+        subtitle={postponed && changes.slotSubtitle(
+          nameOf(postponed),
+          postponed.date,
+          postponed.startsAt,
+          postponed.endsAt,
+        )}
+        onClose={closePostpone}
+      >
+        {postponePanel.open && postponed && (
+          <PostponeForm
+            key={postponed.id}
+            rental={postponed}
+            rows={rows}
+            rentals={rentals}
+            recurringRentals={recurringRentals}
+            cancellations={cancellations}
+            today={today}
+            onSave={savePostponement}
+            onCancel={closePostpone}
+          />
+        )}
+      </SlideOver>
+      <SlideOver
+        open={agreementPanel.open && Boolean(agreement)}
+        title={changes.REGISTER}
+        subtitle={agreement?.subtitle}
+        onClose={closeAgreement}
+      >
+        {agreementPanel.open && agreement && (
+          <AgreementForm
+            key={agreementTarget.id}
+            months={agreement.months}
+            initialMonth={agreement.initialMonth}
+            paidLine={agreement.paidLine}
+            today={today}
+            onSave={saveAgreement}
+            onCancel={closeAgreement}
           />
         )}
       </SlideOver>

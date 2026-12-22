@@ -301,7 +301,7 @@ describe('the rental detail panel', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }));
 
       expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-        'No se puede eliminar: tiene pagos registrados. Cancélalo para liberar el horario y conservar sus pagos.',
+        'No se puede eliminar: tiene pagos o acuerdos registrados. Cancélalo para liberar el horario y conservarlos.',
       );
     });
 
@@ -313,7 +313,7 @@ describe('the rental detail panel', () => {
       });
 
       const dialog = dialogOf('Ana Ruiz');
-      expect(dialog).toHaveTextContent('Cancelado · Ruido');
+      expect(dialog).toHaveTextContent('CanceladoMotivo: Ruido');
       await user.click(within(dialog).getByRole('button', { name: 'Restaurar' }));
       expect(services.rentalsAdmin.restoreRental).toHaveBeenCalledWith('rent-future');
 
