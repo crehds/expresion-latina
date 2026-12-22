@@ -761,6 +761,19 @@ describe('createCoursesAdminAdapter', () => {
       });
     });
 
+    it('records the agreement of a replacement through its rpc', async () => {
+      const { adapter, statements } = adapterWith([{ data: 'a-9', error: null }]);
+      expect(await adapter.recordReplacementAgreement({
+        replacementId: 'r-1', planId: 'l-1', kind: 'discount', amount: 20, note: 'Ana',
+      })).toEqual({ ok: true, data: { id: 'a-9' } });
+      expect(statements[0]).toMatchObject({
+        rpc: 'admin_record_replacement_agreement',
+        args: {
+          p_replacement_id: 'r-1', p_plan_id: 'l-1', p_kind: 'discount', p_amount: 20, p_note: 'Ana',
+        },
+      });
+    });
+
     it('lists the agreement of a sign-up with its signupId and no plan', async () => {
       const { adapter } = adapterWith([
         {

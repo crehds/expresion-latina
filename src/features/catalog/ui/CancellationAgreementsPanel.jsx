@@ -2,7 +2,8 @@
  * "Acuerdos" of one cancelled class (odd/tasks/cancellation-agreements S5): the students it
  * affects, each as "Por registrar", "Acordado" or "Se corrió", with the way to record, change or
  * remove their agreement, or to turn a shift into a make-up. "Registrar acuerdo" opens inside the
- * same panel; "Cancelar" brings the list back.
+ * same panel; "Cancelar" brings the list back. A postponed class lists who was marked, and a
+ * replaced one everyone enrolled, where nobody owes an agreement (`cause`).
  */
 import PropTypes from 'prop-types';
 import { useState } from 'react';
@@ -12,31 +13,59 @@ import AgreementForm from './AgreementForm';
 import RemoveAgreement from './RemoveAgreement';
 import {
   AGREEMENTS, AGREEMENT_STATES, CHANGE_AGREEMENT, MAKEUP_BUTTON, MISS_NOTE, REGISTER_AGREEMENT,
-  REMOVE_AGREEMENT, affectedSummary, agreementLine, cancelledAgreementFor, longClassLabel,
-  postponedAgreementFor, postponedSubtitle, postponedSummary, reasonLine,
+  REMOVE_AGREEMENT, REPLACEMENT_AGREEMENTS_NOTE, affectedSummary, agreementLine,
+  cancelledAgreementFor, longClassLabel, postponedAgreementFor, postponedSubtitle, postponedSummary,
+  reasonLine, replacementAgreementFor, replacementSubtitle, replacementSummary,
 } from './coursesAdminCopy';
 
+// What the panel says and calls for each reason to agree something.
+const CAUSES = {
+  cancellation: {
+    subtitle: (c) => [longClassLabel(c.date, c.startsAt), reasonLine(c.reason)].filter(Boolean).join(' · '),
+    agreementFor: cancelledAgreementFor,
+    summary: affectedSummary,
+    note: null,
+    record: (admin, cancellationId, args) => admin.recordAgreement({ cancellationId, ...args }),
+  },
+  postponement: {
+    subtitle: postponedSubtitle,
+    agreementFor: postponedAgreementFor,
+    summary: postponedSummary,
+    note: MISS_NOTE,
+    record: (admin, postponementId, args) => (
+      admin.recordPostponementAgreement({ postponementId, ...args })),
+  },
+  replacement: {
+    subtitle: replacementSubtitle,
+    agreementFor: replacementAgreementFor,
+    summary: replacementSummary,
+    note: REPLACEMENT_AGREEMENTS_NOTE,
+    record: (admin, replacementId, args) => (
+      admin.recordReplacementAgreement({ replacementId, ...args })),
+  },
+};
+
 export default function CancellationAgreementsPanel({
-  cancellation = null, postponed = false, rows, courses, holidays, today, skipClasses,
+  cancellation = null, cause = 'cancellation', rows, courses, holidays, today, skipClasses,
   coursesAdmin, onClose, onChanged,
 }) {
   // `{ row, agreement }` while the form is open.
   const [editing, setEditing] = useState(null);
   const [removing, setRemoving] = useState(null);
 
+  const says = CAUSES[cause];
   const counts = {
+    total: rows.length,
     shifted: rows.filter((r) => r.state === 'shifted').length,
     agreed: rows.filter((r) => r.state === 'agreed').length,
     pending: rows.filter((r) => r.state === 'pending').length,
   };
 
-  const record = (args) => {
-    const { id } = cancellation;
-    const { planId } = editing.row;
-    return postponed
-      ? coursesAdmin.recordPostponementAgreement({ postponementId: id, planId, ...args })
-      : coursesAdmin.recordAgreement({ cancellationId: id, planId, ...args });
-  };
+  const record = (args) => says.record(
+    coursesAdmin,
+    cancellation.id,
+    { planId: editing.row.planId, ...args },
+  );
   const saved = async () => {
     setEditing(null);
     await onChanged();
@@ -46,8 +75,8 @@ export default function CancellationAgreementsPanel({
 
   const button = (row) => {
     const open = (agreement) => setEditing({ row, agreement });
-    if (row.state === 'pending') {
-      return <Button size="sm" variant="primary" aria-label={`${REGISTER_AGREEMENT} con ${row.personName}`} onClick={() => open(null)}>{REGISTER_AGREEMENT}</Button>;
+    if (row.state === 'pending' || row.state === 'open') {
+      return <Button size="sm" variant={row.state === 'pending' ? 'primary' : undefined} aria-label={`${REGISTER_AGREEMENT} con ${row.personName}`} onClick={() => open(null)}>{REGISTER_AGREEMENT}</Button>;
     }
     if (row.state === 'shifted') {
       return <Button size="sm" aria-label={`${row.personName} recupera en otro horario`} onClick={() => open(null)}>{MAKEUP_BUTTON}</Button>;
@@ -66,21 +95,12 @@ export default function CancellationAgreementsPanel({
       title={editing ? REGISTER_AGREEMENT : AGREEMENTS}
       subtitle={cancellation && (editing
         ? `${editing.row.personName} · ${editing.row.planText}`
-        : (postponed && postponedSubtitle(cancellation))
-          || [
-            longClassLabel(cancellation.date, cancellation.startsAt),
-            reasonLine(cancellation.reason),
-          ]
-            .filter(Boolean).join(' · '))}
+        : says.subtitle(cancellation))}
       onClose={close}
     >
       {cancellation && editing && (
         <>
-          <p className="text-md agreements__for">
-            {postponed
-              ? postponedAgreementFor(cancellation)
-              : cancelledAgreementFor(cancellation)}
-          </p>
+          <p className="text-md agreements__for">{says.agreementFor(cancellation)}</p>
           <AgreementForm
             key={editing.row.planId}
             courseId={cancellation.courseId}
@@ -97,7 +117,7 @@ export default function CancellationAgreementsPanel({
       )}
       {cancellation && !editing && (
         <div className="agreements">
-          <p className="text-md">{postponed ? postponedSummary({ total: rows.length, ...counts }) : affectedSummary(counts)}</p>
+          <p className="text-md">{says.summary(counts)}</p>
           {removing && (
             <RemoveAgreement
               key={removing.planId}
@@ -116,7 +136,9 @@ export default function CancellationAgreementsPanel({
                     <span>{row.personName}</span>
                     <span className="class-replacement__muted">{row.planText}</span>
                   </div>
-                  <span className={`class-replacement__chip agreements__state agreements__state--${row.state}`}>{AGREEMENT_STATES[row.state]}</span>
+                  {row.state !== 'open' && (
+                    <span className={`class-replacement__chip agreements__state agreements__state--${row.state}`}>{AGREEMENT_STATES[row.state]}</span>
+                  )}
                 </div>
                 {(row.detail || row.agreement) && (
                   <span className="class-replacement__muted">{row.detail ?? agreementLine(row.agreement)}</span>
@@ -125,7 +147,7 @@ export default function CancellationAgreementsPanel({
               </li>
             ))}
           </ul>
-          {postponed && <p className="class-replacement__muted text-md" role="note">{MISS_NOTE}</p>}
+          {says.note && <p className="class-replacement__muted text-md" role="note">{says.note}</p>}
           <SlideOverActions><Button onClick={close}>Cerrar</Button></SlideOverActions>
         </div>
       )}
@@ -134,7 +156,7 @@ export default function CancellationAgreementsPanel({
 }
 
 CancellationAgreementsPanel.propTypes = {
-  /** The cancelled class (with `id`), or the postponement when `postponed`; null: closed. */
+  /** The cancelled class, the postponement or the replacement (with `id`); null: closed. */
   cancellation: PropTypes.shape({
     id: PropTypes.string,
     courseId: PropTypes.string,
@@ -142,9 +164,11 @@ CancellationAgreementsPanel.propTypes = {
     startsAt: PropTypes.string,
     reason: PropTypes.shape({}),
   }),
-  /** The class is a postponed one: its students are the marked ones, with their own wording. */
-  postponed: PropTypes.bool,
-  /** Each affected plan: `affectedPlans` rows plus `planText` and `detail` lines. */
+  cause: PropTypes.oneOf(['cancellation', 'postponement', 'replacement']),
+  /**
+   * Each affected plan: `affectedPlans`, `missRows` or `enrolledPlans` rows plus `planText` and
+   * `detail` lines.
+   */
   rows: PropTypes.arrayOf(PropTypes.shape({
     planId: PropTypes.string, personName: PropTypes.string, state: PropTypes.string,
   })).isRequired,
@@ -156,6 +180,7 @@ CancellationAgreementsPanel.propTypes = {
   coursesAdmin: PropTypes.shape({
     recordAgreement: PropTypes.func,
     recordPostponementAgreement: PropTypes.func,
+    recordReplacementAgreement: PropTypes.func,
     removeAgreement: PropTypes.func,
   }).isRequired,
   onClose: PropTypes.func.isRequired,

@@ -345,6 +345,8 @@ export const agreementLine = (a, { makeup = 'Recupera en otro horario.' } = {}) 
   return a.kind === 'makeup' ? makeup : 'Clases sin costo.';
 };
 export const cancelledAgreementFor = (c) => `Por la clase anulada del ${longClassLabel(c.date, c.startsAt).toLowerCase()}.`;
+/** "Recupera el jueves 24 de diciembre, 20:00, en Bachata · Intermedio." */
+export const makeupLine = ({ date, startsAt, courseName }) => `Recupera el ${weekdayDay(date)}, ${startsAt}, en ${courseName}.`;
 export const planLine = (plan) => (plan.classCount ? `Plan de ${classCount(plan.classCount)}` : FULL_MONTH);
 export const shiftedLine = (plan, lastDate) => `${planLine(plan)}: ahora termina el ${dayMonth(lastDate)}.`;
 export const noRoomLine = (plan, lastDate) => (plan.classCount
@@ -408,3 +410,18 @@ export const postponedSummary = ({ total, agreed, pending }) => {
   const who = total === 1 ? '1 persona no vino por la postergación.' : `${total} personas no vinieron por la postergación.`;
   return registered ? `${who} ${registered[0].toUpperCase()}${registered.slice(1)}.` : who;
 };
+
+// Agreements after a replacement (odd/tasks/single-class-rental-changes S5): nobody owes one.
+export const REPLACEMENT_IN_USE = 'El reemplazo de esta clase tiene acuerdos registrados: quítalos antes de anularla o de quitar el reemplazo.';
+export const replacementSubtitle = (r) => [
+  longClassLabel(r.date, r.startsAt), givenBy(r.teacherName), reasonLine(r.reason),
+].filter(Boolean).join(' · ');
+export const replacementAgreementFor = (r) => `Por la clase del ${longClassLabel(r.date, r.startsAt).toLowerCase()}, que dicta ${r.teacherName} en reemplazo.`;
+export const replacementSummary = ({ total, agreed }) => {
+  if (!total) return 'Nadie está inscrito en esta clase.';
+  return [
+    `${total} ${total === 1 ? 'inscrito' : 'inscritos'}.`,
+    agreed && `${agreed} ${agreed === 1 ? 'acuerdo registrado' : 'acuerdos registrados'}.`,
+  ].filter(Boolean).join(' ');
+};
+export const REPLACEMENT_AGREEMENTS_NOTE = 'Nadie queda pendiente: registra solo a quien no esté de acuerdo con el reemplazo. El acuerdo no cambia su asistencia.';

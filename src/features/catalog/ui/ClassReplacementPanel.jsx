@@ -14,8 +14,8 @@ import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { checkReason, toReasonInput } from '../domain/classReasons';
 import ClassReasonField from './ClassReasonField';
 import {
-  CANCEL, CHOOSE, FIELD_REPLACEMENT, REMOVE_REPLACEMENT, REPLACEMENT_REQUIRED, REPLACE_TITLE,
-  SAVE_REPLACEMENT, classLabel, errorMessage, scheduleLine, titularLine,
+  CANCEL, CHOOSE, FIELD_REPLACEMENT, REMOVE_REPLACEMENT, REPLACEMENT_IN_USE, REPLACEMENT_REQUIRED,
+  REPLACE_TITLE, SAVE_REPLACEMENT, classLabel, errorMessage, scheduleLine, titularLine,
 } from './coursesAdminCopy';
 
 // Attendance opens this panel without the course pages, which load these.
@@ -43,7 +43,9 @@ function ReplacementForm({
     setSaving(true);
     try {
       const result = await action();
-      if (!result.ok) setMessage(errorMessage(result.code || RESULT_CODES.UNKNOWN));
+      // Only a removal answers IN_USE: the replacement has agreements.
+      if (result.code === RESULT_CODES.IN_USE) setMessage(REPLACEMENT_IN_USE);
+      else if (!result.ok) setMessage(errorMessage(result.code || RESULT_CODES.UNKNOWN));
     } catch {
       setMessage(errorMessage(RESULT_CODES.UNKNOWN));
     } finally {

@@ -332,6 +332,19 @@
   margin: 0;
 }
 
+/* "Acuerdos" of a replaced class, under who gives it. */
+.course-classes__link {
+  display: block;
+  margin-top: var(--space-3xs);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #e3d3f7;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .course-classes__line {
   display: block;
   margin-top: var(--space-3xs);

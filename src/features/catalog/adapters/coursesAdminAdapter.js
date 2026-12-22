@@ -330,6 +330,14 @@ export function createCoursesAdminAdapter(getClient) {
       (id) => ({ id }),
     ),
 
+    /** The same for someone enrolled in a replaced class; it does not change their attendance. */
+    recordReplacementAgreement: ({ replacementId, planId, ...rest }) => run(
+      (client) => client.rpc('admin_record_replacement_agreement', {
+        p_replacement_id: replacementId, p_plan_id: planId, ...agreementArgs(rest),
+      }),
+      (id) => ({ id }),
+    ),
+
     /** The same for a sign-up of a cancelled or postponed single class: its place comes free. */
     recordSignupAgreement: ({ signupId, ...rest }) => run(
       (client) => client.rpc('admin_record_single_class_agreement', {

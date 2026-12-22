@@ -91,6 +91,7 @@ function setup({
     repostponeClass: vi.fn(async () => ok()),
     undoPostponement: vi.fn(async () => ok()),
     recordPostponementAgreement: vi.fn(async () => ok({ id: 'g-9' })),
+    recordReplacementAgreement: vi.fn(async () => ok({ id: 'g-9' })),
     ...admin,
   };
   const services = {
@@ -1087,6 +1088,129 @@ describe('AdminCourseDetail cancellation agreements (odd/tasks/cancellation-agre
     const panel = screen.getByRole('dialog', { name: 'Acuerdos' });
     expect(panel).toHaveTextContent('Rosa Lima');
     expect(panel).toHaveTextContent('Por registrar');
+  });
+
+  it('keeps a past cancelled class in the list while it has agreements to record', async () => {
+    const past = (id, date) => ({
+      id, courseId: 'c-1', date, startsAt: '19:00', reason: null,
+    });
+    setup({
+      cycles: [NOVEMBER, DECEMBER],
+      students: [{ id: 's-9', name: 'Rosa Lima', plans: [plan('p-9', { cycleId: 'y-1' })] }],
+      admin: {
+        listCancellations: vi.fn(async () => ok([past('x-1', '2026-11-16'), past('x-3', '2026-11-18')])),
+        listAgreements: vi.fn(async () => ok([{ ...REFUND, planId: 'p-9', cancellationId: 'x-3' }])),
+      },
+    });
+    const row = await within(await screen.findByRole('region', { name: 'Próximas clases' }))
+      .findByRole('row', { name: /16 de noviembre de 2026/ });
+    expect(row).toHaveTextContent('1 acuerdo por registrar');
+    expect(within(row).getByRole('button', { name: /^Acuerdos/ })).toBeInTheDocument();
+    // The 18th has its agreement: it is history.
+    expect(within(classes()).queryByRole('row', { name: /18 de noviembre de 2026/ })).not.toBeInTheDocument();
+  });
+
+  it('opens a cancelled class from ?acuerdos=<date>T<start>', async () => {
+    setup({
+      cycles: [DECEMBER],
+      students: STUDENTS,
+      path: '/admin/courses/c-1?acuerdos=2026-12-07T19:00',
+      admin: { listCancellations: vi.fn(async () => ok([CANCELLED])) },
+    });
+    const panel = await screen.findByRole('dialog', { name: 'Acuerdos' });
+    await waitFor(() => expect(panel).toHaveTextContent('Luis Gómez Ríos'));
+    expect(panel).toHaveTextContent('Lunes 7 de diciembre de 2026, 19:00');
+  });
+
+  describe('of a replaced class (odd/tasks/single-class-rental-changes S5)', () => {
+    const REPLACEMENT = {
+      id: 'r-1',
+      courseId: 'c-1',
+      date: '2026-12-02',
+      startsAt: '19:00',
+      teacherId: 't-2',
+      reason: {
+        id: 'teacher-personal', party: 'teacher', label: 'Personal', detail: 'Viaja a un congreso',
+      },
+    };
+    const MAKEUP = {
+      id: 'g-5', cancellationId: null, replacementId: 'r-1', planId: 'p-1', kind: 'makeup', compensationId: 's-7', amount: null, method: null, refundedOn: null, discountUsedBy: null, note: null,
+    };
+    const IN_USE_REPLACED = 'El reemplazo de esta clase tiene acuerdos registrados: quítalos antes de anularla o de quitar el reemplazo.';
+    const replaced = (agreements = [], admin = {}, options = {}) => setup({
+      cycles: [DECEMBER],
+      students: [
+        ...STUDENTS,
+        // Luis's make-up: a compensation of one class.
+        ...(agreements.length ? [{ id: 's-7', name: 'Luis Gómez Ríos', plans: [plan('p-7', { firstClass: '2026-12-11', classCount: 1 })] }] : []),
+      ],
+      admin: {
+        listReplacements: vi.fn(async () => ok([REPLACEMENT])),
+        listAgreements: vi.fn(async () => ok(agreements)),
+        ...admin,
+      },
+      ...options,
+    });
+    const openReplaced = async (user) => {
+      await user.click(await screen.findByRole('button', { name: 'Acuerdos 2 de diciembre de 2026, 19:00' }));
+      return screen.getByRole('dialog', { name: 'Acuerdos' });
+    };
+
+    it('lists everyone enrolled, nobody pending', async () => {
+      const { user } = replaced([MAKEUP]);
+      const panel = await openReplaced(user);
+      await waitFor(() => expect(panel).toHaveTextContent('3 inscritos. 1 acuerdo registrado.'));
+      expect(panel).toHaveTextContent('Miércoles 2 de diciembre de 2026, 19:00 · La dicta Luis Soto · Motivo del profesor: personal. Viaja a un congreso.');
+      const [first, second] = within(panel).getAllByRole('listitem');
+      expect(first).toHaveTextContent('Luis Gómez Ríos');
+      expect(first).toHaveTextContent('Acordado');
+      expect(first).toHaveTextContent('Recupera el viernes 11 de diciembre, 19:00, en Salsa · Básico.');
+      expect(second).toHaveTextContent('Ana Pérez Salas');
+      expect(second).toHaveTextContent('Plan de 6 clases');
+      expect(second).not.toHaveTextContent('Por registrar');
+      expect(within(second).getByRole('button', { name: 'Registrar acuerdo con Ana Pérez Salas' })).toBeInTheDocument();
+      expect(panel).toHaveTextContent('Nadie queda pendiente: registra solo a quien no esté de acuerdo con el reemplazo. El acuerdo no cambia su asistencia.');
+      expect(rowOf(/\b2 de diciembre de 2026/)).not.toHaveTextContent('por registrar');
+    });
+
+    it('records the agreement for the replacement and reads the page again', async () => {
+      const { user, coursesAdmin } = replaced();
+      const panel = await openReplaced(user);
+      await user.click(await within(panel).findByRole('button', { name: 'Registrar acuerdo con Ana Pérez Salas' }));
+      expect(screen.getByText('Por la clase del miércoles 2 de diciembre de 2026, 19:00, que dicta Luis Soto en reemplazo.')).toBeInTheDocument();
+      const form = screen.getByRole('form', { name: 'Registrar acuerdo' });
+      await user.click(within(form).getByRole('button', { name: /^Descuento/ }));
+      await user.type(within(form).getByLabelText('Monto del descuento'), '20');
+      await user.click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+      await waitFor(() => expect(coursesAdmin.recordReplacementAgreement).toHaveBeenCalledWith({
+        replacementId: 'r-1', planId: 'p-2', kind: 'discount', note: null, amount: 20,
+      }));
+      await waitFor(() => expect(coursesAdmin.listAgreements.mock.calls.length).toBeGreaterThan(1));
+    });
+
+    it('opens from ?acuerdos=<date>T<start>, also once the class is past', async () => {
+      vi.setSystemTime(new Date('2026-12-05T15:00:00Z'));
+      replaced([], {}, { path: '/admin/courses/c-1?acuerdos=2026-12-02T19:00' });
+      const panel = await screen.findByRole('dialog', { name: 'Acuerdos' });
+      expect(panel).toHaveTextContent('La dicta Luis Soto');
+    });
+
+    it('says why the class cannot be cancelled nor the replacement removed', async () => {
+      const inUse = vi.fn(async () => ({ ok: false, code: 'IN_USE' }));
+      const { user } = replaced([MAKEUP], { cancelClassDate: inUse, removeReplacement: inUse });
+      await screen.findByRole('button', { name: 'Acuerdos 2 de diciembre de 2026, 19:00' });
+      const row = rowOf(/\b2 de diciembre de 2026/);
+      await user.click(within(row).getByRole('button', { name: /^Anular/ }));
+      const form = screen.getByRole('form', { name: 'Anular clase' });
+      await pickReason(user, form);
+      await user.click(within(form).getByRole('button', { name: 'Anular clase' }));
+      expect(await within(form).findByRole('alert')).toHaveTextContent(IN_USE_REPLACED);
+      await user.click(within(form).getByRole('button', { name: 'Cancelar' }));
+      await user.click(within(row).getByRole('button', { name: /^Reemplazo/ }));
+      const replacing = screen.getByRole('form', { name: 'Reemplazo de profesor' });
+      await user.click(within(replacing).getByRole('button', { name: 'Quitar reemplazo' }));
+      expect(await within(replacing).findByRole('alert')).toHaveTextContent(IN_USE_REPLACED);
+    });
   });
 
   it('shows no banner when nothing is owed', async () => {

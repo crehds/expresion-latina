@@ -11,7 +11,9 @@
  * original row is struck through with its reason and "Deshacer"; the moved class is listed at its
  * new date, where it can be replaced, postponed again, cancelled and, once marked, agreed. A
  * moved class keeps its original date and start as its key (D2). `?acuerdos=<date>T<start>` opens
- * the agreements of that postponed class.
+ * the agreements of that cancelled, postponed or replaced class. A past class stays listed while it
+ * has agreements to record. "Acuerdos" under a replacement is for who does not accept it
+ * (odd/tasks/single-class-rental-changes S5).
  */
 import PropTypes from 'prop-types';
 import {
@@ -25,7 +27,7 @@ import {
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { addDays } from '../../../shared/limaCalendar';
 import useSubscriptionsAdmin from '../../subscriptions/composition/useSubscriptionsAdmin';
-import { affectedPlans } from '../domain/cancellationAgreements';
+import { affectedPlans, enrolledPlans } from '../domain/cancellationAgreements';
 import { missRows } from '../domain/classPostponements';
 import { cycleSessions } from '../domain/cycles';
 import { upcomingClassDates } from './CoursesAdminData';
@@ -35,13 +37,13 @@ import ClassPostponementPanel from './ClassPostponementPanel';
 import ClassReplacementPanel from './ClassReplacementPanel';
 import {
   AFFECTS_NOTE, AFFECTS_PENDING, AFFECTS_SHIFTED, AFFECTS_TITLE, AGREEMENTS, AGREEMENTS_LOAD_ERROR,
-  CANCEL_CLASS, CANCEL_CLASS_FORM, CANCELLED_CLASS, CLASSES_LOAD_ERROR, CLASSES_TITLE,
-  COLUMN_DATE, COLUMN_STATE, COLUMN_TIME, MISS_PLAN_SUFFIX, NO_CLASSES,
-  POSTPONED_CLASS, POSTPONEMENTS_LOAD_ERROR, POSTPONE_CLASS, POSTPONE_MARKED, REPLACED_CLASS,
-  REPLACEMENTS_LOAD_ERROR, REPLACE_CLASS, RESTORE_CLASS, RESTORE_IN_USE, RESTORE_OVERLAP,
-  SEE_AGREEMENTS, UNDO_OVERLAP, UNDO_POSTPONEMENT, bannerText, classLabel, dayMonth,
-  dropsReplacement, errorMessage, givenBy, longClassLabel, noRoomLine, passesTo, pendingCountLabel,
-  planLine, postponedFrom, reasonLine, shiftedLine,
+  CANCEL_CLASS, CANCEL_CLASS_FORM, CANCELLED_CLASS, CLASSES_LOAD_ERROR, CLASSES_TITLE, COLUMN_DATE,
+  COLUMN_STATE, COLUMN_TIME, MISS_PLAN_SUFFIX, NO_CLASSES, POSTPONED_CLASS,
+  POSTPONEMENTS_LOAD_ERROR, POSTPONE_CLASS, POSTPONE_MARKED, REPLACED_CLASS,
+  REPLACEMENTS_LOAD_ERROR, REPLACEMENT_IN_USE, REPLACE_CLASS, RESTORE_CLASS, RESTORE_IN_USE,
+  RESTORE_OVERLAP, SEE_AGREEMENTS, UNDO_OVERLAP, UNDO_POSTPONEMENT, bannerText, classLabel,
+  dayMonth, dropsReplacement, errorMessage, givenBy, longClassLabel, makeupLine, noRoomLine,
+  passesTo, pendingCountLabel, planLine, postponedFrom, reasonLine, shiftedLine,
 } from './coursesAdminCopy';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
 
@@ -141,23 +143,24 @@ export default function CourseClassDates({
       const names = new Map(list.data.map((s) => [s.id, s.personFullName]));
       setStudents(details.data
         .filter((s) => s.status === 'confirmed' && names.has(s.id))
-        .map((s) => ({ personName: names.get(s.id), plans: s.plans })));
+        .map((s) => ({ id: s.id, personName: names.get(s.id), plans: s.plans })));
     }
   }, [coursesAdmin, subscriptionsAdmin, course.id]);
 
   useEffect(() => { reload(); }, [reload]);
 
-  // `?acuerdos=<date>T<start>` opens the agreements of that postponed class, once.
+  // `?acuerdos=<date>T<start>` opens the agreements of that class, once.
   const link = params.get('acuerdos');
   useEffect(() => {
     if (!link || linked.current) return;
     const [date, startsAt] = link.split('T');
-    const found = postponements.find((m) => m.date === date && m.startsAt === startsAt);
+    const found = [...(cancellations ?? []), ...postponements, ...replacements]
+      .find((c) => c.date === date && c.startsAt === startsAt);
     if (found) {
       linked.current = true;
       setViewing(found.id);
     }
-  }, [link, postponements]);
+  }, [link, cancellations, postponements, replacements]);
 
   // A cancel or a restore changes what the catalog says, so both are read again.
   const refresh = async () => {
@@ -169,7 +172,12 @@ export default function CourseClassDates({
     const result = await coursesAdmin.cancelClassDate({
       courseId: course.id, date: target.date, startsAt: target.startsAt, ...why,
     });
-    // Cancelling a moved class drops its move, which a mark or an agreement keeps.
+    // Cancelling drops the replacement and the move of the class: agreements and marks keep them.
+    const agreed = target.replacement
+      && agreements.some((a) => a.replacementId === target.replacement.id);
+    if (result.code === RESULT_CODES.IN_USE && agreed) {
+      return { ...result, message: REPLACEMENT_IN_USE };
+    }
     if (result.code === RESULT_CODES.IN_USE && target.moved) {
       return { ...result, message: POSTPONE_MARKED };
     }
@@ -222,6 +230,30 @@ export default function CourseClassDates({
     };
   });
 
+  // Everyone enrolled in a replaced class; a make-up names the class it goes to.
+  const makeupOf = (agreement) => {
+    const plan = students.find((s) => s.id === agreement.compensationId)?.plans[0];
+    const of = courses.find((c) => c.id === plan?.courseId);
+    const cycle = of?.cycles.find((c) => c.id === plan.cycleId);
+    const found = cycle && cycleSessions({
+      cycle, slots: cycle.slots, holidays, courseEndsOn: of.endsOn ?? null,
+    }).find((c) => c.date === plan.firstClass);
+    return found ? makeupLine({ ...found, courseName: of.name }) : null;
+  };
+  const replacementRows = (replacement) => enrolledPlans({
+    replacement,
+    cycles: course.cycles,
+    holidays,
+    cancellations: cancellations ?? [],
+    agreements,
+    subscriptions: students,
+    courseEndsOn: course.endsOn ?? null,
+  }).map((r) => ({
+    ...r,
+    planText: planLine(planOf(r.planId)),
+    detail: r.agreement?.kind === 'makeup' ? makeupOf(r.agreement) : null,
+  }));
+
   const restore = async (cancellation) => {
     const result = await coursesAdmin.restoreClassDate(cancellation.id);
     if (result.ok) setCode(null);
@@ -243,7 +275,10 @@ export default function CourseClassDates({
   const lastDate = addDays(today, WEEKS * 7 - 1);
   const shown = (m) => (m.newDate < today ? owedOf(m) > 0 : m.newDate <= lastDate);
 
+  const pendingOf = (c) => whoIsAffected(c).filter((a) => a.state === 'pending').length;
   const rows = cancellations ? [
+    ...cancellations.filter((c) => c.date < today && pendingOf(c) > 0)
+      .map((c) => ({ ...c, cancellation: c })),
     ...upcomingClassDates(course, today).map((row) => ({
       ...row,
       courseId: course.id,
@@ -290,7 +325,6 @@ export default function CourseClassDates({
     ...r, planText: `${planLine(planOf(r.planId))}${MISS_PLAN_SUFFIX}`,
   }));
 
-  const pendingOf = (c) => whoIsAffected(c).filter((a) => a.state === 'pending').length;
   const owing = (cancellations ?? [])
     .map((c) => ({ ...c, pending: pendingOf(c) }))
     .filter((c) => c.pending > 0)
@@ -298,11 +332,37 @@ export default function CourseClassDates({
   const owed = owing.reduce((sum, c) => sum + c.pending, 0);
   const viewed = viewing && (cancellations ?? []).find((c) => c.id === viewing);
   const viewedMove = viewing && postponements.find((m) => m.id === viewing);
+  const viewedReplacement = viewing && replacements.find((r) => r.id === viewing);
 
   const struck = (row, text) => (row.postponed ? <span className="course-classes__struck">{text}</span> : text);
-  let rowsOfViewed = [];
-  if (viewed) rowsOfViewed = agreementRows(viewed);
-  else if (viewedMove) rowsOfViewed = postponementAgreementRows(viewedMove);
+  let agreeing = { cancellation: null, rows: [] };
+  if (viewed) agreeing = { cancellation: viewed, rows: agreementRows(viewed) };
+  else if (viewedMove) {
+    agreeing = {
+      cause: 'postponement', cancellation: viewedMove, rows: postponementAgreementRows(viewedMove),
+    };
+  } else if (viewedReplacement) {
+    const move = movedFrom.get(keyOf(viewedReplacement.date, viewedReplacement.startsAt));
+    agreeing = {
+      cause: 'replacement',
+      cancellation: {
+        ...viewedReplacement,
+        ...(move && { date: move.newDate, startsAt: move.newStartsAt }),
+        teacherName: teacherName(viewedReplacement.teacherId),
+      },
+      rows: replacementRows(viewedReplacement),
+    };
+  }
+  const replacementAgreements = (row) => (
+    <button
+      type="button"
+      className="course-classes__link"
+      aria-label={`${AGREEMENTS} ${classLabel(row.date, row.startsAt)}`}
+      onClick={() => setViewing(row.replacement.id)}
+    >
+      {AGREEMENTS}
+    </button>
+  );
 
   const columns = [
     { key: 'date', header: COLUMN_DATE, render: (row) => struck(row, formatDateOnlyOrNull(row.date)) },
@@ -348,14 +408,18 @@ export default function CourseClassDates({
                 )}
               </span>
               {pending > 0 && <span className="agreements__owed">{pendingCountLabel(pending)}</span>}
+              {row.replacement && replacementAgreements(row)}
             </span>
           );
         }
         if (!row.replacement) return '';
         return (
-          <span className="class-replacement__state">
-            <span className="class-replacement__chip">{REPLACED_CLASS}</span>
-            <span className="class-replacement__muted">{givenBy(teacherName(row.replacement.teacherId))}</span>
+          <span>
+            <span className="class-replacement__state">
+              <span className="class-replacement__chip">{REPLACED_CLASS}</span>
+              <span className="class-replacement__muted">{givenBy(teacherName(row.replacement.teacherId))}</span>
+            </span>
+            {replacementAgreements(row)}
           </span>
         );
       },
@@ -472,9 +536,9 @@ export default function CourseClassDates({
         )}
       </SlideOver>
       <CancellationAgreementsPanel
-        cancellation={viewed || viewedMove || null}
-        postponed={Boolean(viewedMove)}
-        rows={rowsOfViewed}
+        cause={agreeing.cause}
+        cancellation={agreeing.cancellation}
+        rows={agreeing.rows}
         courses={courses}
         holidays={holidays}
         today={today}
@@ -533,6 +597,7 @@ CourseClassDates.propTypes = {
     restoreClassDate: PropTypes.func,
     listAgreements: PropTypes.func,
     recordAgreement: PropTypes.func,
+    recordReplacementAgreement: PropTypes.func,
     removeAgreement: PropTypes.func,
     listReplacements: PropTypes.func,
     saveReplacement: PropTypes.func,
