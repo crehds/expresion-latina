@@ -8,7 +8,9 @@ import { useContent } from '../../features/catalog/composition/ContentProvider';
 import ClassAside from '../../features/singleClasses/ui/public/ClassAside';
 import GuestSignUpForm from '../../features/singleClasses/ui/public/GuestSignUpForm';
 import MemberSignUpForm from '../../features/singleClasses/ui/public/MemberSignUpForm';
-import { FullPanel, GonePanel, SentPanel } from '../../features/singleClasses/ui/public/ResultPanels';
+import {
+  CancelledPanel, FullPanel, GonePanel, MovedNotice, SentPanel,
+} from '../../features/singleClasses/ui/public/ResultPanels';
 import { COPY } from '../../features/singleClasses/ui/public/singleClassCopy';
 import useBack from '../../shared/navigation/useBack';
 
@@ -18,7 +20,8 @@ import '../Enroll/css/enroll.css';
  * The public page of one single class (odd/tasks/business-model-d5-single-classes S2, S5, S11,
  * S12): the class, and the form to sign up for it. A visitor signs up with no account; a signed-in
  * person signs up as themselves. The class comes from the public catalog (the view
- * `single_class_offers` the schedule is read from too): it is gone once it ends.
+ * `single_class_offers` the schedule is read from too): it is gone once it ends. A cancelled one
+ * says so, and a postponed one says the date it had (odd/tasks/single-class-rental-changes S1 S2).
  */
 export default function SingleClass() {
   const { classId } = useParams();
@@ -53,6 +56,18 @@ export default function SingleClass() {
     return frame('Clase suelta', undefined, failed);
   }
 
+  const whatsapp = {
+    link: content.whatsappLink ?? null, number: content.studio?.whatsapp ?? null,
+  };
+  const cancelled = content.cancelledSingleClasses?.find((single) => single.id === classId);
+  if (cancelled) {
+    return frame(
+      cancelled.name,
+      COPY.leadFull(cancelled),
+      <CancelledPanel single={cancelled} whatsapp={whatsapp} />,
+    );
+  }
+
   const offer = (content.singleClasses ?? []).find((single) => single.id === classId);
   if (!offer || outcome === 'not_found') {
     return frame('Clase suelta', undefined, layout(<GonePanel key="gone" />));
@@ -70,9 +85,6 @@ export default function SingleClass() {
   const visitor = status === 'signed-out' || (status === 'error' && !session.session);
 
   if (outcome === 'ok') {
-    const whatsapp = {
-      link: content.whatsappLink ?? null, number: content.studio?.whatsapp ?? null,
-    };
     const sent = <SentPanel key="sent" offer={offer} whatsapp={whatsapp} member={member} />;
     return frame('Inscripción enviada', COPY.leadSent, layout(sent, aside));
   }
@@ -107,5 +119,11 @@ export default function SingleClass() {
     form = <PageState key="form" kind="loading" message="Cargando tu sesión…" />;
   }
 
-  return frame(offer.name, COPY.lead, layout(form, aside));
+  const main = offer.movedFrom ? (
+    <div key="form" className="single-class__sent">
+      <MovedNotice offer={offer} />
+      {form}
+    </div>
+  ) : form;
+  return frame(offer.name, COPY.lead, layout(main, aside));
 }

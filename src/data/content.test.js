@@ -45,6 +45,13 @@ describe('createContent', () => {
     expect(() => { content.singleClasses[0].placesLeft = 3; }).toThrow(TypeError);
   });
 
+  it('has no cancelled single classes unless the source lists them', () => {
+    expect(createContent(fixture).cancelledSingleClasses).toEqual([]);
+    const cancelled = { id: 'c1', name: 'Taller', date: '2026-12-12' };
+    const content = createContent({ ...fixture, cancelledSingleClasses: [cancelled] });
+    expect(content.cancelledSingleClasses).toEqual([cancelled]);
+  });
+
   it('keeps classGenres free of rehearsals', () => {
     const content = createContent({
       ...fixture,

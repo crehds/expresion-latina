@@ -145,7 +145,7 @@ export function sessionsOnDates(rows, { dates, days, keepMoved = false }) {
  *
  * @param {object} rows `{genres, teachers, teacherGenres, holidays, rooms,
  *   courses, courseCycles, cycleSlots, classCancellations?,
- *   rentalBlocks?, singleClassOffers?}` as the catalog adapter reads them
+ *   rentalBlocks?, singleClassOffers?, cancelledSingleClasses?}` as the catalog adapter reads them
  * @param {{today: string, days: object[]}} context today's Lima date (ISO) and
  *   the static days, which name the weekdays
  */
@@ -217,9 +217,28 @@ export default function rowsToAcademy(rows, { today, days }) {
     price: Number(offer.price),
     places: offer.places,
     placesLeft: offer.places_left,
+    movedFrom: offer.moved_from_day ? {
+      date: offer.moved_from_day,
+      start: toMinute(offer.moved_from_starts_at),
+      end: toMinute(offer.moved_from_ends_at),
+    } : null,
+  }));
+  const cancelledSingleClasses = (rows.cancelledSingleClasses ?? []).map((single) => ({
+    id: single.id,
+    name: single.name,
+    date: single.day,
+    start: toMinute(single.starts_at),
+    end: toMinute(single.ends_at),
   }));
 
   return {
-    genres, teachers, sessions, timeSlots, holidays, rentalBlocks, singleClasses,
+    genres,
+    teachers,
+    sessions,
+    timeSlots,
+    holidays,
+    rentalBlocks,
+    singleClasses,
+    cancelledSingleClasses,
   };
 }

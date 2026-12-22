@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PropTypes from 'prop-types';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -31,12 +31,13 @@ const OFFER = {
   places: 20,
   placesLeft: 2,
 };
-const content = (offers = [OFFER]) => ({
+const content = (offers, cancelled) => ({
   status: 'ready',
   retry: () => {},
   studio: { whatsapp: '+51 960 507 583' },
   whatsappLink: 'https://wa.me/51960507583',
   singleClasses: offers,
+  cancelledSingleClasses: cancelled,
   getGenreById: () => ({ name: 'Salsa' }),
   getTeacherById: () => ({ name: 'Valeria Montoya Ríos' }),
 });
@@ -48,7 +49,9 @@ const MEMBER = {
 };
 const ok = (data) => ({ ok: true, data });
 
-function setup({ session = GUEST, offers = [OFFER], signUp = {} } = {}) {
+function setup({
+  session = GUEST, offers = [OFFER], cancelled = [], signUp = {},
+} = {}) {
   const singleClassSignUp = {
     signUpAsGuest: vi.fn(async () => ok('ok')),
     signUpAsMember: vi.fn(async () => ok('ok')),
@@ -58,7 +61,7 @@ function setup({ session = GUEST, offers = [OFFER], signUp = {} } = {}) {
   const signOut = vi.fn(async () => ok(null));
   const backend = { enabled: true, services: { singleClassSignUp } };
   const sessionValue = { ...session, start, signOut };
-  const contentValue = content(offers);
+  const contentValue = content(offers, cancelled);
   function Wrapper({ children }) {
     return (
       <MemoryRouter initialEntries={['/single-classes/k1']}>
@@ -235,6 +238,36 @@ describe('SingleClass, the class itself', () => {
     expect(await screen.findByText('Esta clase ya no está disponible')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Inscribirme' })).not.toBeInTheDocument();
   });
+
+  it('says a cancelled class was cancelled and what happens with the payment, without a form', async () => {
+    setup({
+      offers: [],
+      cancelled: [{
+        id: 'k1', name: 'Taller de giros de salsa', date: '2026-12-12', start: '19:00', end: '21:00',
+      }],
+    });
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Taller de giros de salsa' })).toBeInTheDocument();
+    const panel = within(screen.getByRole('status'));
+    expect(panel.getByText('Clase anulada')).toBeInTheDocument();
+    expect(panel.getByRole('heading', { name: 'Esta clase se anuló' })).toBeInTheDocument();
+    expect(panel.getByText(/^La clase del sábado 12 de diciembre/)).toHaveTextContent('La clase del sábado 12 de diciembre, de 19:00 a 21:00, no se va a dictar y ya no recibe inscripciones. Si ya pagaste, la academia acordará contigo qué hacer con tu pago. También puedes escribirnos por WhatsApp al +51 960 507 583.');
+    expect(panel.getByRole('link', { name: '+51 960 507 583' })).toHaveAttribute('href', 'https://wa.me/51960507583');
+    expect(panel.getByRole('link', { name: 'Volver al horario' })).toHaveAttribute('href', '/schedules');
+    expect(screen.queryByRole('button', { name: 'Inscribirme' })).not.toBeInTheDocument();
+  });
+
+  it('says a postponed class changed its date, and still takes sign-ups', async () => {
+    setup({
+      offers: [{
+        ...OFFER, date: '2026-12-19', start: '16:00', end: '18:00', movedFrom: { date: '2026-12-12', start: '19:00', end: '21:00' },
+      }],
+    });
+
+    expect(await screen.findByText('Esta clase cambió de fecha')).toBeInTheDocument();
+    expect(screen.getByText('Era el sábado 12 de diciembre, de 19:00 a 21:00. Ahora es el sábado 19 de diciembre, de 16:00 a 18:00. Si ya te inscribiste, tu inscripción y tu pago siguen valiendo.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Inscribirme' })).toBeInTheDocument();
+  });
 });
 
 describe('SingleClass, a signed-in person', () => {
@@ -274,5 +307,17 @@ describe('SingleClass, a signed-in person', () => {
     await user.click(await screen.findByRole('button', { name: 'Inscribirme' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Tu sesión terminó');
+  });
+
+  it('says so when that person already has a sign-up for the class', async () => {
+    const user = userEvent.setup();
+    setup({
+      session: MEMBER,
+      signUp: { signUpAsMember: vi.fn(async () => ({ ok: false, code: 'DUPLICATE' })) },
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Inscribirme' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ya tienes una inscripción a esta clase: mírala en Mi cuenta. Si necesitas cambiarla, escríbenos por WhatsApp.');
   });
 });

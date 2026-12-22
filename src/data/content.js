@@ -90,7 +90,7 @@ export function uniqueById(list) {
  * here, so the pages cannot tell which one they are showing.
  *
  * @param {object} source `{studio, days, timeSlots, genres, teachers, videos,
- *   sessions, reviews?, holidays?, rentalBlocks?, singleClasses?}`
+ *   sessions, reviews?, holidays?, rentalBlocks?, singleClasses?, cancelledSingleClasses?}`
  */
 export default function createContent(source) {
   const studio = deepFreeze({ ...source.studio });
@@ -158,6 +158,11 @@ export default function createContent(source) {
 
   /** The academy's single classes not ended yet: empty when the source has none. */
   const singleClasses = deepFreeze((source.singleClasses ?? []).map((single) => ({ ...single })));
+
+  /** The cancelled ones, which only their own page shows. */
+  const cancelledSingleClasses = deepFreeze(
+    (source.cancelledSingleClasses ?? []).map((single) => ({ ...single })),
+  );
 
   const daysByWeekday = new Map(days.map((day) => [day.weekday, day]));
   const daysById = indexById(days);
@@ -244,6 +249,7 @@ export default function createContent(source) {
     holidays,
     rentalBlocks,
     singleClasses,
+    cancelledSingleClasses,
     getDayByWeekday,
     getDayById,
     getTimeSlotById,

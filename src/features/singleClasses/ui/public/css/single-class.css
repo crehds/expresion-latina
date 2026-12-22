@@ -309,6 +309,22 @@
   color: #f2ad0f;
 }
 
+/* The date a postponed class had. */
+.single-class__moved {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.6rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: #302241;
+}
+
+.single-class__moved h2 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
 .single-class__sent {
   display: flex;
   flex-direction: column;

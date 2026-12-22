@@ -182,7 +182,15 @@ export default function MyEnrollments({ person = null, loading = false }) {
       id: a.cancellationId + a.planId, amount: a.amount, method: a.method, paidOn: a.refundedOn, name: `Devolución · ${paymentSubject(s, names)}`,
     }] : [];
   });
-  const lines = [...payments, ...refunds].sort((a, b) => b.paidOn.localeCompare(a.paidOn));
+  const signupRefunds = signups.filter((u) => u.agreement?.kind === 'refund').map((u) => ({
+    id: `refund-${u.subscriptionId}`,
+    amount: u.agreement.amount,
+    method: u.agreement.method,
+    paidOn: u.agreement.refundedOn,
+    name: `Devolución · ${signupPaymentSubject(u.name)}`,
+  }));
+  const lines = [...payments, ...refunds, ...signupRefunds]
+    .sort((a, b) => b.paidOn.localeCompare(a.paidOn));
   const waiting = loading || (personId && (list.status === 'loading'
     || (singleService && singles.status === 'loading')));
   const loadFailed = personId && (list.status === 'error' || singles.status === 'error');
