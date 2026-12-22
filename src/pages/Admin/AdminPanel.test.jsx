@@ -1,0 +1,186 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+
+import BackendContext from '../../shared/backend/BackendContext';
+import AdminPanel from './AdminPanel';
+
+// Today in Lima is Thursday 2026-12-24 (noon there).
+const NOW = new Date('2026-12-24T17:00:00Z');
+
+const CATALOG = {
+  rooms: [{ id: 'room', name: 'Sala' }],
+  genres: [{ id: 'salsa', name: 'Salsa' }],
+  courses: [{
+    id: 'c1', genre_id: 'salsa', room_id: 'room', level: 'Principiantes',
+  }],
+  courseCycles: [{
+    id: 'y1', course_id: 'c1', starts_on: '2026-12-01', ends_on: '2026-12-31',
+  }],
+  cycleSlots: [{
+    id: 's1', cycle_id: 'y1', weekday: 1, starts_at: '19:00:00', ends_at: '20:30:00',
+  }],
+  holidays: [{ day: '2026-12-25', name: 'Navidad' }],
+  classCancellations: [{
+    id: 'k1', course_id: 'c1', date: '2026-12-14', starts_at: '19:00:00',
+  }],
+  classPostponements: [],
+  classReplacements: [],
+  singleClassOffers: [],
+};
+
+const ok = (data) => ({ ok: true, data });
+const answers = (data) => vi.fn(async () => ok(data));
+const noMoney = {
+  studentPayments: 0,
+  studentCents: 0,
+  refunds: 0,
+  refundCents: 0,
+  makeups: 0,
+  compensations: 0,
+  discounts: 0,
+  discountCents: 0,
+};
+const nothingPending = {
+  enrollments: 0, oldestDay: null, duplicates: 0, duplicateName: null,
+};
+
+function services(overrides = {}) {
+  return {
+    catalog: { loadCatalog: answers(CATALOG) },
+    panelAdmin: {
+      pending: answers({
+        enrollments: 4, oldestDay: '2026-11-30', duplicates: 1, duplicateName: 'Ana Quispe',
+      }),
+      money: vi.fn(async (month) => ok(month === '2026-12' ? {
+        ...noMoney,
+        studentPayments: 18,
+        studentCents: 324000,
+        refunds: 1,
+        refundCents: 2000,
+        makeups: 2,
+        discounts: 1,
+        discountCents: 2000,
+      } : noMoney)),
+      absences: vi.fn(async ({ from }) => ok(from === '2026-12-01' ? [{
+        personId: 'a', name: 'Ana Quispe Mamani', courseId: 'c1', absences: 3, classes: 4,
+      }] : [])),
+    },
+    coursesAdmin: { listAgreements: answers([]), listPostponementMisses: answers([]) },
+    subscriptionsAdmin: { listDetails: answers([{ status: 'confirmed', plans: [{ id: 'p1', courseId: 'c1', cycleId: 'y1' }] }]) },
+    rentalsAdmin: {
+      listRentals: answers([]),
+      listRecurringRentals: answers([]),
+      listRecurringCancellations: answers([]),
+      listRentPayments: answers([]),
+      listRates: answers([]),
+    },
+    teacherPaymentsAdmin: { listPayments: answers([{ teacherId: 't', amount: 870 }]) },
+    courseAttendance: {
+      summaries: vi.fn(async ({ from }) => ok(from === '2026-12-01' ? [{
+        courseId: 'c1', date: '2026-12-07', startsAt: '19:00', endsAt: '20:30', newDate: null, newEndsAt: null, enrolled: 10, absences: 1,
+      }] : [])),
+    },
+    singleClassesAdmin: {
+      list: answers([{
+        day: '2026-12-05', genreName: 'Salsa', confirmed: 18, attended: 16,
+      }]),
+    },
+    ...overrides,
+  };
+}
+
+const renderPage = (given = services()) => render(
+  <BackendContext.Provider value={{ enabled: true, services: given }}>
+    <MemoryRouter>
+      <AdminPanel />
+    </MemoryRouter>
+  </BackendContext.Provider>,
+);
+
+const block = (name) => screen.getByRole('region', { name });
+const text = (node) => node.textContent.replace(/\u00a0/g, ' ');
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  vi.stubGlobal('matchMedia', (query) => ({
+    matches: query === '(min-width: 900px)', addEventListener: () => {}, removeEventListener: () => {},
+  }));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('AdminPanel', () => {
+  it('lists what waits, with the screen that solves each row', async () => {
+    renderPage();
+
+    const pending = block('Pendientes');
+    expect(await within(pending).findByRole('link', { name: 'Ver inscripciones' })).toHaveAttribute('href', '/admin/subscriptions');
+    expect(text(pending)).toContain('4inscripciones por confirmarLa más antigua es del 30 de noviembre.');
+    expect(text(pending)).toContain('1acuerdo por registrarSalsa · Principiantes, clase del 14 de diciembre.');
+    expect(within(pending).getByRole('link', { name: 'Ver acuerdo' })).toHaveAttribute('href', '/admin/courses/c1');
+    expect(text(pending)).toContain('1persona posiblemente duplicadaAna Quispe: mismo correo o teléfono que otra persona.');
+    expect(within(pending).getByRole('link', { name: 'Ver personas' })).toHaveAttribute('href', '/admin/people');
+  });
+
+  it('shows no row at zero, and says when nothing is pending', async () => {
+    renderPage(services({
+      panelAdmin: { ...services().panelAdmin, pending: answers(nothingPending) },
+      subscriptionsAdmin: { listDetails: answers([]) },
+    }));
+
+    expect(await within(block('Pendientes')).findByText('No hay nada pendiente.')).toBeInTheDocument();
+    expect(within(block('Pendientes')).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('shows the free hours of the next seven days', async () => {
+    renderPage();
+
+    const salon = block('El salón, próximos 7 días');
+    const table = await within(salon).findByRole('table', { name: 'Horas libres del salón en los próximos 7 días' });
+    const [, first, second] = within(table).getAllByRole('row');
+    expect(text(first)).toBe('Jueves 24HoySin clasesSin alquileres08:00–22:3014 h 30 min');
+    expect(text(second)).toContain('Feriado: Navidad');
+    expect(within(salon).getByRole('link', { name: 'Abrir calendario' })).toHaveAttribute('href', '/admin/rentals');
+  });
+
+  it('shows the current month, and the previous one when chosen', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(screen.getByText('Jueves 24 de diciembre de 2026')).toBeInTheDocument();
+    expect(screen.getByText('Hasta hoy, jueves 24 de diciembre.')).toBeInTheDocument();
+    await within(block('Academia')).findByText('Cobrado a alumnos');
+    expect(text(block('Academia'))).toContain('Cobrado a alumnos18 pagosS/ 3,240.00');
+    expect(text(block('Academia'))).toContain('Devuelto a alumnos1 devoluciónS/ 20.00');
+    expect(text(block('Academia'))).toContain('Pagado a profesores1 profesorS/ 870.00');
+    expect(text(block('Academia'))).toContain('También se acordaron 2 recuperaciones y 1 descuento de S/ 20.00.');
+    expect(await within(block('Asistencia por curso')).findByRole('table')).toHaveTextContent('Salsa · Principiantes11');
+    expect(await within(block('Alumnos con 3 faltas o más')).findByRole('link', { name: 'Abrir la asistencia de Ana Quispe Mamani' }))
+      .toHaveAttribute('href', '/admin/people/a?tab=attendance');
+    expect(text(await within(block('Clases sueltas por género')).findByRole('table'))).toContain('Salsa1181689 %');
+    expect(screen.queryByText(/ganancia|utilidad/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'Noviembre 2026' }));
+
+    expect(screen.getByText('Del 1 al 30 de noviembre.')).toBeInTheDocument();
+    expect(await within(block('Asistencia por curso')).findByText('No hubo clases de cursos en el mes.')).toBeInTheDocument();
+    expect(await within(block('Alumnos con 3 faltas o más')).findByText('Nadie llegó a 3 faltas en el mes.')).toBeInTheDocument();
+    expect(await within(block('Clases sueltas por género')).findByText('No hubo clases sueltas en el mes.')).toBeInTheDocument();
+  });
+
+  it('keeps the rest of the page when a read fails, and reads it again', async () => {
+    const user = userEvent.setup();
+    const money = vi.fn(async () => ok(noMoney)).mockResolvedValueOnce({ ok: false, code: 'UNKNOWN' });
+    renderPage(services({ panelAdmin: { ...services().panelAdmin, money } }));
+
+    const alert = await within(block('Academia')).findByRole('alert');
+    expect(alert).toHaveTextContent('No pudimos cargar el dinero de la academia. Inténtalo de nuevo.');
+    expect(await within(block('Alquileres')).findByText('Falta cobrar')).toBeInTheDocument();
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+    expect(await within(block('Academia')).findByText('Cobrado a alumnos')).toBeInTheDocument();
+  });
+});
