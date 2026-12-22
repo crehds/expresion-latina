@@ -8,7 +8,8 @@
  * - once `ready`, everything `createContent` and `createSelectors` return.
  *
  * There is no static fallback: without a configured backend, or when the read
- * fails, the status is 'error' and nothing else is set.
+ * fails, the status is 'error' and nothing else is set. Reading again keeps what is
+ * already shown, also when it fails.
  * A read that outlives an unmount or a newer read is dropped.
  */
 import PropTypes from 'prop-types';
@@ -66,9 +67,13 @@ export default function ContentProvider({ children }) {
     if (latestRef.current !== mine) {
       return;
     }
+    if (!result.ok) {
+      setState((previous) => (previous.status === 'ready' ? previous : FAILED));
+      return;
+    }
     // shortcut: "today" is fixed when the catalog is read, a tab left open past
     // Lima midnight keeps yesterday's courses until reloaded; upgrade with a timer.
-    setState(result.ok ? { status: 'ready', rows: result.data, today: todayInLima(new Date()) } : FAILED);
+    setState({ status: 'ready', rows: result.data, today: todayInLima(new Date()) });
   }, [catalog]);
 
   useEffect(() => {

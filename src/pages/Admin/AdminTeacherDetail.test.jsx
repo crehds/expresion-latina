@@ -246,6 +246,18 @@ describe('AdminTeacherDetail', () => {
       expect(photoSaved(teachersAdmin)).toEqual({ photo: null, photoPath: 'uuid.jpg' });
     });
 
+    it('is not taken away while another one is chosen to replace it', async () => {
+      const user = userEvent.setup();
+      const { teachersAdmin } = setup({ teacher: UPLOADED });
+
+      await user.upload(await screen.findByLabelText('Foto (opcional)'), PNG());
+      expect(screen.queryByRole('button', { name: 'Quitar la foto' })).not.toBeInTheDocument();
+      await save(user);
+
+      await screen.findByText('Cambios guardados.');
+      expect(photoSaved(teachersAdmin)).toEqual({ photo: SMALL, photoPath: 'uuid.jpg' });
+    });
+
     // The files of the repository stay as they are until one is uploaded over them.
     it('of the repository is shown without a way to take it away', async () => {
       setup({ teacher: { photo_path: null, image_key: 'ladies_mary.jpg' } });

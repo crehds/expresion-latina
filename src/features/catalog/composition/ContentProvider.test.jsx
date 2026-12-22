@@ -147,6 +147,24 @@ describe('ContentProvider', () => {
     expect(result.current.studio.name).toBe('Otra');
   });
 
+  // The form that asked for the read is on the page too, with what was typed in it.
+  it('keeps the content it has when reading it again fails', async () => {
+    const loadCatalog = vi.fn()
+      .mockResolvedValueOnce({ ok: true, data: ROWS })
+      .mockResolvedValueOnce({ ok: false, code: 'NETWORK' });
+    const { result } = renderHook(() => useContent(), {
+      wrapper: wrapperFor(servicesWith(loadCatalog)),
+    });
+    await act(async () => {});
+    const { genres } = result.current;
+
+    await act(async () => { result.current.retry(); });
+
+    expect(loadCatalog).toHaveBeenCalledTimes(2);
+    expect(result.current.status).toBe('ready');
+    expect(result.current.genres).toEqual(genres);
+  });
+
   it('is an error when the adapter rejects', async () => {
     const { result } = renderHook(() => useContent(), {
       wrapper: wrapperFor(servicesWith(async () => { throw new Error('boom'); })),

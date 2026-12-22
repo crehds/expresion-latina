@@ -144,7 +144,7 @@ export default function TeacherDetailForm({
               <div className="file-drop__current">
                 <img className="teacher-detail__photo" src={currentPhoto} alt="" />
                 <span className="teacher-detail__photo-text">{CURRENT_PHOTO}</span>
-                {teacher.photo_path && photo !== null && (
+                {teacher.photo_path && photo === undefined && (
                   <Button size="sm" aria-label={REMOVE_PHOTO} onClick={() => setPhoto(null)}>{REMOVE_ROW}</Button>
                 )}
               </div>
