@@ -268,6 +268,17 @@ describe('SingleClass, the class itself', () => {
     expect(screen.getByText('Era el sábado 12 de diciembre, de 19:00 a 21:00. Ahora es el sábado 19 de diciembre, de 16:00 a 18:00. Si ya te inscribiste, tu inscripción y tu pago siguen valiendo.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Inscribirme' })).toBeInTheDocument();
   });
+
+  it('says a postponed class changed its date also when it is full', async () => {
+    setup({
+      offers: [{
+        ...OFFER, date: '2026-12-19', placesLeft: 0, movedFrom: { date: '2026-12-12', start: '19:00', end: '21:00' },
+      }],
+    });
+
+    expect(await screen.findByText('Esta clase cambió de fecha')).toBeInTheDocument();
+    expect(screen.getByText('Ya no quedan lugares')).toBeInTheDocument();
+  });
 });
 
 describe('SingleClass, a signed-in person', () => {

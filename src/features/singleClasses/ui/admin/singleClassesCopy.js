@@ -255,7 +255,7 @@ export const SIGNUP_AGREEMENT_HINTS = {
 export const signupAgreementLine = (agreement) => agreementLine(agreement, { makeup: 'Va a otra clase, sin costo.' });
 /** The same in a postponed class, where the person's place counts. */
 export const notGoingLine = (agreement) => `${signupAgreementLine(agreement)} Su lugar quedó libre.`;
-export const agreementSubtitle = (signup) => `${signup.fullName} · pagó S/ ${signup.paid.toFixed(2)}`;
+export const agreementSubtitle = (signup) => `${signup.fullName} · ${signup.paid ? `pagó S/ ${signup.paid.toFixed(2)}` : 'no pagó'}`;
 export const signupAgreementFor = (klass) => (klass.cancelledAt
   ? cancelledAgreementFor({ date: klass.day, startsAt: klass.startsAt })
   : `Por la clase ${postponedFrom(klass.postponements.at(-1).day)}, postergada al ${

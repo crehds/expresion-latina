@@ -89,9 +89,17 @@ export default function SingleClass() {
     return frame('Inscripción enviada', COPY.leadSent, layout(sent, aside));
   }
 
+  // A postponed class says so above what the page shows.
+  const withMove = (panel) => (offer.movedFrom ? (
+    <div key="main" className="single-class__sent">
+      <MovedNotice offer={offer} />
+      {panel}
+    </div>
+  ) : panel);
+
   if (outcome === 'full' || offer.placesLeft <= 0) {
     const full = <FullPanel key="full" places={offer.places} />;
-    return frame(offer.name, COPY.leadFull(offer), layout(full, aside));
+    return frame(offer.name, COPY.leadFull(offer), layout(withMove(full), aside));
   }
 
   let form;
@@ -119,11 +127,5 @@ export default function SingleClass() {
     form = <PageState key="form" kind="loading" message="Cargando tu sesión…" />;
   }
 
-  const main = offer.movedFrom ? (
-    <div key="form" className="single-class__sent">
-      <MovedNotice offer={offer} />
-      {form}
-    </div>
-  ) : form;
-  return frame(offer.name, COPY.lead, layout(main, aside));
+  return frame(offer.name, COPY.lead, layout(withMove(form), aside));
 }

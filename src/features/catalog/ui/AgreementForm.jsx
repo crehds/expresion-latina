@@ -51,7 +51,7 @@ export default function AgreementForm({
   const [cycleId, setCycleId] = useState('');
   const [count, setCount] = useState('1');
   const [from, setFrom] = useState('');
-  const [amount, setAmount] = useState((agreement?.amount ?? paid)?.toFixed(2) ?? '');
+  const [amount, setAmount] = useState((agreement?.amount ?? (paid || null))?.toFixed(2) ?? '');
   const [method, setMethod] = useState(agreement?.method ?? 'cash');
   const [date, setDate] = useState(agreement?.refundedOn ?? today);
   const [note, setNote] = useState(agreement?.note ?? '');

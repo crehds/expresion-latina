@@ -484,6 +484,26 @@ describe('AdminSingleClassDetail: agreements', () => {
     expect(coursesAdmin.recordSignupAgreement).not.toHaveBeenCalled();
   });
 
+  it('lets the admin agree with someone confirmed without a payment, whom nobody owes one', async () => {
+    const { coursesAdmin } = show({ ...CANCELLED, owed: 0 }, [], {
+      admin: {
+        get: vi.fn(async () => ok({ ...CANCELLED, owed: 0 })),
+        signups: vi.fn(async () => ok(SIGNUPS.map((s) => (
+          s.subscriptionId === 's-b' ? { ...s, paid: 0 } : s
+        )))),
+      },
+    });
+    const form = await open('Registrar acuerdo con Bruno Salas Vidal');
+    expect(row(/Bruno Salas Vidal/).getByText('No pagó: solo ve el aviso')).toBeInTheDocument();
+    expect(screen.getByText('Bruno Salas Vidal · no pagó')).toBeInTheDocument();
+    await click(within(form).getByRole('button', { name: /^Descuento/ }));
+    await userEvent.type(within(form).getByLabelText(/^Monto/), '10');
+    await click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+    expect(coursesAdmin.recordSignupAgreement).toHaveBeenCalledWith({
+      signupId: 's-b', kind: 'discount', note: null, amount: 10,
+    });
+  });
+
   it('offers a class of a course that still stands, and a discount for any course', async () => {
     const { coursesAdmin } = show(CANCELLED, []);
     const form = await open('Registrar acuerdo con Bruno Salas Vidal');

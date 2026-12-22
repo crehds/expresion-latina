@@ -235,10 +235,10 @@ export default function SingleClassDetail({ classId }) {
         </Button>
       );
     }
-    if (!(cancelled || moved) || signup.status !== 'confirmed' || !signup.paid) return null;
+    if (!(cancelled || moved) || signup.status !== 'confirmed') return null;
     return (
       <Button
-        className={cancelled ? 'single-classes__agree' : undefined}
+        className={cancelled && signup.paid ? 'single-classes__agree' : undefined}
         aria-label={copy.recordAgreementLabel(signup.fullName)}
         onClick={() => setAgreeing(signup)}
       >
