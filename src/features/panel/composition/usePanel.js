@@ -46,7 +46,7 @@ export function useBlock(key, calls, figures) {
       try {
         const results = await Promise.all(latest.current.calls());
         if (results.every((result) => result.ok)) {
-          next = { id, data: await latest.current.figures(...results.map((r) => r.data)) };
+          next = { id, data: latest.current.figures(...results.map((r) => r.data)) };
         }
       } catch {
         // figures of an unreadable answer: said as a failed read

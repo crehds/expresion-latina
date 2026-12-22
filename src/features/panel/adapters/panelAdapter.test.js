@@ -6,6 +6,24 @@ function clientWith(answer) {
 }
 
 describe('panelAdapter', () => {
+  it('reads every postponement mark at once, by postponement', async () => {
+    const select = vi.fn(async () => ({
+      data: [
+        { postponement_id: 'm1', plan_id: 'p1' },
+        { postponement_id: 'm2', plan_id: 'p1' },
+        { postponement_id: 'm1', plan_id: 'p2' },
+      ],
+      error: null,
+    }));
+    const from = vi.fn(() => ({ select }));
+    const adapter = createPanelAdapter(() => Promise.resolve({ from }));
+
+    expect(await adapter.postponementMisses()).toEqual({
+      ok: true, data: new Map([['m1', ['p1', 'p2']], ['m2', ['p1']]]),
+    });
+    expect(from).toHaveBeenCalledWith('postponement_misses');
+  });
+
   it('reads what waits for the admin', async () => {
     const { rpc, adapter } = clientWith({
       data: [{

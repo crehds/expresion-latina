@@ -15,14 +15,9 @@ export default function PendingBlock({ services, wide }) {
     'pending',
     () => [
       panelAdmin.pending(), loadCatalog(), coursesAdmin.listAgreements(),
-      subscriptionsAdmin.listDetails({}),
+      subscriptionsAdmin.listDetails({}), panelAdmin.postponementMisses(),
     ],
-    async (pending, rows, agreements, subscriptions) => {
-      const marked = await Promise.all(
-        rows.classPostponements.map((m) => coursesAdmin.listPostponementMisses(m.id)),
-      );
-      if (marked.some((r) => !r.ok)) throw new Error('unread marks');
-      const misses = new Map(rows.classPostponements.map((m, i) => [m.id, marked[i].data]));
+    (pending, rows, agreements, subscriptions, misses) => {
       const courses = pendingAgreements({
         rows, agreements, misses, subscriptions,
       });
@@ -79,7 +74,7 @@ export default function PendingBlock({ services, wide }) {
                     <Link className="button button--secondary button--sm" to={row.to}>{row.action}</Link>
                   </div>
                 ) : (
-                  <Link className="panel-list__row panel-list__row--link" to={row.to} aria-label={`${row.count} ${row.title}. ${row.action}`}>
+                  <Link className="panel-list__row panel-list__row--link" to={row.to}>
                     {text}
                     <span className="panel-list__chevron" aria-hidden="true">›</span>
                   </Link>
@@ -95,11 +90,11 @@ export default function PendingBlock({ services, wide }) {
 
 PendingBlock.propTypes = {
   services: PropTypes.shape({
-    panelAdmin: PropTypes.shape({ pending: PropTypes.func }),
-    loadCatalog: PropTypes.func,
-    coursesAdmin: PropTypes.shape({
-      listAgreements: PropTypes.func, listPostponementMisses: PropTypes.func,
+    panelAdmin: PropTypes.shape({
+      pending: PropTypes.func, postponementMisses: PropTypes.func,
     }),
+    loadCatalog: PropTypes.func,
+    coursesAdmin: PropTypes.shape({ listAgreements: PropTypes.func }),
     subscriptionsAdmin: PropTypes.shape({ listDetails: PropTypes.func }),
   }).isRequired,
   wide: PropTypes.bool.isRequired,

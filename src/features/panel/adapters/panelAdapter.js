@@ -45,5 +45,17 @@ export default function createPanelAdapter(getClient) {
         classes: r.classes,
       })),
     ),
+
+    /** The plans marked "Por la postergación", by postponement id: `Map<string, string[]>`. */
+    postponementMisses: () => run(
+      (client) => client.from('postponement_misses').select('postponement_id, plan_id'),
+      (rows) => (rows ?? []).reduce(
+        (misses, r) => misses.set(
+          r.postponement_id,
+          [...(misses.get(r.postponement_id) ?? []), r.plan_id],
+        ),
+        new Map(),
+      ),
+    ),
   };
 }

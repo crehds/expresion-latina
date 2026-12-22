@@ -62,11 +62,12 @@ function services(overrides = {}) {
         discounts: 1,
         discountCents: 2000,
       } : noMoney)),
+      postponementMisses: answers(new Map()),
       absences: vi.fn(async ({ from }) => ok(from === '2026-12-01' ? [{
         personId: 'a', name: 'Ana Quispe Mamani', courseId: 'c1', absences: 3, classes: 4,
       }] : [])),
     },
-    coursesAdmin: { listAgreements: answers([]), listPostponementMisses: answers([]) },
+    coursesAdmin: { listAgreements: answers([]) },
     subscriptionsAdmin: { listDetails: answers([{ status: 'confirmed', plans: [{ id: 'p1', courseId: 'c1', cycleId: 'y1' }] }]) },
     rentalsAdmin: {
       listRentals: answers([]),
@@ -182,6 +183,30 @@ describe('AdminPanel', () => {
     const own = block('Asistencia por curso');
     expect(await within(own).findByText('2 cursos tuvieron clases sin ningún inscrito.')).toBeInTheDocument();
     expect(within(own).getAllByRole('row')).toHaveLength(2);
+  });
+
+  it('makes each pending row one link on a phone, named by what it shows', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false, addEventListener: () => {}, removeEventListener: () => {},
+    }));
+    renderPage();
+
+    const pending = block('Pendientes');
+    expect(await within(pending).findByRole('link', { name: /4 ?inscripciones por confirmar/ })).toHaveAttribute('href', '/admin/subscriptions');
+    expect(within(pending).getByRole('link', { name: /Salsa · Principiantes, clase del 14 de diciembre/ })).toHaveAttribute('href', '/admin/courses/c1');
+    expect(within(pending).getByRole('link', { name: /Ana Quispe/ })).toHaveAttribute('href', '/admin/people');
+    expect(await within(block('El salón, próximos 7 días')).findByText('Feriado: Navidad')).toBeInTheDocument();
+  });
+
+  it('reads the catalog again after a failed read of it', async () => {
+    const user = userEvent.setup();
+    const good = services();
+    const loadCatalog = vi.fn(good.catalog.loadCatalog).mockResolvedValueOnce({ ok: false, code: 'UNKNOWN' });
+    renderPage(services({ catalog: { loadCatalog } }));
+
+    const pending = block('Pendientes');
+    await user.click(await within(pending).findByRole('button', { name: 'Reintentar' }));
+    expect(await within(pending).findByRole('link', { name: 'Ver acuerdo' })).toBeInTheDocument();
   });
 
   it('keeps the rest of the page when a read fails, and reads it again', async () => {
