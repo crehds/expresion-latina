@@ -1,6 +1,11 @@
 /** The words of the admin's single-class screens, from the approved mockups. */
 import { formatDateOnly } from '../../../../shared/dateOnly';
 import { weekdayOf } from '../../../../shared/limaCalendar';
+import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
+import {
+  AGREEMENT_HINTS, agreementLine, cancelledAgreementFor, longClassLabel, postponedFrom, reasonLine,
+  weekdayDay,
+} from '../../../catalog/ui/coursesAdminCopy';
 import { WEEKDAYS, classDateText } from '../../../subscriptions/ui/person/personCopy';
 
 export const LIST_TITLE = 'Clases sueltas';
@@ -101,6 +106,7 @@ export const SAVE_FAILURES = {
   UNKNOWN: 'No pudimos guardar la clase suelta. Inténtalo de nuevo.',
 };
 export const saveFailure = (code) => SAVE_FAILURES[code] ?? SAVE_FAILURES.UNKNOWN;
+export const DATE_LOCKED = 'Ya hay inscripciones: para cambiar la fecha o la hora usa «Postergar».';
 export const CLASH_FALLBACK = 'Choca con otra clase o alquiler del salón.';
 
 // The detail.
@@ -124,7 +130,11 @@ export const PENDING_NOTE = 'Una inscripción pendiente también ocupa lugar. Si
 export const SIGNUPS_TITLE = 'Inscripciones';
 export const SIGNUPS_CAPTION = 'Inscripciones de la clase';
 export const SIGNUPS_EMPTY = 'Todavía nadie se inscribió.';
-export const signupsSummary = ({ all, pending, confirmed }) => `Todas ${all} · Pendientes ${pending} · Confirmadas ${confirmed}`;
+export const signupsSummary = ({
+  all, pending, confirmed, agreed,
+}) => [
+  `Todas ${all}`, `Pendientes ${pending}`, `Confirmadas ${confirmed}`, agreed > 0 && `No van ${agreed}`,
+].filter(Boolean).join(' · ');
 export const SIGNUP_COLUMNS = {
   who: 'Inscrito', contact: 'Contacto', state: 'Estado', actions: 'Acciones',
 };
@@ -164,3 +174,90 @@ export const expiredFoot = (count) => (count === 1
   ? 'La inscripción pendiente venció al terminar la clase: no cuenta como inscrita.'
   : `Las ${count} inscripciones pendientes vencieron al terminar la clase: no cuentan como inscritas.`);
 export const ACTION_ERROR = 'No pudimos guardar el cambio. Inténtalo de nuevo.';
+
+// Cancelling and postponing (odd/tasks/single-class-rental-changes S1 S2).
+export const POSTPONE = 'Postergar';
+export const CANCEL_CLASS = 'Anular clase';
+export const RESTORE = 'Restaurar';
+export const CANCELLED = 'Anulada';
+export const POSTPONED = 'Postergada';
+const plural = (n, one, many) => (n === 1 ? one : many(n));
+/** "sábado 12 de diciembre, 19:00 a 21:00". */
+export const slotText = ({ day, startsAt, endsAt }) => `${weekdayDay(day)}, ${startsAt} a ${endsAt}`;
+export const changeSubtitle = (klass) => `${klass.name} · ${slotText(klass)}`;
+/** Where a moved class was before its last move, and why it moved. */
+export const beforeLine = (postponement) => [
+  `Antes: ${slotText(postponement)}`, reasonLine(postponement.reason),
+].filter(Boolean).join(' · ');
+export const NOBODY_SIGNED_UP = 'Nadie está inscrito.';
+export const cancelPaidLine = (n) => plural(
+  n,
+  '1 persona pagó. Después de anularla, registra lo que acuerdes con ella: otra clase, clases sin costo, un descuento o la devolución.',
+  () => `${n} personas pagaron. Después de anularla, registra lo que acuerdes con cada una: otra clase, clases sin costo, un descuento o la devolución.`,
+);
+export const cancelUnpaidLine = (n) => plural(
+  n,
+  '1 persona no pagó. Solo ve el aviso en su cuenta y en el enlace de la clase.',
+  () => `${n} personas no pagaron. Solo ven el aviso en su cuenta y en el enlace de la clase.`,
+);
+export const CANCEL_NOTE = 'La clase deja de recibir inscripciones y el salón queda libre a esa hora. Puedes restaurarla mientras no haya acuerdos registrados.';
+export const postponeLine = (n) => plural(
+  n,
+  'La inscripción y su pago pasan a la nueva fecha.',
+  () => `Las ${n} inscripciones y sus pagos pasan a la nueva fecha.`,
+);
+export const POSTPONE_NOTE = 'Si alguien que pagó no puede ir, registra después lo que acuerden: su lugar queda libre. El enlace de la clase avisa que cambió de fecha.';
+const HAS_ABSENCES = 'Esta clase tiene faltas marcadas: quítalas antes de anularla o postergarla.';
+export const CANCEL_REFUSALS = {
+  [RESULT_CODES.IN_USE]: HAS_ABSENCES,
+  [RESULT_CODES.INVALID]: 'Esta clase ya está anulada. Recarga la página.',
+};
+export const POSTPONE_REFUSALS = {
+  [RESULT_CODES.IN_USE]: HAS_ABSENCES,
+  [RESULT_CODES.OVERLAP]: 'Ese día y hora chocan con otra clase o un alquiler. Cambia la fecha o la hora.',
+  [RESULT_CODES.INVALID]: 'Revisa la fecha y las horas: no pueden ser las que ya tiene ni haber pasado, y van entre las 08:00 y las 22:30.',
+};
+export const RESTORE_OVERLAP = 'Otra clase o un alquiler ocupa ese horario: no se puede restaurar la clase.';
+export const POSTPONED_PLACES_NOTE = 'Las inscripciones y sus pagos pasaron a la nueva fecha. Si alguien no puede ir, registra lo que acuerden: su lugar queda libre.';
+export const owedHeadline = (owed, agreed) => {
+  if (owed) return plural(owed, 'Falta por registrar 1 acuerdo', () => `Faltan por registrar ${owed} acuerdos`);
+  return agreed ? 'Todos los acuerdos están registrados' : 'No hay acuerdos por registrar';
+};
+export const paidLine = (paid, agreed) => [
+  plural(paid, '1 persona pagó', () => (paid ? `${paid} personas pagaron` : 'Nadie había pagado')),
+  agreed > 0 && plural(agreed, '1 acuerdo registrado', () => `${agreed} acuerdos registrados`),
+].filter(Boolean).join(' · ');
+const CLOSED = 'La clase ya no recibe inscripciones y el salón quedó libre a esa hora.';
+export const unpaidLine = (n) => (n ? `${plural(
+  n,
+  'La que no pagó solo ve el aviso',
+  () => `Las ${n} que no pagaron solo ven el aviso`,
+)} en su cuenta y en el enlace de la clase. ${CLOSED}` : CLOSED);
+
+// What was agreed with each person (S1 S2).
+export const TO_AGREE = 'Acuerdo por registrar';
+export const ONLY_TOLD = 'No pagó: solo ve el aviso';
+export const NOT_GOING = 'No va';
+export const recordAgreementLabel = (name) => `Registrar acuerdo con ${name}`;
+export const changeAgreementLabel = (name) => `Cambiar el acuerdo con ${name}`;
+export const SIGNUP_AGREEMENT_KINDS = [
+  { kind: 'makeup', label: 'Va a otra clase', hint: 'Sin costo, a una clase de un curso.' },
+  { kind: 'compensation', label: 'Clases sin costo', hint: 'Una clase, una semana, un mes o un curso.' },
+  { kind: 'discount', label: 'Descuento en el próximo pago', hint: 'Solo si se inscribe a un curso.' },
+  { kind: 'refund', label: 'Devolución', hint: 'Le devuelves lo que pagó.' },
+];
+export const SIGNUP_AGREEMENT_HINTS = {
+  ...AGREEMENT_HINTS,
+  makeup: 'Clases de los cursos en las próximas semanas.',
+  discount: 'Se descuenta cuando registres su próxima suscripción, a cualquier curso. Si no se inscribe, no se aplica.',
+  refund: 'Es lo que pagó. Aparece en sus pagos como devolución.',
+};
+export const signupAgreementLine = (agreement) => agreementLine(agreement, { makeup: 'Va a otra clase, sin costo.' });
+/** The same in a postponed class, where the person's place counts. */
+export const notGoingLine = (agreement) => `${signupAgreementLine(agreement)} Su lugar quedó libre.`;
+export const agreementSubtitle = (signup) => `${signup.fullName} · ${signup.paid ? `pagó S/ ${signup.paid.toFixed(2)}` : 'no pagó'}`;
+export const signupAgreementFor = (klass) => (klass.cancelledAt
+  ? cancelledAgreementFor({ date: klass.day, startsAt: klass.startsAt })
+  : `Por la clase ${postponedFrom(klass.postponements.at(-1).day)}, postergada al ${
+    longClassLabel(klass.day, klass.startsAt).toLowerCase()}, a la que no puede ir. Su lugar queda libre.`);
+export const AGREEMENT_DATA_ERROR = 'No pudimos cargar los cursos. Inténtalo de nuevo.';

@@ -63,7 +63,7 @@ export function ageFrom(birthDate, today = new Date()) {
  * object, which `rowsToAcademy` builds from the rows of the database.
  *
  * @param {object} source `{studio, days, timeSlots, genres, teachers, videos,
- *   sessions, reviews?, holidays?, rentalBlocks?, singleClasses?}`
+ *   sessions, reviews?, holidays?, rentalBlocks?, singleClasses?, cancelledSingleClasses?}`
  */
 export default function createContent(source) {
   const studio = deepFreeze({ ...source.studio });
@@ -132,6 +132,11 @@ export default function createContent(source) {
   /** The academy's single classes not ended yet: empty when the source has none. */
   const singleClasses = deepFreeze((source.singleClasses ?? []).map((single) => ({ ...single })));
 
+  /** The cancelled ones, which only their own page shows. */
+  const cancelledSingleClasses = deepFreeze(
+    (source.cancelledSingleClasses ?? []).map((single) => ({ ...single })),
+  );
+
   const daysByWeekday = new Map(days.map((day) => [day.weekday, day]));
   const daysById = indexById(days);
   const slotsById = indexById(timeSlots);
@@ -192,6 +197,7 @@ export default function createContent(source) {
     holidays,
     rentalBlocks,
     singleClasses,
+    cancelledSingleClasses,
     getDayByWeekday,
     getDayById,
     getTimeSlotById,

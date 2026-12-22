@@ -317,7 +317,8 @@ reset role;
 select is(
   (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
    where table_schema = 'public' and table_name = 'single_class_offers'),
-  array['id', 'name', 'genre_id', 'teacher_id', 'day', 'starts_at', 'ends_at', 'price', 'places', 'places_left'],
+  array['id', 'name', 'genre_id', 'teacher_id', 'day', 'starts_at', 'ends_at', 'price', 'places', 'places_left',
+    'moved_from_day', 'moved_from_starts_at', 'moved_from_ends_at'],
   'the view exposes nothing about who created it or signed up'
 );
 

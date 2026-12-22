@@ -27,7 +27,7 @@ import useCoursesCatalog from '../../../subscriptions/ui/admin/useCoursesCatalog
 import useCoursesAdmin from '../../../catalog/composition/useCoursesAdmin';
 import ClassReplacementPanel from '../../../catalog/ui/ClassReplacementPanel';
 import {
-  REPLACED_CLASS, REPLACE_CLASS, REPLACE_TITLE, givenBy,
+  AGREEMENTS, REPLACED_CLASS, REPLACE_CLASS, REPLACE_TITLE, givenBy,
 } from '../../../catalog/ui/coursesAdminCopy';
 import useCourseAttendance from '../../composition/useCourseAttendance';
 import { classEnded } from '../../domain/courseAttendance';
@@ -285,6 +285,7 @@ export default function ClassRoster({ courseId, date, startsAt }) {
               <>
                 <span className="att-chip att-chip--violet">{REPLACED_CLASS}</span>
                 <span className="class-roster__replaced">{givenBy(catalog.teachers.find((t) => t.id === replacement.teacherId)?.name ?? replacement.teacherId)}</span>
+                <Link className="class-roster__replaced" to={agreementsLink(courseId, date, startsAt)}>{AGREEMENTS}</Link>
               </>
             )}
             {replacement !== undefined && (

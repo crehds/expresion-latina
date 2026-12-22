@@ -4,6 +4,7 @@
  */
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { formatDateOnlyOrNull } from '../../../shared/dateOnly';
+import { METHOD_LABEL, formatSoles } from '../../subscriptions/ui/subscriptionsCopy';
 
 export const TITLE = 'Cursos';
 export const NO_COURSES = 'Todavía no hay cursos.';
@@ -322,6 +323,9 @@ export const AGREEMENT_ERRORS = {
   date: 'Indica una fecha válida.',
   note: 'La nota puede tener hasta 500 caracteres.',
 };
+export const refundLimit = (paid) => (paid > 0
+  ? `Puedes devolver hasta ${formatSoles(paid)}.`
+  : 'No hay un pago registrado que devolver.');
 export const WHOLE_CYCLE = 'Todo el ciclo';
 export const AGREEMENTS_LOAD_ERROR = 'No pudimos cargar los acuerdos. Inténtalo de nuevo.';
 export const REMOVE_AGREEMENT_QUESTION = (name) => `¿Quitar el acuerdo con ${name}?`;
@@ -335,6 +339,17 @@ export const dayMonth = (date) => formatDateOnlyOrNull(date)?.replace(MONTH_DAY,
 export const weekdayDay = (date) => `${WEEKDAY.format(new Date(`${date}T00:00:00Z`))} ${dayMonth(date)}`;
 /** "Lunes 14 de diciembre de 2026, 19:00". */
 export const longClassLabel = (date, time) => `${upperFirst(WEEKDAY.format(new Date(`${date}T00:00:00Z`)))} ${classLabel(date, time)}`;
+/** What was agreed, in one line; `makeup` when that kind has other words. */
+export const agreementLine = (a, { makeup = 'Recupera en otro horario.' } = {}) => {
+  if (a.kind === 'refund') {
+    return `Devolución de ${formatSoles(a.amount)} por ${METHOD_LABEL[a.method].toLowerCase()}, el ${dayMonth(a.refundedOn)}.`;
+  }
+  if (a.kind === 'discount') return `Descuento de ${formatSoles(a.amount)} en su próximo pago.`;
+  return a.kind === 'makeup' ? makeup : 'Clases sin costo.';
+};
+export const cancelledAgreementFor = (c) => `Por la clase anulada del ${longClassLabel(c.date, c.startsAt).toLowerCase()}.`;
+/** "Recupera el jueves 24 de diciembre, 20:00, en Bachata · Intermedio." */
+export const makeupLine = ({ date, startsAt, courseName }) => `Recupera el ${weekdayDay(date)}, ${startsAt}, en ${courseName}.`;
 export const planLine = (plan) => (plan.classCount ? `Plan de ${classCount(plan.classCount)}` : FULL_MONTH);
 export const shiftedLine = (plan, lastDate) => `${planLine(plan)}: ahora termina el ${dayMonth(lastDate)}.`;
 export const noRoomLine = (plan, lastDate) => (plan.classCount
@@ -398,3 +413,18 @@ export const postponedSummary = ({ total, agreed, pending }) => {
   const who = total === 1 ? '1 persona no vino por la postergación.' : `${total} personas no vinieron por la postergación.`;
   return registered ? `${who} ${registered[0].toUpperCase()}${registered.slice(1)}.` : who;
 };
+
+// Agreements after a replacement (odd/tasks/single-class-rental-changes S5): nobody owes one.
+export const REPLACEMENT_IN_USE = 'El reemplazo de esta clase tiene acuerdos registrados: quítalos antes de anularla o de quitar el reemplazo.';
+export const replacementSubtitle = (r) => [
+  longClassLabel(r.date, r.startsAt), givenBy(r.teacherName), reasonLine(r.reason),
+].filter(Boolean).join(' · ');
+export const replacementAgreementFor = (r) => `Por la clase del ${longClassLabel(r.date, r.startsAt).toLowerCase()}, que dicta ${r.teacherName} en reemplazo.`;
+export const replacementSummary = ({ total, agreed }) => {
+  if (!total) return 'Nadie está inscrito en esta clase.';
+  return [
+    `${total} ${total === 1 ? 'inscrito' : 'inscritos'}.`,
+    agreed && `${agreed} ${agreed === 1 ? 'acuerdo registrado' : 'acuerdos registrados'}.`,
+  ].filter(Boolean).join(' ');
+};
+export const REPLACEMENT_AGREEMENTS_NOTE = 'Nadie queda pendiente: registra solo a quien no esté de acuerdo con el reemplazo. El acuerdo no cambia su asistencia.';

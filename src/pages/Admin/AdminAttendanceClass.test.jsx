@@ -296,6 +296,9 @@ describe('AdminAttendanceClass teacher replacement (odd/tasks/teacher-replacemen
     const line = await teacherLine();
     await waitFor(() => expect(line).toHaveTextContent('Reemplazo'));
     expect(line).toHaveTextContent('La dicta Lucía Ferrer Ayala');
+    // Where to record an agreement once the class is no longer among the next ones.
+    expect(within(line).getByRole('link', { name: 'Acuerdos' }))
+      .toHaveAttribute('href', '/admin/courses/c-1?acuerdos=2026-12-07T19:00');
     expect(within(line).getByRole('button', { name: 'Reemplazo de profesor' })).toBeInTheDocument();
   });
 

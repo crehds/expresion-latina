@@ -674,6 +674,13 @@ describe('Account: single-class sign-ups', () => {
     status: 'confirmed',
     amount: 30,
     expiresAt: FUTURE,
+    cancelled: false,
+    movedFrom: null,
+    paid: 30,
+    agreement: null,
+  };
+  const REFUND = {
+    kind: 'refund', amount: 30, method: 'transfer', refundedOn: '2026-12-08',
   };
   const singleSubscription = (overrides = {}) => subscription({
     id: 'sub-single',
@@ -716,6 +723,83 @@ describe('Account: single-class sign-ups', () => {
     expect(payment).toHaveTextContent('S/ 30.00');
     expect(payment).toHaveTextContent('Efectivo · 3 de diciembre de 2026');
     expect(payment).toHaveTextContent('Bachata: clase abierta, clase suelta');
+  });
+
+  it('says a class changed its date and the sign-up still counts', async () => {
+    renderAccount({
+      subscriptions: [singleSubscription()],
+      mySingleClasses: singles([{
+        ...SIGNUP, day: '2026-12-27', movedFrom: { day: '2026-12-20', startsAt: '10:00', endsAt: '12:00' },
+      }]),
+    });
+
+    const [item] = await within(await section('Mis suscripciones')).findAllByRole('listitem');
+    expect(item).toHaveTextContent('Confirmada');
+    expect(item).toHaveTextContent('Clase suelta · domingo 27 de diciembre · 10:00 a 12:00');
+    expect(item).toHaveTextContent('Cambió de fecha: era el domingo 20 de diciembre, de 10:00 a 12:00. Tu inscripción sigue valiendo.');
+  });
+
+  it('does not say that a sign-up which expired still counts', async () => {
+    renderAccount({
+      mySingleClasses: singles([{
+        ...SIGNUP, status: 'pending', expiresAt: PAST, movedFrom: { day: '2026-12-13', startsAt: '10:00', endsAt: '12:00' },
+      }]),
+    });
+
+    const [item] = await within(await section('Mis suscripciones')).findAllByRole('listitem');
+    expect(item).toHaveTextContent('Vencida');
+    expect(item).not.toHaveTextContent('sigue valiendo');
+  });
+
+  it('says what was agreed with who does not go to the new date', async () => {
+    renderAccount({
+      subscriptions: [singleSubscription()],
+      mySingleClasses: singles([{
+        ...SIGNUP,
+        day: '2026-12-27',
+        movedFrom: { day: '2026-12-20', startsAt: '10:00', endsAt: '12:00' },
+        agreement: {
+          kind: 'discount', amount: 30, method: null, refundedOn: null,
+        },
+      }]),
+    });
+
+    const [item] = await within(await section('Mis suscripciones')).findAllByRole('listitem');
+    expect(item).toHaveTextContent('No vas');
+    expect(item).not.toHaveTextContent('Confirmada');
+    expect(item).toHaveTextContent('Cambió de fecha: era el domingo 20 de diciembre, de 10:00 a 12:00. Acuerdo: descuento de S/ 30.00 en tu próximo pago.');
+  });
+
+  it.each([
+    ['a refund', { agreement: REFUND }, 'La clase se anuló. Acuerdo: devolución de S/ 30.00 por transferencia, el 8 de diciembre de 2026.'],
+    ['another class', { agreement: { ...REFUND, kind: 'makeup' } }, 'La clase se anuló. Acuerdo: vas a otra clase, sin costo.'],
+    ['classes at no cost', { agreement: { ...REFUND, kind: 'compensation' } }, 'La clase se anuló. Acuerdo: clases sin costo.'],
+    ['paid, with nothing agreed yet', {}, 'La clase se anuló. La academia acordará contigo qué hacer con tu pago.'],
+    ['not paid', { paid: 0, status: 'pending' }, 'La clase se anuló. No pagaste esta inscripción, así que no tienes nada pendiente.'],
+  ])('says a class was cancelled: %s', async (_, extra, text) => {
+    renderAccount({
+      subscriptions: [singleSubscription({ status: extra.status ?? 'confirmed' })],
+      mySingleClasses: singles([{ ...SIGNUP, cancelled: true, ...extra }]),
+    });
+
+    const [item] = await within(await section('Mis suscripciones')).findAllByRole('listitem');
+    expect(item).toHaveTextContent('Clase anulada');
+    expect(item).not.toHaveTextContent('Confirmada');
+    expect(item).not.toHaveTextContent('La academia confirmará tu inscripción');
+    expect(item).toHaveTextContent('Clase suelta · era el domingo 20 de diciembre · 10:00 a 12:00');
+    expect(item).toHaveTextContent(text);
+  });
+
+  it('lists the refund of a single class among the payments', async () => {
+    renderAccount({
+      subscriptions: [singleSubscription()],
+      mySingleClasses: singles([{ ...SIGNUP, cancelled: true, agreement: REFUND }]),
+    });
+
+    const [refund, payment] = await within(await section('Mis pagos')).findAllByRole('listitem');
+    expect(refund).toHaveTextContent('Transferencia · 8 de diciembre de 2026');
+    expect(refund).toHaveTextContent('Devolución · Bachata: clase abierta, clase suelta');
+    expect(payment).toHaveTextContent('Efectivo · 3 de diciembre de 2026');
   });
 
   it('says a pending one waits for the academy to register the payment', async () => {

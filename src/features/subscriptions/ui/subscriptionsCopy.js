@@ -23,6 +23,7 @@ export const ORIGIN_LABEL = {
   package: 'Paquete',
   custom: 'Paquete personalizado',
   compensation: 'Compensación',
+  single: 'Clase suelta',
 };
 
 export const PLAN_LABEL = {

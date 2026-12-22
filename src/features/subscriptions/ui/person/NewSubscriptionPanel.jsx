@@ -17,6 +17,7 @@ import {
 } from '../../../../components';
 import { todayInLima } from '../../../../shared/limaCalendar';
 import useSubscriptionsAdmin from '../../composition/useSubscriptionsAdmin';
+import { discountFor } from '../../domain/openDiscounts';
 import PaymentFields from '../PaymentFields';
 import PlanEditor from '../PlanEditor';
 import {
@@ -89,7 +90,7 @@ function Form({
   let priceNote = null;
   if (price !== null) priceNote = origin === 'package' ? COPY.packagePrice(price) : COPY.fullCyclePrice(price);
   // shortcut: the oldest open discount of a chosen course; the others wait for later subscriptions.
-  const discount = discounts.find((d) => courseIds.includes(d.courseId)) ?? null;
+  const discount = discountFor(discounts, courseIds);
   const typed = amount === '' ? null : Number(amount);
   const base = needsAmount ? typed : price;
   const discounted = discount && base !== null ? Math.max(0, base - discount.amount) : base;
@@ -243,7 +244,7 @@ function Form({
       ))}
       <fieldset className="new-subscription__section">
         <legend className="new-subscription__title">{COPY.paymentTitle}</legend>
-        {discount && <p className="plan-editor__note">{COPY.discountNotice(discount.amount, discount.date)}</p>}
+        {discount && <p className="plan-editor__note">{COPY.discountNotice(discount)}</p>}
         {priceNote && (
           <p className="plan-editor__note">
             {priceNote}

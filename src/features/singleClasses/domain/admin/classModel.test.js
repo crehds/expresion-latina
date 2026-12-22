@@ -93,11 +93,14 @@ describe('what the screens say', () => {
 
   it('counts the sign-ups by state', () => {
     const rows = [
-      { status: 'confirmed', absent: true }, { status: 'confirmed', absent: false },
+      { status: 'confirmed', absent: true, paid: 35 }, { status: 'confirmed', absent: false, paid: 0 },
       { status: 'pending' }, { status: 'rejected' }, { status: 'expired' },
+      {
+        status: 'confirmed', absent: false, paid: 35, agreement: { id: 'g-1' },
+      },
     ];
     expect(signupCounts(rows)).toEqual({
-      all: 5, pending: 1, confirmed: 2, expired: 1, absent: 1,
+      all: 6, pending: 1, confirmed: 2, agreed: 1, expired: 1, absent: 1, paid: 1, unpaid: 2,
     });
   });
 });

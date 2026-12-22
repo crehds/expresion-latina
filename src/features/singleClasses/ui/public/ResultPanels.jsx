@@ -1,4 +1,4 @@
-/** What replaces the form: the class is full, gone, or the sign-up was sent. */
+/** What replaces the form: the class is full, cancelled, gone, or the sign-up was sent. */
 import PropTypes from 'prop-types';
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
@@ -28,6 +28,51 @@ export function GonePanel() {
     </div>
   );
 }
+
+export function CancelledPanel({ single, whatsapp }) {
+  const { cancelled } = COPY;
+  return (
+    <div className="single-class__panel" role="status">
+      <span className="single-class__chip single-class__chip--warn">{cancelled.chip}</span>
+      <h2 className="single-class__heading">{cancelled.title}</h2>
+      <p className="single-class__text">
+        {cancelled.text(single)}
+        {whatsapp.link && whatsapp.number && (
+          <>
+            {` ${cancelled.contact} `}
+            <a className="auth-consent__link" href={whatsapp.link}>{whatsapp.number}</a>
+            .
+          </>
+        )}
+      </p>
+      <Link className="single-class__button" to="/schedules">{COPY.full.back}</Link>
+    </div>
+  );
+}
+CancelledPanel.propTypes = {
+  single: PropTypes.shape({
+    date: PropTypes.string.isRequired,
+    start: PropTypes.string.isRequired,
+    end: PropTypes.string.isRequired,
+  }).isRequired,
+  whatsapp: PropTypes.shape({ link: PropTypes.string, number: PropTypes.string }).isRequired,
+};
+
+/** Above the form of a postponed class, which still takes sign-ups. */
+export function MovedNotice({ offer }) {
+  return (
+    <section className="single-class__moved" aria-labelledby="single-class-moved">
+      <h2 id="single-class-moved" className="single-class__strong">{COPY.moved.title}</h2>
+      <p className="single-class__text">{COPY.moved.text(offer)}</p>
+    </section>
+  );
+}
+MovedNotice.propTypes = {
+  offer: PropTypes.shape({
+    date: PropTypes.string.isRequired,
+    movedFrom: PropTypes.shape({ date: PropTypes.string.isRequired }).isRequired,
+  }).isRequired,
+};
 
 export function SentPanel({
   offer, whatsapp, member,

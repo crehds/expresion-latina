@@ -435,7 +435,29 @@ describe('rowsToAcademy, single classes (delivery 5)', () => {
       price: 35,
       places: 20,
       placesLeft: 2,
+      movedFrom: null,
     });
+  });
+
+  it('says when a postponed class was before', () => {
+    const { singleClasses } = academy({
+      singleClassOffers: [{
+        ...OFFER, moved_from_day: '2026-12-10', moved_from_starts_at: '20:00:00', moved_from_ends_at: '22:00:00',
+      }],
+    });
+    expect(singleClasses[0].movedFrom).toEqual({ date: '2026-12-10', start: '20:00', end: '22:00' });
+  });
+
+  it('keeps the cancelled ones apart, for their own page', () => {
+    const { singleClasses, cancelledSingleClasses } = academy({
+      cancelledSingleClasses: [{
+        id: 'k3', name: 'Taller', day: '2026-12-12', starts_at: '19:00:00', ends_at: '21:00:00',
+      }],
+    });
+    expect(singleClasses).toEqual([]);
+    expect(cancelledSingleClasses).toEqual([{
+      id: 'k3', name: 'Taller', date: '2026-12-12', start: '19:00', end: '21:00',
+    }]);
   });
 
   it('is an empty list without the view, and leaves every other part of the content as it was', () => {
@@ -446,7 +468,7 @@ describe('rowsToAcademy, single classes (delivery 5)', () => {
     const { singleClasses: none, ...before } = without;
     expect(rest).toEqual(before);
     expect(Object.keys(without).sort()).toEqual(
-      ['genres', 'holidays', 'rentalBlocks', 'reviews', 'sessions', 'singleClasses', 'studio', 'teachers', 'timeSlots', 'videos'],
+      ['cancelledSingleClasses', 'genres', 'holidays', 'rentalBlocks', 'reviews', 'sessions', 'singleClasses', 'studio', 'teachers', 'timeSlots', 'videos'],
     );
   });
 });

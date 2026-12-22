@@ -21,6 +21,7 @@ const TABLES = {
     room_id: 'sala-1', date: '2026-12-08', starts_at: '10:00:00', ends_at: '12:00:00', title: null,
   }],
   single_class_offers: [{ id: 'k1', name: 'Taller de giros', price: 35 }],
+  cancelled_single_classes: [{ id: 'k2', name: 'Bachata sensual' }],
   studio: [{ name: 'Academia' }],
   videos: [{ id: 'v1', title: 'Cómo llegar' }],
   reviews: [{ id: 'r1', author: 'Ana' }],
@@ -60,6 +61,7 @@ describe('createCatalogAdapter', () => {
         classReplacements: TABLES.class_replacements,
         rentalBlocks: TABLES.rental_blocks,
         singleClassOffers: TABLES.single_class_offers,
+        cancelledSingleClasses: TABLES.cancelled_single_classes,
         studio: TABLES.studio,
         videos: TABLES.videos,
         reviews: TABLES.reviews,
@@ -93,7 +95,16 @@ describe('createCatalogAdapter', () => {
     await createCatalogAdapter(fetchRows).loadCatalog();
 
     const { columns } = requests.find((request) => request.table === 'single_class_offers');
-    expect(columns).toBe('id, name, genre_id, teacher_id, day, starts_at, ends_at, price, places, places_left');
+    expect(columns).toBe('id, name, genre_id, teacher_id, day, starts_at, ends_at, price, places, places_left, moved_from_day, moved_from_starts_at, moved_from_ends_at');
+  });
+
+  it('reads the cancelled single classes by name and time, never the reason', async () => {
+    const { fetchRows, requests } = fakeFetchRows();
+
+    await createCatalogAdapter(fetchRows).loadCatalog();
+
+    const { columns } = requests.find((request) => request.table === 'cancelled_single_classes');
+    expect(columns).toBe('id, name, day, starts_at, ends_at');
   });
 
   it('reads the cycles with their dates, monthly price and slots, and no other price but a single-class one', async () => {

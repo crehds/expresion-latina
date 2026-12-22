@@ -144,9 +144,12 @@ export function absentStudents(rows, catalog) {
     .sort((a, b) => b.absences - a.absences || a.name.localeCompare(b.name));
 }
 
-/** The ended single classes of the month by genre: confirmed sign-ups against who came. */
+/**
+ * The ended single classes of the month by genre: confirmed sign-ups against who came. A cancelled
+ * one was not given.
+ */
 export function singleByGenre(classes, month) {
-  const own = classes.filter((c) => c.day.startsWith(month));
+  const own = classes.filter((c) => c.day.startsWith(month) && !c.cancelledAt);
   return [...new Set(own.map((c) => c.genreName))]
     .map((genre) => {
       const rows = own.filter((c) => c.genreName === genre);
@@ -197,7 +200,6 @@ export function pendingAgreements({
         subscriptions: students,
         courseEndsOn: course.ends_on ?? null,
       }).filter((p) => p.state === 'pending').length,
-      to: `/admin/courses/${course.id}`,
     }));
     const moved = rows.classPostponements.filter((m) => m.course_id === course.id).map(keyOf)
       .map((m) => ({
@@ -205,8 +207,6 @@ export function pendingAgreements({
         count: missRows({
           postponementId: m.id, planIds: misses.get(m.id) ?? [], agreements, students,
         }).filter((r) => r.state === 'pending').length,
-        // The course page opens a postponed class's agreements from this.
-        to: `/admin/courses/${course.id}?acuerdos=${m.date}T${m.startsAt}`,
       }));
     const open = [...cancelled, ...moved].filter((c) => c.count > 0)
       .sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt));
@@ -216,7 +216,8 @@ export function pendingAgreements({
       name: nameOf(course.id),
       count: sum(open, (c) => c.count),
       dates: [...new Set(open.map((c) => c.date))],
-      to: open[0].to,
+      // The course page opens the agreements of that class from this.
+      to: `/admin/courses/${course.id}?acuerdos=${open[0].date}T${open[0].startsAt}`,
     }];
   });
 }

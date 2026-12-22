@@ -297,6 +297,10 @@ select is(
         -- this view only, with no row of an ended class and nothing about sign-ups.
         ('public', 'single_class_offers', 'anon', 'SELECT'),
         ('public', 'single_class_offers', 'authenticated', 'SELECT'),
+        -- Which single classes were cancelled (20261225120000_single_class_changes.sql):
+        -- name, day and hours, never the reason.
+        ('public', 'cancelled_single_classes', 'anon', 'SELECT'),
+        ('public', 'cancelled_single_classes', 'authenticated', 'SELECT'),
         -- Novedades (20261218120000_news.sql): RLS shows visitors only the posters
         -- visible today; only the admin writes.
         ('public', 'news', 'anon', 'SELECT'),
@@ -467,6 +471,10 @@ select is(
         ('public', 'admin_list_single_classes', 'authenticated'),
         ('public', 'admin_get_single_class', 'authenticated'),
         ('public', 'admin_single_class_clashes', 'authenticated'),
+        ('public', 'admin_cancel_single_class', 'authenticated'),
+        ('public', 'admin_restore_single_class', 'authenticated'),
+        ('public', 'admin_postpone_single_class', 'authenticated'),
+        ('public', 'admin_record_single_class_agreement', 'authenticated'),
         -- Single-class sign-ups (20261209130000_single_class_signups.sql): the
         -- admin's reads and attendance, a member's own sign-up and list, and the
         -- teacher's roster and classes (each checks who calls). The web sign-up
@@ -510,6 +518,7 @@ select is(
         ('public', 'admin_mark_postponement_miss', 'authenticated'),
         ('public', 'admin_clear_postponement_miss', 'authenticated'),
         ('public', 'admin_record_postponement_agreement', 'authenticated'),
+        ('public', 'admin_record_replacement_agreement', 'authenticated'),
         ('public', 'admin_use_discount', 'authenticated'),
         -- Teacher payments: checks private.is_admin ().
         ('public', 'admin_taught_classes', 'authenticated'),

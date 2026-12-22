@@ -12,6 +12,7 @@ import {
 } from '../../../../components';
 import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
 import { todayInLima } from '../../../../shared/limaCalendar';
+import { discountFor } from '../../domain/openDiscounts';
 import PaymentFields from '../PaymentFields';
 import PlanEditor from '../PlanEditor';
 import {
@@ -45,7 +46,7 @@ function ConfirmForm({
   const originals = row.plans.map(toValue);
   const [plans, setPlans] = useState(originals);
   // shortcut: the oldest open discount of the course; the others wait for later subscriptions.
-  const discount = discounts.find((d) => row.plans.some((p) => p.courseId === d.courseId)) ?? null;
+  const discount = discountFor(discounts, row.plans.map((p) => p.courseId));
   const proposed = row.amount !== null && discount
     ? Math.max(0, row.amount - discount.amount) : row.amount;
   const [pending, setPending] = useState(false);
@@ -124,7 +125,7 @@ function ConfirmForm({
         <h3 className="heading-xs">{PAYMENT_TITLE}</h3>
         {discount && (
           <p className="field__hint">
-            {PERSON_COPY.discountNotice(discount.amount, discount.date)}
+            {PERSON_COPY.discountNotice(discount)}
           </p>
         )}
         {adjusted && <p className="field__hint">{AMOUNT_HINT}</p>}

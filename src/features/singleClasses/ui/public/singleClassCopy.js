@@ -99,6 +99,7 @@ export const COPY = {
     verification_failed: 'No pudimos comprobar que eres una persona. Inténtalo de nuevo.',
     invalid: 'No pudimos registrar la inscripción con los datos que escribiste. Revísalos e inténtalo de nuevo.',
     FORBIDDEN: 'Tu sesión terminó. Ingresa de nuevo para inscribirte.',
+    DUPLICATE: 'Ya tienes una inscripción a esta clase: mírala en Mi cuenta. Si necesitas cambiarla, escríbenos por WhatsApp.',
     NOT_FOUND: 'No pudimos registrar tu inscripción: tu cuenta todavía no tiene ficha de alumno. Escríbenos por WhatsApp.',
     generic: 'No pudimos enviar tu inscripción. Inténtalo de nuevo.',
     widget: 'No pudimos cargar la verificación de Cloudflare. Recarga la página e inténtalo de nuevo.',
@@ -118,6 +119,18 @@ export const COPY = {
     title: 'Ya no quedan lugares',
     text: (places) => `Esta clase tiene sus ${places} lugares ocupados, así que ya no recibimos más inscripciones. Mira el horario: puede haber otra clase que te sirva.`,
     back: 'Volver al horario',
+  },
+  // Publico-ClaseSuelta-Anulada; the number comes after `contact`.
+  cancelled: {
+    chip: 'Clase anulada',
+    title: 'Esta clase se anuló',
+    text: (single) => `La clase del ${dayAndMonth(single.date)}, de ${hours(single)}, no se va a dictar y ya no recibe inscripciones. Si ya pagaste, la academia acordará contigo qué hacer con tu pago.`,
+    contact: 'También puedes escribirnos por WhatsApp al',
+  },
+  // Publico-ClaseSuelta-Postergada.
+  moved: {
+    title: 'Esta clase cambió de fecha',
+    text: (offer) => `Era el ${dayAndMonth(offer.movedFrom.date)}, de ${hours(offer.movedFrom)}. Ahora es el ${dayAndMonth(offer.date)}, de ${hours(offer)}. Si ya te inscribiste, tu inscripción y tu pago siguen valiendo.`,
   },
   // NEW: the class ended, was deleted or never existed.
   gone: {

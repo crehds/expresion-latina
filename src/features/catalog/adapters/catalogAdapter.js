@@ -39,7 +39,10 @@ const TABLES = [
   ['rentalBlocks', 'rental_blocks', 'room_id, date, starts_at, ends_at, title'],
   // The public view of the academy's single classes that have not ended: no sign-up, only the
   // places left (odd/tasks/business-model-d5-single-classes S12).
-  ['singleClassOffers', 'single_class_offers', 'id, name, genre_id, teacher_id, day, starts_at, ends_at, price, places, places_left'],
+  ['singleClassOffers', 'single_class_offers', 'id, name, genre_id, teacher_id, day, starts_at, ends_at, price, places, places_left, moved_from_day, moved_from_starts_at, moved_from_ends_at'],
+  // The cancelled ones, for whoever opens their link; the reason is admin only
+  // (odd/tasks/single-class-rental-changes S1).
+  ['cancelledSingleClasses', 'cancelled_single_classes', 'id, name, day, starts_at, ends_at'],
   // The site content (odd/tasks/site-content-db S1): the studio is one row.
   ['studio', 'studio', 'name, address, city, country, whatsapp, email, facebook_url, instagram_url, map_embed_url'],
   ['videos', 'videos', 'id, title, asset_key, youtube_id, genre_id, teacher_id, position'],

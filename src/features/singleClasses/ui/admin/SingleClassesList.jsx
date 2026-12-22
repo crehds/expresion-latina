@@ -71,6 +71,7 @@ export default function SingleClassesList() {
     setParams(next, { replace: true });
   };
 
+  const cancelled = <span className="single-classes__chip">{copy.CANCELLED}</span>;
   const columns = [
     {
       key: 'class',
@@ -111,24 +112,25 @@ export default function SingleClassesList() {
       ? {
         key: 'places',
         header: copy.COLUMNS.places,
-        render: (row) => (
+        // A cancelled class has neither places nor attendance to count.
+        render: (row) => (row.cancelledAt ? cancelled : (
           <span className="single-classes__stack">
             <span className="single-classes__strong">{copy.placesOf(row)}</span>
             {placesLeft(row) === 0
               ? <span className="single-classes__chip">{copy.FULL}</span>
               : <span className="single-classes__muted">{copy.leftText(placesLeft(row))}</span>}
           </span>
-        ),
+        )),
       }
       : {
         key: 'attendance',
         header: copy.COLUMNS.attendance,
-        render: (row) => (
+        render: (row) => (row.cancelledAt ? cancelled : (
           <span className="single-classes__stack">
             <span className="single-classes__strong">{copy.cameText(row.attended)}</span>
             <span className="single-classes__muted">{copy.ofPlaces(row.places)}</span>
           </span>
-        ),
+        )),
       },
     {
       key: 'pending',

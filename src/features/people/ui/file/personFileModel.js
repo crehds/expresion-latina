@@ -56,15 +56,20 @@ function paidLine({ amount, payments, status }) {
   return `${status === 'confirmed' ? 'Pagada' : 'Pagó'} ${soles(paidCents)} de ${formatSoles(amount)} · falta ${soles(remainingCents)}`;
 }
 
-/** What a subscription is, as a title: the course, the package or "Paquete personalizado". */
+/**
+ * What a subscription is, as a title: the course, the package, "Paquete personalizado" or the
+ * single class by its day (a sign-up expires when its class ends).
+ */
 export const subjectOf = (sub, ctx) => {
   if (sub.origin === 'course') return ctx.courses.get(sub.plans[0]?.courseId) ?? ORIGIN_LABEL.course;
   if (sub.origin === 'compensation') return ORIGIN_LABEL.compensation;
+  if (sub.origin === 'single') return `${ORIGIN_LABEL.single} del ${shortDate(todayInLima(new Date(sub.expiresAt)))}`;
   return sub.origin === 'package' ? (sub.packageName ?? ORIGIN_LABEL.package) : ORIGIN_LABEL.custom;
 };
 
 /** "Salsa · Principiantes, diciembre, parcial de 4 clases". */
 export function paidFor(sub, ctx) {
+  if (sub.origin === 'single') return subjectOf(sub, ctx);
   const first = ctx.cycles.get(sub.plans[0]?.cycleId);
   const partial = sub.plans.find(isPartial);
   const how = partial ? `parcial de ${partial.classCount} clases` : 'completo';
@@ -80,6 +85,7 @@ export function describeSubscription(sub, ctx) {
   if (schedule) origin = `${origin} · ${schedule}`;
   if (sub.origin === 'package') origin = `${ORIGIN_LABEL.package} · ${web ? 'solicitud hecha en la web' : names.join(' y ')}`;
   if (sub.origin === 'custom') origin = names.join(' y ');
+  if (sub.origin === 'single') origin = ORIGIN_LABEL.single;
   if (sub.origin === 'compensation') origin = `${ORIGIN_LABEL.compensation} · ${names.join(' y ')}`;
   return {
     id: sub.id,
@@ -113,7 +119,8 @@ export function describeSubscription(sub, ctx) {
  */
 export function paymentRows(subscriptions, ctx) {
   const refunds = (ctx.agreements ?? []).filter((a) => a.kind === 'refund').flatMap((a) => {
-    const sub = subscriptions.find((s) => s.plans.some((p) => p.id === a.planId));
+    const sub = subscriptions.find((s) => (a.signupId
+      ? s.id === a.signupId : s.plans.some((p) => p.id === a.planId)));
     return sub ? [{
       id: a.id,
       refund: true,

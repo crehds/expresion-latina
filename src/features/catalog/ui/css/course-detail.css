@@ -209,6 +209,10 @@
   color: #d6d6dd;
 }
 
+.agreements__note {
+  font-size: 1.3rem;
+}
+
 .agreements__state {
   align-self: flex-start;
   background: #2a2a31;
@@ -307,6 +311,17 @@
   color: var(--text-secondary);
 }
 
+/* "Desde" and "Hasta" of the new slot, side by side while they fit. */
+.postpone-hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.postpone-hours > * {
+  flex: 1 1 12rem;
+}
+
 /* "Choca con …" when the new slot is taken. */
 .postpone-clash {
   display: flex;
@@ -319,6 +334,19 @@
 
 .postpone-clash p {
   margin: 0;
+}
+
+/* "Acuerdos" of a replaced class, under who gives it. */
+.course-classes__link {
+  display: block;
+  margin-top: var(--space-3xs);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #e3d3f7;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .course-classes__line {

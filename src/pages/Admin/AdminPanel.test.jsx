@@ -85,7 +85,7 @@ function services(overrides = {}) {
     },
     singleClassesAdmin: {
       list: answers([{
-        day: '2026-12-05', genreName: 'Salsa', confirmed: 18, attended: 16,
+        day: '2026-12-05', genreName: 'Salsa', confirmed: 18, attended: 16, owed: 0, cancelledAt: null,
       }]),
     },
     ...overrides,
@@ -123,9 +123,29 @@ describe('AdminPanel', () => {
     expect(await within(pending).findByRole('link', { name: 'Ver inscripciones' })).toHaveAttribute('href', '/admin/subscriptions');
     expect(text(pending)).toContain('4inscripciones por confirmarLa más antigua es del 30 de noviembre.');
     expect(text(pending)).toContain('1acuerdo por registrarSalsa · Principiantes, clase del 14 de diciembre.');
-    expect(within(pending).getByRole('link', { name: 'Ver acuerdo' })).toHaveAttribute('href', '/admin/courses/c1');
+    expect(within(pending).getByRole('link', { name: 'Ver acuerdo' })).toHaveAttribute('href', '/admin/courses/c1?acuerdos=2026-12-14T19:00');
     expect(text(pending)).toContain('1persona posiblemente duplicadaAna Quispe: mismo correo o teléfono que otra persona.');
     expect(within(pending).getByRole('link', { name: 'Ver personas' })).toHaveAttribute('href', '/admin/people');
+  });
+
+  it('lists the single classes with agreements to record, past or to come', async () => {
+    const one = (id, name, day, owed) => ({
+      id, name, day, owed, genreName: 'Salsa', confirmed: 0, attended: 0, cancelledAt: '2026-12-01T15:00:00Z',
+    });
+    const list = vi.fn(async (view) => ok(view === 'past'
+      ? [one('s1', 'Taller de giros de salsa', '2026-12-12', 11), one('s2', 'Bachata sensual', '2026-12-05', 0)]
+      : [one('s3', 'Clase abierta', '2026-12-28', 1)]));
+    renderPage(services({ singleClassesAdmin: { list } }));
+
+    const pending = block('Pendientes');
+    const rowOf = async (name) => (await within(pending).findByText(name)).closest('li');
+    const past = await rowOf('Taller de giros de salsa, clase suelta del 12 de diciembre.');
+    expect(text(past)).toContain('11acuerdos por registrar');
+    expect(within(past).getByRole('link', { name: 'Ver acuerdos' })).toHaveAttribute('href', '/admin/single-classes/s1');
+    const next = await rowOf('Clase abierta, clase suelta del 28 de diciembre.');
+    expect(text(next)).toContain('1acuerdo por registrar');
+    expect(within(next).getByRole('link', { name: 'Ver acuerdo' })).toHaveAttribute('href', '/admin/single-classes/s3');
+    expect(within(pending).queryByText(/Bachata sensual/)).not.toBeInTheDocument();
   });
 
   it('shows no row at zero, and says when nothing is pending', async () => {
@@ -210,7 +230,7 @@ describe('AdminPanel', () => {
 
     const pending = block('Pendientes');
     expect(await within(pending).findByRole('link', { name: /4 ?inscripciones por confirmar/ })).toHaveAttribute('href', '/admin/subscriptions');
-    expect(within(pending).getByRole('link', { name: /Salsa · Principiantes, clase del 14 de diciembre/ })).toHaveAttribute('href', '/admin/courses/c1');
+    expect(within(pending).getByRole('link', { name: /Salsa · Principiantes, clase del 14 de diciembre/ })).toHaveAttribute('href', '/admin/courses/c1?acuerdos=2026-12-14T19:00');
     expect(within(pending).getByRole('link', { name: /Ana Quispe/ })).toHaveAttribute('href', '/admin/people');
     expect(await within(block('El salón, próximos 7 días')).findByText('Feriado: Navidad')).toBeInTheDocument();
   });

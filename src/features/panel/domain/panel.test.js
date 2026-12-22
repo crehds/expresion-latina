@@ -247,6 +247,14 @@ describe('singleByGenre', () => {
   });
 });
 
+describe('singleByGenre with a cancelled class', () => {
+  it('leaves it out: nobody could come', () => {
+    expect(singleByGenre([{
+      day: '2026-12-05', genreName: 'Salsa', confirmed: 4, attended: 4, cancelledAt: '2026-12-01T15:00:00Z',
+    }], '2026-12')).toEqual([]);
+  });
+});
+
 describe('pendingAgreements', () => {
   // A full plan of c1 in December: a cancelled Monday needs an agreement.
   const subscriptions = [{ status: 'confirmed', plans: [{ id: 'p1', courseId: 'c1', cycleId: 'y1' }] }];
@@ -271,7 +279,7 @@ describe('pendingAgreements', () => {
 
   it('leaves out what has its agreement, and a course with none left', () => {
     expect(pending([{ planId: 'p1', postponementId: 'm1' }])[0])
-      .toMatchObject({ count: 1, dates: ['2026-12-14'], to: '/admin/courses/c1' });
+      .toMatchObject({ count: 1, dates: ['2026-12-14'], to: '/admin/courses/c1?acuerdos=2026-12-14T19:00' });
     expect(pending([{ planId: 'p1', cancellationId: 'k1' }], new Map())).toEqual([]);
   });
 

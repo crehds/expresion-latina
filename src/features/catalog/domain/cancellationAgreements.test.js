@@ -1,5 +1,5 @@
 import {
-  affectedPlans, pendingCount, skipFor,
+  affectedPlans, enrolledPlans, pendingCount, skipFor,
 } from './cancellationAgreements';
 
 const SLOTS = [
@@ -36,6 +36,45 @@ const input = (extra = {}) => ({
   agreements: AGREEMENTS,
   subscriptions: SUBSCRIPTIONS,
   ...extra,
+});
+
+describe('enrolledPlans (odd/tasks/single-class-rental-changes S5)', () => {
+  const REPLACED = { ...at('2026-12-21', 'r-21') };
+  const enrolled = (extra = {}) => enrolledPlans({
+    replacement: REPLACED,
+    cycles: CYCLES,
+    holidays: HOLIDAYS,
+    cancellations: [],
+    agreements: [],
+    subscriptions: SUBSCRIPTIONS,
+    ...extra,
+  });
+
+  it('lists every plan that has the class, by name, with nobody pending', () => {
+    // Ana's three classes end on the 16th; the other course is not this one's.
+    expect(enrolled().map((r) => [r.personName, r.state])).toEqual([
+      ['Beto', 'open'], ['Late', 'open'], ['Marta', 'open'], ['Zoe', 'open'],
+    ]);
+  });
+
+  it('puts who has an agreement for this replacement first', () => {
+    const agreement = {
+      id: 'g-1', planId: 'zoe', replacementId: 'r-21', kind: 'makeup',
+    };
+    const other = {
+      id: 'g-2', planId: 'marta', replacementId: 'r-7', kind: 'makeup',
+    };
+    const [first, ...rest] = enrolled({ agreements: [agreement, other] });
+    expect(first).toEqual({
+      planId: 'zoe', personName: 'Zoe', state: 'agreed', agreement,
+    });
+    expect(rest.map((r) => r.agreement)).toEqual([null, null, null]);
+  });
+
+  it('follows a plan that a cancelled class shifted', () => {
+    // The 14th is cancelled: Ana's third class passes to the 21st.
+    expect(enrolled({ cancellations: [CANCELLED] }).map((r) => r.personName)).toContain('Ana');
+  });
 });
 
 describe('affectedPlans (S6 D2)', () => {

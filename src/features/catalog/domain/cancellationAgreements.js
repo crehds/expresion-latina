@@ -19,6 +19,48 @@ export const skipFor = ({ cancellations, agreements, planId }) => cancellations
   .filter((c) => !agreements.some((a) => a.planId === planId && a.cancellationId === c.id))
   .map(({ date, startsAt }) => ({ date, startsAt }));
 
+/** The classes of a plan's cycle and the plan's `own` among them; null when it has none. */
+function classesOf({
+  plan, cycles, holidays, cancellations, agreements, courseEndsOn,
+}) {
+  const cycle = cycles.find((c) => c.id === plan.cycleId);
+  if (!cycle) return null;
+  const classes = cycleSessions({
+    cycle, slots: cycle.slots, holidays, courseEndsOn,
+  });
+  const partial = plan.firstClass !== null && plan.firstClass !== undefined;
+  const covered = planClasses({
+    classes,
+    plan: partial ? { kind: 'partial', from: plan.firstClass, count: plan.classCount } : { kind: 'full' },
+    skip: skipFor({ cancellations, agreements, planId: plan.id }),
+  });
+  return covered.ok ? { classes, own: covered.classes } : null;
+}
+
+/**
+ * Everyone enrolled in a replaced class, as `[{ planId, personName, state, agreement }]`: 'agreed'
+ * first, then 'open' (nobody owes an agreement for a replacement, odd/tasks/
+ * single-class-rental-changes S5), by name inside each group. The rest as `affectedPlans`.
+ */
+export function enrolledPlans({
+  replacement, cycles, holidays, cancellations, agreements, subscriptions, courseEndsOn = null,
+}) {
+  return subscriptions
+    .flatMap((sub) => sub.plans.map((plan) => ({ sub, plan })))
+    .filter(({ plan }) => plan.courseId === replacement.courseId && classesOf({
+      plan, cycles, holidays, cancellations, agreements, courseEndsOn,
+    })?.own.some((c) => keyOf(c) === keyOf(replacement)))
+    .map(({ sub, plan }) => {
+      const agreement = agreements
+        .find((a) => a.planId === plan.id && a.replacementId === replacement.id) ?? null;
+      return {
+        planId: plan.id, personName: sub.personName, state: agreement ? 'agreed' : 'open', agreement,
+      };
+    })
+    .sort((a, b) => Boolean(b.agreement) - Boolean(a.agreement)
+      || a.personName.localeCompare(b.personName));
+}
+
 /**
  * The plans this cancellation affects, as `[{ planId, personName, state, lastDate, agreement }]`
  * with state 'pending' (needs an agreement), 'agreed' or 'shifted' (`lastDate` is where the plan
@@ -34,22 +76,13 @@ export function affectedPlans({
     .flatMap((sub) => sub.plans.map((plan) => ({ sub, plan })))
     .filter(({ plan }) => plan.courseId === cancellation.courseId)
     .flatMap(({ sub, plan }) => {
-      const cycle = cycles.find((c) => c.id === plan.cycleId);
-      if (!cycle) return [];
-      const classes = cycleSessions({
-        cycle, slots: cycle.slots, holidays, courseEndsOn,
+      const found = classesOf({
+        plan, cycles, holidays, cancellations: all, agreements, courseEndsOn,
       });
-      if (!classes.some((c) => keyOf(c) === keyOf(cancellation))) return [];
-      const partial = plan.firstClass !== null && plan.firstClass !== undefined;
-      const covered = planClasses({
-        classes,
-        plan: partial ? { kind: 'partial', from: plan.firstClass, count: plan.classCount } : { kind: 'full' },
-        skip: skipFor({ cancellations: all, agreements, planId: plan.id }),
-      });
-      if (!covered.ok) return [];
+      if (!found?.classes.some((c) => keyOf(c) === keyOf(cancellation))) return [];
+      const { classes, own } = found;
       const agreement = agreements.find((a) => a.planId === plan.id
         && cancellation.id !== undefined && a.cancellationId === cancellation.id);
-      const own = covered.classes;
       const holds = own.some((c) => keyOf(c) === keyOf(cancellation));
       const last = own[own.length - 1];
       // A class before the plan's first class is not the plan's.

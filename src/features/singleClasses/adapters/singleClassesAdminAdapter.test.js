@@ -22,6 +22,12 @@ const ROW = {
   confirmed: 12,
   pending: 6,
   attended: 11,
+  cancelled_at: '2026-12-08T15:00:00Z',
+  cancel_reason: { party: 'teacher', label: 'Salud', detail: 'Se lesionó.' },
+  postponements: [{
+    day: '2026-12-05', starts_at: '10:00:00', ends_at: '12:00:00', reason: { party: 'academy', label: 'Mantenimiento del local', detail: null },
+  }],
+  owed: 11,
 };
 const CLASS = {
   id: 'c-1',
@@ -39,6 +45,12 @@ const CLASS = {
   confirmed: 12,
   pending: 6,
   attended: 11,
+  cancelledAt: '2026-12-08T15:00:00Z',
+  cancelReason: { party: 'teacher', label: 'Salud', detail: 'Se lesionó.' },
+  postponements: [{
+    day: '2026-12-05', startsAt: '10:00', endsAt: '12:00', reason: { party: 'academy', label: 'Mantenimiento del local', detail: null },
+  }],
+  owed: 11,
 };
 
 describe('createSingleClassesAdminAdapter', () => {
@@ -70,6 +82,32 @@ describe('createSingleClassesAdminAdapter', () => {
       },
       expect.objectContaining({ p_id: 'c-1' }),
     ]);
+  });
+
+  it('cancels, restores and postpones a class', async () => {
+    const nothing = { data: null, error: null };
+    const { adapter, statements } = adapterWith([nothing, nothing, nothing]);
+    expect(await adapter.cancel('c-1', { reasonId: 'teacher-health', detail: 'Se lesionó.' })).toEqual({ ok: true, data: null });
+    await adapter.restore('c-1');
+    await adapter.postpone('c-1', {
+      day: '2026-12-19', startsAt: '16:00', endsAt: '18:00', reasonId: 'academy-maintenance', detail: null,
+    });
+    expect(statements).toEqual([
+      { rpc: 'admin_cancel_single_class', args: { p_id: 'c-1', p_reason_id: 'teacher-health', p_detail: 'Se lesionó.' } },
+      { rpc: 'admin_restore_single_class', args: { p_id: 'c-1' } },
+      {
+        rpc: 'admin_postpone_single_class',
+        args: {
+          p_id: 'c-1', p_day: '2026-12-19', p_starts_at: '16:00', p_ends_at: '18:00', p_reason_id: 'academy-maintenance', p_detail: null,
+        },
+      },
+    ]);
+  });
+
+  it('says that a class with agreements or absences is in use (23503)', async () => {
+    const { adapter } = adapterWith([withCode('23503'), withCode('23503')]);
+    expect(await adapter.restore('c-1')).toEqual({ ok: false, code: 'IN_USE' });
+    expect(await adapter.cancel('c-1', { reasonId: 'teacher-health', detail: null })).toEqual({ ok: false, code: 'IN_USE' });
   });
 
   it('says a clash with the room (23P01) and an invalid value (23514)', async () => {
@@ -105,14 +143,14 @@ describe('createSingleClassesAdminAdapter', () => {
   it('reads the sign-ups of a class', async () => {
     const { adapter, statements } = adapterWith([{
       data: [{
-        subscription_id: 's-1', person_id: 'p-1', full_name: 'Ana Quispe', has_account: false, contact: 'ana@example.test', kind: 'email', status: 'pending', possible_duplicate: true, absent: false, amount: '35.00', created_at: '2026-12-02T15:00:00Z',
+        subscription_id: 's-1', person_id: 'p-1', full_name: 'Ana Quispe', has_account: false, contact: 'ana@example.test', kind: 'email', status: 'pending', possible_duplicate: true, absent: false, amount: '35.00', paid: '20.00', created_at: '2026-12-02T15:00:00Z',
       }],
       error: null,
     }]);
     expect(await adapter.signups('c-1')).toEqual({
       ok: true,
       data: [{
-        subscriptionId: 's-1', personId: 'p-1', fullName: 'Ana Quispe', hasAccount: false, contact: 'ana@example.test', kind: 'email', status: 'pending', possibleDuplicate: true, absent: false, amount: 35, createdAt: '2026-12-02T15:00:00Z',
+        subscriptionId: 's-1', personId: 'p-1', fullName: 'Ana Quispe', hasAccount: false, contact: 'ana@example.test', kind: 'email', status: 'pending', possibleDuplicate: true, absent: false, amount: 35, paid: 20, createdAt: '2026-12-02T15:00:00Z',
       }],
     });
     expect(statements[0]).toEqual({ rpc: 'admin_single_class_signups', args: { p_class_id: 'c-1' } });

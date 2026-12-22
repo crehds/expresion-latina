@@ -28,6 +28,21 @@ export function createMySingleClassesAdapter(getClient) {
         status: r.status,
         amount: Number(r.amount),
         expiresAt: r.expires_at,
+        cancelled: r.cancelled,
+        // Where a postponed class was before.
+        movedFrom: r.moved_from_day ? {
+          day: r.moved_from_day,
+          startsAt: hhmm(r.moved_from_starts_at),
+          endsAt: hhmm(r.moved_from_ends_at),
+        } : null,
+        paid: Number(r.paid),
+        // What the academy agreed with them for a cancelled or postponed class.
+        agreement: r.agreement_kind ? {
+          kind: r.agreement_kind,
+          amount: r.agreement_amount === null ? null : Number(r.agreement_amount),
+          method: r.agreement_method,
+          refundedOn: r.agreement_refunded_on,
+        } : null,
       })),
     ),
 

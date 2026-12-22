@@ -73,11 +73,10 @@ const toSlotRow = (slot) => ({
   weekday: slot.weekday, starts_at: slot.startsAt, ends_at: slot.endsAt,
 });
 
-// The arguments every agreement rpc shares after the id of the class.
+// The arguments every agreement rpc shares after what it is for.
 const agreementArgs = ({
-  planId, kind, compensation, amount, method, refundedOn, note,
+  kind, compensation, amount, method, refundedOn, note,
 }) => ({
-  p_plan_id: planId,
   p_kind: kind,
   p_compensation: compensation ? toPlans([compensation])[0] : null,
   p_amount: amount ?? null,
@@ -270,12 +269,15 @@ export function createCoursesAdminAdapter(getClient) {
       done,
     ),
 
-    /** Every agreement recorded for a cancelled class, with its internal note (S6 D3, D4). */
+    /**
+     * Every agreement recorded, with its internal note (S6 D3, D4): of a plan for a cancelled,
+     * postponed or replaced class, or of a single-class sign-up (`signupId`, no plan).
+     */
     listAgreements: async () => {
       const agreements = await run(
         (client) => client
           .from('cancellation_agreements')
-          .select('id, cancellation_id, postponement_id, plan_id, kind, compensation_id, amount, method, refunded_on, discount_used_by')
+          .select('id, cancellation_id, postponement_id, replacement_id, signup_id, plan_id, kind, compensation_id, amount, method, refunded_on, discount_used_by')
           .order('created_at'),
         (rows) => rows ?? [],
       );
@@ -289,6 +291,8 @@ export function createCoursesAdminAdapter(getClient) {
         id: r.id,
         cancellationId: r.cancellation_id,
         postponementId: r.postponement_id ?? null,
+        replacementId: r.replacement_id ?? null,
+        signupId: r.signup_id ?? null,
         planId: r.plan_id,
         kind: r.kind,
         compensationId: r.compensation_id,
@@ -308,18 +312,36 @@ export function createCoursesAdminAdapter(getClient) {
      * `refundedOn`. Returns `{ id }`; INVALID for a refused value, NOT_FOUND for an unknown id.
      */
     recordAgreement: ({
-      cancellationId, ...rest
+      cancellationId, planId, ...rest
     }) => run(
-      (client) => client.rpc('admin_record_agreement', { p_cancellation_id: cancellationId, ...agreementArgs(rest) }),
+      (client) => client.rpc('admin_record_agreement', {
+        p_cancellation_id: cancellationId, p_plan_id: planId, ...agreementArgs(rest),
+      }),
       (id) => ({ id }),
     ),
 
     /** The same for a postponed class, only for a plan marked "Por la postergación" (D6). */
     recordPostponementAgreement: ({
-      postponementId, ...rest
+      postponementId, planId, ...rest
     }) => run(
       (client) => client.rpc('admin_record_postponement_agreement', {
-        p_postponement_id: postponementId, ...agreementArgs(rest),
+        p_postponement_id: postponementId, p_plan_id: planId, ...agreementArgs(rest),
+      }),
+      (id) => ({ id }),
+    ),
+
+    /** The same for someone enrolled in a replaced class; it does not change their attendance. */
+    recordReplacementAgreement: ({ replacementId, planId, ...rest }) => run(
+      (client) => client.rpc('admin_record_replacement_agreement', {
+        p_replacement_id: replacementId, p_plan_id: planId, ...agreementArgs(rest),
+      }),
+      (id) => ({ id }),
+    ),
+
+    /** The same for a sign-up of a cancelled or postponed single class: its place comes free. */
+    recordSignupAgreement: ({ signupId, ...rest }) => run(
+      (client) => client.rpc('admin_record_single_class_agreement', {
+        p_subscription_id: signupId, ...agreementArgs(rest),
       }),
       (id) => ({ id }),
     ),

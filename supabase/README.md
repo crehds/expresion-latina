@@ -364,6 +364,51 @@ The contract (tables, functions, codes) is at the end of the migration.
   lists classes that have not ended, with `places_left`, and nothing about who
   signed up.
 
+### Cancelling and postponing a single class
+
+`20261225120000_single_class_changes.sql` gives a class its changes, admin
+only and always with a reason of `class_change_reasons`:
+
+- **`admin_cancel_single_class`** frees the room and closes the sign-ups; the
+  sign-ups and their payments stay. `admin_restore_single_class` undoes it
+  while no agreement was recorded for the cancellation and the room is free.
+- **`admin_postpone_single_class`** moves the class and its sign-ups, whose
+  expiry follows the new end. The class row always holds the current date;
+  `single_class_postponements` (no client reads it) keeps each date it left.
+  There is no undo: postpone again.
+- Both also work after the class's hour, for a class nobody could open, and
+  both are refused once somebody is marked absent.
+- **Public read**: `single_class_offers` leaves out cancelled classes and says
+  where a moved one was at first (`moved_from_*`); `cancelled_single_classes`
+  names the cancelled ones until their end. Neither says the reason.
+
+It also prepares `cancellation_agreements` for the agreements of a sign-up
+(`signup_id`) and of a replaced class (`replacement_id`). Deploy order: apply
+this migration before the code that reads it; the code before it keeps
+working.
+
+### Agreements of a single class
+
+`20261225130000_single_class_agreements.sql` records what the academy agrees
+with a person of a cancelled or postponed class, in the same table and with
+the same four kinds as a course class:
+
+- **`admin_record_single_class_agreement`** (admin only) takes the sign-up. A
+  sign-up has one agreement: recording again replaces it.
+  `admin_remove_agreement` and `admin_use_discount` serve it too; its discount
+  goes to the person's next subscription to any course.
+- **Place**: a sign-up with an agreement leaves the counts, the roster and the
+  places taken. Removing the agreement brings it back, even over the places of
+  the class when somebody took the free one.
+- **`owed`** in `admin_list_single_classes` and `admin_get_single_class`: who
+  paid for a cancelled class and has no agreement yet. Both, and
+  `my_single_class_signups`, gained columns at the end; a member reads the
+  agreement of their own sign-up, never its internal note nor the reason of the
+  change.
+
+Deploy order: apply this migration before the code that reads it; the code
+before it keeps working.
+
 ### Single-class sign-ups
 
 `20261209130000_single_class_signups.sql` makes a sign-up a subscription with
@@ -474,6 +519,17 @@ deletes its replacement and note. A teacher who replaced a class cannot be
 deleted while the record exists, because delivery 7 counts those classes
 for the teachers' pay. Deploy order: apply this migration before the code
 that reads it (the public pages request `class_replacements`).
+
+`20261225150000_replacement_agreements.sql` adds
+**`admin_record_replacement_agreement`** (admin only): what the academy agrees
+with one person of a replaced class who does not accept the replacement, in the
+same table and with the same four kinds as a cancelled class. Nobody is owed
+one, and it does not change the person's attendance. A plan has one agreement
+per replacement; the plan must have that class (`22023` otherwise). While a
+replacement has agreements it cannot be removed, nor its class cancelled
+(`23503`). A member reads the agreements of their own plans, never the note.
+Deploy order: apply this migration before the code that calls it; the code
+before it keeps working.
 
 ## Teacher payments
 

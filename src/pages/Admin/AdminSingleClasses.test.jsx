@@ -32,6 +32,10 @@ const klass = (id, name, extra = {}) => ({
   taken: 18,
   confirmed: 12,
   pending: 6,
+  cancelledAt: null,
+  cancelReason: null,
+  postponements: [],
+  owed: 0,
   ...extra,
 });
 const UPCOMING = [
@@ -102,6 +106,19 @@ describe('AdminSingleClasses', () => {
     expect(screen.getByText('11 vinieron')).toBeInTheDocument();
     expect(screen.getByText('de 20 lugares')).toBeInTheDocument();
     expect(screen.queryByText('Taller de giros de salsa')).not.toBeInTheDocument();
+  });
+
+  it('says that a class was cancelled instead of its places', async () => {
+    setup({
+      admin: {
+        list: vi.fn(async (view) => ok(view === 'past'
+          ? []
+          : [klass('c-1', 'Taller de giros de salsa', { cancelledAt: '2026-12-03T15:00:00Z' })])),
+      },
+    });
+    const row = within(await screen.findByRole('row', { name: /Taller de giros de salsa/ }));
+    expect(row.getByText('Anulada')).toBeInTheDocument();
+    expect(row.queryByText('18 de 20')).not.toBeInTheDocument();
   });
 
   it('opens the class carrying where it came from', async () => {
