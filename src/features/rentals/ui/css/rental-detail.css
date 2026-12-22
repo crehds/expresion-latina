@@ -1,5 +1,6 @@
 .rental-detail {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: var(--space-md);
 }
@@ -83,4 +84,50 @@
   .rental-detail__item {
     flex-wrap: wrap;
   }
+}
+
+.rental-detail__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.rental-detail__badge {
+  padding: var(--space-3xs) var(--space-xs);
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  font-weight: 700;
+}
+
+.rental-detail__muted {
+  margin: 0;
+  opacity: 0.7;
+}
+
+.rental-detail__agreements {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rental-detail__agreement {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-xs);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+}
+
+.rental-detail__agreement-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
 }

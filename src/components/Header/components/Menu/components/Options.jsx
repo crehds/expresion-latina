@@ -54,7 +54,7 @@ function sessionOptions({ status, profile }) {
     // on every other admin page.
     return profile?.isAdmin
       ? [{
-        id: 'admin', name: 'Admin', path: '/admin/people', activePath: '/admin', variant: 'admin',
+        id: 'admin', name: 'Admin', path: '/admin', activePath: '/admin', variant: 'admin',
       }, account]
       : [account];
   }

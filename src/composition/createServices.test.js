@@ -35,6 +35,7 @@ describe('createServices', () => {
       'news',
       'newsAdmin',
       'teacherPaymentsAdmin',
+      'panelAdmin',
     ]);
     expect(typeof services.genresAdmin.create).toBe('function');
     expect(typeof services.holidaysAdmin.add).toBe('function');

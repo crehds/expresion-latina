@@ -1,7 +1,8 @@
 /**
  * The administrator's door to the rentals tables (odd/tasks/business-model-d2-
  * rentals S1 S3 S5 S8-S11, A3-A6): renters, the hourly rates, one-off rentals,
- * rentals that repeat (and their cancelled dates) and rent payments. Class
+ * rentals that repeat (and their cancelled dates), rent payments, postponements and
+ * agreements with the renter. Class
  * dates of the academy are not here: see coursesAdminAdapter. Only an admin can
  * write (RLS), and the database refuses a clash (OVERLAP), a restricted delete
  * (IN_USE) and a repeat (DUPLICATE); a refusal comes back as a result code and
@@ -53,6 +54,15 @@ const COLUMNS = {
     method: 'method',
     paidOn: 'paid_on',
     note: 'note',
+  },
+  agreement: {
+    rentalId: 'rental_id',
+    recurringRentalId: 'recurring_rental_id',
+    month: 'month',
+    text: 'agreement',
+    amount: 'amount',
+    method: 'method',
+    refundedOn: 'refunded_on',
   },
 };
 
@@ -226,6 +236,57 @@ export function createRentalsAdminAdapter(getClient) {
       return create('rent_payments', COLUMNS.payment, payment);
     },
     removeRentPayment: (id) => remove('rent_payments', id),
+
+    /** Where each moved rental was, oldest move first. */
+    listRentalPostponements: () => run(
+      (client) => client
+        .from('rental_postponements')
+        .select('id, rental_id, old_date, old_starts_at, old_ends_at, reason')
+        .order('created_at'),
+      (rows) => list(rows, (r) => ({
+        id: r.id,
+        rentalId: r.rental_id,
+        date: r.old_date,
+        startsAt: hhmm(r.old_starts_at),
+        endsAt: hhmm(r.old_ends_at),
+        reason: r.reason,
+      })),
+    ),
+    /** OVERLAP when the room is taken; rent and payments stay. */
+    postponeRental: (id, {
+      date, startsAt, endsAt, reason = null,
+    }) => run(
+      (client) => client.rpc('admin_postpone_rental', {
+        p_rental_id: id, p_date: date, p_starts_at: startsAt, p_ends_at: endsAt, p_reason: reason,
+      }),
+      done,
+    ),
+
+    listRentAgreements: () => run(
+      (client) => client
+        .from('rental_agreements')
+        .select('id, rental_id, recurring_rental_id, month, agreement, amount, method, refunded_on, created_at')
+        .order('created_at'),
+      (rows) => list(rows, (r) => ({
+        id: r.id,
+        rentalId: r.rental_id,
+        recurringRentalId: r.recurring_rental_id,
+        month: r.month,
+        text: r.agreement,
+        amount: money(r.amount),
+        method: r.method,
+        refundedOn: r.refunded_on,
+        createdAt: r.created_at,
+      })),
+    ),
+    /** `{rentalId}` or `{recurringRentalId, month}`, the text and, if any, the refund. */
+    addRentAgreement: async (agreement) => {
+      const forRental = Boolean(agreement.rentalId);
+      const forRepeating = Boolean(agreement.recurringRentalId && agreement.month);
+      if (forRental === forRepeating) return fail(RESULT_CODES.INVALID);
+      return create('rental_agreements', COLUMNS.agreement, agreement);
+    },
+    removeRentAgreement: (id) => remove('rental_agreements', id),
   };
 }
 

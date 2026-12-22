@@ -612,12 +612,16 @@ describe('App admin routes', () => {
         .toHaveAttribute('aria-current', 'page');
     });
 
-    it('does not turn /admin on its own into an empty admin page', async () => {
-      const { searchMembers } = renderAdmin('/admin', sessionOf());
+    it('answers /admin inside the admin frame, with Panel marked and no other entry', async () => {
+      renderAdmin('/admin', sessionOf());
 
-      expect(await heading(1, /no encontramos/i)).toBeInTheDocument();
-      expect(screen.queryByRole('heading', { name: 'Administración' })).not.toBeInTheDocument();
-      expect(searchMembers).not.toHaveBeenCalled();
+      expect(await heading(1, 'Administración')).toBeInTheDocument();
+      const subNavigation = screen.getByRole('navigation', { name: 'Secciones de administración' });
+      expect(within(subNavigation).getByRole('link', { name: 'Panel' }))
+        .toHaveAttribute('aria-current', 'page');
+      expect(within(subNavigation).getByRole('link', { name: 'Personas' }))
+        .not.toHaveAttribute('aria-current');
+      expect(screen.queryByText(/no encontramos/i)).not.toBeInTheDocument();
     });
   });
 });
