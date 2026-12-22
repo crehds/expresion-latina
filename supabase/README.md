@@ -483,6 +483,19 @@ people flagged as possible duplicates with one name),
 classes that ended, at most 62 days). No new table. Deploy order: apply this
 migration before the code that reads it.
 
+## Rental changes
+
+`20261225140000_rental_changes.sql` adds, both admin only,
+`public.rental_postponements` (where a moved rental was: date, hours and an
+optional reason) and `public.rental_agreements` (what was agreed for one rental,
+or a repeating rental and its month, with an optional refund: amount, method and
+date, all or none). `admin_postpone_rental` moves a rental and records its old
+date in one transaction; rent and payments stay. It refuses a cancelled rental,
+the same slot, a past date, closed hours and a taken room. A rental with
+agreements cannot be deleted. A refund is not a negative payment and never
+reopens the debt. Proven by `supabase/tests/database/rental_changes.test.sql`.
+Deploy order: apply this migration before the code that reads it.
+
 ## Retention of people and subscriptions
 
 `20261206120000_retention.sql` (S12) adds the fifth purge and widens one:

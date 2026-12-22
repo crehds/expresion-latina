@@ -46,7 +46,7 @@ describe('CourseClassDates: where a postponed class stays', () => {
     show([{ id: 'sala-1', name: 'Salón principal' }]);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Postergar 2 de diciembre de 2026, 19:00' }));
-    expect(within(screen.getByRole('form', { name: 'Postergar clase' })).getByText('Sigue en el Salón principal.'))
+    expect(within(screen.getByRole('form', { name: 'Postergar clase' })).getByText('Sigue en Salón principal.'))
       .toBeInTheDocument();
   });
 
@@ -54,6 +54,6 @@ describe('CourseClassDates: where a postponed class stays', () => {
     show([]);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Postergar 2 de diciembre de 2026, 19:00' }));
-    expect(screen.queryByText(/^Sigue en el/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Sigue en/)).not.toBeInTheDocument();
   });
 });

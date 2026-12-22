@@ -82,11 +82,11 @@ export function RentalsBlock({ services, month, today }) {
     () => [
       rentalsAdmin.listRentals(), rentalsAdmin.listRecurringRentals(),
       rentalsAdmin.listRecurringCancellations(), rentalsAdmin.listRentPayments(),
-      rentalsAdmin.listRates(),
+      rentalsAdmin.listRates(), rentalsAdmin.listRentAgreements(),
     ],
-    (rentals, recurringRentals, cancellations, payments, rates) => rentFigures({
+    (rentals, recurringRentals, cancellations, payments, rates, agreements) => rentFigures({
       data: {
-        rentals, recurringRentals, cancellations, payments, rates,
+        rentals, recurringRentals, cancellations, payments, rates, agreements,
       },
       month,
       today,
@@ -106,7 +106,18 @@ export function RentalsBlock({ services, month, today }) {
             note={data.dates ? copy.datesCount(data.dates) : null}
             cents={data.rentCents}
           />
-          <Line term={copy.COLLECTED} cents={data.paidCents} />
+          <Line
+            term={copy.COLLECTED}
+            note={data.refunds ? copy.WITHOUT_REFUNDS : null}
+            cents={data.paidCents}
+          />
+          {data.refunds > 0 && (
+            <Line
+              term={copy.REFUNDED_TO_RENTERS}
+              note={copy.refundsCount(data.refunds)}
+              cents={data.refundCents}
+            />
+          )}
           <Line
             term={copy.OWED}
             note={data.renters ? copy.rentersCount(data.renters) : null}
@@ -127,6 +138,7 @@ RentalsBlock.propTypes = {
       listRecurringCancellations: PropTypes.func,
       listRentPayments: PropTypes.func,
       listRates: PropTypes.func,
+      listRentAgreements: PropTypes.func,
     }),
   }).isRequired,
   month: PropTypes.string.isRequired,

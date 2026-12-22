@@ -386,6 +386,69 @@ describe('createRentalsAdminAdapter', () => {
     });
   });
 
+  describe('changes of a rental', () => {
+    it('lists the old dates of the moved rentals', async () => {
+      const { adapter, statements } = adapterWith([{
+        data: [{
+          id: 'm-1', rental_id: 'r-1', old_date: '2026-12-09', old_starts_at: '12:00:00', old_ends_at: '14:00:00', reason: 'Trip',
+        }],
+        error: null,
+      }]);
+      expect(await adapter.listRentalPostponements()).toEqual({
+        ok: true,
+        data: [{
+          id: 'm-1', rentalId: 'r-1', date: '2026-12-09', startsAt: '12:00', endsAt: '14:00', reason: 'Trip',
+        }],
+      });
+      expect(statements[0].table).toBe('rental_postponements');
+      expect(callOf(statements[0], 'order')).toEqual(['order', 'created_at']);
+    });
+
+    it('postpones through its function; OVERLAP when the room is taken', async () => {
+      const calls = [];
+      const answers = [{ data: null, error: null }, withCode('23P01')];
+      const adapter = createRentalsAdminAdapter(async () => ({
+        rpc: (...args) => { calls.push(args); return Promise.resolve(answers.shift()); },
+      }));
+      const slot = { date: '2026-12-16', startsAt: '12:00', endsAt: '13:30' };
+      expect(await adapter.postponeRental('r-1', { ...slot, reason: 'Trip' })).toEqual({ ok: true, data: null });
+      expect(calls[0]).toEqual(['admin_postpone_rental', {
+        p_rental_id: 'r-1', p_date: '2026-12-16', p_starts_at: '12:00', p_ends_at: '13:30', p_reason: 'Trip',
+      }]);
+      expect(await adapter.postponeRental('r-1', slot)).toEqual({ ok: false, code: 'OVERLAP' });
+      expect(calls[1][1].p_reason).toBeNull();
+    });
+
+    it('lists the agreements with their refund', async () => {
+      const { adapter, statements } = adapterWith([{
+        data: [{
+          id: 'g-1', rental_id: 'r-1', recurring_rental_id: null, month: null, agreement: 'Ok', amount: '20.00', method: 'transfer', refunded_on: '2026-12-04', created_at: '2026-12-04T15:00:00Z',
+        }],
+        error: null,
+      }]);
+      expect(await adapter.listRentAgreements()).toEqual({
+        ok: true,
+        data: [{
+          id: 'g-1', rentalId: 'r-1', recurringRentalId: null, month: null, text: 'Ok', amount: 20, method: 'transfer', refundedOn: '2026-12-04', createdAt: '2026-12-04T15:00:00Z',
+        }],
+      });
+      expect(statements[0].table).toBe('rental_agreements');
+    });
+
+    it('records an agreement of one rental or one month, never both, and removes it', async () => {
+      const { adapter, statements } = adapterWith([{ data: { id: 'g-9' }, error: null }, ROWS, NONE]);
+      expect(await adapter.addRentAgreement({
+        recurringRentalId: 'w-1', month: '2026-12-01', text: 'Ok', amount: 80, method: 'cash', refundedOn: '2026-12-04',
+      })).toEqual({ ok: true, data: { id: 'g-9' } });
+      expect(callOf(statements[0], 'insert')[1]).toEqual({
+        recurring_rental_id: 'w-1', month: '2026-12-01', agreement: 'Ok', amount: 80, method: 'cash', refunded_on: '2026-12-04',
+      });
+      expect(await adapter.addRentAgreement({ text: 'Ok' })).toEqual({ ok: false, code: 'INVALID' });
+      expect(await adapter.removeRentAgreement('g-9')).toEqual({ ok: true, data: null });
+      expect(await adapter.removeRentAgreement('gone')).toEqual({ ok: false, code: 'NOT_FOUND' });
+    });
+  });
+
   describe('no longer here', () => {
     it('leaves the academy and rent-terms methods to the courses adapter or nowhere', () => {
       const { adapter } = adapterWith([]);

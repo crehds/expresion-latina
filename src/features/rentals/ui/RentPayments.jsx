@@ -11,6 +11,7 @@ import PropTypes from 'prop-types';
 import { PaymentForm, PaymentList, SegmentedControl } from '../../../components';
 import paymentStatus from '../domain/payments';
 import { toCents } from '../domain/rent';
+import * as changes from './rentalChangesCopy';
 import * as copy from './rentalsAdminCopy';
 import useWide from './useWide';
 
@@ -29,6 +30,7 @@ export default function RentPayments({
   onAdd,
   onRemove,
   onClose,
+  refunds = [],
 }) {
   const {
     paidCents, remainingCents, extraCents, status,
@@ -96,6 +98,14 @@ export default function RentPayments({
         copy={copy}
         onRemove={onRemove}
       />
+      {refunds.length > 0 && (
+        <section className="payments__section">
+          <h3 className="payments__title">{changes.REFUNDS_TITLE}</h3>
+          {refunds.map((refund) => (
+            <p key={refund.id} className="payments__muted">{changes.refundLine(refund)}</p>
+          ))}
+        </section>
+      )}
       {/* A new form after each payment or month, so the amount offered is the new balance. */}
       <PaymentForm
         key={`${month}|${payments.length}`}
@@ -131,6 +141,8 @@ RentPayments.propTypes = {
   })),
   month: PropTypes.string,
   dateCount: PropTypes.number,
+  /** Agreements of this rent with a refund; they do not change what is missing. */
+  refunds: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string.isRequired })),
   onMonth: PropTypes.func,
   onAdd: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,
