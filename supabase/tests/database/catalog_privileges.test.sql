@@ -304,6 +304,20 @@ select is(
         ('public', 'news', 'authenticated', 'INSERT'),
         ('public', 'news', 'authenticated', 'UPDATE'),
         ('public', 'news', 'authenticated', 'DELETE'),
+        -- Site content (20261226120000_site_content.sql): anyone reads, only the admin
+        -- writes; nobody adds or deletes the studio's row, and what a video lets the
+        -- admin write is by column (check 8).
+        ('public', 'studio', 'anon', 'SELECT'),
+        ('public', 'studio', 'authenticated', 'SELECT'),
+        ('public', 'studio', 'authenticated', 'UPDATE'),
+        ('public', 'videos', 'anon', 'SELECT'),
+        ('public', 'videos', 'authenticated', 'SELECT'),
+        ('public', 'videos', 'authenticated', 'DELETE'),
+        ('public', 'reviews', 'anon', 'SELECT'),
+        ('public', 'reviews', 'authenticated', 'SELECT'),
+        ('public', 'reviews', 'authenticated', 'INSERT'),
+        ('public', 'reviews', 'authenticated', 'UPDATE'),
+        ('public', 'reviews', 'authenticated', 'DELETE'),
         -- Teacher replacements (20261218130000_class_replacements.sql): public like
         -- the cancellations, the schedule names the replacement; only the admin
         -- writes, and only the admin reads or writes the internal notes.
@@ -628,6 +642,18 @@ select is(
         ('public', 'paid_periods', 'ends_on', 'authenticated', 'INSERT'),
         ('public', 'paid_periods', 'starts_on', 'authenticated', 'UPDATE'),
         ('public', 'paid_periods', 'ends_on', 'authenticated', 'UPDATE'),
+        -- Videos: asset_key is written by migrations only.
+        ('public', 'videos', 'id', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'title', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'youtube_id', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'genre_id', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'teacher_id', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'position', 'authenticated', 'INSERT'),
+        ('public', 'videos', 'title', 'authenticated', 'UPDATE'),
+        ('public', 'videos', 'youtube_id', 'authenticated', 'UPDATE'),
+        ('public', 'videos', 'genre_id', 'authenticated', 'UPDATE'),
+        ('public', 'videos', 'teacher_id', 'authenticated', 'UPDATE'),
+        ('public', 'videos', 'position', 'authenticated', 'UPDATE'),
         ('public', 'attendance_confirmations', 'class_date', 'authenticated', 'INSERT'),
         ('public', 'attendance_confirmations', 'start_time', 'authenticated', 'INSERT'),
         ('public', 'attendance_confirmations', 'end_time', 'authenticated', 'INSERT'),

@@ -30,11 +30,8 @@ Verified on Node 24.21.0 and npm 11.
 | `npm run preview`         | Serves the built bundle locally                                              |
 | `npm test`                | App tests, once                                                              |
 | `npm run test:watch`      | App tests in watch mode                                                      |
-| `npm run test:data`       | Importer tests, on node's own test runner                                    |
 | `npm run test:db`         | Database tests on the local Supabase stack (needs Docker; erases local data) |
 | `npm run test:db-scripts` | Tests for the helper scripts in `scripts/db`                                 |
-| `npm run data:template`   | Writes the spreadsheet to edit                                               |
-| `npm run data:import`     | Applies an edited spreadsheet                                                |
 
 ## Seeing the layout
 
@@ -59,6 +56,31 @@ PLAYWRIGHT_BROWSERS_PATH=0 npm run screenshot -- http://localhost:3000/schedules
 
 The same variable is required when running, not only when installing — without
 it Playwright looks in the user cache and reports the browser as missing.
+
+## Where the content is edited
+
+The admin edits the academy's content on the site itself, under "Administración",
+and it is published as soon as it is saved: no file of this repository changes and
+nothing is deployed. Only the fixed texts of the pages (headings, the privacy
+notice) are in the code.
+
+| What                                                   | Screen                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------ |
+| Name, WhatsApp, address, map and social networks       | Datos del estudio (`/admin/studio`)                    |
+| Schedule, courses and their prices                     | Cursos (`/admin/courses`), Paquetes and Clases sueltas |
+| Dance styles                                           | Géneros (`/admin/genres`)                              |
+| Teachers: their data and their photo                   | Profesores (`/admin/teachers`)                         |
+| Videos: YouTube links, and the order they are shown in | Videos (`/admin/videos`)                               |
+| "Lo que dicen": what people say about the academy      | Reseñas (`/admin/reviews`)                             |
+| Home page posters                                      | Novedades (`/admin/news`)                              |
+| Days without classes                                   | Feriados (`/admin/holidays`)                           |
+
+The first four videos and the first teachers' photos are still files of this
+repository (`src/assets/videos`, `src/assets/images/teachers`), named by their rows
+in the database. Such a video can be renamed, moved or removed on its screen, but
+a new one is always a YouTube link; a photo uploaded for a teacher takes the place
+of the file. The tables and the buckets are described in
+[`supabase/README.md`](supabase/README.md).
 
 ## Home page posters
 
@@ -123,21 +145,6 @@ Unit tests cannot catch a base-path mismatch, so check by hand after a deploy:
       navigation
 - [ ] Reload while on a sub-route
 - [ ] Repeat on a real phone, not just device emulation
-
-## Dependency overrides
-
-The `overrides` in `package.json` patch a dependency of a dependency. Each one
-is temporary: whenever you update dependencies, check whether it can go, and
-remove it as soon as the package it patches no longer needs it.
-
-- **`uuid` under `exceljs`, forced to `^11.1.1`.** `exceljs` 4.4.0, its latest
-  release as of November 2026, still asks for `uuid` `^8.3.0`, which `npm audit`
-  flags ([GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq)).
-  npm's own fix is to downgrade `exceljs` to 3.4.0. `exceljs` is a dev
-  dependency used only by `scripts/data`, and it calls `uuid`'s `v4()`, which
-  `uuid` 11 still exports. Remove the override once
-  `npm view exceljs dependencies.uuid` allows `11.1.1` or later, then run
-  `npm install`, `npm audit` and `npm run test:data`.
 
 ## Line endings
 

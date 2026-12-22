@@ -1,7 +1,6 @@
 import { Component } from 'react';
 
 import { Page } from '../../components';
-import { whatsappLink } from '../../data';
 import { ContentContext } from '../../features/catalog/composition/ContentProvider';
 import AttendanceProvider from '../../features/attendance/composition/AttendanceProvider';
 import AttendanceLegend from '../../features/attendance/ui/AttendanceLegend';
@@ -48,12 +47,6 @@ function initialWeekday(days) {
   return days[0]?.weekday ?? today;
 }
 
-// What goes under each class: the attendance control of a signed-in member. It
-// renders nothing for anyone else, so the card is what it was without it.
-const renderSessionAction = (session) => (
-  <SessionAttendance session={session} whatsappLink={whatsappLink} />
-);
-
 // Where a teacher's name goes: the teacher's own page.
 const teacherLink = teacherProfileLink('/schedules');
 
@@ -91,11 +84,19 @@ class ScheduleView extends Component {
 
   handleSelectDay = (selectedWeekday) => this.setState({ selectedWeekday });
 
+  // What goes under each class: the attendance control of a signed-in member. It
+  // renders nothing for anyone else, so the card is what it was without it.
+  renderSessionAction = (session) => {
+    const { whatsappLink } = this.context;
+    return <SessionAttendance session={session} whatsappLink={whatsappLink} />;
+  };
+
   render() {
     const { selectedWeekday, isWide } = this.state;
     const currentWeekday = new Date().getDay();
     const {
       getSessionsForWeekday, rentalBlocks, getTeacherById, getGenreById, singleClasses = [],
+      whatsappLink,
     } = this.context;
     const getBlocksForWeekday = (weekday) => blocksForWeekday(rentalBlocks, weekday);
     const getSingleClassesForWeekday = (weekday) => (
@@ -138,7 +139,7 @@ class ScheduleView extends Component {
             singleClassesByWeekday={getSingleClassesForWeekday}
             singleClassNames={singleClassNames}
             currentWeekday={currentWeekday}
-            renderSessionAction={renderSessionAction}
+            renderSessionAction={this.renderSessionAction}
             teacherLink={teacherLink}
           />
           {upcomingList}
@@ -169,7 +170,7 @@ class ScheduleView extends Component {
               rentalBlocks={getBlocksForWeekday(selectedWeekday)}
               singleClasses={getSingleClassesForWeekday(selectedWeekday)}
               singleClassNames={singleClassNames}
-              renderSessionAction={renderSessionAction}
+              renderSessionAction={this.renderSessionAction}
               teacherLink={teacherLink}
             />
           </>

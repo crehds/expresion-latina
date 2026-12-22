@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import {
-  AdminPage, Button, PageState, RowActions, SegmentedControl, SlideOver, useAdminBar,
+  AdminPage, Button, ItemList, ItemListRow, PageState, SegmentedControl, SlideOver, useAdminBar,
 } from '../../../components';
 import { isLostAnswer } from '../../../shared/backend/resultCodes';
 import { todayInLima } from '../../../shared/limaCalendar';
@@ -17,6 +17,8 @@ import NewsAdminForm from './NewsAdminForm';
 import * as copy from './newsAdminCopy';
 
 import './css/news-admin.css';
+
+const TONES = { visible: 'accent', scheduled: 'outline', expired: 'neutral' };
 
 // Visible ones first, then the scheduled ones: by start date. Expired: the latest to end first.
 const byStart = (a, b) => a.showFrom.localeCompare(b.showFrom);
@@ -116,26 +118,24 @@ export default function NewsAdmin() {
           onChange={setView}
         />
       </div>
-      <ul className="news-admin__list" aria-label={copy.LIST_LABEL}>
-        {shown.length === 0 && <li className="news-admin__empty">{copy.EMPTY[view]}</li>}
+      <ItemList label={copy.LIST_LABEL} emptyMessage={copy.EMPTY[view]}>
         {shown.map((item) => {
           const status = newsStatus(item, today);
           return (
-            <li key={item.id} className={`news-admin__row news-admin__row--${status}`}>
-              <img className="news-poster news-admin__poster" src={item.url} alt="" />
-              <div className="news-admin__text">
-                <span className="news-admin__description">{item.description ?? copy.NO_DESCRIPTION}</span>
-                <span className="news-admin__dates">{newsDates(item)}</span>
-              </div>
-              <span className={`news-admin__status news-admin__status--${status}`}>{copy.STATUS[status]}</span>
-              <RowActions>
-                <Button size="sm" disabled={saving} onClick={() => open(item.id)} aria-label={copy.editLabel(item)}>{copy.EDIT}</Button>
-                <Button size="sm" variant="ghost" disabled={saving} onClick={() => remove(item)} aria-label={copy.deleteLabel(item)}>{copy.DELETE}</Button>
-              </RowActions>
-            </li>
+            <ItemListRow
+              key={item.id}
+              media={<img className="news-poster news-admin__poster" src={item.url} alt="" />}
+              title={item.description ?? copy.NO_DESCRIPTION}
+              meta={newsDates(item)}
+              status={{ label: copy.STATUS[status], tone: TONES[status] }}
+              muted={status === 'expired'}
+            >
+              <Button size="sm" disabled={saving} onClick={() => open(item.id)} aria-label={copy.editLabel(item)}>{copy.EDIT}</Button>
+              <Button size="sm" variant="ghost" disabled={saving} onClick={() => remove(item)} aria-label={copy.deleteLabel(item)}>{copy.DELETE}</Button>
+            </ItemListRow>
           );
         })}
-      </ul>
+      </ItemList>
       <SlideOver open={panel.open} title={editing ? copy.EDIT_TITLE : copy.NEW} onClose={close}>
         <NewsAdminForm
           // A new form for each poster, so no value of the previous one stays.

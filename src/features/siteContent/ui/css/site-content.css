@@ -1,0 +1,80 @@
+/* What the screens that edit the site's content share. */
+.site-content__lead {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+.site-content__form .field__label,
+.site-content__form .field__hint,
+.studio-admin .field__label,
+.studio-admin .field__hint {
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+.site-content__form .field__control,
+.studio-admin .field__control {
+  font-size: 1.4rem;
+}
+
+.site-content__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+/* Inside the panel, which is lighter than the page. */
+.site-content__form .field__control,
+.site-content__note {
+  background: var(--surface-raised);
+}
+
+.site-content__alert,
+.site-content__note {
+  margin: 0;
+  padding: var(--space-xs) 1.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  color: var(--neutral-200);
+  font-size: 1.5rem;
+}
+
+.site-content__alert {
+  border-color: var(--mustard-100);
+  color: var(--mustard-100);
+}
+
+.site-content__position {
+  max-width: 12rem;
+}
+
+/* The place of a video's picture: its first frame would cost a request per row. */
+.site-content__video {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 9.6rem;
+  height: 5.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-overlay);
+  color: var(--text-secondary);
+}
+
+.site-content__list .item-list__status {
+  min-width: 12.8rem;
+}
+
+@media (max-width: 899.98px) {
+  .site-content__video {
+    width: 7.2rem;
+    height: 4.2rem;
+    background: var(--neutral-950);
+  }
+
+  .site-content__list .item-list__status {
+    min-width: 0;
+  }
+}

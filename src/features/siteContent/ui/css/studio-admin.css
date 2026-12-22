@@ -1,0 +1,94 @@
+/* Datos del estudio, as the mockups Estudio and Movil-Estudio draw it. */
+.studio-admin {
+  display: grid;
+  gap: 1.8rem;
+}
+
+.studio-admin__column {
+  display: flex;
+  flex-direction: column;
+  gap: 1.8rem;
+  min-width: 0;
+}
+
+.studio-admin .card {
+  gap: var(--space-sm);
+  padding: 0 2rem 2rem;
+  background: var(--surface-raised);
+}
+
+/* The title is a strip across the card. */
+.studio-admin .card__title {
+  margin: 0 -2rem;
+  padding: 1.4rem 2rem;
+  border-bottom: 1px solid var(--surface-border);
+  font-size: 1.6rem;
+  line-height: 1.5;
+}
+
+.studio-admin__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-sm);
+}
+
+.studio-admin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.studio-admin__message {
+  margin: 0;
+  color: #e3d3f7;
+  font-size: 1.5rem;
+}
+
+@media (min-width: 900px) {
+  .studio-admin {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .studio-admin__actions {
+    grid-column: 1 / -1;
+  }
+}
+
+/* On a phone the button stays at the bottom edge, whatever part of the form is on screen. */
+@media (max-width: 899.98px) {
+  .studio-admin {
+    gap: var(--space-sm);
+  }
+
+  .studio-admin .card {
+    padding: 0 1.4rem 1.4rem;
+  }
+
+  .studio-admin .card__title {
+    margin: 0 -1.4rem;
+    padding: 1.4rem;
+  }
+
+  .studio-admin__actions {
+    position: sticky;
+    bottom: 0;
+    margin: 0 calc(-1 * var(--space-sm));
+    padding: 1.2rem var(--space-sm);
+    border-top: 1px solid var(--surface-border);
+    background: var(--surface-raised);
+  }
+
+  .studio-admin__actions {
+    gap: 1.2rem;
+  }
+
+  .studio-admin__actions .button {
+    width: 100%;
+  }
+
+  .studio-admin__message {
+    order: -1;
+  }
+}

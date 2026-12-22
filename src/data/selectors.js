@@ -1,4 +1,3 @@
-import * as academy from './index';
 import { addDays, todayInLima, weekdayOf } from '../shared/limaCalendar';
 
 /**
@@ -15,15 +14,14 @@ const DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6];
 /**
  * Builds the derived views over a set of academy entities.
  *
- * Takes its data rather than reaching for the module so the views can be
- * exercised against a deliberately sparse fixture: the real dataset cannot
- * cover a closed day or a double-booked hour without inventing classes.
+ * Takes its data as an argument, so the views can be exercised against a
+ * deliberately sparse fixture.
  *
  * Sessions of the catalog carry the `date` they happen on (odd/tasks/admin-polish
- * S13); the static academy.json has none and repeats by weekday. `getToday` names
+ * S13); one without a date repeats by weekday. `getToday` names
  * the start of the rolling week for the dated ones and is read at each call.
  */
-export function createSelectors(data, getToday = () => todayInLima(new Date())) {
+export default function createSelectors(data, getToday = () => todayInLima(new Date())) {
   const {
     days, timeSlots, sessions, getDayById, getTimeSlotById, getGenreById, getTeacherById,
     getTeachersByGenreId, holidays = [],
@@ -36,9 +34,8 @@ export function createSelectors(data, getToday = () => todayInLima(new Date())) 
     const slot = getTimeSlotById(session.slotId);
     const genre = getGenreById(session.genreId);
 
-    // A session referencing something that does not exist is dropped rather
-    // than rendered half-blank. The academy.json test makes that unreachable
-    // for committed data, but generated data reaches this at runtime.
+    // A session referencing something that does not exist is dropped rather than
+    // rendered half-blank. The database's foreign keys keep its rows from it.
     if (!day || !slot || !genre) return null;
 
     return {
@@ -232,7 +229,7 @@ export function createSelectors(data, getToday = () => todayInLima(new Date())) 
    * putting the running classes first answers that without taking anything
    * away from the rest.
    *
-   * The order inside each group is the caller's, which is the spreadsheet's —
+   * The order inside each group is the caller's, which is the admin's —
    * this decides the grouping, never the sequence within it.
    */
   function groupGenresBySchedule(list) {
@@ -259,20 +256,3 @@ export function createSelectors(data, getToday = () => todayInLima(new Date())) 
     groupGenresBySchedule,
   };
 }
-
-const selectors = createSelectors(academy);
-
-export const {
-  getSessionsForDate,
-  getSessionsForWeekday,
-  getNextOpenDay,
-  getActiveTeacherIds,
-  getActiveTeachersByGenreId,
-  getActiveDays,
-  getActiveTimeSlots,
-  buildWeekMatrix,
-  hasPublishedSchedule,
-  getScheduledGenreIds,
-  isGenreScheduled,
-  groupGenresBySchedule,
-} = selectors;

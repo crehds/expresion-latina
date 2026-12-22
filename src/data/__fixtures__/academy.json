@@ -1,0 +1,656 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-09-23T21:48:40.026Z",
+  "generatedFrom": "horarios.xlsx",
+  "studio": {
+    "name": "Expresión Latina",
+    "social": {
+      "facebook": "https://www.facebook.com/expresionlatina.peru",
+      "instagram": "https://www.instagram.com/expresionlatina.peru"
+    },
+    "address": "Av. Palmeras 3839, 3er piso, Los Olivos",
+    "city": "Lima",
+    "country": "Perú",
+    "whatsapp": "+51 960 507 583",
+    "phone": null,
+    "email": "expresionlatina@gmail.com",
+    "mapEmbedUrl": "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1951.385443483408!2d-77.0731053239558!3d-11.9903491741745!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x9105cf0324c33b47%3A0x19abafda29543543!2sExpresi%C3%B3n%20Latina!5e0!3m2!1ses!2spe!4v1671234284867!5m2!1ses!2spe"
+  },
+  "days": [
+    {
+      "id": "lunes",
+      "name": "Lunes",
+      "shortName": "Lun",
+      "weekday": 1
+    },
+    {
+      "id": "martes",
+      "name": "Martes",
+      "shortName": "Mar",
+      "weekday": 2
+    },
+    {
+      "id": "miercoles",
+      "name": "Miércoles",
+      "shortName": "Mié",
+      "weekday": 3
+    },
+    {
+      "id": "jueves",
+      "name": "Jueves",
+      "shortName": "Jue",
+      "weekday": 4
+    },
+    {
+      "id": "viernes",
+      "name": "Viernes",
+      "shortName": "Vie",
+      "weekday": 5
+    },
+    {
+      "id": "sabado",
+      "name": "Sábado",
+      "shortName": "Sáb",
+      "weekday": 6
+    },
+    {
+      "id": "domingo",
+      "name": "Domingo",
+      "shortName": "Dom",
+      "weekday": 0
+    }
+  ],
+  "timeSlots": [
+    {
+      "id": "t1000-1130",
+      "start": "10:00",
+      "end": "11:30",
+      "label": "10:00 - 11:30"
+    },
+    {
+      "id": "t1800-1900",
+      "start": "18:00",
+      "end": "19:00",
+      "label": "18:00 - 19:00"
+    },
+    {
+      "id": "t1900-2000",
+      "start": "19:00",
+      "end": "20:00",
+      "label": "19:00 - 20:00"
+    },
+    {
+      "id": "t1900-2030",
+      "start": "19:00",
+      "end": "20:30",
+      "label": "19:00 - 20:30"
+    },
+    {
+      "id": "t2000-2100",
+      "start": "20:00",
+      "end": "21:00",
+      "label": "20:00 - 21:00"
+    },
+    {
+      "id": "t2030-2200",
+      "start": "20:30",
+      "end": "22:00",
+      "label": "20:30 - 22:00"
+    },
+    {
+      "id": "t2100-2200",
+      "start": "21:00",
+      "end": "22:00",
+      "label": "21:00 - 22:00"
+    }
+  ],
+  "genres": [
+    {
+      "id": "salsa",
+      "name": "Salsa",
+      "slug": "salsa",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "bachata",
+      "name": "Bachata",
+      "slug": "bachata",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "jazz",
+      "name": "Jazz",
+      "slug": "jazz",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "latin-urban",
+      "name": "Latin Urban",
+      "slug": "latin-urban",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "ladies",
+      "name": "Ladies",
+      "slug": "ladies",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": ["ladies-latinas"]
+    },
+    {
+      "id": "ballet",
+      "name": "Ballet",
+      "slug": "ballet",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "urban-style",
+      "name": "Urban Style",
+      "slug": "urban-style",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "mambo",
+      "name": "Mambo",
+      "slug": "mambo",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "body-movement",
+      "name": "Body Movement",
+      "slug": "body-movement",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "urban-dance",
+      "name": "Urban Dance",
+      "slug": "urban-dance",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "sexy-style",
+      "name": "Sexy Style",
+      "slug": "sexy-style",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "sexy-power",
+      "name": "Sexy Power",
+      "slug": "sexy-power",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "comercial-dance",
+      "name": "Comercial Dance",
+      "slug": "comercial-dance",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "heels",
+      "name": "Heels",
+      "slug": "heels",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "reggaeton",
+      "name": "Reggaeton",
+      "slug": "reggaeton",
+      "kind": "class",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    },
+    {
+      "id": "ensayo-elenco",
+      "name": "Ensayo Elenco",
+      "slug": "ensayo-elenco",
+      "kind": "rehearsal",
+      "description": "",
+      "accentColor": null,
+      "videoIds": []
+    }
+  ],
+  "teachers": [
+    {
+      "id": "izquierdo",
+      "name": "Izquierdo",
+      "shortName": "Izquierdo",
+      "imageKey": "bachata_izquierdo.jpg",
+      "genreIds": ["bachata"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "joan",
+      "name": "Joan",
+      "shortName": "Joan",
+      "imageKey": "mambo_joan.jpg",
+      "genreIds": ["mambo"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "martinez",
+      "name": "Martinez",
+      "shortName": "Martinez",
+      "imageKey": "ballet_martinez.jpg",
+      "genreIds": ["ballet"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "kike",
+      "name": "Kike",
+      "shortName": "Kike",
+      "imageKey": "body_kike.jpg",
+      "genreIds": ["body-movement"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "pedro",
+      "name": "Pedro",
+      "shortName": "Pedro",
+      "imageKey": "hells_pedro.jpg",
+      "genreIds": [],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "stefanie",
+      "name": "Stefanie",
+      "shortName": "Stefanie",
+      "imageKey": "jazz_stephany.jpg",
+      "genreIds": ["jazz"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "mary",
+      "name": "Mary",
+      "shortName": "Mary",
+      "imageKey": "ladies_mary.jpg",
+      "genreIds": ["ladies"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "estrella",
+      "name": "Estrella",
+      "shortName": "Estrella",
+      "imageKey": "latin_estrella.jpg",
+      "genreIds": ["latin-urban"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "mishel-fernandez",
+      "name": "Mishel Fernández",
+      "shortName": "Mishel",
+      "imageKey": null,
+      "genreIds": ["salsa", "bachata"],
+      "bio": "",
+      "social": {},
+      "birthDate": "1997",
+      "achievements": [
+        {
+          "title": "Instructora certificada",
+          "year": null
+        }
+      ],
+      "videoIds": []
+    },
+    {
+      "id": "giusmary-sosa",
+      "name": "Giusmary Sosa",
+      "shortName": "Giusmary",
+      "imageKey": null,
+      "genreIds": ["urban-dance"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "vannia-valdivia",
+      "name": "Vannia Valdivia",
+      "shortName": "Vannia",
+      "imageKey": null,
+      "genreIds": ["sexy-power"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "edson-cabanillas",
+      "name": "Edson Cabanillas",
+      "shortName": "Edson",
+      "imageKey": null,
+      "genreIds": ["heels"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "kenneth-ocana",
+      "name": "Kenneth Ocaña",
+      "shortName": "Kenneth",
+      "imageKey": null,
+      "genreIds": ["bachata"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "omar-lopez",
+      "name": "Omar López",
+      "shortName": "Omar",
+      "imageKey": null,
+      "genreIds": ["salsa"],
+      "bio": "",
+      "social": {},
+      "birthDate": "1994-06-12",
+      "achievements": [
+        {
+          "title": "Campeón Nacional de Salsa en Línea",
+          "year": 2023
+        },
+        {
+          "title": "Finalista World Latin Dance Cup",
+          "year": 2021
+        }
+      ],
+      "videoIds": []
+    },
+    {
+      "id": "anthony-sevillano",
+      "name": "Anthony Sevillano",
+      "shortName": "Anthony",
+      "imageKey": null,
+      "genreIds": ["reggaeton"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "gonzalo-povis",
+      "name": "Gonzalo Povis",
+      "shortName": "Gonzalo",
+      "imageKey": "urban_povis.jpg",
+      "genreIds": ["comercial-dance"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    },
+    {
+      "id": "por-confirmar",
+      "name": "Por confirmar",
+      "shortName": "Por confirmar",
+      "imageKey": null,
+      "genreIds": ["sexy-style"],
+      "bio": "",
+      "social": {},
+      "birthDate": null,
+      "achievements": [],
+      "videoIds": []
+    }
+  ],
+  "videos": [
+    {
+      "id": "como-llegar",
+      "title": "Cómo llegar",
+      "genreId": null,
+      "assetKey": "como_llegar.mp4",
+      "externalUrl": null
+    },
+    {
+      "id": "ladies-latinas",
+      "title": "Ladies latinas",
+      "genreId": "ladies",
+      "assetKey": "ladies_latinas.mp4",
+      "externalUrl": null
+    },
+    {
+      "id": "presentacion-corta",
+      "title": "Presentación corta",
+      "genreId": null,
+      "assetKey": "video_corto.mp4",
+      "externalUrl": null
+    },
+    {
+      "id": "presentacion-larga",
+      "title": "Presentación larga",
+      "genreId": null,
+      "assetKey": "video_largo.mp4",
+      "externalUrl": null
+    }
+  ],
+  "reviews": [],
+  "sessions": [
+    {
+      "id": "lun-1800",
+      "dayId": "lunes",
+      "slotId": "t1800-1900",
+      "genreId": "urban-dance",
+      "teacherId": "giusmary-sosa",
+      "level": "Principiantes",
+      "room": "Sala 1",
+      "note": "Prueba de publicación"
+    },
+    {
+      "id": "lun-1900",
+      "dayId": "lunes",
+      "slotId": "t1900-2030",
+      "genreId": "sexy-power",
+      "teacherId": "vannia-valdivia",
+      "level": "All levels",
+      "room": "Sala 1",
+      "note": "Pack Noches"
+    },
+    {
+      "id": "lun-2030",
+      "dayId": "lunes",
+      "slotId": "t2030-2200",
+      "genreId": "heels",
+      "teacherId": "edson-cabanillas",
+      "level": "Básico",
+      "room": "Sala 1",
+      "note": null
+    },
+    {
+      "id": "mar-1900",
+      "dayId": "martes",
+      "slotId": "t1900-2000",
+      "genreId": "sexy-style",
+      "teacherId": "por-confirmar",
+      "level": "Principiantes",
+      "room": "Sala 1",
+      "note": null
+    },
+    {
+      "id": "mar-2000",
+      "dayId": "martes",
+      "slotId": "t2000-2100",
+      "genreId": "bachata",
+      "teacherId": "mishel-fernandez",
+      "level": "Básico",
+      "room": "Sala 1",
+      "note": null
+    },
+    {
+      "id": "mar-2100",
+      "dayId": "martes",
+      "slotId": "t2100-2200",
+      "genreId": "bachata",
+      "teacherId": "kenneth-ocana",
+      "level": "Intermedio",
+      "room": "Sala 1",
+      "note": null
+    },
+    {
+      "id": "mie-1800",
+      "dayId": "miercoles",
+      "slotId": "t1800-1900",
+      "genreId": "urban-dance",
+      "teacherId": "giusmary-sosa",
+      "level": "Principiantes",
+      "room": "Sala 1",
+      "note": null
+    },
+    {
+      "id": "mie-1900",
+      "dayId": "miercoles",
+      "slotId": "t1900-2030",
+      "genreId": "comercial-dance",
+      "teacherId": "gonzalo-povis",
+      "level": "All levels",
+      "room": "Sala 1",
+      "note": "Pack Noches"
+    },
+    {
+      "id": "jue-1900",
+      "dayId": "jueves",
+      "slotId": "t1900-2000",
+      "genreId": "sexy-style",
+      "teacherId": "por-confirmar",
+      "level": "Principiantes",
+      "room": "Sala 1",
+      "note": null
+    },
+    {
+      "id": "jue-2000",
+      "dayId": "jueves",
+      "slotId": "t2000-2100",
+      "genreId": "salsa",
+      "teacherId": "omar-lopez",
+      "level": "Básico",
+      "room": "Sala 1",
+      "note": null
+    },
+    {
+      "id": "jue-2100",
+      "dayId": "jueves",
+      "slotId": "t2100-2200",
+      "genreId": "salsa",
+      "teacherId": "omar-lopez",
+      "level": "Intermedio",
+      "room": "Sala 1",
+      "note": null
+    },
+    {
+      "id": "vie-1000",
+      "dayId": "viernes",
+      "slotId": "t1000-1130",
+      "genreId": "heels",
+      "teacherId": "edson-cabanillas",
+      "level": "Principiantes",
+      "room": "Sala 1",
+      "note": "Nuevo curso"
+    },
+    {
+      "id": "vie-1900",
+      "dayId": "viernes",
+      "slotId": "t1900-2030",
+      "genreId": "reggaeton",
+      "teacherId": "anthony-sevillano",
+      "level": "All levels",
+      "room": "Sala 1",
+      "note": "Pack Noches"
+    },
+    {
+      "id": "mie-2030",
+      "dayId": "miercoles",
+      "slotId": "t2030-2200",
+      "genreId": "ensayo-elenco",
+      "teacherId": null,
+      "level": null,
+      "room": "Sala 1",
+      "note": null
+    },
+    {
+      "id": "vie-2030",
+      "dayId": "viernes",
+      "slotId": "t2030-2200",
+      "genreId": "ensayo-elenco",
+      "teacherId": null,
+      "level": null,
+      "room": "Sala 1",
+      "note": null
+    }
+  ]
+}

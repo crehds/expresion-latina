@@ -7,9 +7,11 @@
  * to a result; a refusal shows the fixed message of its code.
  */
 import PropTypes from 'prop-types';
-import { useId, useRef, useState } from 'react';
+import { useState } from 'react';
 
-import { Button, Field, SlideOverActions } from '../../../components';
+import {
+  Button, Field, FileDrop, SlideOverActions,
+} from '../../../components';
 import { visibilityLine } from '../domain/newsDates';
 import * as copy from './newsAdminCopy';
 
@@ -27,22 +29,7 @@ export default function NewsAdminForm({
   const [showUntil, setShowUntil] = useState(news?.showUntil ?? '');
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
-  const inputRef = useRef(null);
-  const inputId = useId();
   const line = visibilityLine(showFrom, showUntil, today);
-
-  const drop = (event) => {
-    event.preventDefault();
-    const { files } = event.dataTransfer;
-    if (!files?.length) return;
-    try {
-      // So the input names the dropped file, as when it is chosen.
-      inputRef.current.files = files;
-    } catch {
-      // A browser that refuses it still sends the file kept below.
-    }
-    setFile(files[0]);
-  };
 
   const validate = () => {
     if (!news && !file) return copy.POSTER_REQUIRED;
@@ -70,34 +57,14 @@ export default function NewsAdminForm({
   return (
     <form className="news-form" noValidate onSubmit={submit}>
       {message && <p role="alert">{message}</p>}
-      <div className="news-form__poster">
-        {/* The file input below carries the name; this is the visible label. */}
-        <span className="field__label" aria-hidden="true">{copy.POSTER_LABEL}</span>
+      <FileDrop label={copy.POSTER_LABEL} prompt={copy.DROP} types={TYPES} onChoose={setFile}>
         {news && (
-          <div className="news-form__current">
+          <div className="file-drop__current">
             <img className="news-poster" src={news.url} alt="" />
             <span>{copy.CURRENT_POSTER}</span>
           </div>
         )}
-        {/* The input inside takes a click and the keyboard; a drop on the area is a shortcut. */}
-        <label
-          className="news-form__drop"
-          htmlFor={inputId}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={drop}
-        >
-          <span className="news-form__drop-title">{copy.DROP}</span>
-          <input
-            ref={inputRef}
-            id={inputId}
-            className="news-form__file"
-            type="file"
-            aria-label={copy.POSTER_LABEL}
-            accept={TYPES.join(',')}
-            onChange={(event) => setFile(event.target.files[0] ?? null)}
-          />
-        </label>
-      </div>
+      </FileDrop>
       <Field label={copy.DESCRIPTION_LABEL} hint={copy.DESCRIPTION_HINT}>
         {({ id, describedBy }) => (
           <textarea className="field__control" id={id} aria-describedby={describedBy} rows={4} value={description} onChange={(event) => setDescription(event.target.value)} />

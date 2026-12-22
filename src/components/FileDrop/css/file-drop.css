@@ -1,0 +1,42 @@
+.file-drop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.file-drop__current {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--text-secondary);
+  font-size: 1.3rem;
+}
+
+.file-drop__area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2xs);
+  box-sizing: border-box;
+  min-height: 12rem;
+  padding: var(--space-sm);
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-md);
+  background: rgba(149, 83, 214, 0.12);
+  color: #e3d3f7;
+  font-size: 1.5rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.file-drop__prompt {
+  font-weight: 600;
+}
+
+.file-drop__input {
+  max-width: 100%;
+  color: var(--neutral-200);
+  font: inherit;
+  font-size: 1.3rem;
+}

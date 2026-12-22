@@ -1,0 +1,162 @@
+.item-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.item-list__row {
+  display: flex;
+  font-size: 1.5rem;
+  line-height: 1.45;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 2rem;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.item-list__row:last-child {
+  border-bottom: 0;
+}
+
+.item-list__media {
+  display: flex;
+  flex: none;
+}
+
+.item-list__text {
+  display: flex;
+  flex: 1 1 32rem;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-list__title {
+  font-weight: 600;
+}
+
+.item-list__row--muted .item-list__title {
+  color: var(--neutral-200);
+}
+
+/* A person's words keep their line breaks, and lines short enough to read. */
+.item-list__body {
+  max-width: 76rem;
+  color: var(--neutral-200);
+  white-space: pre-line;
+}
+
+.item-list__meta {
+  color: var(--text-secondary);
+  font-size: 1.4rem;
+}
+
+.item-list__status {
+  box-sizing: border-box;
+  min-width: 9.6rem;
+  padding: 0.2rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  color: #e3d3f7;
+  font-size: 1.3rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.item-list__status--accent {
+  background: #302241;
+}
+
+.item-list__status--outline {
+  border-color: var(--accent);
+}
+
+.item-list__status--neutral {
+  background: var(--neutral-700);
+  color: var(--neutral-200);
+}
+
+.item-list__empty {
+  padding: var(--space-xl) var(--space-md);
+  font-size: 1.5rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* A phone: each row is a card, its state under its texts and its buttons below. */
+@media (max-width: 899.98px) {
+  .item-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs);
+    border: 0;
+    background: transparent;
+  }
+
+  .item-list__row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "media text"
+      "media status"
+      "actions actions";
+    gap: var(--space-3xs) var(--space-xs);
+    padding: 1.4rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--neutral-700);
+  }
+
+  .item-list__row--plain {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "text"
+      "status"
+      "actions";
+  }
+
+  .item-list__media {
+    grid-area: media;
+    align-self: start;
+  }
+
+  .item-list__text {
+    grid-area: text;
+  }
+
+  .item-list__body {
+    color: var(--text-primary);
+  }
+
+  .item-list__meta {
+    color: var(--neutral-200);
+    font-size: 1.3rem;
+  }
+
+  .item-list__status {
+    grid-area: status;
+    align-self: start;
+    justify-self: start;
+    min-width: 0;
+  }
+
+  .item-list__status--neutral {
+    background: var(--neutral-950);
+  }
+
+  .item-list__row .row-actions {
+    grid-area: actions;
+    margin-top: var(--space-2xs);
+  }
+}
+
+/* After the phone's rules: a warning keeps its colour there too. */
+.item-list__row--warning .item-list__meta {
+  color: var(--mustard-100);
+}

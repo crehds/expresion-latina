@@ -11,9 +11,7 @@ const JAZZ = { id: 'jazz', name: 'Jazz', slug: 'jazz' };
 /*
  * Which genres count as scheduled is the selector's question and is tested
  * where it lives. Stubbing it here keeps this file about what the page does
- * with the answer, and off the published academy.json — that file is an output
- * of the importer, so binding a page test to it makes the test fail the next
- * time the academy edits a spreadsheet.
+ * with the answer.
  */
 const scheduledIds = new Set();
 

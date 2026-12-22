@@ -1,4 +1,5 @@
-import { resolveTeacherImage, resolveVideoAsset } from './assets';
+import { YOUTUBE_EMBED } from '../shared/youtube';
+import { resolveVideoAsset, teacherPhoto } from './assets';
 
 /**
  * Freezes deeply, so a component that accidentally mutates shared content
@@ -31,7 +32,7 @@ function initialsOf(name) {
  * Whole years between a birth date and today, or null when the academy has not
  * told us.
  *
- * Derived rather than stored: an age typed into a spreadsheet is wrong within
+ * Derived rather than stored: a typed age is wrong within
  * the year and nothing in the system can tell. Accepts a bare year too, since
  * that is often all anyone knows; the age is then correct to within one.
  *
@@ -58,36 +59,8 @@ export function ageFrom(birthDate, today = new Date()) {
 }
 
 /**
- * One entry per id, keeping the first.
- *
- * The two lookups below each union a "listed" route with a "claimed" route,
- * and the importer fills BOTH for a teacher's own video. A Set of the objects
- * deduplicated that only because each route happened to yield the very same
- * frozen object; the moment either side mapped or spread its results, the
- * same clip rendered twice. The identity that matters is the id, so it is
- * the id that is compared.
- */
-export function uniqueById(list) {
-  const kept = new Map();
-
-  /*
-   * Built by hand rather than with new Map(pairs): that constructor keeps the
-   * LAST value for a repeated key, only the position is first-seen. Today the
-   * two routes hand out the identical frozen object so nothing observable
-   * differs, which is exactly how a later divergence would resolve to the
-   * opposite record from the one this promises, silently.
-   */
-  list.forEach((entry) => {
-    if (!kept.has(entry.id)) kept.set(entry.id, entry);
-  });
-
-  return [...kept.values()];
-}
-
-/**
  * Derives every collection and lookup the site reads from an academy-shaped
- * object. The static academy.json and the rows of the database both arrive
- * here, so the pages cannot tell which one they are showing.
+ * object, which `rowsToAcademy` builds from the rows of the database.
  *
  * @param {object} source `{studio, days, timeSlots, genres, teachers, videos,
  *   sessions, reviews?, holidays?, rentalBlocks?, singleClasses?}`
@@ -98,13 +71,13 @@ export default function createContent(source) {
   /**
    * The studio's WhatsApp as a link, or null when it has none.
    *
-   * The schema makes every contact field but the name nullable, so the number
+   * Every contact field but the name can be empty, so the number
    * has to be checked before it is read. That check and the digits-only rule
    * wa.me wants were written out at each of the three call sites, which is two
    * chances to forget the guard and take a route down with a TypeError.
    *
-   * The digits, not the cell: a cell can be non-empty and still carry no
-   * number (a dash, a note, a stray space), and testing the cell alone produced
+   * The digits, not the text: a text can be non-empty and still carry no
+   * number (a dash, a note, a stray space), and testing the text alone produced
    * a wa.me address with nothing behind it.
    */
   const whatsappDigits = (studio.whatsapp ?? '').replace(/\D/g, '');
@@ -125,11 +98,11 @@ export default function createContent(source) {
    */
   const classGenres = genres.filter((genre) => genre.kind !== 'rehearsal');
 
-  /** Each teacher carries its bundled image URL, resolved when content is built. */
+  /** Each teacher carries the URL of their photo, resolved when content is built. */
   const teachers = deepFreeze(
     source.teachers.map((teacher) => ({
       ...teacher,
-      image: teacher.imageKey ? resolveTeacherImage(teacher.imageKey) : undefined,
+      image: teacherPhoto(teacher.photoPath, teacher.imageKey),
       initials: initialsOf(teacher.name),
       age: ageFrom(teacher.birthDate),
       achievements: teacher.achievements ?? [],
@@ -139,7 +112,7 @@ export default function createContent(source) {
   const videos = deepFreeze(
     source.videos.map((video) => ({
       ...video,
-      src: video.externalUrl || resolveVideoAsset(video.assetKey),
+      src: video.youtubeId ? `${YOUTUBE_EMBED}${video.youtubeId}` : resolveVideoAsset(video.assetKey),
     })),
   );
 
@@ -165,7 +138,6 @@ export default function createContent(source) {
   const genresById = indexById(genres);
   const genresBySlug = new Map(genres.map((genre) => [genre.slug, genre]));
   const teachersById = indexById(teachers);
-  const videosById = indexById(videos);
 
   /**
    * The single replacement for the hardcoded day arrays this codebase used to
@@ -190,19 +162,7 @@ export default function createContent(source) {
     (teacher) => (teacher.genreIds ?? []).includes(genreId),
   );
 
-  const getVideoById = (id) => videosById.get(id);
-
-  /**
-   * Videos explicitly tied to a genre, either by the video naming the genre or
-   * by the genre listing the video.
-   */
-  function getVideosByGenreId(genreId) {
-    const genre = getGenreById(genreId);
-    const listed = (genre?.videoIds ?? []).map(getVideoById).filter(Boolean);
-    const claimed = videos.filter((video) => video.genreId === genreId);
-
-    return uniqueById([...listed, ...claimed]);
-  }
+  const getVideosByGenreId = (genreId) => videos.filter((video) => video.genreId === genreId);
 
   /**
    * The academy's own reel: footage belonging to the school rather than to one
@@ -214,21 +174,9 @@ export default function createContent(source) {
    */
   const getAcademyVideos = () => videos.filter((video) => !video.genreId && !video.teacherId);
 
-  /**
-   * Videos tied to one teacher, by the same two routes a genre uses: the video
-   * naming the teacher, or the teacher listing the video.
-   *
-   * Two routes rather than one because the two sides are filled by different
-   * people: the spreadsheet names a teacher's video on their own row, while a
-   * video added by hand to academy.json is easier to point at its owner.
-   */
-  function getVideosByTeacherId(teacherId) {
-    const teacher = getTeacherById(teacherId);
-    const listed = (teacher?.videoIds ?? []).map(getVideoById).filter(Boolean);
-    const claimed = videos.filter((video) => video.teacherId === teacherId);
-
-    return uniqueById([...listed, ...claimed]);
-  }
+  const getVideosByTeacherId = (teacherId) => videos.filter(
+    (video) => video.teacherId === teacherId,
+  );
 
   return {
     studio,
@@ -251,7 +199,6 @@ export default function createContent(source) {
     getGenreBySlug,
     getTeacherById,
     getTeachersByGenreId,
-    getVideoById,
     getVideosByGenreId,
     getAcademyVideos,
     getVideosByTeacherId,

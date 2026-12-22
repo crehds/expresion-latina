@@ -5,8 +5,8 @@ import {
   createMemoryRouter, RouterProvider, useLocation, useNavigationType,
 } from 'react-router-dom';
 
-import academy from '../../data/academy.json';
-import { getSessionsForWeekday } from '../../data/selectors';
+import academy from '../../data/__fixtures__/academy.json';
+import { readyContent } from '../../features/catalog/composition/ContentProvider';
 import { ContentTestProvider } from '../../features/catalog/composition/contentTestUtils';
 import { occurrenceOn } from '../../features/attendance/domain/occurrences';
 import { CATALOG, COURSES } from '../../features/subscriptions/ui/planFixtures.testutil';
@@ -19,8 +19,9 @@ const NOW = new Date('2026-10-21T17:00:00Z');
 const MONDAY = '2026-10-26';
 const THURSDAY = '2026-10-22';
 
-// A class of the real schedule on that Monday, so the page's own comparison with the schedule
+// A class of the schedule on that Monday, so the page's own comparison with the schedule
 // finds it; the rows are built from it the way the adapter returns them.
+const { getSessionsForWeekday } = readyContent(academy);
 const [SESSION] = getSessionsForWeekday(1);
 const OCCURRENCE = occurrenceOn(SESSION, MONDAY);
 

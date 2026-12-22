@@ -4,10 +4,9 @@ import {
   MemoryRouter, Route, Routes, useLocation,
 } from 'react-router-dom';
 import SessionContext from '../../features/accounts/composition/SessionProvider';
+import { ContentContext } from '../../features/catalog/composition/ContentProvider';
 import BackendContext from '../../shared/backend/BackendContext';
 import MyClasses from './MyClasses';
-
-vi.mock('../../data', () => ({ studio: { whatsapp: '+51 999 888 777' } }));
 
 const ok = (data = null) => ({ ok: true, data });
 
@@ -69,12 +68,14 @@ function renderPage({
   render(
     <MemoryRouter initialEntries={['/my-classes']}>
       <BackendContext.Provider value={{ enabled: true, services }}>
-        <SessionContext.Provider value={session}>
-          <Routes>
-            <Route path="/my-classes" element={<MyClasses />} />
-            <Route path="/login" element={<LoginProbe />} />
-          </Routes>
-        </SessionContext.Provider>
+        <ContentContext.Provider value={{ status: 'ready', studio: { whatsapp: '+51 999 888 777' } }}>
+          <SessionContext.Provider value={session}>
+            <Routes>
+              <Route path="/my-classes" element={<MyClasses />} />
+              <Route path="/login" element={<LoginProbe />} />
+            </Routes>
+          </SessionContext.Provider>
+        </ContentContext.Provider>
       </BackendContext.Provider>
     </MemoryRouter>,
   );

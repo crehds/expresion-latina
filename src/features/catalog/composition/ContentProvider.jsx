@@ -2,14 +2,14 @@
  * The academy's content for the public pages, read from the database (S2, S11).
  *
  * It reads the catalog once, when it mounts, and builds the same collections,
- * lookups and schedule selectors the pages used to import from `src/data`. The
- * studio, the videos and the reviews stay static until their own delivery, so
- * they come from academy.json beside the rows. `useContent()` returns:
+ * lookups and schedule selectors the pages used to import from `src/data`, the
+ * studio, the videos and the reviews among them. `useContent()` returns:
  * - `status`: 'loading', 'ready' or 'error', and `retry()`, which reads again;
  * - once `ready`, everything `createContent` and `createSelectors` return.
  *
- * There is no static fallback for the entities that moved: without a configured
- * backend, or when the read fails, the status is 'error' and nothing else is set.
+ * There is no static fallback: without a configured backend, or when the read
+ * fails, the status is 'error' and nothing else is set. Reading again keeps what is
+ * already shown, also when it fails.
  * A read that outlives an unmount or a newer read is dropped.
  */
 import PropTypes from 'prop-types';
@@ -17,9 +17,9 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from 'react';
 
-import academy from '../../../data/academy.json';
+import { days } from '../../../data';
 import createContent from '../../../data/content';
-import { createSelectors } from '../../../data/selectors';
+import createSelectors from '../../../data/selectors';
 import BackendContext from '../../../shared/backend/BackendContext';
 import { todayInLima } from '../../../shared/limaCalendar';
 import rowsToAcademy from '../domain/academyRows';
@@ -55,7 +55,8 @@ export default function ContentProvider({ children }) {
       setState(FAILED);
       return;
     }
-    setState(LOADING);
+    // A page that already shows the content keeps it while it is read again.
+    setState((previous) => (previous.status === 'ready' ? previous : LOADING));
     let result;
     try {
       result = await catalog.loadCatalog();
@@ -66,9 +67,13 @@ export default function ContentProvider({ children }) {
     if (latestRef.current !== mine) {
       return;
     }
+    if (!result.ok) {
+      setState((previous) => (previous.status === 'ready' ? previous : FAILED));
+      return;
+    }
     // shortcut: "today" is fixed when the catalog is read, a tab left open past
     // Lima midnight keeps yesterday's courses until reloaded; upgrade with a timer.
-    setState(result.ok ? { status: 'ready', rows: result.data, today: todayInLima(new Date()) } : FAILED);
+    setState({ status: 'ready', rows: result.data, today: todayInLima(new Date()) });
   }, [catalog]);
 
   useEffect(() => {
@@ -82,8 +87,7 @@ export default function ContentProvider({ children }) {
     if (state.status !== 'ready') {
       return { status: state.status, retry: load };
     }
-    const mapped = rowsToAcademy(state.rows, { today: state.today, days: academy.days });
-    return readyContent({ ...academy, ...mapped }, load);
+    return readyContent({ days, ...rowsToAcademy(state.rows, { today: state.today, days }) }, load);
   }, [state, load]);
 
   return <ContentContext.Provider value={value}>{children}</ContentContext.Provider>;

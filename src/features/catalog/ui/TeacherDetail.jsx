@@ -80,7 +80,9 @@ export default function TeacherDetail({ teacherId }) {
     .filter(Boolean);
 
   const handleSave = async (input, ids) => {
-    const written = await admin.updateProfile({ ...input, id: teacher.id });
+    const written = await admin.updateProfile({
+      ...input, id: teacher.id, photoPath: teacher.photo_path,
+    });
     if (!written.ok) {
       return written;
     }

@@ -4,6 +4,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { Page } from '../../components';
 import { useSession } from '../../features/accounts/composition/SessionProvider';
 import startSession from '../../features/accounts/ui/startSession';
+import { useContent } from '../../features/catalog/composition/ContentProvider';
 import { endOfMonth } from '../../features/catalog/domain/cycles';
 import useCourseAttendance from '../../features/courseAttendance/composition/useCourseAttendance';
 import { classEnded } from '../../features/courseAttendance/domain/courseAttendance';
@@ -18,7 +19,6 @@ import useMySingleClasses from '../../features/singleClasses/composition/useMySi
 import SingleClassCard from '../../features/singleClasses/ui/teacher/SingleClassCard';
 import { cycleMonthText } from '../../features/subscriptions/ui/account/accountSubscriptionsCopy';
 import useCatalogNames from '../../features/subscriptions/ui/account/useCatalogNames';
-import { studio } from '../../data';
 import { todayInLima } from '../../shared/limaCalendar';
 import NotFound from '../NotFound/NotFound';
 
@@ -49,6 +49,7 @@ export default function MyClasses() {
   const { pathname } = useLocation();
   const service = useCourseAttendance();
   const isTeacher = useIsTeacher(session);
+  const { studio } = useContent();
   const names = useCatalogNames();
   const [now] = useState(() => new Date());
   const today = todayInLima(now);
@@ -125,7 +126,7 @@ export default function MyClasses() {
         && (!singleService || singles.status !== 'loading') && (
         <section className="my-classes__card" aria-labelledby="my-classes-empty">
           <h2 className="heading-sm" id="my-classes-empty">{NO_CLASSES_TITLE}</h2>
-          <p className="text-md">{noClassesText(studio.whatsapp)}</p>
+          <p className="text-md">{noClassesText(studio?.whatsapp)}</p>
         </section>
       )}
       {selected && (

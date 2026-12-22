@@ -67,7 +67,8 @@ export function buildCsp({ supabaseUrl } = {}) {
     // data: because the build inlines the small icon fonts of index.css.
     "font-src 'self' https://fonts.gstatic.com data:",
     imgSrc,
-    'frame-src https://www.google.com https://challenges.cloudflare.com',
+    // The map of the contact page, Turnstile and the YouTube videos.
+    'frame-src https://www.google.com https://challenges.cloudflare.com https://www.youtube-nocookie.com',
     connectSrc,
     "object-src 'none'",
     "base-uri 'self'",

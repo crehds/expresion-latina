@@ -4,6 +4,7 @@ import {
 import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 
 import App from './App';
+import { ContentContext } from './features/catalog/composition/ContentProvider';
 import { ContentTestProvider } from './features/catalog/composition/contentTestUtils';
 import SessionContext from './features/accounts/composition/SessionProvider';
 import { CURRENT_NOTICE_VERSION } from './features/accounts/domain/noticeVersion';
@@ -92,6 +93,23 @@ describe('App', () => {
     await renderAt('/contact');
 
     expect(screen.getByRole('heading', { name: /Info/ })).toBeInTheDocument();
+  });
+});
+
+// The contact details come from the database (odd/tasks/site-content-db S4).
+describe('App when the content cannot be read', () => {
+  it('says so on the contact page and offers to try again', async () => {
+    const retry = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/contact']}>
+        <ContentContext.Provider value={{ status: 'error', retry }}><App /></ContentContext.Provider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar el contenido de la academia.');
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(retry).toHaveBeenCalled();
   });
 });
 

@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import { withContent } from '../../../features/catalog/composition/contentTestUtils';
-import academy from '../../../data/academy.json';
+import academy from '../../../data/__fixtures__/academy.json';
 import TodayStrip from './TodayStrip';
 
 // A Tuesday, so "today" is a day the academy teaches.

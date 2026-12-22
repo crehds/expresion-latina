@@ -6,7 +6,7 @@ const BASE = [
   "style-src 'self' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
 ];
-const FRAME_SRC = 'frame-src https://www.google.com https://challenges.cloudflare.com';
+const FRAME_SRC = 'frame-src https://www.google.com https://challenges.cloudflare.com https://www.youtube-nocookie.com';
 const TAIL = [
   "object-src 'none'",
   "base-uri 'self'",
@@ -32,7 +32,7 @@ describe('buildCsp', () => {
       "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; "
       + "style-src 'self' https://fonts.googleapis.com; "
       + "font-src 'self' https://fonts.gstatic.com data:; "
-      + "img-src 'self' data:; frame-src https://www.google.com https://challenges.cloudflare.com; "
+      + "img-src 'self' data:; frame-src https://www.google.com https://challenges.cloudflare.com https://www.youtube-nocookie.com; "
       + "connect-src 'self'; object-src 'none'; base-uri 'self'; "
       + "form-action 'self'",
     );
@@ -44,7 +44,7 @@ describe('buildCsp', () => {
       + "style-src 'self' https://fonts.googleapis.com; "
       + "font-src 'self' https://fonts.gstatic.com data:; "
       + "img-src 'self' data: https://abc.supabase.co; "
-      + 'frame-src https://www.google.com https://challenges.cloudflare.com; '
+      + 'frame-src https://www.google.com https://challenges.cloudflare.com https://www.youtube-nocookie.com; '
       + "connect-src 'self' https://abc.supabase.co; object-src 'none'; "
       + "base-uri 'self'; form-action 'self'",
     );
