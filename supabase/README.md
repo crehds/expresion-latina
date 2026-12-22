@@ -199,7 +199,7 @@ before deploying the code that reads it (the public pages request
 `class_cancellations` and `rental_blocks`, so they fail to load against an
 older database). Pending: renters' phone and email are personal data of
 people without an account, so the privacy notice must cover them before
-rentals are used in production. No migration loads catalog content: production starts with an
+rentals are used in production. No migration loads the genres, teachers or courses: production starts with an
 empty catalog that the admin fills in from the admin panel. The public
 pages read the catalog with no session (anon), so the public site depends
 on the project being up.
@@ -432,6 +432,27 @@ it lacks, with or without an account; only a surviving guest also takes a
 missing email and a marketing grant never withdrawn (an account's email is its
 sign-in, and its owner sets marketing in Mi cuenta). The dropped person is
 deleted.
+
+## Site content
+
+`20261226120000_site_content.sql` adds what the site used to read from a file
+of the repository. Anyone reads the three tables and only the admin writes,
+under policies (no RPC: each action is one statement):
+
+- `public.studio` is one row: name, address, contact, networks and map. Only
+  `update` is granted, so it is never repeated nor missing.
+- `public.videos` holds, for each video, either a file of the site
+  (`asset_key`, written by migrations only) or a YouTube id, and at most one
+  genre or teacher. With neither it belongs to the whole academy. Genre and
+  teacher have no foreign key: a video whose genre or teacher is gone is shown
+  nowhere.
+- `public.reviews` holds what people said, with an optional link to it.
+
+Links are checked by the tables: https and a site of the allow list (Facebook
+and Instagram; for reviews also Google and TikTok; for the map only Google's
+embed address). The migration also writes the content the site showed that day.
+Deploy order: apply this migration before the code that reads it; without the
+tables the whole catalog fails to load.
 
 ## Teacher replacements
 
@@ -1537,6 +1558,6 @@ hosted project.
 | Path              | What                                                                                        |
 | ----------------- | ------------------------------------------------------------------------------------------- |
 | `config.toml`     | Local stack config -- only the settings this project depends on (see the file's own header) |
-| `migrations/`     | Schema, RLS, grants, triggers, RPCs, applied in filename order; never contains data         |
+| `migrations/`     | Schema, RLS, grants, triggers, RPCs, in filename order; the only data is the site content   |
 | `tests/database/` | pgTAP suite, run by `npm run test:db` and CI (`.github/workflows/db-tests.yml`)             |
 | `seed.sql`        | Synthetic local dev data (see above)                                                        |
