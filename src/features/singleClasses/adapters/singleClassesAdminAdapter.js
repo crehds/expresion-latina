@@ -5,8 +5,8 @@
  * carries a code and nothing of the error.
  *
  * Codes: 42501 FORBIDDEN; P0002 NOT_FOUND; 22023 INVALID (a bad value); 23514 INVALID (an ended
- * class, places below the sign-ups taken, an absence that cannot be marked); 23P01 OVERLAP (the
- * room is taken at that time).
+ * or cancelled class, places below the sign-ups taken, an absence that cannot be marked); 23503
+ * IN_USE (a class with absences or agreements); 23P01 OVERLAP (the room is taken at that time).
  */
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
 
@@ -28,6 +28,15 @@ const toClass = (r) => ({
   confirmed: r.confirmed,
   pending: r.pending,
   attended: r.attended,
+  cancelledAt: r.cancelled_at,
+  /** `{ party, label, detail }`, as `reasonLine` reads it. */
+  cancelReason: r.cancel_reason,
+  /** Each date and hours the class left, oldest first, with its reason. */
+  postponements: r.postponements.map((p) => ({
+    day: p.day, startsAt: cut(p.starts_at), endsAt: cut(p.ends_at), reason: p.reason,
+  })),
+  /** People who paid for a cancelled class and have no agreement yet. */
+  owed: r.owed,
 });
 
 const toSignup = (r) => ({
@@ -41,6 +50,7 @@ const toSignup = (r) => ({
   possibleDuplicate: r.possible_duplicate,
   absent: r.absent,
   amount: Number(r.amount),
+  paid: Number(r.paid),
   createdAt: r.created_at,
 });
 
@@ -81,6 +91,33 @@ export function createSingleClassesAdminAdapter(getClient) {
         p_places: places,
       }),
       (answer) => ({ id: answer }),
+    ),
+
+    /** Cancels a class with its reason; IN_USE when it has absences marked. */
+    cancel: (id, { reasonId, detail }) => run(
+      (client) => client.rpc('admin_cancel_single_class', { p_id: id, p_reason_id: reasonId, p_detail: detail }),
+      done,
+    ),
+
+    /** Brings a cancelled class back; IN_USE with agreements, OVERLAP when the room is taken. */
+    restore: (id) => run((client) => client.rpc('admin_restore_single_class', { p_id: id }), done),
+
+    /**
+     * Moves a class and its sign-ups to another date and hours, with its reason. INVALID for a
+     * date that passed, the same one or hours outside opening hours; OVERLAP; IN_USE as `cancel`.
+     */
+    postpone: (id, {
+      day, startsAt, endsAt, reasonId, detail,
+    }) => run(
+      (client) => client.rpc('admin_postpone_single_class', {
+        p_id: id,
+        p_day: day,
+        p_starts_at: startsAt,
+        p_ends_at: endsAt,
+        p_reason_id: reasonId,
+        p_detail: detail,
+      }),
+      done,
     ),
 
     /** What occupies the room in those hours: `{ kind, label, startsAt, endsAt }`. */

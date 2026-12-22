@@ -20,23 +20,22 @@ import {
 import { useSearchParams } from 'react-router-dom';
 
 import {
-  Button, Card, DataTable, RowActions, SlideOver, SlideOverActions,
+  Button, Card, DataTable, RowActions, SlideOver,
 } from '../../../components';
 import { RESULT_CODES } from '../../../shared/backend/resultCodes';
 import { addDays } from '../../../shared/limaCalendar';
 import useSubscriptionsAdmin from '../../subscriptions/composition/useSubscriptionsAdmin';
 import { affectedPlans } from '../domain/cancellationAgreements';
 import { missRows } from '../domain/classPostponements';
-import { checkReason, toReasonInput } from '../domain/classReasons';
 import { cycleSessions } from '../domain/cycles';
 import { upcomingClassDates } from './CoursesAdminData';
+import CancelClassForm from './CancelClassForm';
 import CancellationAgreementsPanel from './CancellationAgreementsPanel';
-import ClassReasonField from './ClassReasonField';
 import ClassPostponementPanel from './ClassPostponementPanel';
 import ClassReplacementPanel from './ClassReplacementPanel';
 import {
   AFFECTS_NOTE, AFFECTS_PENDING, AFFECTS_SHIFTED, AFFECTS_TITLE, AGREEMENTS, AGREEMENTS_LOAD_ERROR,
-  CANCEL, CANCEL_CLASS, CANCEL_CLASS_FORM, CANCELLED_CLASS, CLASSES_LOAD_ERROR, CLASSES_TITLE,
+  CANCEL_CLASS, CANCEL_CLASS_FORM, CANCELLED_CLASS, CLASSES_LOAD_ERROR, CLASSES_TITLE,
   COLUMN_DATE, COLUMN_STATE, COLUMN_TIME, MISS_PLAN_SUFFIX, NO_CLASSES,
   POSTPONED_CLASS, POSTPONEMENTS_LOAD_ERROR, POSTPONE_CLASS, POSTPONE_MARKED, REPLACED_CLASS,
   REPLACEMENTS_LOAD_ERROR, REPLACE_CLASS, RESTORE_CLASS, RESTORE_IN_USE, RESTORE_OVERLAP,
@@ -90,65 +89,6 @@ AffectsPreview.propTypes = {
     state: PropTypes.string,
     line: PropTypes.string,
   })).isRequired,
-};
-
-function CancelForm({
-  target, replacedBy = null, preview = [], coursesAdmin, onSubmit, onCancel,
-}) {
-  const [reason, setReason] = useState(toReasonInput(null));
-  const [errors, setErrors] = useState({});
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState(null);
-  const [saving, setSaving] = useState(false);
-
-  const submit = async (event) => {
-    event.preventDefault();
-    if (saving || !ready) return;
-    const checked = checkReason(reason);
-    setError(null);
-    setErrors(checked.errors);
-    if (Object.keys(checked.errors).length) return;
-    setSaving(true);
-    try {
-      const result = await onSubmit(checked.value);
-      if (!result.ok) setError(result.message ?? errorMessage(result.code || RESULT_CODES.UNKNOWN));
-    } catch {
-      setError(errorMessage(RESULT_CODES.UNKNOWN));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form className="courses-admin__form" noValidate aria-label={CANCEL_CLASS_FORM} onSubmit={submit}>
-      <p className="text-md">{longClassLabel(target.date, target.startsAt)}</p>
-      {replacedBy && <p className="text-md class-replacement__muted">{dropsReplacement(replacedBy)}</p>}
-      {error && <p className="courses-admin__alert text-md" role="alert">{error}</p>}
-      <ClassReasonField
-        coursesAdmin={coursesAdmin}
-        value={reason}
-        errors={errors}
-        onChange={setReason}
-        onReady={setReady}
-      />
-      <AffectsPreview preview={preview} />
-      <SlideOverActions>
-        <Button type="submit" variant="primary" disabled={saving || !ready}>{CANCEL_CLASS_FORM}</Button>
-        <Button disabled={saving} onClick={onCancel}>{CANCEL}</Button>
-      </SlideOverActions>
-    </form>
-  );
-}
-
-CancelForm.propTypes = {
-  target: PropTypes.shape({ date: PropTypes.string, startsAt: PropTypes.string }).isRequired,
-  /** Who replaces the titular that day: cancelling drops that record. */
-  replacedBy: PropTypes.string,
-  /** Who the cancel affects, as `affectedPlans` rows with their `line`. */
-  preview: PropTypes.arrayOf(PropTypes.shape({})),
-  coursesAdmin: PropTypes.shape({ listChangeReasons: PropTypes.func }).isRequired,
-  onSubmit: PropTypes.func.isRequired,
-  onCancel: PropTypes.func.isRequired,
 };
 
 export default function CourseClassDates({
@@ -511,15 +451,24 @@ export default function CourseClassDates({
       </Card>
       <SlideOver open={Boolean(target)} title={CANCEL_CLASS_FORM} onClose={() => setTarget(null)}>
         {target && (
-          <CancelForm
+          <CancelClassForm
             key={keyOf(target.date, target.startsAt)}
-            target={target}
-            replacedBy={target.replacement ? teacherName(target.replacement.teacherId) : null}
-            preview={previewOf(target)}
+            intro={(
+              <>
+                <p className="text-md">{longClassLabel(target.date, target.startsAt)}</p>
+                {target.replacement && (
+                  <p className="text-md class-replacement__muted">
+                    {dropsReplacement(teacherName(target.replacement.teacherId))}
+                  </p>
+                )}
+              </>
+            )}
             coursesAdmin={coursesAdmin}
             onSubmit={cancel}
             onCancel={() => setTarget(null)}
-          />
+          >
+            <AffectsPreview preview={previewOf(target)} />
+          </CancelClassForm>
         )}
       </SlideOver>
       <CancellationAgreementsPanel

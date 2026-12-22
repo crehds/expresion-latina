@@ -3,6 +3,8 @@
  * the admin confirms a pending payment or rejects the sign-up (the place is free at once), through
  * the same panels as Inscripciones. Once the class has started the sign-ups become "Quién vino":
  * the admin marks who did not come and copies the names. "Editar" opens the panel filled in.
+ * "Postergar" and "Anular clase" ask for the reason (odd/tasks/single-class-rental-changes S1
+ * S2); a cancelled class says what is still to agree with who paid, and is only restored.
  */
 import PropTypes from 'prop-types';
 import {
@@ -15,6 +17,9 @@ import {
 } from '../../../../components';
 import useBack from '../../../../shared/navigation/useBack';
 import { useCopyNames } from '../../../attendance/ui/MismatchList';
+import { RESULT_CODES } from '../../../../shared/backend/resultCodes';
+import useCoursesAdmin from '../../../catalog/composition/useCoursesAdmin';
+import { RESTORE_IN_USE, reasonLine } from '../../../catalog/ui/coursesAdminCopy';
 import useSubscriptionsAdmin from '../../../subscriptions/composition/useSubscriptionsAdmin';
 import ConfirmPanel from '../../../subscriptions/ui/admin/ConfirmPanel';
 import RejectPanel from '../../../subscriptions/ui/admin/RejectPanel';
@@ -22,10 +27,12 @@ import useSingleClassesAdmin from '../../composition/useSingleClassesAdmin';
 import {
   formatContact, momentOf, placesLeft, signupCounts,
 } from '../../domain/admin/classModel';
+import ClassChangePanels from './ClassChangePanels';
 import SingleClassPanel from './SingleClassPanel';
 import * as copy from './singleClassesCopy';
 import useClassOptions from './useClassOptions';
 
+import '../../../catalog/ui/css/course-detail.css';
 import '../../../../pages/Admin/css/admin-subscriptions.css';
 import './css/single-classes-admin.css';
 
@@ -69,6 +76,7 @@ Contact.propTypes = {
 
 export default function SingleClassDetail({ classId }) {
   const admin = useSingleClassesAdmin();
+  const coursesAdmin = useCoursesAdmin();
   const subscriptions = useSubscriptionsAdmin();
   const options = useClassOptions();
   const location = useLocation();
@@ -81,6 +89,7 @@ export default function SingleClassDetail({ classId }) {
   const [confirming, setConfirming] = useState(null);
   const [rejecting, setRejecting] = useState(null);
   const [editing, setEditing] = useState(false);
+  const [changing, setChanging] = useState(null);
 
   const load = useCallback(async () => {
     const [klass, signups] = await Promise.all([admin.get(classId), admin.signups(classId)]);
@@ -111,7 +120,10 @@ export default function SingleClassDetail({ classId }) {
 
   const { klass } = state;
   const moment = momentOf(klass, new Date());
-  const started = moment.phase !== 'before';
+  const cancelled = Boolean(klass.cancelledAt);
+  // A cancelled class was not given: it keeps its sign-ups, never an attendance.
+  const started = !cancelled && moment.phase !== 'before';
+  const moved = klass.postponements.at(-1);
   const counts = signupCounts(signups);
   const left = placesLeft(klass);
 
@@ -157,6 +169,17 @@ export default function SingleClassDetail({ classId }) {
       await load();
     }
     return result;
+  };
+
+  const restore = async () => {
+    setProblem(null);
+    const result = await admin.restore(klass.id);
+    if (!result.ok) {
+      setProblem({
+        [RESULT_CODES.IN_USE]: RESTORE_IN_USE, [RESULT_CODES.OVERLAP]: copy.RESTORE_OVERLAP,
+      }[result.code] ?? copy.ACTION_ERROR);
+    }
+    await load();
   };
 
   const asked = { title: klass.name, plan: '' };
@@ -240,6 +263,15 @@ export default function SingleClassDetail({ classId }) {
     },
   ];
 
+  const edit = <Button onClick={() => setEditing(true)}>{copy.EDIT}</Button>;
+  const changes = cancelled ? <Button onClick={restore}>{copy.RESTORE}</Button> : (
+    <>
+      <Button onClick={() => setChanging('postpone')}>{copy.POSTPONE}</Button>
+      <Button onClick={() => setChanging('cancel')}>{copy.CANCEL_CLASS}</Button>
+    </>
+  );
+  // A phone's top bar has room for one action: "Editar"; the others go in the page.
+  const barActions = cancelled ? undefined : edit;
   const phaseText = {
     before: copy.PHASE_BEFORE, during: copy.PHASE_DURING, after: copy.PHASE_AFTER,
   }[moment.phase];
@@ -249,25 +281,54 @@ export default function SingleClassDetail({ classId }) {
       <AdminPage
         title={klass.name}
         back={back}
-        actions={<Button onClick={() => setEditing(true)}>{copy.EDIT}</Button>}
+        actions={inBar ? barActions : (
+          <>
+            {changes}
+            {!cancelled && edit}
+          </>
+        )}
       >
         <p className="single-classes__summary">
-          <span>{`${copy.detailDate(klass.day)} · ${klass.startsAt} a ${klass.endsAt}`}</span>
+          <span className={cancelled ? 'course-classes__struck' : undefined}>
+            {`${copy.detailDate(klass.day)} · ${klass.startsAt} a ${klass.endsAt}`}
+          </span>
           <span className="single-classes__muted">{copy.priceLine(klass.genreName, klass.teacherName, klass.price)}</span>
         </p>
         <p className="single-classes__chips">
-          <span className="single-classes__chip">{phaseText}</span>
-          <span className="single-classes__muted">
-            {moment.phase === 'before' ? copy.untilText(moment.daysUntil) : copy.absencesText(counts.absent)}
-          </span>
+          {cancelled ? (
+            <>
+              <span className="single-classes__chip">{copy.CANCELLED}</span>
+              <span className="single-classes__muted">{reasonLine(klass.cancelReason)}</span>
+            </>
+          ) : (
+            <>
+              <span className="single-classes__chip">{phaseText}</span>
+              {moved && <span className="single-classes__chip">{copy.POSTPONED}</span>}
+              {(started || !moved) && (
+                <span className="single-classes__muted">
+                  {started ? copy.absencesText(counts.absent) : copy.untilText(moment.daysUntil)}
+                </span>
+              )}
+              {moved && <span className="single-classes__muted">{copy.beforeLine(moved)}</span>}
+            </>
+          )}
         </p>
-        {started ? (
+        {inBar && <div className="single-classes__row-actions">{changes}</div>}
+        {cancelled && (
+          <div className={`single-classes__places${klass.owed ? ' single-classes__places--owed' : ''}`}>
+            <span className="single-classes__places-head">{copy.owedHeadline(klass.owed, counts.paid - klass.owed)}</span>
+            <span>{copy.paidLine(counts.paid, counts.paid - klass.owed)}</span>
+            <span className="single-classes__muted">{copy.unpaidLine(counts.unpaid)}</span>
+          </div>
+        )}
+        {started && (
           <div className="single-classes__places">
             <span className="single-classes__places-head">{copy.confirmedPeople(klass.confirmed)}</span>
             {counts.expired > 0 && <span className="single-classes__muted">{copy.expiredLine(counts.expired)}</span>}
             <span className="single-classes__muted">{copy.PENDING_EXPIRES}</span>
           </div>
-        ) : (
+        )}
+        {!started && !cancelled && (
           <div className="single-classes__places">
             <span className="single-classes__places-head">{copy.leftHeadline(left)}</span>
             <progress
@@ -277,7 +338,7 @@ export default function SingleClassDetail({ classId }) {
               aria-label={copy.takenLine(klass)}
             />
             <span>{copy.takenLine(klass)}</span>
-            <span className="single-classes__muted">{copy.PENDING_NOTE}</span>
+            <span className="single-classes__muted">{moved ? copy.POSTPONED_PLACES_NOTE : copy.PENDING_NOTE}</span>
           </div>
         )}
         {notice && <p className="single-classes__notice" role="status">{notice}</p>}
@@ -329,6 +390,19 @@ export default function SingleClassDetail({ classId }) {
           onReject={onReject}
           onClose={() => setRejecting(null)}
         />
+        {coursesAdmin && (
+          <ClassChangePanels
+            klass={klass}
+            paid={counts.paid}
+            unpaid={counts.unpaid}
+            roomName={options.roomName}
+            changing={changing}
+            admin={admin}
+            coursesAdmin={coursesAdmin}
+            onClose={() => setChanging(null)}
+            onChanged={load}
+          />
+        )}
         <SingleClassPanel
           open={editing}
           klass={klass}

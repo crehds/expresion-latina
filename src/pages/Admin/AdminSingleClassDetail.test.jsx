@@ -16,6 +16,7 @@ const CATALOG = {
   genres: [{ id: 'salsa', name: 'Salsa' }],
   teachers: [{ id: 't-1', name: 'Valeria Montoya Ríos' }],
   holidays: [],
+  rooms: [{ id: 'sala-1', name: 'Salón principal' }],
 };
 const KLASS = {
   id: 'c-1',
@@ -32,7 +33,17 @@ const KLASS = {
   taken: 18,
   confirmed: 12,
   pending: 6,
+  cancelledAt: null,
+  cancelReason: null,
+  postponements: [],
+  owed: 0,
 };
+const HEALTH = { party: 'teacher', label: 'Salud', detail: 'Se lesionó la rodilla.' };
+const REASONS = [
+  { id: 'teacher-health', party: 'teacher', label: 'Salud' },
+  { id: 'academy-maintenance', party: 'academy', label: 'Mantenimiento del local' },
+  { id: 'other', party: 'other', label: 'Otro' },
+];
 const signup = (id, fullName, status, extra = {}) => ({
   subscriptionId: `s-${id}`,
   personId: `p-${id}`,
@@ -44,6 +55,7 @@ const signup = (id, fullName, status, extra = {}) => ({
   possibleDuplicate: false,
   absent: false,
   amount: 35,
+  paid: status === 'confirmed' ? 35 : 0,
   createdAt: '2026-12-02T15:00:00Z',
   ...extra,
 });
@@ -60,7 +72,7 @@ function PersonStub() {
 }
 
 function setup({
-  admin = {}, subscriptions = {}, now = '2026-12-03T15:00:00Z', bar = null,
+  admin = {}, subscriptions = {}, courses = {}, now = '2026-12-03T15:00:00Z', bar = null,
 } = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(now));
@@ -71,7 +83,15 @@ function setup({
     save: vi.fn(async () => ok({ id: 'c-1' })),
     markAbsence: vi.fn(async () => ok()),
     clearAbsence: vi.fn(async () => ok()),
+    cancel: vi.fn(async () => ok()),
+    restore: vi.fn(async () => ok()),
+    postpone: vi.fn(async () => ok()),
     ...admin,
+  };
+  const coursesAdmin = {
+    listChangeReasons: vi.fn(async () => ok(REASONS)),
+    listAgreements: vi.fn(async () => ok([])),
+    ...courses,
   };
   const subscriptionsAdmin = {
     confirm: vi.fn(async () => ok()),
@@ -81,6 +101,7 @@ function setup({
   const services = {
     singleClassesAdmin,
     subscriptionsAdmin,
+    coursesAdmin,
     catalog: { loadCatalog: vi.fn(async () => ok(CATALOG)) },
   };
   render(
@@ -96,7 +117,7 @@ function setup({
       </MemoryRouter>
     </BackendContext.Provider>,
   );
-  return { singleClassesAdmin, subscriptionsAdmin };
+  return { singleClassesAdmin, subscriptionsAdmin, coursesAdmin };
 }
 
 afterEach(() => { vi.useRealTimers(); });
@@ -165,6 +186,197 @@ describe('AdminSingleClassDetail before the class', () => {
   });
 });
 
+describe('AdminSingleClassDetail: cancelling a class', () => {
+  const openCancel = async () => {
+    await screen.findByText('Quedan 2 lugares');
+    await click(screen.getByRole('button', { name: 'Anular clase' }));
+    return screen.findByRole('form', { name: 'Anular clase' });
+  };
+  const send = (form, name) => click(within(form).getByRole('button', { name }));
+  const pickReason = async (form, name) => {
+    await within(form).findByRole('option', { name });
+    await userEvent.selectOptions(within(form).getByLabelText('Motivo'), name);
+  };
+
+  it('says who it affects, asks for the reason and cancels', async () => {
+    const { singleClassesAdmin } = setup();
+    const form = await openCancel();
+    expect(screen.getByText('Taller de giros de salsa · sábado 12 de diciembre, 19:00 a 21:00')).toBeInTheDocument();
+    expect(within(form).getByText('2 personas pagaron. Después de anularla, registra lo que acuerdes con cada una: otra clase, clases sin costo, un descuento o la devolución.')).toBeInTheDocument();
+    expect(within(form).getByText('2 personas no pagaron. Solo ven el aviso en su cuenta y en el enlace de la clase.')).toBeInTheDocument();
+    expect(within(form).getByText('La clase deja de recibir inscripciones y el salón queda libre a esa hora. Puedes restaurarla mientras no haya acuerdos registrados.')).toBeInTheDocument();
+
+    await within(form).findByRole('option', { name: 'Salud' });
+    await send(form, 'Anular clase');
+    expect(within(form).getByText('Elige un motivo.')).toBeInTheDocument();
+    expect(singleClassesAdmin.cancel).not.toHaveBeenCalled();
+
+    await pickReason(form, 'Salud');
+    await userEvent.type(within(form).getByLabelText('Detalle (opcional)'), ' Se lesionó la rodilla. ');
+    singleClassesAdmin.get.mockResolvedValue(ok({
+      ...KLASS, cancelledAt: '2026-12-03T15:00:00Z', cancelReason: HEALTH, owed: 2,
+    }));
+    await send(form, 'Anular clase');
+    expect(singleClassesAdmin.cancel).toHaveBeenCalledWith('c-1', { reasonId: 'teacher-health', detail: 'Se lesionó la rodilla.' });
+    expect(await screen.findByText('Anulada')).toBeInTheDocument();
+  });
+
+  it('says that a class with absences cannot be cancelled', async () => {
+    setup({ admin: { cancel: vi.fn(async () => ({ ok: false, code: 'IN_USE' })) } });
+    const form = await openCancel();
+    await pickReason(form, 'Salud');
+    await send(form, 'Anular clase');
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Esta clase tiene faltas marcadas: quítalas antes de anularla o postergarla.');
+  });
+
+  it('shows a cancelled class with its reason, what is owed and only "Restaurar"', async () => {
+    setup({
+      admin: {
+        get: vi.fn(async () => ok({
+          ...KLASS, cancelledAt: '2026-12-03T15:00:00Z', cancelReason: HEALTH, owed: 2,
+        })),
+      },
+    });
+    expect(await screen.findByText('Anulada')).toBeInTheDocument();
+    expect(screen.getByText('Motivo del profesor: salud. Se lesionó la rodilla.')).toBeInTheDocument();
+    expect(screen.getByText('Faltan por registrar 2 acuerdos')).toBeInTheDocument();
+    expect(screen.getByText('2 personas pagaron')).toBeInTheDocument();
+    expect(screen.getByText('Las 2 que no pagaron solo ven el aviso en su cuenta y en el enlace de la clase. La clase ya no recibe inscripciones y el salón quedó libre a esa hora.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Restaurar' })).toBeInTheDocument();
+    ['Editar', 'Postergar', 'Anular clase'].forEach((name) => {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    });
+  });
+
+  it('restores it, and says why it cannot', async () => {
+    const { singleClassesAdmin } = setup({
+      admin: {
+        get: vi.fn(async () => ok({ ...KLASS, cancelledAt: '2026-12-03T15:00:00Z', cancelReason: HEALTH })),
+        restore: vi.fn()
+          .mockResolvedValueOnce({ ok: false, code: 'IN_USE' })
+          .mockResolvedValueOnce({ ok: false, code: 'OVERLAP' })
+          .mockResolvedValueOnce(ok()),
+      },
+    });
+    const restore = () => screen.getByRole('button', { name: 'Restaurar' });
+    await screen.findByText('Anulada');
+    await click(restore());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta clase tiene acuerdos registrados: quítalos antes de restaurarla.');
+    await click(restore());
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Otra clase o un alquiler ocupa ese horario: no se puede restaurar la clase.'));
+    singleClassesAdmin.get.mockResolvedValue(ok(KLASS));
+    await click(restore());
+    expect(singleClassesAdmin.restore).toHaveBeenLastCalledWith('c-1');
+    expect(await screen.findByText('Quedan 2 lugares')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('AdminSingleClassDetail: postponing a class', () => {
+  const openPostpone = async () => {
+    await screen.findByText('Quedan 2 lugares');
+    await click(screen.getByRole('button', { name: 'Postergar' }));
+    const form = await screen.findByRole('form', { name: 'Postergar clase' });
+    await within(form).findByRole('option', { name: 'Salud' });
+    return form;
+  };
+  const fill = async (form) => {
+    const field = (name, value) => {
+      const input = within(form).getByLabelText(name);
+      return userEvent.clear(input).then(() => userEvent.type(input, value));
+    };
+    await field('Nueva fecha', '2026-12-19');
+    await field('Desde', '16:00');
+    await field('Hasta', '18:00');
+    await userEvent.selectOptions(within(form).getByLabelText('Motivo'), 'Mantenimiento del local');
+  };
+  const send = (form) => click(within(form).getByRole('button', { name: 'Postergar clase' }));
+  const MOVED = {
+    ...KLASS,
+    day: '2026-12-19',
+    startsAt: '16:00',
+    endsAt: '18:00',
+    postponements: [{
+      day: '2026-12-12',
+      startsAt: '19:00',
+      endsAt: '21:00',
+      reason: { party: 'academy', label: 'Mantenimiento del local', detail: null },
+    }],
+  };
+
+  it('moves the class with its sign-ups, after asking the room', async () => {
+    const { singleClassesAdmin } = setup();
+    const form = await openPostpone();
+    expect(within(form).getByText('Sigue en el Salón principal.')).toBeInTheDocument();
+    expect(within(form).getByText('Las 4 inscripciones y sus pagos pasan a la nueva fecha.')).toBeInTheDocument();
+    expect(within(form).getByText('Si alguien que pagó no puede ir, registra después lo que acuerden: su lugar queda libre. El enlace de la clase avisa que cambió de fecha.')).toBeInTheDocument();
+    await send(form);
+    expect(within(form).getByText('Indica la nueva fecha.')).toBeInTheDocument();
+    expect(singleClassesAdmin.postpone).not.toHaveBeenCalled();
+    await fill(form);
+    singleClassesAdmin.get.mockResolvedValue(ok(MOVED));
+    await send(form);
+    expect(singleClassesAdmin.clashes).toHaveBeenLastCalledWith({
+      day: '2026-12-19', startsAt: '16:00', endsAt: '18:00', excludeId: 'c-1',
+    });
+    expect(singleClassesAdmin.postpone).toHaveBeenCalledWith('c-1', {
+      day: '2026-12-19', startsAt: '16:00', endsAt: '18:00', reasonId: 'academy-maintenance', detail: null,
+    });
+    expect(await screen.findByText('Postergada')).toBeInTheDocument();
+    expect(screen.getByText('Próxima')).toBeInTheDocument();
+    expect(screen.getByText('Antes: sábado 12 de diciembre, 19:00 a 21:00 · Motivo de la academia: mantenimiento del local.')).toBeInTheDocument();
+    expect(screen.getByText('Las inscripciones y sus pagos pasaron a la nueva fecha. Si alguien no puede ir, registra lo que acuerden: su lugar queda libre.')).toBeInTheDocument();
+  });
+
+  it('says what is in the way and does not move it', async () => {
+    const { singleClassesAdmin } = setup({
+      admin: {
+        clashes: vi.fn(async () => ok([{
+          kind: 'rental', label: 'Alquiler', startsAt: '17:00', endsAt: '19:00',
+        }])),
+      },
+    });
+    const form = await openPostpone();
+    await fill(form);
+    await send(form);
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Choca con un alquiler, de 17:00 a 19:00.');
+    expect(singleClassesAdmin.postpone).not.toHaveBeenCalled();
+  });
+
+  it('says what is wrong with a date the academy refuses', async () => {
+    setup({ admin: { postpone: vi.fn(async () => ({ ok: false, code: 'INVALID' })) } });
+    const form = await openPostpone();
+    await fill(form);
+    await send(form);
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Revisa la fecha y las horas: no pueden ser las que ya tiene ni haber pasado, y van entre las 08:00 y las 22:30.');
+  });
+
+  it('keeps the date out of the edit panel once there are sign-ups', async () => {
+    setup();
+    await screen.findByText('Quedan 2 lugares');
+    await click(screen.getByRole('button', { name: 'Editar' }));
+    const form = await screen.findByRole('form', { name: 'Editar clase suelta' });
+    ['Fecha', 'Hora de inicio', 'Hora de fin'].forEach((name) => {
+      expect(within(form).getByLabelText(name)).toBeDisabled();
+    });
+    expect(within(form).getByText('Ya hay inscripciones: para cambiar la fecha o la hora usa «Postergar».')).toBeInTheDocument();
+  });
+
+  it('leaves the date open to edit while nobody signed up', async () => {
+    setup({
+      admin: {
+        get: vi.fn(async () => ok({
+          ...KLASS, taken: 0, confirmed: 0, pending: 0,
+        })),
+        signups: vi.fn(async () => ok([])),
+      },
+    });
+    await click(await screen.findByRole('button', { name: 'Editar' }));
+    const form = await screen.findByRole('form', { name: 'Editar clase suelta' });
+    expect(within(form).getByLabelText('Fecha')).toBeEnabled();
+  });
+});
+
 describe('AdminSingleClassDetail after the class started', () => {
   const AFTER = '2026-12-13T03:00:00Z';
   const SIGNED = [
@@ -214,5 +426,9 @@ describe('AdminSingleClassDetail on a phone', () => {
     expect(within(bar).getByRole('link', { name: 'Volver a clases sueltas' })).toHaveAttribute('href', '/admin/single-classes');
     expect(within(bar).getByRole('button', { name: 'Editar' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Volver a clases sueltas/ })).toHaveLength(1);
+    // The bar has room for one action: the others are in the page.
+    expect(within(bar).queryByRole('button', { name: 'Postergar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Postergar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Anular clase' })).toBeInTheDocument();
   });
 });

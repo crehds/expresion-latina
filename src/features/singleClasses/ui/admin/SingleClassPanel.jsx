@@ -3,7 +3,8 @@
  * genre, teacher, day, hours, price and places. Every error shows at once and the first wrong field
  * takes the focus. A holiday only warns. Before saving it asks the room what is in the way: a clash
  * is a blocking message and the button stays off; a refusal of the save for the same reason shows
- * the same message. `onSave(fields)` resolves to a result.
+ * the same message. `onSave(fields)` resolves to a result. Once somebody signed up, the date and
+ * the hours change only by postponing the class, which keeps the reason and tells them.
  */
 import PropTypes from 'prop-types';
 import { useEffect, useRef, useState } from 'react';
@@ -27,6 +28,7 @@ function ClassForm({
 }) {
   const formRef = useRef(null);
   const editing = Boolean(klass);
+  const dateLocked = klass?.taken > 0;
   const [values, setValues] = useState(
     () => (klass ? valuesOf(klass) : blankValues()),
   );
@@ -96,6 +98,7 @@ function ClassForm({
           value={values[field]}
           aria-describedby={describedBy}
           aria-invalid={invalid}
+          disabled={extra.disabled}
           onChange={set(field)}
         />
       )}
@@ -137,7 +140,7 @@ function ClassForm({
         {select('genreId', genres)}
         {select('teacherId', teachers)}
       </div>
-      {text('day', { type: 'date' })}
+      {text('day', { type: 'date', disabled: dateLocked, hint: dateLocked ? copy.DATE_LOCKED : undefined })}
       {holiday && (
         <div className="single-class-form__warning" role="alert">
           {copy.holidayLines(day, holiday.name).map((line) => (
@@ -146,8 +149,8 @@ function ClassForm({
         </div>
       )}
       <div className="single-class-form__pair">
-        {text('startsAt', { type: 'time' })}
-        {text('endsAt', { type: 'time' })}
+        {text('startsAt', { type: 'time', disabled: dateLocked })}
+        {text('endsAt', { type: 'time', disabled: dateLocked })}
       </div>
       {clash && (
         <div className="single-class-form__clash" role="alert">

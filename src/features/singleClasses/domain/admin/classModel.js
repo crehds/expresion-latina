@@ -93,11 +93,17 @@ export function formatContact(contact) {
 
 export function signupCounts(signups) {
   const count = (test) => signups.filter(test).length;
+  const pending = count((s) => s.status === 'pending');
+  const confirmed = count((s) => s.status === 'confirmed');
+  const paid = count((s) => s.status === 'confirmed' && s.paid > 0);
   return {
     all: signups.length,
-    pending: count((s) => s.status === 'pending'),
-    confirmed: count((s) => s.status === 'confirmed'),
+    pending,
+    confirmed,
     expired: count((s) => s.status === 'expired'),
     absent: count((s) => s.status === 'confirmed' && s.absent),
+    paid,
+    // Whoever still counts on the class and paid nothing.
+    unpaid: pending + confirmed - paid,
   };
 }

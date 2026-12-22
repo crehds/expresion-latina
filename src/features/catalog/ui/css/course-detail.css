@@ -307,6 +307,17 @@
   color: var(--text-secondary);
 }
 
+/* "Desde" and "Hasta" of the new slot, side by side while they fit. */
+.postpone-hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.postpone-hours > * {
+  flex: 1 1 18rem;
+}
+
 /* "Choca con …" when the new slot is taken. */
 .postpone-clash {
   display: flex;

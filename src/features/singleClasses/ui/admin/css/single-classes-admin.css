@@ -135,6 +135,15 @@
   background: var(--surface-raised);
 }
 
+/* A cancelled class with agreements still to record. */
+.single-classes__places--owed {
+  border-color: var(--mustard-100);
+}
+
+.single-classes__places--owed .single-classes__places-head {
+  color: var(--mustard-100);
+}
+
 .single-classes__places-head {
   font-weight: 600;
   font-size: 2rem;
