@@ -246,3 +246,22 @@
   padding: 1.2rem var(--space-sm);
   border-top: 1px solid var(--surface-border);
 }
+
+.panel-table th {
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.panel-table th {
+  white-space: nowrap;
+}
+
+/* The free ranges take the spare width, so that three stand in one row. */
+.panel-table--today th,
+.panel-table--today td {
+  padding-inline: 1rem;
+}
+
+.panel-table--today .panel-gaps {
+  min-width: 28.5rem;
+}
