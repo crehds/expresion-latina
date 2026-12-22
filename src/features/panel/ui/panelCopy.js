@@ -33,7 +33,8 @@ export const agreementsLine = (course, dates) => {
   if (dates.length === 1) return `${course}, clase del ${dayOfMonth(dates[0])}.`;
   return `${course}, ${dates.length} clases, la más antigua del ${dayOfMonth(dates[0])}.`;
 };
-export const SEE_AGREEMENT = 'Ver acuerdo';
+export const singleAgreementsLine = (name, date) => `${name}, clase suelta del ${dayOfMonth(date)}.`;
+export const seeAgreements = (n) => (n === 1 ? 'Ver acuerdo' : 'Ver acuerdos');
 export const duplicatesTitle = (n) => (n === 1
   ? 'persona posiblemente duplicada' : 'personas posiblemente duplicadas');
 export const duplicatesLine = (name, n) => (n === 1

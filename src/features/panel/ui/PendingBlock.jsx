@@ -9,15 +9,16 @@ import * as copy from './panelCopy';
 
 export default function PendingBlock({ services, wide }) {
   const {
-    panelAdmin, loadCatalog, coursesAdmin, subscriptionsAdmin,
+    panelAdmin, loadCatalog, coursesAdmin, subscriptionsAdmin, singleClassesAdmin,
   } = services;
   const block = useBlock(
     'pending',
     () => [
       panelAdmin.pending(), loadCatalog(), coursesAdmin.listAgreements(),
       subscriptionsAdmin.listDetails({}), panelAdmin.postponementMisses(),
+      singleClassesAdmin.list('past'), singleClassesAdmin.list('upcoming'),
     ],
-    (pending, rows, agreements, subscriptions, misses) => {
+    (pending, rows, agreements, subscriptions, misses, past, upcoming) => {
       const courses = pendingAgreements({
         rows, agreements, misses, subscriptions,
       });
@@ -36,7 +37,15 @@ export default function PendingBlock({ services, wide }) {
           title: copy.agreementsTitle(course.count),
           detail: copy.agreementsLine(course.name, course.dates),
           to: course.to,
-          action: copy.SEE_AGREEMENT,
+          action: copy.seeAgreements(course.count),
+        })),
+        ...[...past, ...upcoming].map((single) => ({
+          key: single.id,
+          count: single.owed,
+          title: copy.agreementsTitle(single.owed),
+          detail: copy.singleAgreementsLine(single.name, single.day),
+          to: `/admin/single-classes/${single.id}`,
+          action: copy.seeAgreements(single.owed),
         })),
         {
           key: 'duplicates',
@@ -96,6 +105,7 @@ PendingBlock.propTypes = {
     loadCatalog: PropTypes.func,
     coursesAdmin: PropTypes.shape({ listAgreements: PropTypes.func }),
     subscriptionsAdmin: PropTypes.shape({ listDetails: PropTypes.func }),
+    singleClassesAdmin: PropTypes.shape({ list: PropTypes.func }),
   }).isRequired,
   wide: PropTypes.bool.isRequired,
 };
