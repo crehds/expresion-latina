@@ -1,8 +1,8 @@
 /**
  * The administrator's door to the site's own content (odd/tasks/site-content-db
- * S5): the studio's data and the videos. Only an admin can write it (RLS); the database stays
- * the authority. Every method resolves to a result and never throws; a failure
- * carries a result code and nothing of the error.
+ * S5): the studio's data, the videos and the reviews. Only an admin can write them
+ * (RLS); the database stays the authority. Every method resolves to a result and
+ * never throws; a failure carries a result code and nothing of the error.
  */
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
 import requireRows from '../../catalog/adapters/requireRows';
@@ -15,6 +15,14 @@ const videoRow = (video) => ({
   genre_id: video.genreId,
   teacher_id: video.teacherId,
   position: video.position,
+});
+
+const reviewRow = (review) => ({
+  author: review.author,
+  body: review.text,
+  source: review.source,
+  source_url: review.sourceUrl,
+  position: review.position,
 });
 
 export function createSiteContentAdminAdapter(getClient) {
@@ -50,6 +58,7 @@ export function createSiteContentAdminAdapter(getClient) {
       done,
     ),
     videos: listOf('videos', videoRow),
+    reviews: listOf('reviews', reviewRow),
   };
 }
 

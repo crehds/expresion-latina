@@ -46,6 +46,7 @@ const AdminGenres = lazy(() => import('./pages/Admin/AdminGenres'));
 const AdminHolidays = lazy(() => import('./pages/Admin/AdminHolidays'));
 const AdminNews = lazy(() => import('./pages/Admin/AdminNews'));
 const AdminVideos = lazy(() => import('./pages/Admin/AdminVideos'));
+const AdminReviews = lazy(() => import('./pages/Admin/AdminReviews'));
 const AdminStudio = lazy(() => import('./pages/Admin/AdminStudio'));
 const AdminPeople = lazy(() => import('./pages/Admin/AdminPeople'));
 const AdminPersonDetail = lazy(() => import('./pages/Admin/AdminPersonDetail'));
@@ -143,6 +144,7 @@ export default function App() {
                 <Route path="/admin/holidays" element={<AdminHolidays />} />
                 <Route path="/admin/news" element={<AdminNews />} />
                 <Route path="/admin/videos" element={<AdminVideos />} />
+                <Route path="/admin/reviews" element={<AdminReviews />} />
                 <Route path="/admin/studio" element={<AdminStudio />} />
               </Route>
               {/*

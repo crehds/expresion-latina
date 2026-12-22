@@ -62,6 +62,25 @@ describe('createSiteContentAdminAdapter', () => {
     ]);
   });
 
+  it('adds, changes and removes a review, snake_case', async () => {
+    const { calls, adapter } = setup();
+    const review = {
+      author: 'Lucía R.', text: 'Muy bien.', source: 'Instagram', sourceUrl: null, position: 1,
+    };
+    const row = {
+      author: 'Lucía R.', body: 'Muy bien.', source: 'Instagram', source_url: null, position: 1,
+    };
+
+    expect(await adapter.reviews.create(review)).toEqual({ ok: true, data: null });
+    expect(await adapter.reviews.update('r1', review)).toEqual({ ok: true, data: null });
+    expect(await adapter.reviews.remove('r1')).toEqual({ ok: true, data: null });
+    expect(calls).toEqual([
+      { table: 'reviews', filters: [], insert: row },
+      { table: 'reviews', filters: [['id', 'r1']], update: row },
+      { table: 'reviews', filters: [['id', 'r1']], delete: true },
+    ]);
+  });
+
   it('reports NOT_FOUND when the video to change or remove is gone', async () => {
     const { adapter } = setup({ data: [] });
 
