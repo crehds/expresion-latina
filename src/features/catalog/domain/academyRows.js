@@ -7,6 +7,7 @@
  * clock is never read here.
  */
 import { addDays, weekdayOf } from '../../../shared/limaCalendar';
+import formatPhone from '../../people/domain/phone';
 import { cycleOn } from './monthRows';
 
 // Today and the seven days after it: the public week (today..+6) and the admin
@@ -145,7 +146,8 @@ export function sessionsOnDates(rows, { dates, days, keepMoved = false }) {
  *
  * @param {object} rows `{genres, teachers, teacherGenres, holidays, rooms,
  *   courses, courseCycles, cycleSlots, classCancellations?,
- *   rentalBlocks?, singleClassOffers?}` as the catalog adapter reads them
+ *   rentalBlocks?, singleClassOffers?, studio?, videos?, reviews?}` as the
+ *   catalog adapter reads them
  * @param {{today: string, days: object[]}} context today's Lima date (ISO) and
  *   the static days, which name the weekdays
  */
@@ -157,7 +159,6 @@ export default function rowsToAcademy(rows, { today, days }) {
     kind: genre.kind,
     description: genre.description,
     accentColor: genre.accent_color,
-    videoIds: genre.video_ids,
   }));
 
   const teachers = [...rows.teachers].sort(byPosition).map((teacher) => ({
@@ -177,7 +178,6 @@ export default function rowsToAcademy(rows, { today, days }) {
     },
     birthDate: teacher.birth_date,
     achievements: teacher.achievements,
-    videoIds: teacher.video_ids,
   }));
 
   const { sessions, timeSlots } = sessionsOnDates(rows, {
@@ -219,7 +219,48 @@ export default function rowsToAcademy(rows, { today, days }) {
     placesLeft: offer.places_left,
   }));
 
+  // The table holds one row, which nobody can delete.
+  const row = rows.studio?.[0] ?? {};
+  const studio = {
+    name: row.name,
+    address: row.address,
+    city: row.city,
+    country: row.country,
+    whatsapp: formatPhone(row.whatsapp),
+    email: row.email,
+    social: { facebook: row.facebook_url, instagram: row.instagram_url },
+    mapEmbedUrl: row.map_embed_url,
+  };
+
+  const videos = [...rows.videos ?? []].sort(byPosition).map((video) => ({
+    id: video.id,
+    title: video.title,
+    assetKey: video.asset_key,
+    youtubeId: video.youtube_id,
+    genreId: video.genre_id,
+    teacherId: video.teacher_id,
+    position: video.position,
+  }));
+
+  const reviews = [...rows.reviews ?? []].sort(byPosition).map((review) => ({
+    id: review.id,
+    author: review.author,
+    text: review.body,
+    source: review.source,
+    sourceUrl: review.source_url,
+    position: review.position,
+  }));
+
   return {
-    genres, teachers, sessions, timeSlots, holidays, rentalBlocks, singleClasses,
+    studio,
+    genres,
+    teachers,
+    videos,
+    reviews,
+    sessions,
+    timeSlots,
+    holidays,
+    rentalBlocks,
+    singleClasses,
   };
 }

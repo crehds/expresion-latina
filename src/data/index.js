@@ -1,5 +1,5 @@
 import academy from './academy.json';
-import createContent, { ageFrom, uniqueById } from './content';
+import createContent, { ageFrom } from './content';
 
 /**
  * The static academy content, built once at module load. Studio, videos and
@@ -27,10 +27,9 @@ export const {
   getGenreBySlug,
   getTeacherById,
   getTeachersByGenreId,
-  getVideoById,
   getVideosByGenreId,
   getAcademyVideos,
   getVideosByTeacherId,
 } = content;
 
-export { ageFrom, uniqueById };
+export { ageFrom };

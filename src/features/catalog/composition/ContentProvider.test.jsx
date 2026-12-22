@@ -8,10 +8,10 @@ import ContentProvider, { useContent } from './ContentProvider';
 
 const ROWS = {
   genres: [{
-    id: 'salsa', name: 'Salsa', kind: 'class', description: '', accent_color: null, video_ids: [], position: 1,
+    id: 'salsa', name: 'Salsa', kind: 'class', description: '', accent_color: null, position: 1,
   }],
   teachers: [{
-    id: 'ana', name: 'Ana Ruiz', short_name: 'Ana', image_key: null, bio: '', facebook_url: null, instagram_url: null, tiktok_url: null, birth_date: null, achievements: [], video_ids: [], position: 1,
+    id: 'ana', name: 'Ana Ruiz', short_name: 'Ana', image_key: null, bio: '', facebook_url: null, instagram_url: null, tiktok_url: null, birth_date: null, achievements: [], position: 1,
   }],
   teacherGenres: [{ teacher_id: 'ana', genre_id: 'salsa', position: 1 }],
   holidays: [{ day: '2026-12-08', name: 'Inmaculada Concepción' }],
@@ -81,15 +81,28 @@ describe('ContentProvider', () => {
     expect(result.current.holidays).toEqual([{ day: '2026-12-08', name: 'Inmaculada Concepción' }]);
   });
 
-  it('keeps the static parts of the academy beside the database ones', async () => {
+  it('gives the studio, the videos and the reviews of the database, and the names of the days', async () => {
+    const rows = {
+      ...ROWS,
+      studio: [{ name: 'Academia de prueba', whatsapp: '+51987654321' }],
+      videos: [{
+        id: 'v1', title: 'Uno', asset_key: 'uno.mp4', position: 1,
+      }],
+      reviews: [{
+        id: 'r1', author: 'Ana', body: 'Bien', position: 1,
+      }],
+    };
     const { result } = renderHook(() => useContent(), {
-      wrapper: wrapperFor(servicesWith(async () => ({ ok: true, data: ROWS }))),
+      wrapper: wrapperFor(servicesWith(async () => ({ ok: true, data: rows }))),
     });
 
     await act(async () => {});
 
-    expect(result.current.studio.name).toBeTruthy();
-    expect(result.current.days.length).toBeGreaterThan(0);
+    expect(result.current.studio.name).toBe('Academia de prueba');
+    expect(result.current.whatsappLink).toBe('https://wa.me/51987654321');
+    expect(result.current.videos.map((video) => video.title)).toEqual(['Uno']);
+    expect(result.current.reviews.map((review) => review.text)).toEqual(['Bien']);
+    expect(result.current.days.map((day) => day.name)).toContain('Lunes');
   });
 
   it('is an error, with no static fallback, when the backend is not configured', () => {

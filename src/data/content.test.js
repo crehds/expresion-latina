@@ -45,6 +45,32 @@ describe('createContent', () => {
     expect(() => { content.singleClasses[0].placesLeft = 3; }).toThrow(TypeError);
   });
 
+  describe('videos', () => {
+    const video = (id, place = {}) => ({
+      id, title: id, assetKey: 'video_corto.mp4', genreId: null, teacherId: null, ...place,
+    });
+    const content = createContent({
+      ...fixture,
+      videos: [video('reel'), video('of-genre', { genreId: 'salsa' }), video('of-teacher', { teacherId: 'mishel' }), video('of-gone', { genreId: 'gone' })],
+    });
+    const ids = (videos) => videos.map(({ id }) => id);
+
+    it('gives a genre and a teacher their own', () => {
+      expect(ids(content.getVideosByGenreId('salsa'))).toEqual(['of-genre']);
+      expect(ids(content.getVideosByTeacherId('mishel'))).toEqual(['of-teacher']);
+      expect(content.getVideosByGenreId('bachata')).toEqual([]);
+    });
+
+    // A genre page with no footage of its own shows these, so it is never an empty box.
+    it('keeps the ones of neither a genre nor a teacher as the academy\'s own', () => {
+      expect(ids(content.getAcademyVideos())).toEqual(['reel']);
+    });
+
+    it('resolves a file of the site to its address', () => {
+      expect(content.videos[0].src).toMatch(/video_corto.*\.mp4/);
+    });
+  });
+
   it('keeps classGenres free of rehearsals', () => {
     const content = createContent({
       ...fixture,

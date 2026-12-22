@@ -13,18 +13,18 @@ const TODAY = '2026-12-01';
 const baseRows = () => ({
   genres: [
     {
-      id: 'bachata', name: 'Bachata', kind: 'class', description: '', accent_color: null, video_ids: [], position: 2,
+      id: 'bachata', name: 'Bachata', kind: 'class', description: '', accent_color: null, position: 2,
     },
     {
-      id: 'salsa', name: 'Salsa', kind: 'class', description: 'Ritmo', accent_color: '#f00', video_ids: ['v1'], position: 1,
+      id: 'salsa', name: 'Salsa', kind: 'class', description: 'Ritmo', accent_color: '#f00', position: 1,
     },
   ],
   teachers: [
     {
-      id: 'b', name: 'Beto', short_name: 'B', image_key: null, bio: '', facebook_url: null, instagram_url: 'https://i.example/b', tiktok_url: null, birth_date: '1990', achievements: [{ title: 'Copa', year: 2020 }], video_ids: [], position: 2,
+      id: 'b', name: 'Beto', short_name: 'B', image_key: null, bio: '', facebook_url: null, instagram_url: 'https://i.example/b', tiktok_url: null, birth_date: '1990', achievements: [{ title: 'Copa', year: 2020 }], position: 2,
     },
     {
-      id: 'a', name: 'Ana', short_name: 'A', image_key: 'ana.jpg', bio: 'Hola', facebook_url: 'https://f.example/a', instagram_url: null, tiktok_url: null, birth_date: null, achievements: [], video_ids: ['v2'], position: 1,
+      id: 'a', name: 'Ana', short_name: 'A', image_key: 'ana.jpg', bio: 'Hola', facebook_url: 'https://f.example/a', instagram_url: null, tiktok_url: null, birth_date: null, achievements: [], position: 1,
     },
   ],
   teacherGenres: [
@@ -55,10 +55,10 @@ describe('rowsToAcademy', () => {
   it('sorts genres by position and uses the id as slug', () => {
     expect(map(baseRows()).genres).toEqual([
       {
-        id: 'salsa', name: 'Salsa', slug: 'salsa', kind: 'class', description: 'Ritmo', accentColor: '#f00', videoIds: ['v1'],
+        id: 'salsa', name: 'Salsa', slug: 'salsa', kind: 'class', description: 'Ritmo', accentColor: '#f00',
       },
       {
-        id: 'bachata', name: 'Bachata', slug: 'bachata', kind: 'class', description: '', accentColor: null, videoIds: [],
+        id: 'bachata', name: 'Bachata', slug: 'bachata', kind: 'class', description: '', accentColor: null,
       },
     ]);
   });
@@ -77,7 +77,6 @@ describe('rowsToAcademy', () => {
       social: { facebook: 'https://f.example/a', instagram: null, tiktok: null },
       birthDate: null,
       achievements: [],
-      videoIds: ['v2'],
     });
     expect(teachers[1].social.instagram).toBe('https://i.example/b');
     expect(teachers[1].birthDate).toBe('1990');
@@ -181,6 +180,65 @@ describe('rowsToAcademy', () => {
       },
       {
         id: 't1900-2030', start: '19:00', end: '20:30', label: '19:00 - 20:30',
+      },
+    ]);
+  });
+});
+
+describe('rowsToAcademy, the site content (odd/tasks/site-content-db S1 S3)', () => {
+  it('names the studio as the pages read it, its phone in groups', () => {
+    const studio = [{
+      name: 'Academia', address: 'Av. Uno 1', city: 'Lima', country: 'Perú', whatsapp: '+51987654321', email: 'hola@example.test', facebook_url: 'https://www.facebook.com/a', instagram_url: null, map_embed_url: 'https://www.google.com/maps/embed?pb=1',
+    }];
+
+    expect(map({ ...baseRows(), studio }).studio).toEqual({
+      name: 'Academia',
+      address: 'Av. Uno 1',
+      city: 'Lima',
+      country: 'Perú',
+      whatsapp: '+51 987 654 321',
+      email: 'hola@example.test',
+      social: { facebook: 'https://www.facebook.com/a', instagram: null },
+      mapEmbedUrl: 'https://www.google.com/maps/embed?pb=1',
+    });
+  });
+
+  it('gives the videos in their order, each with its source and its place', () => {
+    const videos = [
+      {
+        id: 'v2', title: 'Dos', asset_key: null, youtube_id: 'AbCdEf12345', genre_id: null, teacher_id: 'ana', position: 2,
+      },
+      {
+        id: 'v1', title: 'Uno', asset_key: 'uno.mp4', youtube_id: null, genre_id: 'salsa', teacher_id: null, position: 1,
+      },
+    ];
+
+    expect(map({ ...baseRows(), videos }).videos).toEqual([
+      {
+        id: 'v1', title: 'Uno', assetKey: 'uno.mp4', youtubeId: null, genreId: 'salsa', teacherId: null, position: 1,
+      },
+      {
+        id: 'v2', title: 'Dos', assetKey: null, youtubeId: 'AbCdEf12345', genreId: null, teacherId: 'ana', position: 2,
+      },
+    ]);
+  });
+
+  it('gives the reviews in their order', () => {
+    const reviews = [
+      {
+        id: 'r2', author: 'Luz', body: 'Bien', source: null, source_url: null, position: 2,
+      },
+      {
+        id: 'r1', author: 'Ana', body: 'Muy bien', source: 'Google', source_url: 'https://g.page/a', position: 1,
+      },
+    ];
+
+    expect(map({ ...baseRows(), reviews }).reviews).toEqual([
+      {
+        id: 'r1', author: 'Ana', text: 'Muy bien', source: 'Google', sourceUrl: 'https://g.page/a', position: 1,
+      },
+      {
+        id: 'r2', author: 'Luz', text: 'Bien', source: null, sourceUrl: null, position: 2,
       },
     ]);
   });
@@ -387,7 +445,7 @@ describe('rowsToAcademy, single classes (delivery 5)', () => {
     const { singleClasses: none, ...before } = without;
     expect(rest).toEqual(before);
     expect(Object.keys(without).sort()).toEqual(
-      ['genres', 'holidays', 'rentalBlocks', 'sessions', 'singleClasses', 'teachers', 'timeSlots'],
+      ['genres', 'holidays', 'rentalBlocks', 'reviews', 'sessions', 'singleClasses', 'studio', 'teachers', 'timeSlots', 'videos'],
     );
   });
 });

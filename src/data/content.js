@@ -58,36 +58,8 @@ export function ageFrom(birthDate, today = new Date()) {
 }
 
 /**
- * One entry per id, keeping the first.
- *
- * The two lookups below each union a "listed" route with a "claimed" route,
- * and the importer fills BOTH for a teacher's own video. A Set of the objects
- * deduplicated that only because each route happened to yield the very same
- * frozen object; the moment either side mapped or spread its results, the
- * same clip rendered twice. The identity that matters is the id, so it is
- * the id that is compared.
- */
-export function uniqueById(list) {
-  const kept = new Map();
-
-  /*
-   * Built by hand rather than with new Map(pairs): that constructor keeps the
-   * LAST value for a repeated key, only the position is first-seen. Today the
-   * two routes hand out the identical frozen object so nothing observable
-   * differs, which is exactly how a later divergence would resolve to the
-   * opposite record from the one this promises, silently.
-   */
-  list.forEach((entry) => {
-    if (!kept.has(entry.id)) kept.set(entry.id, entry);
-  });
-
-  return [...kept.values()];
-}
-
-/**
  * Derives every collection and lookup the site reads from an academy-shaped
- * object. The static academy.json and the rows of the database both arrive
- * here, so the pages cannot tell which one they are showing.
+ * object, which `rowsToAcademy` builds from the rows of the database.
  *
  * @param {object} source `{studio, days, timeSlots, genres, teachers, videos,
  *   sessions, reviews?, holidays?, rentalBlocks?, singleClasses?}`
@@ -139,7 +111,7 @@ export default function createContent(source) {
   const videos = deepFreeze(
     source.videos.map((video) => ({
       ...video,
-      src: video.externalUrl || resolveVideoAsset(video.assetKey),
+      src: resolveVideoAsset(video.assetKey),
     })),
   );
 
@@ -165,7 +137,6 @@ export default function createContent(source) {
   const genresById = indexById(genres);
   const genresBySlug = new Map(genres.map((genre) => [genre.slug, genre]));
   const teachersById = indexById(teachers);
-  const videosById = indexById(videos);
 
   /**
    * The single replacement for the hardcoded day arrays this codebase used to
@@ -190,19 +161,7 @@ export default function createContent(source) {
     (teacher) => (teacher.genreIds ?? []).includes(genreId),
   );
 
-  const getVideoById = (id) => videosById.get(id);
-
-  /**
-   * Videos explicitly tied to a genre, either by the video naming the genre or
-   * by the genre listing the video.
-   */
-  function getVideosByGenreId(genreId) {
-    const genre = getGenreById(genreId);
-    const listed = (genre?.videoIds ?? []).map(getVideoById).filter(Boolean);
-    const claimed = videos.filter((video) => video.genreId === genreId);
-
-    return uniqueById([...listed, ...claimed]);
-  }
+  const getVideosByGenreId = (genreId) => videos.filter((video) => video.genreId === genreId);
 
   /**
    * The academy's own reel: footage belonging to the school rather than to one
@@ -214,21 +173,9 @@ export default function createContent(source) {
    */
   const getAcademyVideos = () => videos.filter((video) => !video.genreId && !video.teacherId);
 
-  /**
-   * Videos tied to one teacher, by the same two routes a genre uses: the video
-   * naming the teacher, or the teacher listing the video.
-   *
-   * Two routes rather than one because the two sides are filled by different
-   * people: the spreadsheet names a teacher's video on their own row, while a
-   * video added by hand to academy.json is easier to point at its owner.
-   */
-  function getVideosByTeacherId(teacherId) {
-    const teacher = getTeacherById(teacherId);
-    const listed = (teacher?.videoIds ?? []).map(getVideoById).filter(Boolean);
-    const claimed = videos.filter((video) => video.teacherId === teacherId);
-
-    return uniqueById([...listed, ...claimed]);
-  }
+  const getVideosByTeacherId = (teacherId) => videos.filter(
+    (video) => video.teacherId === teacherId,
+  );
 
   return {
     studio,
@@ -251,7 +198,6 @@ export default function createContent(source) {
     getGenreBySlug,
     getTeacherById,
     getTeachersByGenreId,
-    getVideoById,
     getVideosByGenreId,
     getAcademyVideos,
     getVideosByTeacherId,

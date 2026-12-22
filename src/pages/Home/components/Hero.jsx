@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 
-import { studio, whatsappLink } from '../../../data';
 import { useContent } from '../../../features/catalog/composition/ContentProvider';
 
 import '../css/hero.css';
@@ -23,11 +22,13 @@ const FEATURED_COUNT = 8;
  * so a month without Heels stops advertising Heels.
  */
 function Hero() {
-  const { classGenres, groupGenresBySchedule } = useContent();
+  const {
+    classGenres, groupGenresBySchedule, studio, whatsappLink,
+  } = useContent();
   const { scheduled, upcoming } = groupGenresBySchedule(classGenres);
   const featuredGenres = [...scheduled, ...upcoming].slice(0, FEATURED_COUNT);
 
-  // The schema allows a studio with no WhatsApp number, and the address is
+  // The studio may have no WhatsApp number, and the address is
   // optional in the same way. Dereferencing either unconditionally would turn
   // a missing field into a TypeError during render, and because this is the
   // first thing on the landing page it would take the whole route down rather

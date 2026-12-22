@@ -70,7 +70,7 @@ export default function App() {
               />
               <Route path="/dances/*" element={<ContentGate><DanceGenres /></ContentGate>} />
               <Route path="/schedules" element={<ContentGate><Schedules /></ContentGate>} />
-              <Route path="/contact" element={<Contact />} />
+              <Route path="/contact" element={<ContentGate><Contact /></ContentGate>} />
               {/* The account pages exist only while the backend is on. */}
               <Route path="/login" element={<BackendRoute><Login /></BackendRoute>} />
               <Route
