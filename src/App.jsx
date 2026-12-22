@@ -45,6 +45,7 @@ const AdminTeacherPayments = lazy(() => import('./pages/Admin/AdminTeacherPaymen
 const AdminGenres = lazy(() => import('./pages/Admin/AdminGenres'));
 const AdminHolidays = lazy(() => import('./pages/Admin/AdminHolidays'));
 const AdminNews = lazy(() => import('./pages/Admin/AdminNews'));
+const AdminPanel = lazy(() => import('./pages/Admin/AdminPanel'));
 const AdminPeople = lazy(() => import('./pages/Admin/AdminPeople'));
 const AdminPersonDetail = lazy(() => import('./pages/Admin/AdminPersonDetail'));
 const AdminSubscriptions = lazy(() => import('./pages/Admin/AdminSubscriptions'));
@@ -102,12 +103,13 @@ export default function App() {
               * then behind the admin check, which mounts nothing for anyone else.
               * They share one frame (the heading of the area and the
               * sub-navigation), so a new admin page is one more route here and one
-              * more entry in the frame. The layout route has no path of its own,
-              * which leaves /admin on its own answering not found.
+              * more entry in the frame. The layout route has no path of its own;
+              * /admin itself is the panel.
               */}
               <Route
                 element={<BackendRoute><AdminRoute><AdminFrame /></AdminRoute></BackendRoute>}
               >
+                <Route path="/admin" element={<AdminPanel />} />
                 <Route path="/admin/people" element={<AdminPeople />} />
                 <Route path="/admin/people/:personId" element={<AdminPersonDetail />} />
                 <Route path="/admin/people/:personId/merge" element={<AdminPeopleMerge />} />
