@@ -277,6 +277,8 @@
   align-items: flex-start;
   gap: 1.2rem;
   padding: var(--space-md);
+  font-size: 1.6rem;
+  line-height: 2.4rem;
   border: 1px solid var(--surface-border);
   border-radius: 1rem;
   background: var(--surface-raised);

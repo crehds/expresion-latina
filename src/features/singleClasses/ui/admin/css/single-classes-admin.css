@@ -204,6 +204,28 @@
   gap: var(--space-xs);
 }
 
+@media (min-width: 900px) {
+  /* A long agreement beside them must not stack the buttons. */
+  .single-classes__row-actions {
+    flex-wrap: nowrap;
+  }
+
+  .single-classes__row-actions > * {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .data-table--stacked .single-classes__stack {
+    align-items: flex-end;
+    margin-inline-start: auto;
+  }
+
+  .data-table--stacked .single-classes__stack > .single-classes__chip {
+    align-self: flex-end;
+  }
+}
+
 /* Somebody who paid for a cancelled class and has no agreement yet. */
 .single-classes__to-agree {
   color: var(--mustard-100);

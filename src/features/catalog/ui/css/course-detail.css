@@ -209,6 +209,10 @@
   color: #d6d6dd;
 }
 
+.agreements__note {
+  font-size: 1.3rem;
+}
+
 .agreements__state {
   align-self: flex-start;
   background: #2a2a31;
@@ -315,7 +319,7 @@
 }
 
 .postpone-hours > * {
-  flex: 1 1 18rem;
+  flex: 1 1 12rem;
 }
 
 /* "Choca con …" when the new slot is taken. */

@@ -147,7 +147,7 @@ export default function CancellationAgreementsPanel({
               </li>
             ))}
           </ul>
-          {says.note && <p className="class-replacement__muted text-md" role="note">{says.note}</p>}
+          {says.note && <p className="class-replacement__muted agreements__note" role="note">{says.note}</p>}
           <SlideOverActions><Button onClick={close}>Cerrar</Button></SlideOverActions>
         </div>
       )}
