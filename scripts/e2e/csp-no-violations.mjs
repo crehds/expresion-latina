@@ -12,7 +12,7 @@
  *     `connect-src` to that origin. On the public routes the only calls to that
  *     origin are the plain GETs of the public tables, which this check answers
  *     itself, so the pages show their content and the frames they embed (the map
- *     of the contact page) are held to the policy too. The supabase-js chunk must
+ *     of the contact page, a YouTube video) are held to the policy too. The supabase-js chunk must
  *     not even be requested, because no session is stored: the feature stays lazy
  *     until it is needed. The one exception is the page of a style, which reads
  *     the packages it offers through supabase-js. This build
@@ -81,9 +81,12 @@ const PUBLIC_ROWS = {
   studio: [{
     name: 'Academia', address: 'Av. Uno 1', city: 'Lima', country: 'Perú', map_embed_url: 'https://www.google.com/maps/embed?pb=1',
   }],
+  videos: [{
+    id: 'v1', title: 'Salsa', asset_key: null, youtube_id: 'AbCdEf12345', genre_id: 'salsa', teacher_id: null, position: 1,
+  }],
   ...Object.fromEntries([
     'teacher_genres', 'holidays', 'courses', 'course_cycles', 'cycle_slots', 'rooms', 'class_cancellations',
-    'class_postponements', 'class_replacements', 'rental_blocks', 'single_class_offers', 'videos', 'reviews', 'news',
+    'class_postponements', 'class_replacements', 'rental_blocks', 'single_class_offers', 'reviews', 'news',
   ].map((table) => [table, []])),
 };
 const publicRowsOf = (request, pathname) => (request.method() === 'GET' && pathname.startsWith('/rest/v1/')
@@ -92,6 +95,7 @@ const publicRowsOf = (request, pathname) => (request.method() === 'GET' && pathn
 // The frame each page embeds once its content is there.
 const FRAMES = {
   '/contact': 'https://www.google.com/maps/embed',
+  '/dances/salsa/videos': 'https://www.youtube-nocookie.com/embed/',
 };
 
 // The pages that depend on the feature switch. `heading` is what proves the

@@ -66,8 +66,13 @@ describe('createContent', () => {
       expect(ids(content.getAcademyVideos())).toEqual(['reel']);
     });
 
-    it('resolves a file of the site to its address', () => {
+    it('resolves a file of the site to its address, and a YouTube video to its frame', () => {
       expect(content.videos[0].src).toMatch(/video_corto.*\.mp4/);
+
+      const [youtube] = createContent({
+        ...fixture, videos: [{ ...video('yt'), assetKey: null, youtubeId: 'AbCdEf12345' }],
+      }).videos;
+      expect(youtube.src).toBe('https://www.youtube-nocookie.com/embed/AbCdEf12345');
     });
   });
 

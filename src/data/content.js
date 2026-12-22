@@ -1,3 +1,4 @@
+import { YOUTUBE_EMBED } from '../shared/youtube';
 import { resolveTeacherImage, resolveVideoAsset } from './assets';
 
 /**
@@ -111,7 +112,7 @@ export default function createContent(source) {
   const videos = deepFreeze(
     source.videos.map((video) => ({
       ...video,
-      src: resolveVideoAsset(video.assetKey),
+      src: video.youtubeId ? `${YOUTUBE_EMBED}${video.youtubeId}` : resolveVideoAsset(video.assetKey),
     })),
   );
 
