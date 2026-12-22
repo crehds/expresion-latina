@@ -1,13 +1,13 @@
 /**
  * Test helper: gives a component the ready content the provider would hand out,
- * with no network. The source is academy-shaped; it defaults to the static
- * academy.json, and a test that wants a deliberately uneven week passes the
- * fixture in src/data/__fixtures__ instead.
+ * with no network. The source is academy-shaped; it defaults to a month the
+ * academy published, and a test that wants a deliberately uneven week passes
+ * academy.fixture.json, beside it in src/data/__fixtures__, instead.
  */
 import PropTypes from 'prop-types';
 import { Fragment, useMemo } from 'react';
 
-import academy from '../../../data/academy.json';
+import academy from '../../../data/__fixtures__/academy.json';
 import { ContentContext, readyContent } from './ContentProvider';
 
 export function ContentTestProvider({ children, source = academy }) {

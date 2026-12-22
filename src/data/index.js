@@ -1,35 +1,29 @@
-import academy from './academy.json';
-import createContent, { ageFrom } from './content';
-
 /**
- * The static academy content, built once at module load. Studio, videos and
- * reviews are read from here; the genres, teachers and schedule come from the
- * database through the catalog's ContentProvider (see src/features/catalog).
+ * The days of the week, in the order they are shown. `weekday` is the number of
+ * Date#getDay(): it does not follow that order.
  */
-const content = createContent(academy);
+export const days = Object.freeze([
+  {
+    id: 'lunes', name: 'Lunes', shortName: 'Lun', weekday: 1,
+  },
+  {
+    id: 'martes', name: 'Martes', shortName: 'Mar', weekday: 2,
+  },
+  {
+    id: 'miercoles', name: 'Miércoles', shortName: 'Mié', weekday: 3,
+  },
+  {
+    id: 'jueves', name: 'Jueves', shortName: 'Jue', weekday: 4,
+  },
+  {
+    id: 'viernes', name: 'Viernes', shortName: 'Vie', weekday: 5,
+  },
+  {
+    id: 'sabado', name: 'Sábado', shortName: 'Sáb', weekday: 6,
+  },
+  {
+    id: 'domingo', name: 'Domingo', shortName: 'Dom', weekday: 0,
+  },
+].map(Object.freeze));
 
-export const {
-  studio,
-  whatsappLink,
-  days,
-  timeSlots,
-  genres,
-  classGenres,
-  teachers,
-  videos,
-  sessions,
-  reviews,
-  holidays,
-  getDayByWeekday,
-  getDayById,
-  getTimeSlotById,
-  getGenreById,
-  getGenreBySlug,
-  getTeacherById,
-  getTeachersByGenreId,
-  getVideosByGenreId,
-  getAcademyVideos,
-  getVideosByTeacherId,
-} = content;
-
-export { ageFrom };
+export default days;

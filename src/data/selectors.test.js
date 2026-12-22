@@ -1,12 +1,7 @@
+import academy from './__fixtures__/academy.json';
 import fixture from './__fixtures__/academy.fixture.json';
-import {
-  buildWeekMatrix,
-  createSelectors,
-  getActiveDays,
-  getActiveTimeSlots,
-  getSessionsForWeekday,
-  hasPublishedSchedule,
-} from './selectors';
+import createContent from './content';
+import createSelectors from './selectors';
 
 function byId(collection) {
   const map = new Map(collection.map((entry) => [entry.id, entry]));
@@ -201,10 +196,14 @@ describe('schedule selectors', () => {
     });
   });
 
-  // The published schedule, exercised through the real dataset rather than the
-  // fixture. These assert the shape the page depends on, not the content: they
-  // are expected to change when the academy publishes a different month.
-  describe('the published schedule', () => {
+  // A month the academy published, whole: overlapping hours, a lone morning
+  // class and closed days, as the pages meet them.
+  describe('a published schedule', () => {
+    const {
+      buildWeekMatrix, getActiveDays, getActiveTimeSlots, getSessionsForWeekday,
+      hasPublishedSchedule,
+    } = createSelectors(createContent(academy));
+
     it('is published', () => {
       expect(hasPublishedSchedule()).toBe(true);
     });
@@ -274,10 +273,7 @@ describe('schedule selectors', () => {
  * longer shows.
  *
  * The pair below is the whole point: one teacher linked to salsa and in the
- * schedule, one linked to salsa and absent from it. An earlier version of
- * these tests asserted against the committed dataset, which the importer
- * regenerates — a month where every linked teacher happened to be scheduled
- * would have turned them red with no code change.
+ * schedule, one linked to salsa and absent from it.
  */
 describe('a replaced class (odd/tasks/teacher-replacements S4)', () => {
   it('carries the replacement teacher next to the titular', () => {
@@ -373,7 +369,7 @@ describe('groupGenresBySchedule', () => {
     expect([...scheduled, ...upcoming]).toHaveLength(list.length);
   });
 
-  it('preserves the spreadsheet order inside each group', () => {
+  it('preserves the given order inside each group', () => {
     const reversed = [...fixture.genres].reverse();
     const { scheduled } = withUnscheduledGenre().groupGenresBySchedule(reversed);
 

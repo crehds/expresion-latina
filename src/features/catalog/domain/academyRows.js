@@ -1,7 +1,7 @@
 /**
  * Maps the catalog rows of the database to the academy-shaped object the public
  * pages are built from (see `createContent` in src/data/content.js), so the
- * pages and their selectors cannot tell the database from the static file.
+ * pages and their selectors know nothing of tables.
  *
  * Pure: the rows, today's Lima date and the static weekday names come in; the
  * clock is never read here.
@@ -19,7 +19,7 @@ const byPosition = (a, b) => a.position - b.position;
 // Postgres prints a `time` as 'HH:MM:SS'; the schedule works in whole minutes.
 const toMinute = (time) => time.slice(0, 5);
 
-// The id the importer gave a slot, e.g. 't1900-2030', so ids match across both sources.
+// The id of a slot, e.g. 't1900-2030'.
 const slotIdOf = (start, end) => `t${start.replace(':', '')}-${end.replace(':', '')}`;
 
 /**

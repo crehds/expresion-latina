@@ -18,7 +18,7 @@ import {
 
 import { days } from '../../../data';
 import createContent from '../../../data/content';
-import { createSelectors } from '../../../data/selectors';
+import createSelectors from '../../../data/selectors';
 import BackendContext from '../../../shared/backend/BackendContext';
 import { todayInLima } from '../../../shared/limaCalendar';
 import rowsToAcademy from '../domain/academyRows';

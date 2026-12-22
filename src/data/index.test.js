@@ -1,7 +1,8 @@
-import academy from './academy.json';
-import {
-  ageFrom,
-  days,
+import academy from './__fixtures__/academy.json';
+import createContent, { ageFrom } from './content';
+import { days } from './index';
+
+const {
   classGenres,
   genres,
   getDayByWeekday,
@@ -11,7 +12,7 @@ import {
   getTeachersByGenreId,
   studio,
   teachers,
-} from './index';
+} = createContent({ ...academy, days });
 
 describe('academy data layer', () => {
   // This codebase carried three hardcoded day arrays, two of them ordered
@@ -98,8 +99,8 @@ describe('academy data layer', () => {
   /*
    * Four decision points and nothing asserted any of them. The value is only
    * observable as teachers[].age, printed in the panel as "<n> años", and it
-   * is computed once at module load from the real clock — so a wrong branch
-   * produces a plausible number that nothing contradicts.
+   * is computed from the real clock when the content is built — so a wrong
+   * branch produces a plausible number that nothing contradicts.
    *
    * The reference date is passed in, which is what makes every case below
    * deterministic rather than a function of the day the suite runs.
@@ -154,57 +155,47 @@ describe('academy data layer', () => {
      * data, so it could not fail for any input and said nothing when the
      * studio had no number.
      */
-    async function linkFor(whatsapp) {
-      vi.resetModules();
-      vi.doMock('./academy.json', () => ({
-        default: { ...academy, studio: { ...academy.studio, whatsapp } },
-      }));
+    const linkFor = (whatsapp) => createContent({
+      ...academy, studio: { ...academy.studio, whatsapp },
+    }).whatsappLink;
 
-      const { whatsappLink: link } = await import('./index');
-      vi.doUnmock('./academy.json');
-
-      return link;
-    }
-
-    it('strips the formatting wa.me will not accept', async () => {
-      expect(await linkFor('+51 960 507 583')).toBe('https://wa.me/51960507583');
+    it('strips the formatting wa.me will not accept', () => {
+      expect(linkFor('+51 960 507 583')).toBe('https://wa.me/51960507583');
     });
 
-    it('strips punctuation a workbook is just as likely to carry', async () => {
-      expect(await linkFor('+51 (960) 507-583')).toBe('https://wa.me/51960507583');
+    it('strips punctuation a number is just as likely to carry', () => {
+      expect(linkFor('+51 (960) 507-583')).toBe('https://wa.me/51960507583');
     });
 
-    it('leaves a number that needs no cleaning alone', async () => {
-      expect(await linkFor('51960507583')).toBe('https://wa.me/51960507583');
+    it('leaves a number that needs no cleaning alone', () => {
+      expect(linkFor('51960507583')).toBe('https://wa.me/51960507583');
     });
 
     /*
-     * Not an endorsement of this output — it is the reason normaliseWhatsapp
-     * exists in the importer. This module strips and links whatever it is
-     * given, so a number stored without a country code still builds a wa.me
-     * address nobody can open. Only values that came through an import carry
-     * the fix; a hand-edited academy.json does not, and this pins what the
-     * footer and the hero would render if one ever did.
+     * Not an endorsement of this output: this module strips and links whatever
+     * it is given, so a number without a country code still builds a wa.me
+     * address nobody can open. The studio's form and the database refuse such a
+     * number; this pins what the footer and the hero would render without them.
      */
-    it('still builds an undialable link for a number no import normalised', async () => {
-      expect(await linkFor('960 507 583')).toBe('https://wa.me/960507583');
+    it('still builds an undialable link for a number with no country code', () => {
+      expect(linkFor('960 507 583')).toBe('https://wa.me/960507583');
     });
 
     /*
-     * A cell can be non-empty and still carry no number: a dash, a note, a
+     * A text can be non-empty and still carry no number: a dash, a note, a
      * stray space. Stripping those leaves nothing, and a link to wa.me with
      * no number behind it is the "link to nowhere" the case below is named
      * for — the footer and the hero both branch on this value alone.
      */
     it.each(['-', 'n/a', '   ', 'preguntar por WhatsApp'])(
       'is null for %j, which carries no number at all',
-      async (value) => {
-        expect(await linkFor(value)).toBeNull();
+      (value) => {
+        expect(linkFor(value)).toBeNull();
       },
     );
 
-    it('is null, never a link to nowhere, when the studio has no number', async () => {
-      expect(await linkFor(null)).toBeNull();
+    it('is null, never a link to nowhere, when the studio has no number', () => {
+      expect(linkFor(null)).toBeNull();
     });
   });
 

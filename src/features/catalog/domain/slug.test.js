@@ -10,7 +10,7 @@ describe('toSlug', () => {
     ['Sexy Style!!', 'sexy-style'],
     ['Ensayo   elenco', 'ensayo-elenco'],
     ['', ''],
-  ])('turns %j into %j, as the workbook importer does', (name, slug) => {
+  ])('turns %j into %j', (name, slug) => {
     expect(toSlug(name)).toBe(slug);
   });
 

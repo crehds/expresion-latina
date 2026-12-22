@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import PropTypes from 'prop-types';
 import { MemoryRouter } from 'react-router-dom';
 
-import academy from '../../data/academy.json';
+import academy from '../../data/__fixtures__/academy.json';
 import { ContentContext, readyContent } from '../../features/catalog/composition/ContentProvider';
 import Schedules from './Schedules';
 

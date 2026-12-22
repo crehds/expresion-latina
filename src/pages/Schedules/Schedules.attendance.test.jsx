@@ -5,9 +5,12 @@ import { MemoryRouter } from 'react-router-dom';
 
 import SessionContext from '../../features/accounts/composition/SessionProvider';
 import BackendContext from '../../shared/backend/BackendContext';
-import { getActiveDays, getSessionsForWeekday } from '../../data/selectors';
+import academy from '../../data/__fixtures__/academy.json';
+import { readyContent } from '../../features/catalog/composition/ContentProvider';
 import { withContent } from '../../features/catalog/composition/contentTestUtils';
 import Schedules from './Schedules';
+
+const { getActiveDays, getSessionsForWeekday } = readyContent(academy);
 
 const USER = '0b1a4c6e-7d52-4f0a-9d3e-2c5f8a1b7e90';
 

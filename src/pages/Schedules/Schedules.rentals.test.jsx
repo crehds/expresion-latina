@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
-import academy from '../../data/academy.json';
+import academy from '../../data/__fixtures__/academy.json';
 import { withContent } from '../../features/catalog/composition/contentTestUtils';
 import Schedules from './Schedules';
 

@@ -8,7 +8,7 @@ import '../css/hero.css';
  * The eight the landing page advertises, running classes first.
  *
  * Eight of sixteen fit, so which eight is a real choice: slicing the
- * spreadsheet's own order put styles with no hour on the front page while
+ * admin's own order put styles with no hour on the front page while
  * styles running twice a week were cut. A visitor who arrives for one of those
  * finds no class. Falls through to the unscheduled ones only to fill the row.
  */

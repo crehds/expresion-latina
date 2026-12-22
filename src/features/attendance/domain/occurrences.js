@@ -23,18 +23,12 @@ const ROOM_KEY_MAX_LENGTH = 60;
  */
 export const OCCURRENCE_KEY_FIELDS = Object.freeze(['classDate', 'startTime', 'genreId', 'roomKey']);
 
-// Matches `normalise`'s diacritics strip in scripts/data/parse-workbook.mjs,
-// which writes the same range with the literal combining characters. Here it
-// is an escaped code point range so the source stays ASCII: both mean
 // "Combining Diacritical Marks", U+0300-U+036F.
 const COMBINING_MARKS_PATTERN = /[\u0300-\u036f]/g;
 
 /**
- * The same slug algorithm as `toSlug` in scripts/data/build-academy.mjs
- * (via its `normalise` helper in scripts/data/parse-workbook.mjs),
- * reproduced rather than imported: the build script pulls in exceljs,
- * which has no place in this runtime domain code. Any change to the build
- * script's algorithm must be mirrored here.
+ * A room's name as the key the attendance rows are stored with: changing this
+ * rule would leave the stored confirmations without their class.
  *
  * @param {string} value
  * @returns {string}

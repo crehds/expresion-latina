@@ -32,7 +32,7 @@ function initialsOf(name) {
  * Whole years between a birth date and today, or null when the academy has not
  * told us.
  *
- * Derived rather than stored: an age typed into a spreadsheet is wrong within
+ * Derived rather than stored: a typed age is wrong within
  * the year and nothing in the system can tell. Accepts a bare year too, since
  * that is often all anyone knows; the age is then correct to within one.
  *
@@ -71,13 +71,13 @@ export default function createContent(source) {
   /**
    * The studio's WhatsApp as a link, or null when it has none.
    *
-   * The schema makes every contact field but the name nullable, so the number
+   * Every contact field but the name can be empty, so the number
    * has to be checked before it is read. That check and the digits-only rule
    * wa.me wants were written out at each of the three call sites, which is two
    * chances to forget the guard and take a route down with a TypeError.
    *
-   * The digits, not the cell: a cell can be non-empty and still carry no
-   * number (a dash, a note, a stray space), and testing the cell alone produced
+   * The digits, not the text: a text can be non-empty and still carry no
+   * number (a dash, a note, a stray space), and testing the text alone produced
    * a wa.me address with nothing behind it.
    */
   const whatsappDigits = (studio.whatsapp ?? '').replace(/\D/g, '');
