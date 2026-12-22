@@ -15,7 +15,7 @@ import { upcomingClassDates } from './CoursesAdminData';
 import {
   AGREEMENT_ERRORS, AGREEMENT_FIELDS, AGREEMENT_HINTS, AGREEMENT_KINDS, AGREEMENT_KIND_TITLE,
   AGREEMENT_CHOOSE, CANCEL, REGISTER_AGREEMENT, SAVE_AGREEMENT, WHOLE_CYCLE, classCount,
-  COMPENSATION_IN_USE, errorMessage, weekdayDay,
+  COMPENSATION_IN_USE, errorMessage, refundLimit, weekdayDay,
 } from './coursesAdminCopy';
 
 const MAX_NOTE = 500;
@@ -41,7 +41,7 @@ const cyclesOf = (course, today) => (course?.cycles ?? [])
   .filter((y) => y.endsOn && y.endsOn >= today);
 
 export default function AgreementForm({
-  courseId: ownCourseId = null, agreement = null, suggestedAmount = null, kinds = AGREEMENT_KINDS,
+  courseId: ownCourseId = null, agreement = null, paid = null, kinds = AGREEMENT_KINDS,
   hints = AGREEMENT_HINTS, courses, holidays, today, skipClasses, onRecord, onSaved, onCancel,
 }) {
   const own = courses.find((c) => c.id === ownCourseId);
@@ -51,7 +51,7 @@ export default function AgreementForm({
   const [cycleId, setCycleId] = useState('');
   const [count, setCount] = useState('1');
   const [from, setFrom] = useState('');
-  const [amount, setAmount] = useState((agreement?.amount ?? suggestedAmount)?.toFixed(2) ?? '');
+  const [amount, setAmount] = useState((agreement?.amount ?? paid)?.toFixed(2) ?? '');
   const [method, setMethod] = useState(agreement?.method ?? 'cash');
   const [date, setDate] = useState(agreement?.refundedOn ?? today);
   const [note, setNote] = useState(agreement?.note ?? '');
@@ -90,7 +90,9 @@ export default function AgreementForm({
     if (kind === 'discount' || kind === 'refund') {
       const value = amount.trim();
       if (!AMOUNT.test(value) || Number(value) <= 0) found.amount = AGREEMENT_ERRORS.amount;
-      else args.amount = Number(value);
+      else if (kind === 'refund' && paid !== null && Number(value) > paid) {
+        found.amount = refundLimit(paid);
+      } else args.amount = Number(value);
     }
     if (kind === 'refund') {
       args.method = method;
@@ -256,8 +258,8 @@ AgreementForm.propTypes = {
     refundedOn: PropTypes.string,
     note: PropTypes.string,
   }),
-  /** What a discount or a refund starts from, such as what the person paid. */
-  suggestedAmount: PropTypes.number,
+  /** What the person paid, when known: the amounts start from it and no refund passes it. */
+  paid: PropTypes.number,
   kinds: PropTypes.arrayOf(PropTypes.shape({
     kind: PropTypes.string, label: PropTypes.string, hint: PropTypes.string,
   })),

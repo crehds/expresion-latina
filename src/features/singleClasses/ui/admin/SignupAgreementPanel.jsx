@@ -58,7 +58,7 @@ function SignupAgreement({
       )}
       <AgreementForm
         agreement={agreement}
-        suggestedAmount={signup.paid}
+        paid={signup.paid}
         kinds={copy.SIGNUP_AGREEMENT_KINDS}
         hints={copy.SIGNUP_AGREEMENT_HINTS}
         courses={namedCourses(data)}

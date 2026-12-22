@@ -323,6 +323,9 @@ export const AGREEMENT_ERRORS = {
   date: 'Indica una fecha válida.',
   note: 'La nota puede tener hasta 500 caracteres.',
 };
+export const refundLimit = (paid) => (paid > 0
+  ? `Puedes devolver hasta ${formatSoles(paid)}.`
+  : 'No hay un pago registrado que devolver.');
 export const WHOLE_CYCLE = 'Todo el ciclo';
 export const AGREEMENTS_LOAD_ERROR = 'No pudimos cargar los acuerdos. Inténtalo de nuevo.';
 export const REMOVE_AGREEMENT_QUESTION = (name) => `¿Quitar el acuerdo con ${name}?`;

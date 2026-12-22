@@ -451,6 +451,39 @@ describe('AdminSingleClassDetail: agreements', () => {
     await waitFor(() => expect(row(/Bruno Salas Vidal/).getByText(/^Devolución de S\/ 35\.00/)).toBeInTheDocument());
   });
 
+  it('returns no more than what the person paid', async () => {
+    const { coursesAdmin } = show(CANCELLED, []);
+    const form = await open('Registrar acuerdo con Bruno Salas Vidal');
+    await click(within(form).getByRole('button', { name: /^Devolución/ }));
+    const amount = within(form).getByLabelText('Monto devuelto');
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '35.01');
+    await click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+    expect(within(form).getByText('Puedes devolver hasta S/ 35.00.')).toBeInTheDocument();
+    expect(coursesAdmin.recordSignupAgreement).not.toHaveBeenCalled();
+    // A discount is not money that was paid.
+    await click(within(form).getByRole('button', { name: /^Descuento/ }));
+    await click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+    expect(coursesAdmin.recordSignupAgreement).toHaveBeenCalledWith({
+      signupId: 's-b', kind: 'discount', note: null, amount: 35.01,
+    });
+  });
+
+  it('returns nothing to someone whose payment was removed', async () => {
+    const { coursesAdmin } = show(CANCELLED, [agreement()], {
+      admin: {
+        get: vi.fn(async () => ok(CANCELLED)),
+        signups: vi.fn(async () => ok(SIGNUPS.map((s) => (
+          s.subscriptionId === 's-r' ? { ...s, paid: 0 } : s
+        )))),
+      },
+    });
+    const form = await open('Cambiar el acuerdo con Rosa Huamán Torres');
+    await click(within(form).getByRole('button', { name: 'Guardar acuerdo' }));
+    expect(within(form).getByText('No hay un pago registrado que devolver.')).toBeInTheDocument();
+    expect(coursesAdmin.recordSignupAgreement).not.toHaveBeenCalled();
+  });
+
   it('offers a class of a course that still stands, and a discount for any course', async () => {
     const { coursesAdmin } = show(CANCELLED, []);
     const form = await open('Registrar acuerdo con Bruno Salas Vidal');
