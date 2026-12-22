@@ -222,10 +222,10 @@ describe('createCourseAttendanceAdapter', () => {
         {
           data: [
             {
-              plan_id: 'l-2', cancellation_id: 'k-1', kind: 'refund', amount: '45.00', method: 'cash', refunded_on: '2026-12-20',
+              id: 'g-1', plan_id: 'l-2', cancellation_id: 'k-1', kind: 'refund', amount: '45.00', method: 'cash', refunded_on: '2026-12-20',
             },
             {
-              plan_id: 'l-2', cancellation_id: 'k-2', kind: 'makeup', amount: null, method: null, refunded_on: null,
+              id: 'g-2', plan_id: 'l-2', cancellation_id: 'k-2', kind: 'makeup', amount: null, method: null, refunded_on: null,
             },
           ],
           error: null,
@@ -246,16 +246,16 @@ describe('createCourseAttendanceAdapter', () => {
           }],
           agreements: [
             {
-              planId: 'l-2', cancellationId: 'k-1', postponementId: null, kind: 'refund', amount: 45, method: 'cash', refundedOn: '2026-12-20',
+              id: 'g-1', planId: 'l-2', cancellationId: 'k-1', postponementId: null, kind: 'refund', amount: 45, method: 'cash', refundedOn: '2026-12-20',
             },
             {
-              planId: 'l-2', cancellationId: 'k-2', postponementId: null, kind: 'makeup', amount: null, method: null, refundedOn: null,
+              id: 'g-2', planId: 'l-2', cancellationId: 'k-2', postponementId: null, kind: 'makeup', amount: null, method: null, refundedOn: null,
             },
           ],
           misses: [{ planId: 'l-2', postponementId: 'q-1' }],
         },
       });
-      expect(statements[2].calls).toContainEqual(['select', 'plan_id, cancellation_id, postponement_id, kind, amount, method, refunded_on']);
+      expect(statements[2].calls).toContainEqual(['select', 'id, plan_id, cancellation_id, postponement_id, kind, amount, method, refunded_on']);
       expect(statements[3].calls).toContainEqual(['in', 'plan_id', ['l-2']]);
     });
 

@@ -100,7 +100,7 @@ export const COPY = {
   loading: 'Cargando…',
   loadError: 'No pudimos cargar los cursos y paquetes.',
   // Only the discount of a single class has no course.
-  discountNotice: ({ amount, date, courseId }) => `Tiene un descuento de ${formatSoles(amount)} por ${courseId ? 'la clase anulada' : 'una clase suelta'}${date ? ` del ${dayOf(date)} de ${monthName(date)}` : ''}.`,
+  discountNotice: ({ amount, date }) => `Tiene un descuento de ${formatSoles(amount)} ${date ? `por la clase anulada del ${dayOf(date)} de ${monthName(date)}` : 'acordado con la academia'}.`,
   discountTotal: (total) => ` Con el descuento, ${formatSoles(total)}.`,
   discountOnTyped: 'Se resta del monto acordado que escribas.',
   discountPending: 'La suscripción quedó registrada con el descuento, pero no se pudo marcar como usado. Reintenta para que no se aplique otra vez.',

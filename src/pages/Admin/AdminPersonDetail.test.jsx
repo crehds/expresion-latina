@@ -594,6 +594,14 @@ describe('AdminPersonDetail: a discount for a cancelled class (D5)', () => {
     await waitFor(() => expect(services.coursesAdmin.useDiscount).toHaveBeenCalledWith({ agreementId: 'g-1', subscriptionId: 'new' }));
   });
 
+  it('does not speak of a cancelled class when the discount comes from a change', async () => {
+    const { user } = setup({
+      agreements: [agreement({ cancellationId: null, postponementId: 'm-1' })], cancellations: CANCELLED_14,
+    });
+    const dialog = await pickCourse(user);
+    expect(within(dialog).getByText('Tiene un descuento de S/ 20.00 acordado con la academia.')).toBeInTheDocument();
+  });
+
   it('lowers an agreed amount the admin types, never below zero', async () => {
     const { user, subscriptionsAdmin } = setup({
       agreements: [agreement({ amount: 90 })], cancellations: CANCELLED_14,
