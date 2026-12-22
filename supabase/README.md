@@ -387,6 +387,28 @@ It also prepares `cancellation_agreements` for the agreements of a sign-up
 this migration before the code that reads it; the code before it keeps
 working.
 
+### Agreements of a single class
+
+`20261225130000_single_class_agreements.sql` records what the academy agrees
+with a person of a cancelled or postponed class, in the same table and with
+the same four kinds as a course class:
+
+- **`admin_record_single_class_agreement`** (admin only) takes the sign-up. A
+  sign-up has one agreement: recording again replaces it.
+  `admin_remove_agreement` and `admin_use_discount` serve it too; its discount
+  goes to the person's next subscription to any course.
+- **Place**: a sign-up with an agreement leaves the counts, the roster and the
+  places taken. Removing the agreement brings it back, even over the places of
+  the class when somebody took the free one.
+- **`owed`** in `admin_list_single_classes` and `admin_get_single_class`: who
+  paid for a cancelled class and has no agreement yet. Both, and
+  `my_single_class_signups`, gained columns at the end; a member reads the
+  agreement of their own sign-up, never its internal note nor the reason of the
+  change.
+
+Deploy order: apply this migration before the code that reads it; the code
+before it keeps working.
+
 ### Single-class sign-ups
 
 `20261209130000_single_class_signups.sql` makes a sign-up a subscription with

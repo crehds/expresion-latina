@@ -454,6 +454,7 @@ select is(
         ('public', 'admin_cancel_single_class', 'authenticated'),
         ('public', 'admin_restore_single_class', 'authenticated'),
         ('public', 'admin_postpone_single_class', 'authenticated'),
+        ('public', 'admin_record_single_class_agreement', 'authenticated'),
         -- Single-class sign-ups (20261209130000_single_class_signups.sql): the
         -- admin's reads and attendance, a member's own sign-up and list, and the
         -- teacher's roster and classes (each checks who calls). The web sign-up
