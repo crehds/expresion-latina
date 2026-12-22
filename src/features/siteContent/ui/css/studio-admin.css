@@ -1,10 +1,4 @@
 /* Datos del estudio, as the mockups Estudio and Movil-Estudio draw it. */
-.site-admin__lead {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 1.3rem;
-}
-
 .studio-admin {
   display: grid;
   gap: 1.8rem;
@@ -30,16 +24,6 @@
   border-bottom: 1px solid var(--surface-border);
   font-size: 1.6rem;
   line-height: 1.5;
-}
-
-.studio-admin .field__label,
-.studio-admin .field__hint {
-  color: var(--text-secondary);
-  font-size: 1.3rem;
-}
-
-.studio-admin .field__control {
-  font-size: 1.4rem;
 }
 
 .studio-admin__pair {

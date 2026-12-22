@@ -8,7 +8,9 @@ function setup({ error = null, data = [{ id: 'x' }] } = {}) {
     const call = { table, filters: [] };
     calls.push(call);
     const builder = {
+      insert: (values) => { call.insert = values; return builder; },
       update: (values) => { call.update = values; return builder; },
+      delete: () => { call.delete = true; return builder; },
       eq: (column, value) => { call.filters.push([column, value]); return builder; },
       select: () => builder,
       then: (resolve) => resolve({ data, error }),
@@ -39,6 +41,32 @@ describe('createSiteContentAdminAdapter', () => {
   // RLS hides the row from who is not an admin: the update answers no rows.
   it('reports NOT_FOUND when no row was updated', async () => {
     expect(await setup({ data: [] }).adapter.updateStudio(STUDIO)).toEqual({ ok: false, code: 'NOT_FOUND' });
+  });
+
+  it('adds, changes and removes a video, snake_case and without its file', async () => {
+    const { calls, adapter } = setup();
+    const video = {
+      title: 'Salsa', youtubeId: 'AbCdEf12345', genreId: 'salsa', teacherId: null, position: 3,
+    };
+    const row = {
+      title: 'Salsa', youtube_id: 'AbCdEf12345', genre_id: 'salsa', teacher_id: null, position: 3,
+    };
+
+    expect(await adapter.videos.create(video)).toEqual({ ok: true, data: null });
+    expect(await adapter.videos.update('v1', video)).toEqual({ ok: true, data: null });
+    expect(await adapter.videos.remove('v1')).toEqual({ ok: true, data: null });
+    expect(calls).toEqual([
+      { table: 'videos', filters: [], insert: row },
+      { table: 'videos', filters: [['id', 'v1']], update: row },
+      { table: 'videos', filters: [['id', 'v1']], delete: true },
+    ]);
+  });
+
+  it('reports NOT_FOUND when the video to change or remove is gone', async () => {
+    const { adapter } = setup({ data: [] });
+
+    expect(await adapter.videos.update('v1', { title: 'Salsa' })).toEqual({ ok: false, code: 'NOT_FOUND' });
+    expect(await adapter.videos.remove('v1')).toEqual({ ok: false, code: 'NOT_FOUND' });
   });
 
   it('fails with a code and nothing of the error', async () => {

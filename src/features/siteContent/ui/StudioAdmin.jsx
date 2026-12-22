@@ -7,13 +7,15 @@
 import { useState } from 'react';
 
 import {
-  AdminPage, Button, Card, Field, PageState, useAdminBar,
+  AdminPage, Button, Card, PageState, useAdminBar,
 } from '../../../components';
 import { useContent } from '../../catalog/composition/ContentProvider';
 import useSiteContentAdmin from '../composition/useSiteContentAdmin';
 import readStudio from '../domain/studioRules';
+import ControlField from './ControlField';
 import { SAVE, STUDIO as copy, saveErrorMessage } from './siteContentCopy';
 
+import './css/site-content.css';
 import './css/studio-admin.css';
 
 // As the table's lengths.
@@ -56,30 +58,21 @@ function StudioForm() {
       : { role: 'alert', text: saveErrorMessage(result.code) });
   };
 
-  const control = (name, Tag = 'input', type = 'text') => (
-    <Field
+  const control = (name, props = {}) => (
+    <ControlField
       label={copy.LABELS[name]}
       hint={copy.HINTS[name]}
       error={errors[name] && copy.ERRORS[name]}
-    >
-      {({ id, describedBy, invalid }) => (
-        <Tag
-          className="field__control"
-          id={id}
-          aria-describedby={describedBy}
-          aria-invalid={invalid || undefined}
-          type={Tag === 'input' ? type : undefined}
-          rows={Tag === 'textarea' ? 4 : undefined}
-          maxLength={MAX[name]}
-          value={values[name]}
-          onChange={(event) => {
-            const { value } = event.target;
-            setValues((previous) => ({ ...previous, [name]: value }));
-            setMessage(null);
-          }}
-        />
-      )}
-    </Field>
+      maxLength={MAX[name]}
+      value={values[name]}
+      onChange={(event) => {
+        const { value } = event.target;
+        setValues((previous) => ({ ...previous, [name]: value }));
+        setMessage(null);
+      }}
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      {...props}
+    />
   );
 
   return (
@@ -92,17 +85,17 @@ function StudioForm() {
             {control('city')}
             {control('country')}
           </div>
-          {control('map', 'textarea')}
+          {control('map', { as: 'textarea', rows: 4 })}
         </Card>
       </div>
       <div className="studio-admin__column">
         <Card title={copy.CONTACT}>
-          {control('whatsapp', 'input', 'tel')}
-          {control('email', 'input', 'email')}
+          {control('whatsapp', { type: 'tel' })}
+          {control('email', { type: 'email' })}
         </Card>
         <Card title={copy.NETWORKS}>
-          {control('facebook', 'input', 'url')}
-          {control('instagram', 'input', 'url')}
+          {control('facebook', { type: 'url' })}
+          {control('instagram', { type: 'url' })}
         </Card>
       </div>
       <div className="studio-admin__actions">
@@ -121,7 +114,7 @@ export default function StudioAdmin() {
 
   return (
     <AdminPage title={copy.TITLE} description={inBar ? copy.PHONE_SUBTITLE : copy.LEAD}>
-      {inBar && <p className="site-admin__lead">{copy.LEAD}</p>}
+      {inBar && <p className="site-content__lead">{copy.LEAD}</p>}
       {status === 'loading' && <PageState kind="loading" message={copy.LOADING} />}
       {status === 'error' && <PageState kind="error" message={copy.LOAD_ERROR} onRetry={retry} />}
       {status === 'ready' && <StudioForm />}

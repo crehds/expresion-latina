@@ -1,15 +1,37 @@
 /**
  * The administrator's door to the site's own content (odd/tasks/site-content-db
- * S5): the studio's data. Only an admin can write it (RLS); the database stays
+ * S5): the studio's data and the videos. Only an admin can write it (RLS); the database stays
  * the authority. Every method resolves to a result and never throws; a failure
  * carries a result code and nothing of the error.
  */
 import { createRequestRunner } from '../../../shared/backend/requestRunner';
 import requireRows from '../../catalog/adapters/requireRows';
 
+// A video that is a file of the site has no `youtubeId`; which file it is stays
+// out, because the API may not write it.
+const videoRow = (video) => ({
+  title: video.title,
+  youtube_id: video.youtubeId,
+  genre_id: video.genreId,
+  teacher_id: video.teacherId,
+  position: video.position,
+});
+
 export function createSiteContentAdminAdapter(getClient) {
   const run = createRequestRunner(getClient);
   const done = () => null;
+
+  const listOf = (table, toRow) => ({
+    create: (item) => run((client) => client.from(table).insert(toRow(item)), done),
+    update: (id, item) => run(
+      async (client) => requireRows(await client.from(table).update(toRow(item)).eq('id', id).select('id')),
+      done,
+    ),
+    remove: (id) => run(
+      async (client) => requireRows(await client.from(table).delete().eq('id', id).select('id')),
+      done,
+    ),
+  });
 
   return {
     // The table holds one row, whose id is `true`.
@@ -27,6 +49,7 @@ export function createSiteContentAdminAdapter(getClient) {
       }).eq('id', true).select('id')),
       done,
     ),
+    videos: listOf('videos', videoRow),
   };
 }
 
