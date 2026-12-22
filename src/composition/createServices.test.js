@@ -31,6 +31,7 @@ describe('createServices', () => {
       'singleClassesAdmin',
       'singleClassSignUp',
       'mySingleClasses',
+      'siteContentAdmin',
       'news',
       'newsAdmin',
       'teacherPaymentsAdmin',
