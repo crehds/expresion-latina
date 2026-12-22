@@ -15,6 +15,7 @@ export { default as Toolbar } from './Toolbar/Toolbar';
 export { default as Card } from './Card/Card';
 export { default as RowActions } from './RowActions/RowActions';
 export { default as ItemList, ItemListRow } from './ItemList/ItemList';
+export { default as FileDrop } from './FileDrop/FileDrop';
 export { default as SearchField } from './SearchField/SearchField';
 export { default as SegmentedControl } from './SegmentedControl/SegmentedControl';
 export { default as OverviewTiles } from './OverviewTiles/OverviewTiles';

@@ -80,49 +80,6 @@
   gap: var(--space-sm);
 }
 
-.news-form__poster {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.news-form__current {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  color: var(--text-secondary);
-  font-size: 1.3rem;
-}
-
-.news-form__drop {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2xs);
-  box-sizing: border-box;
-  min-height: 12rem;
-  padding: var(--space-sm);
-  border: 1px dashed var(--accent);
-  border-radius: var(--radius-md);
-  background: rgba(149, 83, 214, 0.12);
-  color: #e3d3f7;
-  font-size: 1.5rem;
-  text-align: center;
-  cursor: pointer;
-}
-
-.news-form__drop-title {
-  font-weight: 600;
-}
-
-.news-form__file {
-  max-width: 100%;
-  color: var(--neutral-200);
-  font: inherit;
-  font-size: 1.3rem;
-}
-
 .news-form__dates {
   display: flex;
   flex-wrap: wrap;
